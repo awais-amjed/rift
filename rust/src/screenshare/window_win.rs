@@ -85,10 +85,14 @@ unsafe extern "system" fn collect_minimised(window: HWND, lparam: LPARAM) -> BOO
         let length = GetWindowTextLengthW(window);
         if !own && length > 0 && !cloaked(window) {
             let mut buffer = vec![0u16; (length + 1) as usize];
-            GetWindowTextW(window, &mut buffer);
-            let title = String::from_utf16_lossy(&buffer[..length as usize]);
-            let found = &mut *(lparam.0 as *mut Vec<(u64, String)>);
-            found.push((id, title));
+            // The length asked first can be more than the text, and the title
+            // can shrink in between: only what was copied is the title.
+            let copied = GetWindowTextW(window, &mut buffer);
+            if copied > 0 {
+                let title = String::from_utf16_lossy(&buffer[..copied as usize]);
+                let found = &mut *(lparam.0 as *mut Vec<(u64, String)>);
+                found.push((id, title));
+            }
         }
     }
     BOOL::from(true)
