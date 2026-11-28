@@ -22,12 +22,50 @@ pub(crate) const PLAYS: bool = true;
 /// connection, not as it reaches the ear.
 const HELD_SAMPLES: usize = (SAMPLE_RATE * CHANNELS) as usize * 60 / 1000;
 
-/// How far past [`HELD_SAMPLES`] a frame may be written: one 10 ms frame, and
-/// the pair [`Drift`] may add to it. The
-/// server frees room a block of its own at a time, which is rarely one
-/// frame, and cut to the room nearly every frame lost its tail (the mic
+/// How far past the room the server has a frame may be written: one 10 ms
+/// frame, and the pair [`Drift`] may add to it, so a frame always goes in
+/// whole. The server frees room a block of its own at a time, which is rarely
+/// one frame, and cut to the room nearly every frame lost its tail (the mic
 /// test's crackle, Oct 14).
 const SLACK_SAMPLES: usize = (SAMPLE_RATE * CHANNELS) as usize / 100 + CHANNELS as usize;
+
+/// How much may be written past [`HELD_SAMPLES`] while the server has no room
+/// at all, in samples: 40 ms. Past it, frames are dropped until it has room
+/// again. A sink that stalls takes everything written meanwhile, and only
+/// [`Drift`] took it back, a pair a frame: a second behind for about eight
+/// minutes. PipeWire frees room a quantum (about 21 ms) at a time, so no room
+/// for a frame or two is ordinary, and a limit that small would cut the sound.
+const EXCESS_MOST: usize = (SAMPLE_RATE * CHANNELS) as usize * 40 / 1000;
+
+/// What has been written past [`HELD_SAMPLES`], as well as the server's free
+/// room tells it: with room, nothing is past it until this frame; with none,
+/// everything written since.
+#[derive(Default)]
+struct Excess {
+    over: usize,
+    /// Frames are being dropped, for the log to say once.
+    dropping: bool,
+}
+
+impl Excess {
+    /// Whether a frame goes in with `writable` samples free.
+    fn admits(&mut self, writable: usize) -> bool {
+        let admits = writable > 0 || self.over < EXCESS_MOST;
+        if !admits && !self.dropping {
+            log::info!("watching: the output has no room, dropping sound until it has");
+        }
+        self.dropping = !admits;
+        admits
+    }
+
+    fn wrote(&mut self, writable: usize, len: usize) {
+        self.over = if writable == 0 {
+            self.over + len
+        } else {
+            len.saturating_sub(writable)
+        };
+    }
+}
 
 /// Silence put ahead of the sound when a stream opens: 15 ms. PipeWire took a
 /// stream asking to hold 60 ms down to holding about 20, about 6 ms from
@@ -59,6 +97,7 @@ struct Output {
     target_length: usize,
     /// No sound has gone in yet.
     fresh: bool,
+    excess: Excess,
 }
 
 /// Plays each frame until the feed ends (Ok) or the output fails.
@@ -92,12 +131,16 @@ fn play_until_fed(
                 drift: Drift::new(target_length),
                 target_length,
                 fresh: true,
+                excess: Excess::default(),
             });
         }
         let (Some(frame), Some(output)) = (frame, output.as_mut()) else {
             continue;
         };
         let writable = output.stream.writable_size().unwrap_or(0) / 2;
+        if !output.excess.admits(writable) {
+            continue;
+        }
         let queued = output.target_length.saturating_sub(writable);
         let frame = output.drift.adjust(&frame, queued);
         let room = writable + SLACK_SAMPLES;
@@ -115,6 +158,7 @@ fn play_until_fed(
             .stream
             .write(&le_bytes(&played), None, 0, SeekMode::Relative)
             .map_err(|e| format!("playing the sound failed: {e:?}"))?;
+        output.excess.wrote(writable, played.len());
     }
 }
 
@@ -169,5 +213,32 @@ fn open(connection: &mut Connection, device_id: Option<&str>) -> Result<Stream, 
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FRAME: usize = (SAMPLE_RATE * CHANNELS) as usize / 100;
+
+    #[test]
+    fn a_stalled_output_takes_only_so_much() {
+        let mut excess = Excess::default();
+        // No room for a frame or two is ordinary, and it goes in.
+        assert!(excess.admits(0));
+        let mut taken = 0;
+        while excess.admits(0) {
+            excess.wrote(0, FRAME);
+            taken += 1;
+            assert!(taken < 100);
+        }
+        assert_eq!(taken * FRAME, EXCESS_MOST);
+        // Room again: what was past it has played out.
+        assert!(excess.admits(FRAME / 2));
+        excess.wrote(FRAME / 2, FRAME);
+        assert!(excess.admits(0));
+        excess.wrote(FRAME * 2, FRAME);
+        assert_eq!(excess.over, 0);
     }
 }

@@ -1862,7 +1862,13 @@ libwebrtc still decodes, on the CPU.
   pair. Before it, an output running fast left a 10 ms gap every 100 s or so at
   100 parts per million, and one running slow held more and more on Linux, so
   the sound fell further behind its picture, and on Windows had the ends of
-  frames cut off. It is stereo and full band, where the call's playback ran a share's
+  frames cut off. On Linux an output that stalls takes at most 40 ms past what
+  it was asked to hold, and frames are dropped after that until it has room:
+  everything written in a stall stayed queued, and `Drift` took it back at a
+  pair a frame, a second behind for about eight minutes. Checked Nov 28 only
+  that a healthy output drops nothing (a minute each at +1000, −1000 and no
+  drift, into a null sink); PipeWire ignored a suspend, so no real stall was
+  made. It is stereo and full band, where the call's playback ran a share's
   sound through libwebrtc's processing at 32 kHz (*How a call is played out
   on the desktop*, below). The cubit hands each share the volume the call
   would have played it at (`_syncRustSound`): its own volume times the
