@@ -2267,10 +2267,11 @@ async fn live_dxgi_moving_cursor_leaves_every_picture_whole() {
 /// quiet watch from seeing it stop: a share already running froze for about
 /// 12 s of failed new duplications, and one with no picture yet failed at the
 /// start's timeout. Needs what `live_dxgi_moving_cursor_leaves_every_picture_whole`
-/// does; the pointer is moved to give the duplication frames.
+/// does, and something moving on the screen: on the Windows 10 VM, Nov 28
+/// 2026, the moved pointer alone gave too few pictures to reach thirty.
 #[cfg(target_os = "windows")]
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs a Windows 10 screen share, a LiveKit server, a GPU with a hardware H264 encoder, and a pointer"]
+#[ignore = "needs a Windows 10 screen share, a LiveKit server, a GPU with a hardware H264 encoder, and something moving on the screen"]
 async fn live_dxgi_stopped_duplication_hands_over_at_once() {
     use super::capture_wgc::{counts, hooks};
     use std::sync::atomic::AtomicBool;
@@ -2314,7 +2315,6 @@ async fn live_dxgi_stopped_duplication_hands_over_at_once() {
         hooks::STOP_DUPLICATING_AFTER.store(after, Ordering::Relaxed);
         let began = Instant::now();
         let started = session::start(config).await;
-        hooks::STOP_DUPLICATING_AFTER.store(u32::MAX, Ordering::Relaxed);
         assert!(started.is_ok(), "stopped after {after}: {started:?}");
         assert_eq!(
             counts::DUPLICATIONS.load(Ordering::Relaxed),
@@ -2328,6 +2328,9 @@ async fn live_dxgi_stopped_duplication_hands_over_at_once() {
         })
         .await;
         let handed_after = began.elapsed();
+        // Read on every picture, so only now: the start answers at the
+        // first picture, long before the thirtieth.
+        hooks::STOP_DUPLICATING_AFTER.store(u32::MAX, Ordering::Relaxed);
         assert!(handed.is_ok(), "stopped after {after}: never handed over");
         let track = next_video_track(&mut events).await;
         let seen = watch(&track, Duration::from_secs(3)).await;
