@@ -165,6 +165,12 @@ const START_STOPPED: &str = "The share was stopped";
 
 pub(crate) async fn start(config: ScreenShareConfig) -> Result<String, String> {
     types::check(&config)?;
+    // Read before anything waits: the list it looks in is the picker's, and
+    // the picker may list again while the share connects.
+    let chosen = sources::chosen(
+        config.capture_full_screen,
+        config.selected_video_source_index,
+    );
     let mut slot = SESSION.lock().await;
     if slot.is_some() {
         return Err("Already sharing screen".to_string());
@@ -225,10 +231,7 @@ pub(crate) async fn start(config: ScreenShareConfig) -> Result<String, String> {
         #[cfg(gpu_encoder)]
         pause_follower: tokio::spawn(follow_pause()),
     });
-    sources::set_sharing(sources::chosen(
-        config.capture_full_screen,
-        config.selected_video_source_index,
-    ));
+    sources::set_sharing(chosen);
     log::info!("screenshare: started");
     Ok(format!("Connected to room: {room_name} ({room_sid})"))
 }
