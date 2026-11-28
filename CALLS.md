@@ -36,7 +36,11 @@ share set, so its size, rate and pause are told again then, and on the
 participant a move puts in place; and a picture the SDK failed to publish
 again is published by Rust. A share connection that gives out waits half a
 minute for the call's own rejoin to take it along, and ends if nothing does
-(`room::GAVE_OUT_WAIT`). Not yet driven live (Nov 28). Viewers keep
+(`room::GAVE_OUT_WAIT`). Seen Nov 29 on Linux in Rust alone, not the app: a
+screen share whose connection the server removed (`RemoveParticipant`, so
+`ParticipantRemoved`) logged that it gave out at once and ended itself 30 s
+later, with a viewer still in the room. The sound share's copy of the wait is
+the same code and was not driven. Viewers keep
 watching a stream that drops out and is back within half a minute
 (`WatchResume`), whoever's connection it was that dropped. After the viewer's
 own rejoin the sharer is already in the new room, so no publish announces the
