@@ -546,13 +546,20 @@ impl Sender {
     /// encoder fails on repeating the last picture. Unasked, the share stayed
     /// frozen on a dead encoder until the screen changed, and never moved to
     /// VP9 (as on Windows, `capture_wgc.rs`).
+    ///
+    /// A raw feed wants it too when it is a memory picture nothing kept: one
+    /// the GPU feed took as it came, before its encoder failed. Unsent, the
+    /// VP9 share stayed black until the screen changed.
     fn untaken(&mut self, picture: &PwPicture) -> bool {
         let Some((feed, _)) = self.slot.feed(size_of(picture)) else {
             return false;
         };
         self.follow.feed(&feed);
-        let Feed::Gpu(gpu) = &feed else {
-            return false;
+        let gpu = match &feed {
+            Feed::Gpu(gpu) => gpu,
+            Feed::Raw(_) => {
+                return raw_wants_newest(picture.memory().is_some(), self.converter.kept());
+            }
         };
         if self.taken.wants(gpu) {
             return true;
@@ -605,6 +612,13 @@ impl Sender {
             _ => {}
         }
     }
+}
+
+/// Whether a raw feed is owed the newest picture, as [`Sender::untaken`]
+/// asks: a memory one, when no picture is kept to repeat. Sending it keeps
+/// it, so it is owed once; a DMA-BUF the raw path cannot read.
+fn raw_wants_newest(memory: bool, kept: Option<Size>) -> bool {
+    memory && kept.is_none()
 }
 
 /// A picture's size as its feed is chosen by: a memory picture comes as the
@@ -720,6 +734,20 @@ fn unturned(picture: &PwPicture) -> Size {
 mod tests {
     use super::super::still::{REPEAT_IDLE, SETTLED_AFTER};
     use super::*;
+
+    #[test]
+    fn a_raw_feed_gets_a_memory_picture_nothing_kept_once() {
+        let size = Size {
+            width: 1920,
+            height: 1080,
+        };
+        // Taken by the GPU feed as it came, then the encoder failed.
+        assert!(raw_wants_newest(true, None));
+        // Sent to the raw feed, it is kept, and still.rs repeats it.
+        assert!(!raw_wants_newest(true, Some(size)));
+        // The raw path cannot read a DMA-BUF.
+        assert!(!raw_wants_newest(false, None));
+    }
 
     #[test]
     fn each_feed_asks_for_the_buffers_it_can_use() {
