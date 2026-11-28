@@ -134,7 +134,6 @@ struct RiftPwStream {
   bool starved;
 
   struct spa_video_info format;
-  bool negotiated;
 
   struct format_info format_info[N_SUPPORTED_FORMATS];
   size_t n_format_info;
@@ -944,7 +943,6 @@ static void on_param_changed_cb(void* user_data, uint32_t id,
         SPA_POD_Int(sizeof(struct spa_meta_videotransform)));
   }
   pw_stream_update_params(s->stream, params, n_params);
-  s->negotiated = true;
 }
 
 static void on_state_changed_cb(void* user_data, enum pw_stream_state old,
