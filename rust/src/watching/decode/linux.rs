@@ -168,6 +168,8 @@ impl Gpu {
             }
             let (mut major, mut minor) = (0, 0);
             if initialize(display, &mut major, &mut minor) != 0 {
+                // The display was made all the same, and only this frees it.
+                terminate(display);
                 return None;
             }
             let mut list = vec![0i32; max_entrypoints(display).max(1) as usize];
