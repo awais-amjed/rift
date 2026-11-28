@@ -278,7 +278,10 @@ static inline struct spa_pod* build_format(RiftPwStream* s,
                                            uint32_t format,
                                            uint64_t* modifiers,
                                            size_t modifier_count) {
-  struct spa_rectangle max_resolution = SPA_RECTANGLE(8192, 4320);
+  // No cap on the size, as libwebrtc's own capturer offers: one of 8192 by
+  // 4320 left a portrait 5K screen, or a wider workspace, with no format in
+  // common, and the share never started. The encoder fits whatever comes.
+  struct spa_rectangle max_resolution = SPA_RECTANGLE(UINT32_MAX, UINT32_MAX);
   struct spa_rectangle min_resolution = SPA_RECTANGLE(1, 1);
   struct spa_rectangle resolution = SPA_RECTANGLE(1920, 1080);
   struct spa_pod_frame format_frame;
