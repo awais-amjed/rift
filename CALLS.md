@@ -675,8 +675,8 @@ the dots cost 16.9% animated and 4.2% stepped. Not yet measured on Windows.
 
 An H264 share with the GPU capture switch on, to NVENC or Quick Sync, now captures with
 Rift's own Windows Graphics Capture session instead, on the encoder's GPU, so the picture
-stays on the GPU (`capture_wgc.rs`, `docs/gpu-codecs/STEP1_WINDOWS.md`; on branch
-`gpu-codecs` as of Nov 1 2026). AMF ran on an RX 9070 XT Nov 2–3 and passed, at about a fifth
+stays on the GPU (`capture_wgc.rs`, `docs/gpu-codecs/STEP1_WINDOWS.md`, since Nov 1
+2026). AMF ran on an RX 9070 XT Nov 2–3 and passed, at about a fifth
 of NVENC's cost to a game (`docs/gpu-codecs/STEP1_AMD.md`), and takes it too since Nov 4.
 H265 and H264 High from AMF were shared through it on Nov 8 2026, a window and CS2's
 (`docs/gpu-codecs/STEP4_AMD_WINDOWS.md`).
@@ -1038,7 +1038,7 @@ present. With neither, or without the library, H264 is not offered, and a
 share asked for in H264 goes out as VP9.
 
 A **Wayland share runs on Rift's own PipeWire stream** (`capture_pw.rs`, since
-Oct 29 2026, on branch `gpu-codecs`): the ScreenCast portal from Rust (ashpd),
+Oct 29 2026): the ScreenCast portal from Rust (ashpd),
 the stream in the same FFmpeg library (`native/ffenc/pipewire.c`, from OBS
 Studio's), and each picture handed to VAAPI as the compositor's DMA-BUF, never
 coming to the CPU. Only a share whose encoder takes that DMA-BUF runs on this stream
