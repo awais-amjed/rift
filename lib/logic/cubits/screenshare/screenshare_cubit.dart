@@ -105,6 +105,8 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
           // The captured window was closed — tear the session down and
           // reset UI.
           stopScreenShare();
+        } else if (state.status == ScreenshareStatus.connecting) {
+          _closedWhileStarting = true;
         }
       case ScreenshareEvent.encoderFellBack:
         _fellBackTo(
@@ -160,6 +162,11 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
 
   /// See [_fellBackTo]. Read when the share comes up.
   VideoCodec? _fellBackWhileStarting;
+
+  /// A window closed after its first picture, while Rust was still
+  /// publishing it. The start still succeeds, and the share would have shown
+  /// as running with nothing captured. Read when the share comes up.
+  bool _closedWhileStarting = false;
 
   /// A press of Share. Null while a share is starting, running or stopping,
   /// when there is nothing a press could start. Otherwise the press takes over
@@ -445,6 +452,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       return;
     }
     _fellBackWhileStarting = null;
+    _closedWhileStarting = false;
     final result = await startScreenshare(config: config);
     HelperMethods.printDebug('✓ Rust connection result: $result');
 
@@ -459,6 +467,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
         limits: allowed,
       ),
     );
+    if (_closedWhileStarting) return stopScreenShare();
     _followRung();
     await _endIfCallGone(channelId);
   }
