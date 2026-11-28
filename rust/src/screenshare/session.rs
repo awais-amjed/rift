@@ -1348,13 +1348,20 @@ impl Video {
         log::info!("screenshare: encoding on {}", feed.name());
         let feed = Arc::new(feed);
         self.slot().attach(Feed::Gpu(feed.clone()), target);
-        publish_video_track(
+        if let Err(reason) = publish_video_track(
             &self.participant(),
             source.clone(),
             settings,
             Some(&encoder),
         )
-        .await?;
+        .await
+        {
+            // Not yet in `gpu`, so `close_gpu` cannot see it: let it go
+            // here, or the next codec's encoder opens beside it, and a card
+            // at its limit of sessions refuses that one too.
+            self.slot().detach();
+            return Err(reason);
+        }
         *self.gpu.lock().unwrap() = Some(GpuPicture {
             source,
             feed,
