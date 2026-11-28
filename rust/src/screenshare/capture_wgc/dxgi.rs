@@ -162,6 +162,13 @@ impl Duplication {
     pub(super) fn show_cursor(&self, shown: bool) {
         self.cursor.store(shown, Ordering::Relaxed);
     }
+
+    /// Whether the duplication thread has given up: the screen went or turned,
+    /// or came in a way this cannot copy. It only ends by itself while the
+    /// duplication lives, since a drop stops it and waits.
+    pub(super) fn stopped(&self) -> bool {
+        self.thread.as_ref().is_some_and(JoinHandle::is_finished)
+    }
 }
 
 impl Drop for Duplication {
@@ -597,8 +604,11 @@ fn passing(code: HRESULT) -> bool {
 ///
 /// It stamps `flow.last` while it runs, waiting or not: a duplication that
 /// answers is alive, unlike a quiet Windows Graphics Capture session, and is
-/// made again here when Windows takes it back. The share's quiet watch then
-/// steps in only once this thread has stopped, on an error that does not pass.
+/// made again here when Windows takes it back. On an error that does not pass
+/// it returns, and the share hands over to libwebrtc's capturer at once
+/// ([`Duplication::stopped`]): the quiet watch never saw it, as the stamps
+/// went on until the very end, and a share whose first picture had not come
+/// waited out the start's timeout and failed.
 fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &AtomicBool) {
     let stamp = || *flow.last.lock().unwrap() = Instant::now();
     let mut have_image = false;
@@ -609,6 +619,8 @@ fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &Atomic
     let mut slowest = Duration::ZERO;
     let mut reported = Instant::now();
     let mut lost_at: Option<Instant> = None;
+    #[cfg(test)]
+    let mut delivered = 0u32;
     while !stop.load(Ordering::Relaxed) {
         if let Some(at) = lost_at {
             stamp();
@@ -624,8 +636,7 @@ fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &Atomic
                 }
                 Err(e) if passing(e.code()) => {}
                 Err(e) => {
-                    // The output went, or turned: the quiet watch opens a new
-                    // duplication, and hands the share over if none opens.
+                    // The output went, or turned: the share hands over.
                     log::warn!("capture: the screen cannot be duplicated again: {e}");
                     return;
                 }
@@ -648,6 +659,13 @@ fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &Atomic
         let acquired = unsafe { duplication.AcquireNextFrame(WAIT_MS, &mut info, &mut resource) };
         stamp();
         match acquired {
+            #[cfg(test)]
+            Ok(()) if delivered >= super::hooks::STOP_DUPLICATING_AFTER.load(Ordering::Relaxed) => {
+                // SAFETY: the frame acquired above.
+                let _ = unsafe { duplication.ReleaseFrame() };
+                log::warn!("capture: a test stopped the duplication");
+                return;
+            }
             Ok(()) => {
                 if info.LastPresentTime != 0 || !have_image {
                     if let Some(desktop) = resource
@@ -752,6 +770,10 @@ fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &Atomic
         drawn = Some(pointer);
         pending = false;
         flow.deliver(WgcPicture::copied(copy, screen.size));
+        #[cfg(test)]
+        {
+            delivered += 1;
+        }
         let rate = pacer::asked_rate(flow.fps.load(Ordering::Relaxed)).max(1);
         next = Instant::now() + Duration::from_secs(1) / rate;
     }

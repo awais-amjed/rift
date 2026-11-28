@@ -2259,3 +2259,102 @@ async fn live_dxgi_moving_cursor_leaves_every_picture_whole() {
     );
     assert_eq!((black, grey), (0, 0), "pictures black and grey");
 }
+
+/// A duplication whose thread stops, as one does when its screen goes or
+/// turns, hands the share to libwebrtc's capturer at once: before its first
+/// picture, where the share then still starts, and after it, where the viewer
+/// goes on getting pictures. Until Nov 28 2026 the thread's stamps kept the
+/// quiet watch from seeing it stop: a share already running froze for about
+/// 12 s of failed new duplications, and one with no picture yet failed at the
+/// start's timeout. Needs what `live_dxgi_moving_cursor_leaves_every_picture_whole`
+/// does; the pointer is moved to give the duplication frames.
+#[cfg(target_os = "windows")]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a Windows 10 screen share, a LiveKit server, a GPU with a hardware H264 encoder, and a pointer"]
+async fn live_dxgi_stopped_duplication_hands_over_at_once() {
+    use super::capture_wgc::{counts, hooks};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::Arc;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, SetCursorPos, SM_CXSCREEN, SM_CYSCREEN,
+    };
+    let _ = env_logger::builder()
+        .is_test(true)
+        .filter_level(log::LevelFilter::Info)
+        .try_init();
+    let server = Server::from_env();
+    let moving = Arc::new(AtomicBool::new(true));
+    let mover = std::thread::spawn({
+        let moving = moving.clone();
+        move || {
+            // SAFETY: plain queries and a cursor move.
+            let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+            let mut step = 0i32;
+            while moving.load(Ordering::Relaxed) {
+                // SAFETY: as above.
+                let _ = unsafe { SetCursorPos(w / 2 + step % 200, h / 2) };
+                step += 7;
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+    });
+    for after in [0u32, 30] {
+        let room = live_room("dxgi-stopped");
+        let (viewer, mut events) = viewer_as(&server, &room, "viewer").await;
+        let mut config = h264_share(&server, &room);
+        config.selected_video_source_index = Some(
+            std::env::var("RIFT_TEST_SCREEN")
+                .ok()
+                .and_then(|index| index.parse().ok())
+                .unwrap_or(0),
+        );
+        let duplications = counts::DUPLICATIONS.load(Ordering::Relaxed);
+        let reopens = counts::REOPENS.load(Ordering::Relaxed);
+        let handovers = counts::HANDOVERS.load(Ordering::Relaxed);
+        hooks::STOP_DUPLICATING_AFTER.store(after, Ordering::Relaxed);
+        let began = Instant::now();
+        let started = session::start(config).await;
+        hooks::STOP_DUPLICATING_AFTER.store(u32::MAX, Ordering::Relaxed);
+        assert!(started.is_ok(), "stopped after {after}: {started:?}");
+        assert_eq!(
+            counts::DUPLICATIONS.load(Ordering::Relaxed),
+            duplications + 1,
+            "the screen was not duplicated"
+        );
+        let handed = timeout(Duration::from_secs(5), async {
+            while counts::HANDOVERS.load(Ordering::Relaxed) == handovers {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        let handed_after = began.elapsed();
+        assert!(handed.is_ok(), "stopped after {after}: never handed over");
+        let track = next_video_track(&mut events).await;
+        let seen = watch(&track, Duration::from_secs(3)).await;
+        log::info!(
+            "dxgi share stopped after {after} pictures: handed over {} ms after the start, \
+             {} new duplications, {} frames in 3 s after",
+            handed_after.as_millis(),
+            counts::REOPENS.load(Ordering::Relaxed) - reopens,
+            seen.frames
+        );
+        assert_eq!(
+            counts::REOPENS.load(Ordering::Relaxed),
+            reopens,
+            "a new duplication was tried"
+        );
+        assert_eq!(
+            counts::HANDOVERS.load(Ordering::Relaxed),
+            handovers + 1,
+            "handed over more than once"
+        );
+        assert!(seen.frames > 30, "{} frames after", seen.frames);
+        let stopped = timeout(Duration::from_secs(5), session::stop())
+            .await
+            .expect("stop hung");
+        assert_eq!(stopped.unwrap(), "Stopped successfully");
+        viewer.close().await.unwrap();
+    }
+    moving.store(false, Ordering::Relaxed);
+    mover.join().unwrap();
+}

@@ -395,6 +395,15 @@ impl Session {
         }
     }
 
+    /// Whether it gave up by itself: only a duplication does, as a Windows
+    /// Graphics Capture session that stops just goes quiet.
+    fn stopped(&self) -> bool {
+        match self {
+            Session::Wgc(_) => false,
+            Session::Duplicated(duplication) => duplication.stopped(),
+        }
+    }
+
     /// A duplication reads the rate from the flow itself.
     fn set_rate(&self, fps: u32) {
         if let Session::Wgc(wgc) = self {
@@ -1055,6 +1064,14 @@ pub(super) fn run(
             log::warn!("capture: the GPU device was removed ({e}); libwebrtc's capturer");
             break Ending::Fallback;
         }
+        // Its thread logged why. A new one would fail the same way, and the
+        // stamps it left kept the quiet watch from ever seeing it stop.
+        if running.session.as_ref().is_some_and(Session::stopped) {
+            log::info!("capture: the duplication stopped; libwebrtc's capturer");
+            #[cfg(test)]
+            counts::HANDOVERS.fetch_add(1, Ordering::Relaxed);
+            break Ending::Fallback;
+        }
         let ended = match window.as_mut() {
             Some(window) => window.ended(
                 &flow.lost,
@@ -1275,6 +1292,10 @@ pub(super) mod hooks {
     /// How many windows a share follows to are refused their first session, as
     /// one may be that has only just opened.
     pub(in super::super) static REFUSE_WINDOWS: AtomicU32 = AtomicU32::new(0);
+
+    /// How many pictures a duplication gives before its thread stops, as one
+    /// does when its screen goes or turns.
+    pub(in super::super) static STOP_DUPLICATING_AFTER: AtomicU32 = AtomicU32::new(u32::MAX);
 
     pub(super) fn refuse_window() -> bool {
         let left = REFUSE_WINDOWS.load(Ordering::Relaxed);
