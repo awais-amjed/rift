@@ -274,6 +274,11 @@ impl Screen {
         }
         self.light = light;
         self.light_read = Instant::now();
+        // Gone to SDR: its 16-bit image (8 bytes a pixel) is made again if
+        // HDR comes back.
+        if light.is_none() {
+            self.hdr = None;
+        }
         let (duplication, desktop, size) = duplicate_output(
             &self.device,
             self.monitor,
