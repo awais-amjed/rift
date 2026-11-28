@@ -3,8 +3,8 @@
  *
  * From OBS Studio's plugins/linux-pipewire/pipewire.c (at 1d4d119). Kept as
  * OBS wrote them: init_format_info, renegotiate_format,
- * return_unused_pw_buffer and find_latest_buffer, on_param_changed_cb, and
- * the state and core callbacks. Changed for Rift:
+ * return_unused_pw_buffer and find_latest_buffer, and the state and core
+ * callbacks. Changed for Rift:
  *  - OBS's source, textures, cursor and rendering are gone; one stream per
  *    connection; GLib and OBS's arrays replaced by plain C.
  *  - The explicit-sync acquire point is waited on here, on the CPU, where
@@ -14,6 +14,10 @@
  *    encoder to apply.
  *  - The format (build_format) asks for a maxFramerate, which OBS leaves to
  *    the compositor, and sets no cap on the size.
+ *  - on_param_changed_cb also takes MemFd buffers, offers DMA-BUFs only
+ *    while the stream is asked for them and a modifier is left
+ *    (dmabuf_allowed), logs the format, and asks for no maxFramerate once
+ *    the compositor cuts the cap to the screen's refresh.
  *  - A buffer lent to Rust keeps its memory and fds after PipeWire frees it
  *    (struct Held), since OBS uses each buffer inside its process callback
  *    and Rift does not; and a picture that comes while Rust holds its fill

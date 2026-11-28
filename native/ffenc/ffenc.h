@@ -237,7 +237,8 @@ typedef struct RiftPwPicture {
   // How the compositor turned it (SPA_META_TRANSFORMATION_*, as in
   // RiftDmabuf).
   int32_t transform;
-  // PipeWire's presentation time, on the monotonic clock.
+  // PipeWire's presentation time, on a clock the compositor chooses (the
+  // monotonic clock when the compositor sends none).
   int64_t pts_ns;
   // The stream it came from and its buffer, for rift_pw_release.
   RiftPwStream* stream;
