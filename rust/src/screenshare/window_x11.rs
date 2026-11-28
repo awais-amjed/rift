@@ -57,6 +57,15 @@ pub(crate) struct Windows {
 
 impl Windows {
     /// None without libX11 or an X server to talk to.
+    ///
+    /// No X error handler is installed: Xlib's is one for the whole process,
+    /// and swapping it from this thread would race GDK's on the main one. A
+    /// window gone between the list and the question (BadWindow) is ignored
+    /// by GDK's, which passes over errors on displays it did not open. That
+    /// holds because windows are asked about over X11 only when GTK runs on
+    /// X11 too: the app lists windows itself only off Wayland
+    /// (`HostPlatform`), and the runner names a Wayland session started from
+    /// a console. Under GTK on Wayland, Xlib's default handler would exit.
     pub(crate) fn open() -> Option<Self> {
         unsafe {
             let library = Library::new("libX11.so.6").ok()?;
