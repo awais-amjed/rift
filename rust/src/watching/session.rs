@@ -122,14 +122,27 @@ pub(crate) async fn stop() {
     }
 }
 
+/// How long closing the connection may take. LiveKit's close waits without
+/// end on the Leave it sends and on the signal socket closing, and a close
+/// held up there, under [`SESSION`], kept the next Watch from opening a
+/// connection or falling back to the call. Given up on, the server sees the
+/// watch identity time out instead of leave. The peer connections close
+/// before either wait, and a watch publishes nothing, so nothing is left bound.
+const CLOSE_WITHIN: Duration = Duration::from_secs(5);
+
 async fn close(session: Session) {
     session.events.abort();
     session.reporter.abort();
     for (_, watched) in lock(&session.shares).drain() {
         let_go(watched);
     }
-    if let Err(e) = session.room.close().await {
-        log::warn!("watching: disconnect reported {e:?}");
+    match tokio::time::timeout(CLOSE_WITHIN, session.room.close()).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => log::warn!("watching: disconnect reported {e:?}"),
+        Err(_) => log::warn!(
+            "watching: disconnect did not finish in {} s, dropped",
+            CLOSE_WITHIN.as_secs()
+        ),
     }
 }
 
