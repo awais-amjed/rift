@@ -98,8 +98,9 @@ pub(super) trait Session {
 }
 
 /// How long a picture may stay in an encoder that holds one back before it is
-/// sent again to bring it out: two pictures' time, so a share whose pictures
-/// keep coming never pays for it.
+/// sent again to bring it out: two pictures' time at the share's rate.
+/// Pictures that come slower than half that rate are each followed by one
+/// repeat, which brings them out sooner, at the cost of a nearly empty frame.
 pub(super) fn push_after(fps: u32) -> Duration {
     Duration::from_secs_f64(2.0 / f64::from(fps.max(1)))
 }
