@@ -370,20 +370,23 @@ pub(super) fn run(
         render_node.unwrap_or("no GPU (memory only)")
     );
 
-    let processing = slot.clone();
+    let feeds = slot.clone();
     let controls = Arc::downgrade(&stream);
     let pace = paced.clone();
-    let _processing = thread::Builder::new()
+    let processing = thread::Builder::new()
         .name("share-frames".to_string())
-        .spawn(move || process(pictures, processing, controls, opens_on, pace))
+        .spawn(move || process(pictures, feeds, controls, opens_on, pace))
         .expect("no processing thread");
 
     watch(
         &stream, &session, &ended, &arrived, &pauses, fps, &paced, rate, progress, command_rx,
     );
     // The stream first, which closes the processing thread's mailbox; the
-    // portal session after it.
+    // portal session after it. The processing thread is waited for, so a
+    // picture it is still sending cannot reach the feed of the capture a
+    // switch started after this one (as on Windows, `capture.rs`).
     drop(stream);
+    let _ = processing.join();
     drop(session);
     log::info!("capture: thread exiting");
     Handoff::Done
