@@ -206,6 +206,9 @@ struct Screen {
     /// still screen is drawn again over it.
     image: ID3D11Texture2D,
     copies: Vec<Arc<Copy>>,
+    /// Whether Windows refusing a 16-bit duplication was logged. It refuses on
+    /// every try while the secure desktop is up, ten a second.
+    refused_16_told: bool,
     /// `Some` while the screen is in HDR.
     light: Option<Light>,
     light_read: Instant,
@@ -229,7 +232,9 @@ impl Screen {
     fn open(device: &ID3D11Device, monitor: HMONITOR) -> Result<Screen> {
         let light = hdr::light_of(monitor);
         hdr::log_light(light);
-        let (duplication, desktop, size) = duplicate_output(device, monitor, light.is_some())?;
+        let mut refused_16_told = false;
+        let (duplication, desktop, size) =
+            duplicate_output(device, monitor, light.is_some(), &mut refused_16_told)?;
         // SAFETY: a live device.
         let context = unsafe { device.GetImmediateContext()? };
         let (image, copies) = textures(device, size)?;
@@ -245,6 +250,7 @@ impl Screen {
             shape_bytes: Vec::new(),
             shape_failed: false,
             monitor,
+            refused_16_told,
             duplication: Some(duplication),
             desktop,
             size,
@@ -268,8 +274,12 @@ impl Screen {
         }
         self.light = light;
         self.light_read = Instant::now();
-        let (duplication, desktop, size) =
-            duplicate_output(&self.device, self.monitor, light.is_some())?;
+        let (duplication, desktop, size) = duplicate_output(
+            &self.device,
+            self.monitor,
+            light.is_some(),
+            &mut self.refused_16_told,
+        )?;
         if size != self.size {
             log::info!("capture: the screen is now {}x{}", size.width, size.height);
             (self.image, self.copies) = textures(&self.device, size)?;
@@ -434,11 +444,14 @@ pub(super) fn copies(device: &ID3D11Device, size: Size) -> Result<Vec<Arc<Copy>>
 }
 
 /// The duplication of `monitor`'s output on `device`, where that output sits,
-/// and its size. An `hdr` screen's comes in 16 bits where Windows can give it.
+/// and its size. An `hdr` screen's comes in 16 bits where Windows can give it;
+/// a refusal is logged unless `refused_told`, which is set then, and cleared
+/// when 16 bits are given.
 fn duplicate_output(
     device: &ID3D11Device,
     monitor: HMONITOR,
     hdr: bool,
+    refused_told: &mut bool,
 ) -> Result<(IDXGIOutputDuplication, RECT, Size)> {
     let dxgi: IDXGIDevice = device.cast()?;
     // SAFETY: DXGI calls on live objects, their results checked.
@@ -462,9 +475,17 @@ fn duplicate_output(
             .and_then(|output| {
                 output
                     .DuplicateOutput1(device, 0, &[HDR_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM])
-                    .inspect_err(|e| log::info!("capture: no 16-bit duplication: {e}"))
+                    .inspect_err(|e| {
+                        if !*refused_told {
+                            *refused_told = true;
+                            log::info!("capture: no 16-bit duplication: {e}");
+                        }
+                    })
                     .ok()
             });
+        if in_16_bits.is_some() {
+            *refused_told = false;
+        }
         let duplication = match in_16_bits {
             Some(duplication) => duplication,
             None => output.cast::<IDXGIOutput1>()?.DuplicateOutput(device)?,
@@ -598,6 +619,15 @@ fn passing(code: HRESULT) -> bool {
     .contains(&code)
 }
 
+/// One line when Windows takes the duplication back, as the tries to make it
+/// again log nothing while they are refused.
+fn log_taken_back(e: &Error) {
+    log::info!(
+        "capture: Windows took the duplication back ({:#010x}); duplicating it again",
+        e.code().0 as u32
+    );
+}
+
 /// The duplication thread: each new desktop image or cursor move, at no more
 /// than the rate Windows Graphics Capture is asked for (`pacer::asked_rate`),
 /// into a free copy and on to `flow`, as the frame pool's event puts its own.
@@ -717,6 +747,7 @@ fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &Atomic
                 // copied out.
                 if let Err(e) = unsafe { duplication.ReleaseFrame() } {
                     if passing(e.code()) {
+                        log_taken_back(&e);
                         lost_at = Some(Instant::now());
                         continue;
                     }
@@ -724,6 +755,7 @@ fn duplicate(mut screen: Screen, flow: &Flow, stop: &AtomicBool, cursor: &Atomic
             }
             Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => {}
             Err(e) if passing(e.code()) => {
+                log_taken_back(&e);
                 lost_at = Some(Instant::now());
                 continue;
             }
