@@ -484,11 +484,16 @@ fn update_interval(fps: u32) -> TimeSpan {
     }
 }
 
+/// `kept` is the share's HDR state, made at its first Windows Graphics Capture
+/// session and taken on by each after it: a still source opens a new session
+/// every few seconds, and each made its own logged the screen again and made
+/// new shaders and five full-size copies at its first 16-bit picture.
 fn open_session(
     device: &IDirect3DDevice,
     target: Target,
     cursor: bool,
     flow: &Arc<Flow>,
+    kept: &mut Option<Arc<hdr::WgcHdr>>,
 ) -> windows::core::Result<Session> {
     if let Target::Duplicated(monitor) = target {
         let access: IDirect3DDxgiInterfaceAccess = device.cast()?;
@@ -498,13 +503,26 @@ fn open_session(
     }
     let item = item_for(target)?;
     let size = item.Size()?;
-    let light = target.monitor().and_then(|monitor| hdr::light_of(monitor, None));
-    if light.is_some() {
-        hdr::log_light(light);
-    }
-    let access: IDirect3DDxgiInterfaceAccess = device.cast()?;
-    // SAFETY: the WinRT device is a handle on a D3D11 one.
-    let hdr = Arc::new(hdr::WgcHdr::new(unsafe { access.GetInterface()? }, light));
+    let before = kept.as_ref().and_then(|hdr| hdr.light());
+    let light = target
+        .monitor()
+        .and_then(|monitor| hdr::light_of(monitor, before));
+    let hdr = match kept {
+        Some(hdr) => {
+            // Logged only if it changed.
+            hdr.set_light(light);
+            hdr.clone()
+        }
+        None => {
+            if light.is_some() {
+                hdr::log_light(light);
+            }
+            let access: IDirect3DDxgiInterfaceAccess = device.cast()?;
+            // SAFETY: the WinRT device is a handle on a D3D11 one.
+            let hdr = Arc::new(hdr::WgcHdr::new(unsafe { access.GetInterface()? }, light));
+            kept.insert(hdr).clone()
+        }
+    };
     let format = hdr.format();
     let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(device, format, POOL_BUFFERS, size)?;
     let session = pool.CreateCaptureSession(&item)?;
@@ -868,6 +886,8 @@ struct Running<'a> {
     flow: &'a Arc<Flow>,
     target: Target,
     session: Option<Session>,
+    /// The HDR state its Windows Graphics Capture sessions share.
+    hdr: Option<Arc<hdr::WgcHdr>>,
 }
 
 impl Running<'_> {
@@ -875,7 +895,13 @@ impl Running<'_> {
     /// two never both give pictures.
     fn reopen(&mut self) {
         self.session = None;
-        match open_session(self.device, self.target, self.cursor, self.flow) {
+        match open_session(
+            self.device,
+            self.target,
+            self.cursor,
+            self.flow,
+            &mut self.hdr,
+        ) {
             Ok(session) => self.session = Some(session),
             Err(e) => log::warn!("capture: a new session did not open: {e}"),
         }
@@ -899,10 +925,22 @@ impl Recapture for Running<'_> {
                 "a test refused it",
             ))
         } else {
-            open_session(self.device, self.target, self.cursor, self.flow)
+            open_session(
+                self.device,
+                self.target,
+                self.cursor,
+                self.flow,
+                &mut self.hdr,
+            )
         };
         #[cfg(not(test))]
-        let opened = open_session(self.device, self.target, self.cursor, self.flow);
+        let opened = open_session(
+            self.device,
+            self.target,
+            self.cursor,
+            self.flow,
+            &mut self.hdr,
+        );
         match opened {
             Ok(session) => self.session = Some(session),
             Err(e) => {
@@ -1005,7 +1043,8 @@ pub(super) fn run(
     let mut gate = (request.capture_cursor && request.cursor_off_in_games && !is_window)
         .then(|| CursorGate::new(game_mouse::cursor_out_of_sight(), Instant::now()));
     let cursor = request.capture_cursor && gate.as_ref().is_none_or(CursorGate::shown);
-    let session = match open_session(&winrt_device, target, cursor, &flow) {
+    let mut hdr = None;
+    let session = match open_session(&winrt_device, target, cursor, &flow, &mut hdr) {
         Ok(session) => session,
         Err(e) => {
             log::warn!("capture: Rift's capture did not open ({e}); libwebrtc's capturer");
@@ -1042,6 +1081,7 @@ pub(super) fn run(
         flow: &flow,
         target,
         session: Some(session),
+        hdr,
     };
     let mut window = is_window.then(|| SharedWindow::new(source.id(), source.title()));
     let mut rate = fps.load(Ordering::Relaxed);
