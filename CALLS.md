@@ -982,8 +982,10 @@ within a few percent, with no keyframe at a move, and so did FFmpeg's AMF on
 an RX 9070 XT (Oct 11 2026), which left the rate gate under half of
 Media Foundation's work there and held 98 to 116 fps on an upload capped at 8
 to 30 Mbit where Media Foundation fell to 75 to 106. A PC with Intel graphics
-beside an NVIDIA or AMD card gets the card's encoder, as on Linux; the
-pictures reach the encoder from memory, so the GPU the screen is on does not
+beside an NVIDIA or AMD card gets the card's encoder, as on Linux. With GPU
+capture on, Windows Graphics Capture opens its device on that card's adapter
+(`takes_textures`), so its pictures reach the encoder as D3D11 textures;
+without it they come from memory, and the GPU the screen is on does not
 matter. Measured Oct 5 2026 through Media Foundation at 60 fps: 52
 to 67% of a core, against VP9's 186 to 196% (`TESTING.md`).
 
@@ -1010,11 +1012,14 @@ RX 9070 XT (Mesa 26.2, Oct 9 2026) it stalled the viewer for 2 to 6 s every
 8 to 25 s and made 34 of 60 frames a second; Rift's FFmpeg on the same GPU
 was decoded at 56 of 60 and 115 of 120, one dip in two minutes. FFmpeg cannot be linked beside libwebrtc, which carries Chromium's
 FFmpeg under the same symbol names, so it is built into a library of its own
-(`native/ffenc`): FFmpeg 9.0.2 with nothing but `h264_nvenc` and `h264_vaapi`
-on Linux (and `h264_nvenc`, `h264_qsv` and `h264_amf` on Windows), every
-FFmpeg symbol hidden, opened by the Rust crate at run time
+(`native/ffenc`): FFmpeg 9.0.2 with only its GPU encoders (`h264_nvenc`,
+`hevc_nvenc`, `h264_vaapi` and `hevc_vaapi` on Linux; NVENC's, Quick Sync's
+and AMF's H264 and H265 on Windows), the decoders a watched share needs, and
+the filters VAAPI's DMA-BUF path uses, every FFmpeg symbol hidden, opened by the Rust crate at run time
 (`encoder/ffmpeg.rs`), and the first that opens an encoder is the one used:
-NVENC, then VAAPI's render nodes in order. FFmpeg's VAAPI
+NVENC, then VAAPI's render nodes in order, an Intel or AMD card with a
+display before the others (`gpu_choice::vaapi_order`, since Nov 28 2026; not
+yet tried on a computer with two such cards). FFmpeg's VAAPI
 encoder sends the bitrate to the GPU only with a keyframe, so the build patches
 it to send WebRTC's every move with the next picture
 (`third_party/ffmpeg/RIFT_PATCHES.md`); unpatched, an Intel GPU stayed at its
@@ -1024,9 +1029,7 @@ bitrate Intel's GPU padded a still picture out to the full rate, and without
 the floor it re-coded one at 4 Mbps of 20; a shared screen is mostly still.
 FFmpeg's encoders, on both systems, say in the stream that its pictures are
 BT.601 in limited range, which is how libyuv converts them (`ffenc.c`), so no
-decoder guesses BT.709 for an HD picture and shifts its colours. Media
-Foundation's fallback is left as it was, which leaves it to the decoder, whose
-guess in libwebrtc is BT.601 anyway. NVENC comes first where both are
+decoder guesses BT.709 for an HD picture and shifts its colours. NVENC comes first where both are
 present. With neither, or without the library, H264 is not offered, and a
 share asked for in H264 goes out as VP9.
 

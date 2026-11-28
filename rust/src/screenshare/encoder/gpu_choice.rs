@@ -1,10 +1,11 @@
 //! Which GPU encodes a Wayland share. The picture is on the GPU that draws the
 //! screen, so that is the one to encode on: NVIDIA's only when it draws alone.
 //! On a hybrid laptop Intel or AMD drives the screen, and VAAPI there keeps
-//! coming first (`ffmpeg.rs`, `candidates`). A watched share decodes by the
-//! same rule ([`watch_decoder`]), so its picture is drawn where it lies.
+//! coming first (`ffmpeg.rs`, `candidates`), on the card with the display
+//! before any other Intel or AMD one ([`vaapi_order`]). A watched share decodes
+//! by the same rule ([`watch_decoder`]), so its picture is drawn where it lies.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const NVIDIA: u16 = 0x10de;
 const INTEL: u16 = 0x8086;
@@ -101,6 +102,24 @@ fn intel_or_amd_drawing(cards: &[DrmCard]) -> Option<&str> {
         .or_else(|| cards.iter().find(ours))?
         .render_node
         .as_deref()
+}
+
+/// VAAPI's render nodes, sorted, in the order to try them: an Intel or AMD
+/// card with a display first, the rest as they were. On a desktop with an
+/// Intel iGPU beside an AMD card the iGPU often has the lower node, and
+/// encoding there brought the compositor's buffers across from the other GPU,
+/// or failed to and read them from memory.
+pub(crate) fn vaapi_order(nodes: &mut [PathBuf], cards: &[DrmCard]) {
+    let draws = |node: &PathBuf| {
+        cards.iter().any(|card| {
+            card.connected
+                && matches!(card.vendor, INTEL | AMD)
+                && card.render_node.as_deref().map(Path::new) == Some(node.as_path())
+        })
+    };
+    if let Some(first) = nodes.iter().position(draws) {
+        nodes[..=first].rotate_right(1);
+    }
 }
 
 /// The cards in `/sys/class/drm`.
@@ -349,6 +368,52 @@ mod tests {
         assert_eq!(watch_decoder(&both), Some(WatchDecoder::Vaapi(INTEL_NODE)));
         assert_eq!(watch_decoder(&[card(NVIDIA, true, None)]), None);
         assert_eq!(watch_decoder(&[]), None);
+    }
+
+    #[test]
+    fn vaapi_tries_the_card_with_the_display_first() {
+        let nodes = || {
+            ["renderD128", "renderD129", "renderD130"]
+                .map(|name| PathBuf::from(format!("/dev/dri/{name}")))
+                .to_vec()
+        };
+        let tree = SysTree::new("vaapi");
+        tree.card("card0", "0x8086\n", "renderD128");
+        tree.connector("card0-HDMI-A-1", "disconnected\n");
+        tree.card("card1", "0x1002\n", "renderD129");
+        tree.connector("card1-DP-1", "connected\n");
+        let cards = read_cards_under(&tree.0);
+        let mut order = nodes();
+        vaapi_order(&mut order, &cards);
+        let n = nodes();
+        assert_eq!(order, [n[1].clone(), n[0].clone(), n[2].clone()]);
+
+        // No display on either: the order stays.
+        let idle = [
+            card(INTEL, false, Some("/dev/dri/renderD128")),
+            card(AMD, false, Some("/dev/dri/renderD129")),
+        ];
+        let mut order = nodes();
+        vaapi_order(&mut order, &idle);
+        assert_eq!(order, nodes());
+
+        // Both with one: the lower node stays first.
+        let both = [
+            card(AMD, true, Some("/dev/dri/renderD129")),
+            card(INTEL, true, Some("/dev/dri/renderD128")),
+        ];
+        let mut order = nodes();
+        vaapi_order(&mut order, &both);
+        assert_eq!(order, nodes());
+
+        // NVIDIA's display is not VAAPI's to follow.
+        let nvidia = [
+            card(INTEL, false, Some("/dev/dri/renderD128")),
+            card(NVIDIA, true, Some("/dev/dri/renderD130")),
+        ];
+        let mut order = nodes();
+        vaapi_order(&mut order, &nvidia);
+        assert_eq!(order, nodes());
     }
 
     #[test]

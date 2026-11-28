@@ -238,9 +238,10 @@ struct Candidate {
 }
 
 /// The encoders worth trying, in order: NVENC, then VAAPI on each render
-/// node, first to last. NVIDIA's driver finds its own GPU, which on a laptop
-/// with two is the NVIDIA one whichever drives the screen; under X11 the
-/// pictures come from memory, so that does not matter. Under Wayland VAAPI
+/// node, the Intel or AMD card with a display first, then the rest first to
+/// last (`gpu_choice::vaapi_order`). NVIDIA's driver finds its own GPU, which
+/// on a laptop with two is the NVIDIA one whichever drives the screen; under
+/// X11 the pictures come from memory, so that does not matter. Under Wayland VAAPI
 /// comes first: it takes the compositor's DMA-BUF and the picture never
 /// comes to the CPU (`capture_pw.rs`), where NVENC takes it from memory on a
 /// screen another GPU draws. On a screen NVIDIA's card draws alone NVENC comes
@@ -271,6 +272,7 @@ fn candidates() -> Vec<Candidate> {
         })
         .collect();
     nodes.sort();
+    gpu_choice::vaapi_order(&mut nodes, &cards);
     candidates.extend(nodes.into_iter().filter_map(|node| {
         Some(Candidate {
             encoder: c"h264_vaapi",
@@ -378,8 +380,10 @@ fn probe_settings() -> EncoderSettings {
 /// The encoders worth trying, in order: NVIDIA's, AMD's, then Intel's. Each
 /// vendor's driver finds its own GPU, so there is no adapter to name; a PC
 /// with Intel graphics beside an NVIDIA or AMD card gets the card's encoder,
-/// as on Linux. The pictures come from memory, so which GPU the screen is on
-/// does not matter. AMD's (`h264_amf`) followed a moved rate like the other
+/// as on Linux. With GPU capture on, Windows Graphics Capture opens its device
+/// on that card's adapter ([`takes_textures`]), so its pictures reach the
+/// encoder as D3D11 textures; without it they come from memory, and which GPU
+/// the screen is on does not matter. AMD's (`h264_amf`) followed a moved rate like the other
 /// two on an RX 9070 XT (Oct 11 2026, `GPU_ENCODING_AMD_WINDOWS_RESULTS.md` on
 /// the `gpu-encoding` branch). [`ENCODER_ENV`] names the one to try instead.
 #[cfg(target_os = "windows")]
