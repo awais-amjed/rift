@@ -62,8 +62,9 @@ const BAD_WINDOWS: u32 = 2;
 const FEWEST_PICTURES: u32 = 30;
 
 /// How long after a step nothing is judged: the new encoder's first picture
-/// is a keyframe, and the encoder's rate takes a second to follow fewer
-/// pictures.
+/// is a keyframe, and the encoder's rate takes a few seconds to follow
+/// fewer pictures, from under them, so nothing is left out meanwhile. No
+/// step under 15 fps is judged ([`FEWEST_PICTURES`]).
 const SETTLE: Duration = Duration::from_secs(3);
 
 /// How long after a track's first picture nothing is judged: WebRTC's
@@ -73,7 +74,9 @@ const START_SETTLE: Duration = Duration::from_secs(5);
 /// What WebRTC's target must reach, in bits a second for each pixel of each
 /// picture, before the share climbs to a step: 3.7 Mbps for 1080p at 60 fps,
 /// about twice what that left nothing out at (`CALLS.md`). Or the share's
-/// cap, which the target never passes.
+/// cap, which the target never passes, or not near enough to be judged
+/// ([`AT_CAP_SHARE`]): held to the cap itself, a share capped under the step
+/// above stayed on the lower step on a link that would have kept it above.
 const CLIMB_BITS_PER_PIXEL: f64 = 0.03;
 
 /// How long the target must stay there before the share climbs.
@@ -81,7 +84,7 @@ const CLIMB_HOLD: Duration = Duration::from_secs(10);
 
 /// A share that goes down again this soon after climbing climbed too early,
 /// and waits twice as long next time, up to [`LONGEST_CLIMB_HOLD`]; one that
-/// goes down later waits the usual time.
+/// goes down later, or stands that long, waits the usual time again.
 const FAILED_CLIMB: Duration = Duration::from_secs(60);
 const LONGEST_CLIMB_HOLD: Duration = Duration::from_secs(160);
 
@@ -260,6 +263,13 @@ impl StepDown {
         if now < *self.settled.get_or_insert(now + START_SETTLE) || self.paused {
             return None;
         }
+        if self
+            .climbed_at
+            .is_some_and(|climbed| now.duration_since(climbed) >= FAILED_CLIMB)
+        {
+            self.climbed_at = None;
+            self.climb_hold = CLIMB_HOLD;
+        }
         if self.at > 0 && f64::from(target_bps) >= self.climb_needs() {
             let since = *self.climbable_since.get_or_insert(now);
             if now.duration_since(since) >= self.climb_hold {
@@ -362,7 +372,7 @@ impl StepDown {
             * f64::from(self.fps / rung.fps_div)
             * CLIMB_BITS_PER_PIXEL;
         if self.cap_bps > 0 {
-            needs.min(f64::from(self.cap_bps))
+            needs.min(AT_CAP_SHARE * f64::from(self.cap_bps))
         } else {
             needs
         }
@@ -644,15 +654,16 @@ mod tests {
     }
 
     #[test]
-    fn a_share_capped_under_what_the_step_above_needs_climbs_at_its_cap() {
+    fn a_share_capped_under_what_the_step_above_needs_climbs_near_its_cap() {
         let mut step = StepDown::new(SharePriority::Smoothness);
         step.fit(FULL, 60, 3_000_000);
         step.settled = Some(Instant::now());
         let start = Instant::now();
         run(&mut step, start, 5.0, 1_000_000, |n| n % 2 == 0);
         assert_eq!(step.at, 1);
+        // At nine tenths of the cap, where stepping down is no longer judged.
         let later = start + Duration::from_secs(5);
-        let changes = run(&mut step, later, 15.0, 3_000_000, |_| true);
+        let changes = run(&mut step, later, 15.0, 2_800_000, |_| true);
         assert_eq!(changes.len(), 1, "{changes:?}");
         assert_eq!(step.at, 0);
     }
@@ -689,6 +700,23 @@ mod tests {
         let up = run(&mut step, at(28), 30.0, 4_000_000, |_| true);
         assert_eq!(up.len(), 1, "{up:?}");
         assert!((19.9..20.1).contains(&up[0].0), "{up:?}");
+    }
+
+    #[test]
+    fn a_climb_that_stands_makes_the_next_wait_the_usual_one() {
+        let mut step = fitted(SharePriority::Smoothness);
+        let start = Instant::now();
+        run(&mut step, start, 5.0, 1_000_000, |n| n % 2 == 0);
+        assert_eq!(step.at, 1);
+        // As after four climbs that failed, the last of them a while ago.
+        let at = |seconds| start + Duration::from_secs(seconds);
+        step.climb_hold = LONGEST_CLIMB_HOLD;
+        step.climbed_at = Some(at(5));
+        assert_eq!(run(&mut step, at(5), 65.0, 1_000_000, |_| true), []);
+        assert_eq!(step.climb_hold, CLIMB_HOLD);
+        let up = run(&mut step, at(70), 15.0, 4_000_000, |_| true);
+        assert_eq!(up.len(), 1, "{up:?}");
+        assert!((9.9..10.1).contains(&up[0].0), "{up:?}");
     }
 
     #[test]

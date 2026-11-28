@@ -1569,9 +1569,10 @@ what was driven are in `TESTING.md`).
   So a still screen keeps its size at any rate, though a refused still picture
   is offered again every 100 ms. The share climbs back once WebRTC's target
   stays for 10 s at 0.03 bits per pixel of the step above (3.7 Mbps for
-  1080p60, about twice what left nothing out below), or at the share's cap if
-  that is lower. Going down again within 60 s of a climb doubles that wait, up
-  to 160 s. Climbing relies on WebRTC raising its estimate while the smaller
+  1080p60, about twice what left nothing out below), or at nine tenths of the
+  share's cap if that is lower, where stepping down is no longer judged. Going
+  down again within 60 s of a climb doubles that wait, up to 160 s, and a climb
+  that stands 60 s brings it back to 10 s. Climbing relies on WebRTC raising its estimate while the smaller
   picture is sent, which it does because the encoder spends what it is given.
   Nothing is judged while the server has paused the picture, which dynacast does
   while nobody watches (the track's layer is off, `publishing_layers`, read every
