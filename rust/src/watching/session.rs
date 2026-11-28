@@ -41,6 +41,9 @@ struct Watched {
     /// How loud the app wants the sound; kept from before it arrives.
     gain: Arc<Gain>,
     sound: Option<Playing>,
+    /// Its player could not go on, and the call plays its sound instead
+    /// until it is unwatched: played here again as well, it would play twice.
+    sound_gave_out: bool,
 }
 
 /// A share's pictures on their way to its texture. Dropped, they stop.
@@ -161,10 +164,11 @@ pub(crate) async fn watch(
 
     frames::open(texture, mark);
     let mut shares = lock(&session.shares);
-    // Watched again: the sound keeps the volume it was given.
-    let gain = shares
+    // Watched again: the sound keeps the volume it was given, and stays with
+    // the call if it went there.
+    let (gain, sound_gave_out) = shares
         .get(&identity)
-        .map(|old| old.gain.clone())
+        .map(|old| (old.gain.clone(), old.sound_gave_out))
         .unwrap_or_default();
     let old = shares.insert(
         identity.clone(),
@@ -175,6 +179,7 @@ pub(crate) async fn watch(
             sound_track: None,
             gain,
             sound: None,
+            sound_gave_out,
         },
     );
     drop(shares);
@@ -603,14 +608,38 @@ pub(super) fn lost_reasons() -> Vec<String> {
 /// Play [track] as [identity]'s sound, replacing one already playing.
 /// Nothing when it is no longer watched.
 fn play(shares: &Shares, identity: &str, sid: TrackSid, track: RemoteAudioTrack) {
+    let shares_handle = shares.clone();
     let mut shares = lock(shares);
     let Some(watched) = shares.get_mut(identity) else {
         return;
     };
     watched.sound = None;
     watched.sound_track = Some(sid);
-    watched.sound = sound::play(track, watched.gain.clone());
+    if watched.sound_gave_out {
+        return;
+    }
+    let owner = identity.to_string();
+    let gave_out = Box::new(move |why: &str| sound_gave_out(&shares_handle, &owner, why));
+    watched.sound = sound::play(track, watched.gain.clone(), gave_out);
     log::info!("watching: playing a share's sound");
+}
+
+/// [identity]'s player could not go on: the app plays the call's copy of its
+/// sound instead, and the picture stays here. Said only while it is still
+/// watched; unwatched, the call's copy is the app's to decide already.
+fn sound_gave_out(shares: &Shares, identity: &str, why: &str) {
+    match lock(shares).get_mut(identity) {
+        Some(watched) => watched.sound_gave_out = true,
+        None => return,
+    }
+    emit_watch_event(WatchEvent {
+        kind: WatchEventKind::SoundLost,
+        share_identity: identity.to_string(),
+        width: 0,
+        height: 0,
+        reason: format!("the share's sound stopped: {why}"),
+        receives: String::new(),
+    });
 }
 
 /// Whether [participant]'s share is still watched as its track lands. A

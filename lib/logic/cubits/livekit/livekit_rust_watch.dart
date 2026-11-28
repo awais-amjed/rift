@@ -40,6 +40,11 @@ mixin _RustWatchMixin
   final Map<String, double> _rustVolumes = {};
   String? _rustOutput;
 
+  /// Shares watched through Rust whose sound Rust could not play: this room
+  /// plays it instead, and the picture stays where it is. Until the share is
+  /// unwatched, as Rust does not play it again before then.
+  final Set<String> _rustSoundGaveOut = {};
+
   /// The room the watch connection was opened beside, and the opening, which
   /// two shares watched together wait on as one. Null while none is open.
   Room? _rustWatchRoom;
@@ -159,6 +164,7 @@ mixin _RustWatchMixin
       ),
     );
     _rustVolumes.remove(identity);
+    _rustSoundGaveOut.remove(identity);
     await RustWatch.unwatch(identity, picture.textureId);
     // Not while another is on its way: it is about to use the connection.
     if (state.watchedPictures.isEmpty &&
@@ -279,6 +285,14 @@ mixin _RustWatchMixin
       case WatchEventKind.lost:
         if (_rustWatchRoom == null) return;
         unawaited(_fallBackFromRust(event.reason));
+      case WatchEventKind.soundLost:
+        if (!state.watchedPictures.containsKey(event.shareIdentity)) return;
+        HelperMethods.printDebug(
+          '[LiveKit] playing a share\'s sound through the call: '
+          '${event.reason}',
+        );
+        _rustSoundGaveOut.add(event.shareIdentity);
+        _syncAudioReception();
       case WatchEventKind.receives:
         // From a connection being closed: cleared after, not said again.
         if (_rustWatchRoom == null) return;
@@ -352,6 +366,7 @@ mixin _RustWatchMixin
     _rustWatchRoom = null;
     _rustWatchOpening = null;
     _rustVolumes.clear();
+    _rustSoundGaveOut.clear();
     _clearReceives();
     if (!wasOpen) return;
     if (state.watchedPictures.isNotEmpty) {

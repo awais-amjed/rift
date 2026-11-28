@@ -1877,13 +1877,17 @@ libwebrtc still decodes, on the CPU.
   a sound nobody hears. The call's own copy is held all the while
   (`hearsRemoteAudio`, `playedElsewhere`), so it plays once. A player that
   cannot go on (an output that will not open, the sound server gone, three
-  failed writes in a row on Windows) is a loss, and the call's connection
-  takes the share back: a player that only stopped left the share silent
-  with the call's copy still held (found by review Nov 5). Seen on Windows
-  (Nov 5, laptop, local stack): an output another program held, and three
-  write failures forced in a debug build (`RIFT_WATCH_SOUND_FAIL_AFTER`),
-  each sent the share back within 2 ms, the tone going on through the call
-  at −19.9 dBFS. The watch
+  failed writes in a row on Windows) says so for its share (`SoundLost`), and
+  the call plays that share's sound from its own copy until it is unwatched,
+  while the picture stays on the watch connection: a player that only stopped
+  left the share silent with the call's copy still held (found by review Nov
+  5). Until Nov 28 it was a loss of the whole connection, which also took
+  every share's picture back and the GPU codecs off for the rest of the call.
+  Seen on Windows then (Nov 5, laptop, local stack): an output another program
+  held, and three write failures forced in a debug build
+  (`RIFT_WATCH_SOUND_FAIL_AFTER`), each sent the share back within 2 ms, the
+  tone going on through the call at −19.9 dBFS; the sound alone going back has
+  not been driven yet. The watch
   connection may unsubscribe a sound, which the call's must never do (*Receiving
   a call's audio*): this SDK gives a sound's decryptor the receiver itself,
   not an id two receivers can share. Where Rust has no player yet

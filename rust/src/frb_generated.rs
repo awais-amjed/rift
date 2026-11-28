@@ -4097,6 +4097,7 @@ impl SseDecode for crate::api::watching::WatchEventKind {
             0 => crate::api::watching::WatchEventKind::PictureSize,
             1 => crate::api::watching::WatchEventKind::Lost,
             2 => crate::api::watching::WatchEventKind::Receives,
+            3 => crate::api::watching::WatchEventKind::SoundLost,
             _ => unreachable!("Invalid variant for WatchEventKind: {}", inner),
         };
     }
@@ -5017,6 +5018,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::watching::WatchEventKind {
             Self::PictureSize => 0.into_dart(),
             Self::Lost => 1.into_dart(),
             Self::Receives => 2.into_dart(),
+            Self::SoundLost => 3.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5813,6 +5815,7 @@ impl SseEncode for crate::api::watching::WatchEventKind {
                 crate::api::watching::WatchEventKind::PictureSize => 0,
                 crate::api::watching::WatchEventKind::Lost => 1,
                 crate::api::watching::WatchEventKind::Receives => 2,
+                crate::api::watching::WatchEventKind::SoundLost => 3,
                 _ => {
                     unimplemented!("");
                 }

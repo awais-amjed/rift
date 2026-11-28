@@ -895,6 +895,13 @@ class LiveKitCubit extends Cubit<LiveKitState>
     state.room?.localParticipant?.identity,
   );
 
+  /// Whether Rust plays [identity]'s sound, so this room holds its copy.
+  @override
+  bool _rustPlaysSoundOf(String identity) =>
+      RustWatch.playsSound &&
+      state.watchedPictures.containsKey(identity) &&
+      !_rustSoundGaveOut.contains(identity);
+
   /// Whether this device has [pub] muted, under the key its setting is
   /// stored by — see [_applyStoredSettings].
   @override

@@ -20,6 +20,7 @@ part of 'livekit_cubit.dart';
 mixin _AudioReceptionMixin on Cubit<LiveKitState> {
   void _applyStoredSettings();
   void _syncRustSound();
+  bool _rustPlaysSoundOf(String identity);
   Future<void> retryConnection();
   bool _isOwnShare(String identity);
 
@@ -47,10 +48,7 @@ mixin _AudioReceptionMixin on Cubit<LiveKitState> {
       room,
       identity,
       stream: stream,
-      playedElsewhere:
-          stream &&
-          RustWatch.playsSound &&
-          state.watchedPictures.containsKey(identity),
+      playedElsewhere: stream && _rustPlaysSoundOf(identity),
     );
   }
 

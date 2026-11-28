@@ -121,7 +121,8 @@ class WatchEvent {
   final int width;
   final int height;
 
-  /// Why the connection was lost; empty otherwise.
+  /// Why the connection, or for [`WatchEventKind::SoundLost`] the share's
+  /// sound, was lost; empty otherwise.
   final String reason;
 
   /// For [`WatchEventKind::Receives`], the value to publish; empty
@@ -175,6 +176,12 @@ enum WatchEventKind {
   /// is badly (`watching::receive_report`). The watch connection may not
   /// set attributes of its own.
   receives,
+
+  /// The sound of the share `share_identity` cannot be played here (its
+  /// output would not open, the sound server went away): the app plays the
+  /// call's own copy instead, and the picture stays on the watch
+  /// connection. `reason` says why.
+  soundLost,
 }
 
 /// Where the runner reads a watched picture: the addresses of

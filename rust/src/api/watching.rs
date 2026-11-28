@@ -32,7 +32,8 @@ pub struct WatchEvent {
     pub share_identity: String,
     pub width: u32,
     pub height: u32,
-    /// Why the connection was lost; empty otherwise.
+    /// Why the connection, or for [`WatchEventKind::SoundLost`] the share's
+    /// sound, was lost; empty otherwise.
     pub reason: String,
     /// For [`WatchEventKind::Receives`], the value to publish; empty
     /// otherwise.
@@ -53,6 +54,11 @@ pub enum WatchEventKind {
     /// is badly (`watching::receive_report`). The watch connection may not
     /// set attributes of its own.
     Receives,
+    /// The sound of the share `share_identity` cannot be played here (its
+    /// output would not open, the sound server went away): the app plays the
+    /// call's own copy instead, and the picture stays on the watch
+    /// connection. `reason` says why.
+    SoundLost,
 }
 
 /// A watched share's receive numbers, as libwebrtc counts them for its

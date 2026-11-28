@@ -82,13 +82,14 @@ impl Drop for Playing {
 }
 
 /// Plays `track` at `gain`; None where this build has no player, or no
-/// thread could be had for it.
-pub(crate) fn play(track: RemoteAudioTrack, gain: Arc<Gain>) -> Option<Playing> {
+/// thread could be had for it. A player that cannot go on says why to
+/// `gave_out`.
+pub(crate) fn play(track: RemoteAudioTrack, gain: Arc<Gain>, gave_out: GaveOut) -> Option<Playing> {
     if !PLAYS {
         return None;
     }
     let (frames, feed) = mpsc::sync_channel::<Vec<i16>>(QUEUED_FRAMES);
-    start_player(feed, gain, run)
+    start_player(feed, gain, run, gave_out)
         .map_err(|e| log::warn!("watching: no thread for the sound: {e}"))
         .ok()?;
     let feed = tokio::spawn(async move {
@@ -109,21 +110,25 @@ pub(crate) fn play(track: RemoteAudioTrack, gain: Arc<Gain>) -> Option<Playing> 
 /// is unwatched; an error when it could not go on.
 type Run = fn(mpsc::Receiver<Vec<i16>>, &Gain) -> Result<(), String>;
 
-/// Plays [feed] on a thread of its own. A player that fails gives the share
-/// back to the call's connection: the call's copy of the sound is held while
-/// Rust plays it, so a player that just stopped left the share silent with
-/// nothing to say why.
+/// Told why a share's player could not go on, on the player's thread.
+pub(crate) type GaveOut = Box<dyn FnOnce(&str) + Send>;
+
+/// Plays [feed] on a thread of its own. A player that fails says so to
+/// `gave_out`, which gives the sound back to the call's connection: the call's
+/// copy of the sound is held while Rust plays it, so a player that just
+/// stopped left the share silent with nothing to say why.
 fn start_player(
     feed: mpsc::Receiver<Vec<i16>>,
     gain: Arc<Gain>,
     run: Run,
+    gave_out: GaveOut,
 ) -> std::io::Result<thread::JoinHandle<()>> {
     thread::Builder::new()
         .name("rift-watch-sound".to_string())
         .spawn(move || {
             if let Err(why) = run(feed, &gain) {
                 log::warn!("watching: {why}");
-                super::session::lost(&format!("the share's sound stopped: {why}"));
+                gave_out(&why);
             }
         })
 }
@@ -182,27 +187,24 @@ mod tests {
             while frames.recv().is_ok() {}
             Ok(())
         }
+        let told = Arc::new(Mutex::new(Vec::<String>::new()));
+        let telling = |told: &Arc<Mutex<Vec<String>>>| -> GaveOut {
+            let told = told.clone();
+            Box::new(move |why| told.lock().unwrap().push(why.to_string()))
+        };
         let (_frames, feed) = mpsc::sync_channel(1);
-        start_player(feed, Arc::default(), fails)
+        start_player(feed, Arc::default(), fails, telling(&told))
             .unwrap()
             .join()
             .unwrap();
-        let lost = crate::watching::session::lost_reasons();
-        assert!(
-            lost.iter().any(|r| r.contains("output 7 would not open")),
-            "{lost:?}"
-        );
+        assert_eq!(*told.lock().unwrap(), ["output 7 would not open"]);
 
-        // Fed to its end, as when the share is unwatched: nothing is lost.
+        // Fed to its end, as when the share is unwatched: nothing is said.
         let (frames, feed) = mpsc::sync_channel(1);
-        let player = start_player(feed, Arc::default(), ends).unwrap();
+        let player = start_player(feed, Arc::default(), ends, telling(&told)).unwrap();
         drop(frames);
         player.join().unwrap();
-        let after = crate::watching::session::lost_reasons();
-        assert!(
-            !after[lost.len()..].iter().any(|r| r.contains("sound")),
-            "{after:?}"
-        );
+        assert_eq!(told.lock().unwrap().len(), 1);
     }
 
     /// The real player against a real output, fed a 440 Hz tone off the system
@@ -229,7 +231,7 @@ mod tests {
         let gain: Arc<Gain> = Arc::default();
         gain.set(1.0);
         let (frames, feed) = mpsc::sync_channel::<Vec<i16>>(QUEUED_FRAMES);
-        let player = start_player(feed, gain, run).unwrap();
+        let player = start_player(feed, gain, run, Box::new(|_| {})).unwrap();
         let start = Instant::now();
         let period = 0.01 * (1.0 - ppm / 1e6);
         let (mut made, mut phase, mut refused) = (0_u64, 0_f64, 0_u64);
