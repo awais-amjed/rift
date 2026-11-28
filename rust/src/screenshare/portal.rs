@@ -174,11 +174,18 @@ fn persist_mode(keep: bool, restoring: bool) -> PersistMode {
 /// when `cursor`, and left out otherwise. With `keep` the portal is asked to
 /// keep the choice, and hands back a token for it; GNOME forgets a saved
 /// choice once its token is used, so a token is renewed only this way.
+///
+/// `cancel` finishing while the picker is up closes the session, which ends
+/// the desktop's picker with it (the portal's `Session.Close` ends "all
+/// related user interaction"), and answers [`PortalError::Cancelled`]. Left
+/// up, the picker stayed on screen after the share was stopped or Rift gave
+/// up waiting on it.
 pub(crate) async fn open(
     kind: PortalKind,
     restore_token: Option<&str>,
     cursor: bool,
     keep: bool,
+    cancel: impl std::future::Future<Output = ()>,
 ) -> Result<PortalSession, PortalError> {
     register().await;
     let screencast = Screencast::new().await.map_err(error_of)?;
@@ -242,15 +249,21 @@ pub(crate) async fn open(
             .open_pipe_wire_remote(&session, Default::default())
             .await?;
         Ok::<_, ashpd::Error>((streams, fd))
-    }
-    .await;
+    };
+    let started = tokio::select! {
+        started = started => started.map_err(error_of),
+        () = cancel => {
+            log::info!("portal: closing the picker, no longer wanted");
+            Err(PortalError::Cancelled)
+        }
+    };
     // Closed here on a failure: no PortalSession owns it yet.
     let (streams, fd) = match started {
         Ok(started) => started,
         Err(e) => {
             listening.abort();
             let _ = session.close().await;
-            return Err(error_of(e));
+            return Err(e);
         }
     };
     let Some(stream) = streams.streams().first() else {
@@ -330,11 +343,38 @@ pub(crate) mod tests {
     #[ignore]
     fn live_portal_seed_token() {
         let session = live_runtime()
-            .block_on(open(PortalKind::Screen, None, true, true))
+            .block_on(open(
+                PortalKind::Screen,
+                None,
+                true,
+                true,
+                std::future::pending(),
+            ))
             .expect("the portal opens");
         check(&session);
         let token = session.restore_token.as_deref().expect("a token");
         std::fs::write(std::env::var("RIFT_PORTAL_TOKEN_OUT").unwrap(), token).unwrap();
+    }
+
+    /// Opens the screen picker and lets it go a second later (or
+    /// `RIFT_PORTAL_CANCEL_AFTER` seconds), as a stop does: the open answers
+    /// at once, and the picker must be gone from the screen (looked at, or
+    /// the portal's windows read over AT-SPI).
+    #[test]
+    #[ignore]
+    fn live_portal_closes_a_picker_no_longer_wanted() {
+        let after = std::env::var("RIFT_PORTAL_CANCEL_AFTER")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(1);
+        let after = std::time::Duration::from_secs(after);
+        let started = std::time::Instant::now();
+        let opened =
+            live_runtime().block_on(open(PortalKind::Screen, None, true, false, async move {
+                tokio::time::sleep(after).await
+            }));
+        assert!(matches!(opened, Err(PortalError::Cancelled)));
+        assert!(started.elapsed() < after + std::time::Duration::from_secs(2));
     }
 
     /// Restores the token in the file `RIFT_PORTAL_TOKEN` names, with no
@@ -344,7 +384,13 @@ pub(crate) mod tests {
     fn live_portal_restores_a_screen() {
         let token = std::fs::read_to_string(std::env::var("RIFT_PORTAL_TOKEN").unwrap()).unwrap();
         let session = live_runtime()
-            .block_on(open(PortalKind::Screen, Some(token.trim()), true, true))
+            .block_on(open(
+                PortalKind::Screen,
+                Some(token.trim()),
+                true,
+                true,
+                std::future::pending(),
+            ))
             .expect("the portal restores the screen");
         check(&session);
         let renewed = session.restore_token.as_deref().expect("a new token");

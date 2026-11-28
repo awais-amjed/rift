@@ -368,7 +368,13 @@ pub(crate) mod tests {
             .try_init();
         if std::env::var_os("RIFT_PORTAL_WINDOW").is_some() {
             return portal::tests::live_runtime()
-                .block_on(portal::open(PortalKind::Window, None, true, false))
+                .block_on(portal::open(
+                    PortalKind::Window,
+                    None,
+                    true,
+                    false,
+                    std::future::pending(),
+                ))
                 .expect("the portal gives the window");
         }
         let file = std::env::var("RIFT_PORTAL_TOKEN").expect("RIFT_PORTAL_TOKEN");
@@ -379,6 +385,7 @@ pub(crate) mod tests {
                 Some(token.trim()),
                 true,
                 true,
+                std::future::pending(),
             ))
             .expect("the portal restores the screen");
         if let Some(renewed) = &session.restore_token {

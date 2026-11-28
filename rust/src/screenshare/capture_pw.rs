@@ -264,11 +264,9 @@ pub(super) fn run(
         _ => PortalKind::Screen,
     };
     let _ = progress.send(Progress::Picking);
-    let opened = runtime.block_on(open_portal(
-        kind,
-        request.portal_choice.as_deref(),
-        request.capture_cursor,
-    ));
+    let Some(opened) = open_unless_stopped(&runtime, kind, &request, command_rx) else {
+        return Handoff::Done;
+    };
     let session = match opened {
         Ok(session) => session,
         // Word for word what the app takes as no failure
@@ -392,6 +390,50 @@ pub(super) fn run(
     Handoff::Done
 }
 
+/// How long a stop waits for the picker it closes to answer.
+const PICKER_CLOSE_WAIT: Duration = Duration::from_secs(1);
+
+/// [`open_portal`] on the runtime, while this thread listens for a stop:
+/// None when one came, after closing the picker. Waited on with the
+/// commands unread, a stop, or Rift giving up on a picker nobody answered,
+/// left the desktop's picker up and this thread waiting on it.
+fn open_unless_stopped(
+    runtime: &tokio::runtime::Handle,
+    kind: PortalKind,
+    request: &CaptureRequest,
+    command_rx: &mpsc::Receiver<Command>,
+) -> Option<Result<PortalSession, PortalError>> {
+    let (cancel, cancelled) = tokio::sync::oneshot::channel::<()>();
+    let choice = request.portal_choice.clone();
+    let cursor = request.capture_cursor;
+    let mut opening = runtime.spawn(async move {
+        let cancelled = async move {
+            let _ = cancelled.await;
+        };
+        open_portal(kind, choice.as_deref(), cursor, cancelled).await
+    });
+    while !opening.is_finished() {
+        match command_rx.recv_timeout(POLL) {
+            Ok(Command::Terminate) | Err(RecvTimeoutError::Disconnected) => {
+                let _ = cancel.send(());
+                // A session that started all the same is closed as it is
+                // dropped, here or on the runtime once it is done.
+                let _ = runtime.block_on(tokio::time::timeout(PICKER_CLOSE_WAIT, &mut opening));
+                log::info!("capture: stopped while the desktop's picker was up");
+                return None;
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+        }
+    }
+    let opened = runtime.block_on(opening).unwrap_or_else(|e| {
+        Err(PortalError::Unavailable(format!(
+            "the portal's task ended: {e}"
+        )))
+    });
+    drop(cancel);
+    Some(opened)
+}
+
 /// The portal session for a share. A window's pick was made in Dart's
 /// picker and is not kept again: GNOME forgets a pick once it is used, and
 /// Dart forgets it on KDE (`WindowSharePortal.forget`). A screen is picked
@@ -400,18 +442,19 @@ async fn open_portal(
     kind: PortalKind,
     window_choice: Option<&str>,
     cursor: bool,
+    cancel: impl std::future::Future<Output = ()>,
 ) -> Result<PortalSession, PortalError> {
     // A live test restores the screen from the token `pw_stream`'s tests use.
     #[cfg(test)]
     if let (PortalKind::Screen, Some(file)) = (kind, std::env::var_os("RIFT_PORTAL_TOKEN")) {
         let token = std::fs::read_to_string(&file).unwrap();
-        let session = portal::open(kind, Some(token.trim()), cursor, true).await?;
+        let session = portal::open(kind, Some(token.trim()), cursor, true, cancel).await?;
         if let Some(renewed) = &session.restore_token {
             std::fs::write(&file, renewed).unwrap();
         }
         return Ok(session);
     }
-    portal::open(kind, window_choice, cursor, false).await
+    portal::open(kind, window_choice, cursor, false, cancel).await
 }
 
 /// The capture thread's part once pictures flow: waits for a stop, ends the

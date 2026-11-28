@@ -45,9 +45,14 @@ inside `room.connect`, before the room is in the cubit's state, so the stream is
 sent through Rust, as a press of Watch would send it, once the room is
 (`_receiveResumedPictures`); until Nov 21 it stayed on the call's own
 connection, which plays no H265 (seen with two clients and a rejoin packet).
-A desktop share stopped while the Wayland picker is up leaves that picker open,
-and its capture thread waiting on it; a window picked there afterwards is let go
-of unshared (checked Nov 21).
+A desktop share stopped while the Wayland screen picker Rust opened is up closes
+that picker with its portal session, and the capture thread ends within a second
+(`portal::open`'s `cancel`, since Nov 28; until then the picker stayed open and
+the thread waited on it, checked Nov 21). Seen on GNOME 50 by reading the
+portal's windows over AT-SPI: "Share Screen" there while the picker waited, gone
+after the cancel (`live_portal_closes_a_picker_no_longer_wanted`). Not yet seen
+on KDE, or from the app's Stop. libwebrtc's own picker, after a fall back to its
+capturer, is not Rust's to close.
 
 ## A call belongs to its server, not to the selection
 
@@ -952,7 +957,9 @@ The picker is the desktop's window, so it does not hold Rift's Share button
 down as Rift's own dialogs do, and it may go away without answering. A second
 press of Share therefore takes over: it closes the first picker
 (`org.freedesktop.portal.Request.Close`) and that attempt ends (`ShareAttempt`).
-A picker nobody answers closes after 10 minutes, and the share is off. A press
+Rift gives up on a picker nobody answers after 10 minutes and closes it (Dart's
+window picker, and the screen picker Rust opens, as a stop does), and the share
+is off. A press
 does nothing while a share is starting or stopping, and a start that arrives
 while a share runs leaves it alone. Before this, an attempt left waiting came
 back after a newer share had started, opened the sound popup over it, and its
