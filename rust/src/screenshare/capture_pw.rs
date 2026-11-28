@@ -142,8 +142,10 @@ pub(crate) fn on_wayland() -> bool {
     )
 }
 
+/// libwebrtc's rule (`desktop_capturer.cc`): a session type starting with
+/// "wayland", and a `WAYLAND_DISPLAY` there at all, empty or not.
 fn on_wayland_from(wayland_display: Option<&str>, session_type: Option<&str>) -> bool {
-    wayland_display.is_some_and(|display| !display.is_empty()) && session_type == Some("wayland")
+    wayland_display.is_some() && session_type.is_some_and(|t| t.starts_with("wayland"))
 }
 
 /// The buffers `feed` can use: DMA-BUFs for a GPU encoder that imports them,
@@ -843,7 +845,9 @@ mod tests {
     fn wayland_is_a_display_and_a_wayland_session() {
         assert!(on_wayland_from(Some("wayland-0"), Some("wayland")));
         assert!(!on_wayland_from(None, Some("wayland")));
-        assert!(!on_wayland_from(Some(""), Some("wayland")));
+        // libwebrtc asks only that it is set.
+        assert!(on_wayland_from(Some(""), Some("wayland")));
+        assert!(on_wayland_from(Some("wayland-0"), Some("wayland-kde")));
         assert!(!on_wayland_from(Some("wayland-0"), Some("x11")));
         assert!(!on_wayland_from(Some("wayland-0"), None));
     }

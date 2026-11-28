@@ -65,6 +65,5 @@ fn encode_jpeg(rgb: Vec<u8>, width: u32, height: u32) -> Option<Vec<u8>> {
 /// libwebrtc before choosing the portal over X11.
 #[cfg(target_os = "linux")]
 fn under_wayland() -> bool {
-    std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t.starts_with("wayland"))
-        && std::env::var_os("WAYLAND_DISPLAY").is_some()
+    super::capture_pw::on_wayland()
 }
