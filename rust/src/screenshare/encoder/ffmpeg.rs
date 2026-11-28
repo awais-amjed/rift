@@ -646,6 +646,8 @@ pub(super) struct FfmpegSession {
     /// Whether the last picture was on the GPU, which the library keeps there
     /// for a still screen's repeats; one from memory is not kept.
     repeatable: bool,
+    /// The last rate moved to, put back on an encoder opened again.
+    last_rate: Option<(u32, u32)>,
 }
 
 // SAFETY: the encoder is used from the one thread that owns the session.
@@ -675,6 +677,7 @@ pub(super) fn open(
             parameter_sets: Parameters::for_codec(settings.codec),
             times: EncodeTimes::default(),
             repeatable: false,
+            last_rate: None,
         },
         format!("{} ({driver})", candidate.label),
     ))
@@ -713,6 +716,7 @@ impl Session for FfmpegSession {
     fn set_bitrate(&mut self, bps: u32, buffer_bits: u32) -> Result<(), String> {
         // SAFETY: `raw` is live until the session drops.
         unsafe { (self.api.set_bitrate)(self.raw, i64::from(bps), i64::from(buffer_bits)) };
+        self.last_rate = Some((bps, buffer_bits));
         Ok(())
     }
 
@@ -727,11 +731,18 @@ impl Session for FfmpegSession {
                     "encoder: the first picture failed ({reason}); opening the encoder again"
                 );
                 self.reopened = true;
-                let raw = open_raw(self.api, &self.settings, self.candidate)
-                    .map_err(EncodeError::Failed)?;
+                // Closed first, so a GPU at its limit of encoders does not
+                // refuse the new one (`CALLS.md`). A failed open leaves `raw`
+                // null, which closing again ignores, and the share moves on.
                 // SAFETY: the old encoder is closed once, here, and replaced.
                 unsafe { (self.api.close)(self.raw) };
-                self.raw = raw;
+                self.raw = std::ptr::null_mut();
+                self.raw = open_raw(self.api, &self.settings, self.candidate)
+                    .map_err(EncodeError::Failed)?;
+                if let Some((bps, buffer_bits)) = self.last_rate {
+                    self.set_bitrate(bps, buffer_bits)
+                        .map_err(EncodeError::Failed)?;
+                }
                 self.encode_once(input, true)
             }
             result => result,
