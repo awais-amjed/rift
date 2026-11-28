@@ -415,10 +415,9 @@ fn open_unless_stopped(
     while !opening.is_finished() {
         match command_rx.recv_timeout(POLL) {
             Ok(Command::Terminate) | Err(RecvTimeoutError::Disconnected) => {
-                let _ = cancel.send(());
                 // A session that started all the same is closed as it is
                 // dropped, here or on the runtime once it is done.
-                let _ = runtime.block_on(tokio::time::timeout(PICKER_CLOSE_WAIT, &mut opening));
+                stop_opening(runtime, cancel, &mut opening);
                 log::info!("capture: stopped while the desktop's picker was up");
                 return None;
             }
@@ -432,6 +431,20 @@ fn open_unless_stopped(
     });
     drop(cancel);
     Some(opened)
+}
+
+/// Tells `opening` to stop and waits up to [`PICKER_CLOSE_WAIT`] for it.
+/// Called from the capture thread, which is not inside the runtime: the
+/// timeout is made in the runtime's own task, as a tokio timer made outside
+/// one panics ("there is no reactor running"), which a stop with the picker
+/// up did (Nov 28 2026).
+fn stop_opening<T: Send + 'static>(
+    runtime: &tokio::runtime::Handle,
+    cancel: tokio::sync::oneshot::Sender<()>,
+    opening: &mut tokio::task::JoinHandle<T>,
+) {
+    let _ = cancel.send(());
+    let _ = runtime.block_on(async { tokio::time::timeout(PICKER_CLOSE_WAIT, opening).await });
 }
 
 /// The portal session for a share. A window's pick was made in Dart's
@@ -782,6 +795,31 @@ fn unturned(picture: &PwPicture) -> Size {
 mod tests {
     use super::super::still::{REPEAT_IDLE, SETTLED_AFTER};
     use super::*;
+
+    /// From a plain thread, as the capture thread is: the wait made its
+    /// timer outside the runtime and panicked.
+    #[test]
+    fn a_stop_while_opening_waits_for_the_open_outside_the_runtime() {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let (cancel, cancelled) = tokio::sync::oneshot::channel::<()>();
+        let mut opening = runtime.spawn(async move {
+            let _ = cancelled.await;
+            "closed"
+        });
+        let handle = runtime.handle().clone();
+        let started = Instant::now();
+        std::thread::spawn(move || {
+            stop_opening(&handle, cancel, &mut opening);
+            assert!(opening.is_finished());
+        })
+        .join()
+        .expect("the stop does not panic");
+        assert!(started.elapsed() < PICKER_CLOSE_WAIT);
+    }
 
     #[test]
     fn a_raw_feed_gets_a_memory_picture_nothing_kept_once() {
