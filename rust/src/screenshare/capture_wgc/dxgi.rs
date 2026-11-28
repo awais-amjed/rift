@@ -77,6 +77,12 @@ const WAIT_MS: u32 = 20;
 /// of a UAC prompt or the lock screen, which cannot be duplicated while it is up.
 const AGAIN_AFTER: Duration = Duration::from_millis(100);
 
+/// How many times a share's first duplication is tried while it is refused for
+/// a reason that passes, [`AGAIN_AFTER`] apart: a thumbnail the share dialog
+/// was still taking through libwebrtc's capturer holds every output, and a
+/// share started then went on the slow capturer for good.
+const OPEN_TRIES: u32 = 5;
+
 /// How often an HDR screen's brightness is read again, for the SDR slider
 /// moved in Windows' settings. Turning HDR on or off takes the duplication
 /// back, and it is read again then too.
@@ -134,7 +140,7 @@ impl Duplication {
         cursor: bool,
         flow: &Arc<Flow>,
     ) -> Result<Duplication> {
-        let screen = Screen::open(device, monitor)?;
+        let screen = retry_passing(OPEN_TRIES, AGAIN_AFTER, || Screen::open(device, monitor))?;
         let stop = Arc::new(AtomicBool::new(false));
         let shown = Arc::new(AtomicBool::new(cursor));
         let thread = thread::Builder::new()
@@ -633,6 +639,24 @@ fn log_taken_back(e: &Error) {
     );
 }
 
+/// `open` tried up to `tries` times, `wait` apart, while it is refused for a
+/// reason that passes.
+fn retry_passing<T>(tries: u32, wait: Duration, mut open: impl FnMut() -> Result<T>) -> Result<T> {
+    let mut left = tries;
+    loop {
+        match open() {
+            Err(e) if left > 1 && passing(e.code()) => {
+                if left == tries {
+                    log::info!("capture: the screen cannot be duplicated yet ({e}); trying again");
+                }
+                left -= 1;
+                thread::sleep(wait);
+            }
+            done => return done,
+        }
+    }
+}
+
 /// The duplication thread: each new desktop image or cursor move, at no more
 /// than the rate Windows Graphics Capture is asked for (`pacer::asked_rate`),
 /// into a free copy and on to `flow`, as the frame pool's event puts its own.
@@ -827,6 +851,42 @@ mod tests {
         right: 3840,
         bottom: 1080,
     };
+
+    #[test]
+    fn a_passing_refusal_is_tried_again() {
+        let mut tries = 0;
+        let opened = retry_passing(5, Duration::ZERO, || {
+            tries += 1;
+            if tries < 3 {
+                Err(Error::from_hresult(DXGI_ERROR_ACCESS_LOST))
+            } else {
+                Ok(tries)
+            }
+        });
+        assert_eq!(opened.unwrap(), 3);
+    }
+
+    #[test]
+    fn a_lasting_refusal_is_not_tried_again() {
+        let mut tries = 0;
+        let opened: Result<()> = retry_passing(5, Duration::ZERO, || {
+            tries += 1;
+            Err(Error::new(E_NOTIMPL, "the screen is turned"))
+        });
+        assert_eq!(opened.unwrap_err().code(), E_NOTIMPL);
+        assert_eq!(tries, 1);
+    }
+
+    #[test]
+    fn a_refusal_that_never_passes_gives_up_after_its_tries() {
+        let mut tries = 0;
+        let opened: Result<()> = retry_passing(5, Duration::ZERO, || {
+            tries += 1;
+            Err(Error::from_hresult(E_ACCESSDENIED))
+        });
+        assert_eq!(opened.unwrap_err().code(), E_ACCESSDENIED);
+        assert_eq!(tries, 5);
+    }
 
     #[test]
     fn the_cursor_is_placed_on_its_screen_by_its_hot_spot() {
