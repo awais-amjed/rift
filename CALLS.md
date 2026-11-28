@@ -763,7 +763,12 @@ pictures stay on the GPU (`capture_wgc/dxgi.rs`): each new desktop image is
 copied out of the duplication at once, as Sunshine and OBS do, and the cursor
 drawn into the copy, so Auto, Show and Hide work as on Rift's session. A duplication Windows takes back, at a mode change, a game
 going full screen, a UAC prompt or the lock screen, is made again every 100 ms
-until it comes, and the share holds its last picture meanwhile. An output can
+until it comes, and the share holds its last picture meanwhile. One that
+cannot be made again (the screen went, or turned) hands the share to
+libwebrtc's capturer at once; until Nov 28 2026 it froze for about 12 s of
+new duplications first, and one with no picture yet failed the share. The
+share's first duplication is tried for half a second while it is refused for
+now, as it is while a thumbnail from the share dialog still holds the outputs. An output can
 be duplicated once per process, and libwebrtc's DXGI capturer holds every
 output while it lives, so the one the share found its source with goes first;
 a share dialog opened during the share may list that screen through GDI, or
