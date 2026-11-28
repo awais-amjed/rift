@@ -1392,8 +1392,16 @@ impl Video {
             match Arc::try_unwrap(feed) {
                 Ok(alone) => {
                     let waited = started.elapsed();
-                    // Joins the encoder's thread, which finishes what it holds.
-                    drop(alone);
+                    // Joins the encoder's thread, which finishes the picture
+                    // it is on and closes the encoder: GPU teardown, off the
+                    // runtime's threads. Awaited, so the old one is closed
+                    // before the new one opens.
+                    if tokio::task::spawn_blocking(move || drop(alone))
+                        .await
+                        .is_err()
+                    {
+                        log::warn!("screenshare: closing the old encoder panicked");
+                    }
                     if waited >= Duration::from_millis(1) {
                         log::info!(
                             "screenshare: waited {} ms for the old encoder to be let go",

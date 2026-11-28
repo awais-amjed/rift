@@ -578,7 +578,8 @@ fn run<S, F>(
             }
         }
     }
-    // Dropping it finishes what the encoder holds and closes it.
+    // Dropping it closes the encoder; a picture it still holds back is not
+    // sent.
     drop(session);
     #[cfg(test)]
     super::test_hooks::OPEN.fetch_sub(1, Ordering::SeqCst);
