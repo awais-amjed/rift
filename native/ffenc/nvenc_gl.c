@@ -131,6 +131,7 @@ struct NvencGl {
   } imported[8];
   int imported_count;
   int passing_failures;
+  int64_t failing_since_ns;
 
   // The wait on the GPU, for the logs.
   int64_t worst_ns;
@@ -138,8 +139,13 @@ struct NvencGl {
   int64_t share_worst_ns;
 };
 
-// At up to 120 pictures a second, about a second's worth.
-#define MAX_PASSING_FAILURES 120
+// Pictures failing in a row for this long end the encoder, as in
+// d3d11_nv12.c: a second, at any rate. Counted in pictures it was 120 of them,
+// two seconds at 120 a second and twelve on a still screen's repeats at 60 and
+// below. A few in a row at least, so two lone failures far apart are not a
+// second of them.
+#define PASSING_FAILURE_NS 1000000000LL
+#define MIN_PASSING_FAILURES 5
 
 static const char* const VERTEX_SHADER =
     "#version 300 es\n"
@@ -685,8 +691,13 @@ static void note_imported(NvencGl* self, const RiftDmabuf* buf) {
 // last picture again. Passing failures for a second and more are the GPU's.
 static int import_failure(NvencGl* self, const RiftDmabuf* buf) {
   if (!has_imported(self, buf)) return RIFT_FFENC_IMPORT_FAILED;
-  self->passing_failures++;
-  if (self->passing_failures > MAX_PASSING_FAILURES) return AVERROR_EXTERNAL;
+  int64_t now = now_ns();
+  if (self->passing_failures++ == 0) self->failing_since_ns = now;
+  if (self->passing_failures >= MIN_PASSING_FAILURES &&
+      now - self->failing_since_ns >= PASSING_FAILURE_NS) {
+    av_log(NULL, AV_LOG_WARNING, "nvenc gl: pictures keep failing to import\n");
+    return AVERROR_EXTERNAL;
+  }
   return AVERROR(EAGAIN);
 }
 
