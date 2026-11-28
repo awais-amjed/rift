@@ -125,6 +125,7 @@ mixin _RustWatchMixin
         _rustWatchRoom = null;
         _rustWatchOpening = null;
         await _closeRustWatch();
+        if (_rustWatchRoom == null) _clearReceives();
       }
       return false;
     }
@@ -166,6 +167,9 @@ mixin _RustWatchMixin
       _rustWatchRoom = null;
       _rustWatchOpening = null;
       await _closeRustWatch();
+      // After the close, so a report sent before it has landed. Not when a
+      // watch opened another connection meanwhile: what it says is its own.
+      if (_rustWatchRoom == null) _clearReceives();
     }
     return true;
   }
@@ -276,6 +280,8 @@ mixin _RustWatchMixin
         if (_rustWatchRoom == null) return;
         unawaited(_fallBackFromRust(event.reason));
       case WatchEventKind.receives:
+        // From a connection being closed: cleared after, not said again.
+        if (_rustWatchRoom == null) return;
         unawaited(_sayReceives(event.receives));
     }
   }
@@ -292,6 +298,15 @@ mixin _RustWatchMixin
     } catch (e) {
       HelperMethods.printDebug('[LiveKit] saying how shares are received: $e');
     }
+  }
+
+  /// Takes back a report of shares received badly: the connection it was
+  /// about is closed, and the sharer would read it as fresh, since a share
+  /// from the same device again has the same identity.
+  void _clearReceives() {
+    final said = _receivesSaid;
+    if (said != null && said != '{}') unawaited(_sayReceives('{}'));
+    _receivesSaid = null;
   }
 
   /// The Rust path gave out mid-call: the shares it held go back to this
@@ -337,9 +352,7 @@ mixin _RustWatchMixin
     _rustWatchRoom = null;
     _rustWatchOpening = null;
     _rustVolumes.clear();
-    final said = _receivesSaid;
-    if (said != null && said != '{}') unawaited(_sayReceives('{}'));
-    _receivesSaid = null;
+    _clearReceives();
     if (!wasOpen) return;
     if (state.watchedPictures.isNotEmpty) {
       emit(state.copyWith(watchedPictures: const {}));
