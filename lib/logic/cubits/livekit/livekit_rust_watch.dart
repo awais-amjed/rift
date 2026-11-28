@@ -117,6 +117,15 @@ mixin _RustWatchMixin
     if (_rustWatchRoom != room ||
         !state.subscribedScreenshares.contains(identity)) {
       await RustWatch.unwatch(identity, textureId);
+      // Closed when it holds nothing else, as [_unwatchThroughRust] does: no
+      // later unwatch will, since this one was never among the pictures.
+      if (_rustWatchRoom == room &&
+          state.watchedPictures.isEmpty &&
+          _rustWatchPending.keys.every((other) => other == identity)) {
+        _rustWatchRoom = null;
+        _rustWatchOpening = null;
+        await _closeRustWatch();
+      }
       return false;
     }
     emit(

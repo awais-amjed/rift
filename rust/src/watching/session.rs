@@ -223,8 +223,10 @@ pub(crate) async fn unwatch(identity: &str) {
         .remote_participants()
         .get(&ParticipantIdentity(identity.to_string()))
     {
+        // Asked for and not yet arrived counts too: taken back only once
+        // it lands, the server would send it on with nobody watching.
         for publication in participant.track_publications().into_values() {
-            if publication.is_subscribed() {
+            if publication.is_desired() {
                 publication.set_subscribed(false);
             }
         }
@@ -611,6 +613,21 @@ fn play(shares: &Shares, identity: &str, sid: TrackSid, track: RemoteAudioTrack)
     log::info!("watching: playing a share's sound");
 }
 
+/// Whether [participant]'s share is still watched as its track lands. A
+/// subscription asked for just before an unwatch can arrive after it: that
+/// one is taken back here, or the server sends it on for nobody.
+fn watched_still(
+    shares: &Shares,
+    participant: &RemoteParticipant,
+    publication: &RemoteTrackPublication,
+) -> bool {
+    if lock(shares).contains_key(participant.identity().as_str()) {
+        return true;
+    }
+    publication.set_subscribed(false);
+    false
+}
+
 /// The room's side: a watched share publishing, its picture or sound arriving
 /// or going, and the connection ending.
 async fn follow_room(mut events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>, shares: Shares) {
@@ -630,10 +647,18 @@ async fn follow_room(mut events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>
                 publication,
                 participant,
             } => {
+                if !watched_still(&shares, &participant, &publication) {
+                    continue;
+                }
                 // `set_enabled` only reaches a subscribed track, so a picture
-                // subscribed while Rift is hidden is turned off here.
+                // subscribed while Rift is hidden is turned off here. Turned
+                // on again in between, the turning on found it on already
+                // and did nothing, so it is asked once more.
                 if !PICTURES_ON.load(Ordering::SeqCst) {
                     publication.set_enabled(false);
+                    if PICTURES_ON.load(Ordering::SeqCst) {
+                        publication.set_enabled(true);
+                    }
                 }
                 show(
                     &shares,
@@ -647,13 +672,22 @@ async fn follow_room(mut events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>
                 publication,
                 participant,
             } => {
+                if !watched_still(&shares, &participant, &publication) {
+                    continue;
+                }
                 // Arriving at nothing (muted, deafened, or before the app has
                 // said), the server stops sending it until it is turned up.
+                // Turned up in between, as with the picture, it is asked
+                // once more.
                 let identity = participant.identity();
-                let gain = lock(&shares).get(identity.as_str()).map(|w| w.gain.get());
-                if gain == Some(0.0) {
+                let gain =
+                    |shares: &Shares| lock(shares).get(identity.as_str()).map(|w| w.gain.get());
+                if gain(&shares) == Some(0.0) {
                     log::info!("watching: sound arrived at nothing, held");
                     publication.set_enabled(false);
+                    if gain(&shares).is_some_and(|now| now > 0.0) {
+                        publication.set_enabled(true);
+                    }
                 }
                 play(&shares, identity.as_str(), publication.sid(), track)
             }
