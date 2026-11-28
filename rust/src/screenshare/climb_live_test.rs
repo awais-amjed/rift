@@ -12,6 +12,8 @@
 //! `live_gpu_screen_share_rate_climb` does the same through the share itself, from
 //! the real screen, for what capture and the rate gate add. `RIFT_PORTAL_TOKEN`
 //! names the portal's token, and what moves on the screen is the caller's to arrange.
+//! `RIFT_CLIMB_PRIORITY` (smoothness, balanced, sharpness) picks the share's
+//! priority there, Smoothness by default.
 use super::encoder::{EncoderSettings, GpuCodec, GpuEncoder, Nv12Frame};
 use super::first_probe::FirstFrames;
 use super::gpu_live_test::{H265ToSource, ToSource};
@@ -312,7 +314,11 @@ async fn live_gpu_screen_share_rate_climb() {
         selected_video_source_index: Some(0),
         portal_choice: None,
         codec,
-        priority: SharePriority::Smoothness,
+        priority: match std::env::var("RIFT_CLIMB_PRIORITY").as_deref() {
+            Ok("sharpness") => SharePriority::Sharpness,
+            Ok("balanced") => SharePriority::Balanced,
+            _ => SharePriority::Smoothness,
+        },
         cursor: ShareCursor::Always,
         selected_audio_source: None,
         selected_audio_source_pid: None,
