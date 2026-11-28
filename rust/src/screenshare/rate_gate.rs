@@ -23,6 +23,13 @@ use std::time::Instant;
 /// keyframe a viewer asks for.
 const AHEAD_SECONDS: f64 = 0.2;
 
+/// The most the gate counts ahead, in seconds at the target rate, however
+/// big a frame was. Below the encoder's floor a keyframe costs more than a
+/// second of WebRTC's target: one of 205 KB held a 30 kbps share's gate shut
+/// for most of a minute (Oct 2026, `CALLS.md`). Whatever went beyond this
+/// waits in WebRTC's send queue once instead.
+const MOST_AHEAD_SECONDS: f64 = 1.5;
+
 /// How far ahead of `target_bps` an encoder that keeps its own buffer
 /// (NVENC, AMF) may spend, in bits: as far as the gate lets it. A buffer of
 /// a whole second let NVENC run ahead on every busy stretch of a game, and
@@ -83,6 +90,11 @@ impl RateGate {
     pub(crate) fn spent(&mut self, bytes: usize, keyframe: bool, now: Instant) {
         self.drain(now);
         self.ahead_bits += bytes as f64 * 8.0;
+        if self.target_bps > 0 {
+            self.ahead_bits = self
+                .ahead_bits
+                .min(f64::from(self.target_bps) * MOST_AHEAD_SECONDS);
+        }
         if keyframe {
             self.last_keyframe = Some(now);
             self.counts.keyframes += 1;
@@ -127,7 +139,8 @@ impl RateGate {
             let sent = f64::from(self.target_bps) * now.duration_since(at).as_secs_f64();
             self.ahead_bits = (self.ahead_bits - sent).max(0.0);
         }
-        self.at = Some(now);
+        // `now` may be from before a frame counted on another thread.
+        self.at = Some(self.at.map_or(now, |at| at.max(now)));
     }
 }
 
@@ -285,5 +298,28 @@ mod tests {
             .expect("a report");
         assert_eq!(report.keyframes, 1);
         assert_eq!(report.left_out, 0);
+    }
+
+    #[test]
+    fn a_keyframe_far_over_the_target_shuts_the_gate_for_at_most_the_cap() {
+        let mut gate = RateGate::new();
+        let start = Instant::now();
+        let target = 30_000;
+        assert!(gate.admits(target, start));
+        gate.spent(205_000, true, start);
+        assert!(!gate.admits(target, start + Duration::from_millis(500)));
+        let reopens = MOST_AHEAD_SECONDS - AHEAD_SECONDS + 0.05;
+        assert!(gate.admits(target, start + Duration::from_secs_f64(reopens)));
+    }
+
+    #[test]
+    fn an_earlier_now_does_not_move_the_clock_back() {
+        let mut gate = RateGate::new();
+        let start = Instant::now();
+        assert!(gate.admits(TARGET, start));
+        gate.spent(frame_at(TARGET), false, start + Duration::from_millis(10));
+        // A picture's `now` taken before that frame was counted.
+        gate.admits(TARGET, start + Duration::from_millis(5));
+        assert_eq!(gate.at, Some(start + Duration::from_millis(10)));
     }
 }

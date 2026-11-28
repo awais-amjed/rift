@@ -21,6 +21,15 @@
 //! click's result, a share's first picture and a late viewer's keyframe all
 //! reached viewers that late (Nov 11 2026). So that picture is sent again once,
 //! [`push_after`] with nothing new, which brings it out.
+//!
+//! None of that happens while the rate gate is leaving out pictures that come
+//! ([`GpuEncoder::note_left_out`]): the quiet is the gate's, not the screen's.
+//! A repeat skips the gate but is charged to it, and below the encoder's
+//! floor each keyframe cost more than a second of WebRTC's target. The repeat
+//! a second later was then dropped by WebRTC's congestion window, which asked
+//! for the next keyframe, and viewers got one a second of a picture the gate
+//! kept from being replaced (Nov 20 2026, `CALLS.md`). A keyframe due then
+//! goes with the next picture the gate lets through.
 use super::frame_rate::FrameRateScale;
 use super::key_pacing::Keyframes;
 use super::{clamp_bitrate, EncodedSink, EncoderInput, EncoderSettings, Nv12Frame};
@@ -41,6 +50,11 @@ pub(super) const REPEAT_AFTER: Duration = Duration::from_secs(1);
 
 /// How often a quiet encoder asks whether a keyframe is wanted.
 pub(super) const KEYFRAME_POLL: Duration = Duration::from_millis(100);
+
+/// How long after the last picture offered a gate that left it out still
+/// counts as shut: more than the 100 ms a capture takes to offer a refused
+/// still picture again, so a capture that stops offering any is not waited on.
+const GATE_HOLDS_FOR: Duration = Duration::from_millis(350);
 
 /// The sink, as the encoder thread and its session share it.
 pub(super) type SharedSink = Arc<Mutex<Box<dyn EncodedSink>>>;
@@ -107,6 +121,8 @@ pub(crate) struct GpuEncoder {
     bitrate: Arc<AtomicU32>,
     /// Pictures offered to the share's feed, before the rate gate.
     offered: Arc<AtomicU32>,
+    /// Whether the rate gate left out the last picture offered.
+    left_out: Arc<AtomicBool>,
     // Read by the Wayland capture, which only Linux has.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     import_failed: Arc<Mutex<Option<ImportFailed>>>,
@@ -143,12 +159,14 @@ impl GpuEncoder {
             settings.start_bitrate_bps.min(settings.max_bitrate_bps),
         ));
         let offered = Arc::new(AtomicU32::new(0));
+        let left_out = Arc::new(AtomicBool::new(false));
         let import_failed = Arc::new(Mutex::new(None));
         let shared = Shared {
             spare: spare.clone(),
             failed: failed.clone(),
             bitrate: bitrate.clone(),
             offered: offered.clone(),
+            left_out: left_out.clone(),
             import_failed: import_failed.clone(),
         };
         let handle = thread::Builder::new()
@@ -165,6 +183,7 @@ impl GpuEncoder {
                 failed,
                 bitrate,
                 offered,
+                left_out,
                 import_failed,
                 takes_gpu_picture,
                 replaced: AtomicU32::new(0),
@@ -243,6 +262,12 @@ impl GpuEncoder {
         self.offered.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// Say whether the rate gate left out the picture just offered: while it
+    /// does, a still screen's repeats wait.
+    pub(crate) fn note_left_out(&self, left_out: bool) {
+        self.left_out.store(left_out, Ordering::Relaxed);
+    }
+
     /// The pictures replaced before the encoder took them since the last
     /// call, counted again from none.
     pub(crate) fn take_replaced(&self) -> u32 {
@@ -270,6 +295,7 @@ struct Shared {
     /// encoder's floor: what the rate gate holds the share to.
     bitrate: Arc<AtomicU32>,
     offered: Arc<AtomicU32>,
+    left_out: Arc<AtomicBool>,
     import_failed: Arc<Mutex<Option<ImportFailed>>>,
 }
 
@@ -353,6 +379,9 @@ fn run<S, F>(
     let mut held: Option<Instant> = None;
     // A picture that went out as the one before it ([`EncodeError::Instead`]).
     let mut again: Option<EncoderInput> = None;
+    // The pictures offered so far, and when that last went up: a gate that
+    // left out the last picture holds the screen only while they still come.
+    let mut offered_seen = (shared.offered.load(Ordering::Relaxed), Instant::now());
     #[cfg(test)]
     let mut fed = 0u32;
     loop {
@@ -402,8 +431,14 @@ fn run<S, F>(
             #[cfg(test)]
             super::test_hooks::LAST_RATE.store(target, Ordering::Relaxed);
         }
+        let offered = shared.offered.load(Ordering::Relaxed);
+        if offered != offered_seen.0 {
+            offered_seen = (offered, Instant::now());
+        }
+        let gate_shut =
+            shared.left_out.load(Ordering::Relaxed) && offered_seen.1.elapsed() < GATE_HOLDS_FOR;
         let before = scale.scale();
-        scale.observe(shared.offered.load(Ordering::Relaxed), Instant::now());
+        scale.observe(offered, Instant::now());
         if scale.scale() != before {
             log::info!(
                 "encoder: {name}: {:.0} of {} pictures a second come, so each gets {:.2}x the \
@@ -436,6 +471,9 @@ fn run<S, F>(
             let Some((timestamp_us, at)) = last else {
                 continue;
             };
+            if gate_shut {
+                continue;
+            }
             let still = at.elapsed();
             let push = held.is_some_and(|since| since.elapsed() >= push_after);
             if !keys.due(Instant::now()) && !push && still < REPEAT_AFTER {
@@ -570,6 +608,8 @@ mod tests {
         rates: Vec<u32>,
         /// Each picture's timestamp, as it was asked to encode it.
         stamps: Vec<i64>,
+        /// Whether each picture encoded was asked to be a keyframe.
+        keys: Vec<bool>,
     }
 
     struct FakeSession {
@@ -591,7 +631,7 @@ mod tests {
             Ok(())
         }
 
-        fn encode(&mut self, input: &EncoderInput, _keyframe: bool) -> Result<(), EncodeError> {
+        fn encode(&mut self, input: &EncoderInput, keyframe: bool) -> Result<(), EncodeError> {
             if let Some((drm_format, modifier)) = self.import_fails {
                 return Err(EncodeError::ImportFailed {
                     drm_format,
@@ -604,6 +644,7 @@ mod tests {
                 return Err(EncodeError::Instead);
             }
             asked.pictures += 1;
+            asked.keys.push(keyframe);
             Ok(())
         }
 
@@ -851,6 +892,53 @@ mod tests {
         let asked = asked.lock().unwrap();
         assert_eq!(asked.repeats, vec![false, false]);
         assert_eq!(asked.pictures, 1);
+    }
+
+    #[test]
+    fn nothing_is_repeated_while_the_gate_leaves_pictures_out() {
+        let (encoder, asked, keyframe) = fake(None);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .pictures
+            == 1));
+        // The chain breaks while the gate is refusing what the capture offers
+        // every 100 ms: no repeat and no keyframe of the old picture.
+        want(&keyframe, KeyframeWanted::Mend);
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(1500) {
+            encoder.note_offered();
+            encoder.note_left_out(true);
+            thread::sleep(Duration::from_millis(100));
+        }
+        assert!(asked.lock().unwrap().repeats.is_empty());
+        // The next picture let through is the keyframe.
+        encoder.note_offered();
+        encoder.note_left_out(false);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .keys
+            == vec![true, true]));
+    }
+
+    #[test]
+    fn a_gate_that_left_out_the_last_picture_does_not_hold_a_capture_gone_quiet() {
+        let (encoder, asked, keyframe) = fake(None);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .pictures
+            == 1));
+        encoder.note_offered();
+        encoder.note_left_out(true);
+        want(&keyframe, KeyframeWanted::Mend);
+        assert!(until(Duration::from_millis(600), || {
+            asked.lock().unwrap().repeats == vec![true]
+        }));
     }
 
     #[test]

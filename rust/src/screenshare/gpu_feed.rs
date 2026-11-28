@@ -250,6 +250,7 @@ impl GpuFeed {
                     .fetch_add(1, Ordering::Relaxed)
                     .is_multiple_of(2));
         drop(gate);
+        self.encoder.note_left_out(!admitted);
         let stepped = step.picture(admitted, target, now);
         drop(step);
         if let Some(Stepped { change, from, to }) = stepped {

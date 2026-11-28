@@ -1638,6 +1638,20 @@ what was driven are in `TESTING.md`).
   for up to 20 s. Balanced's re-encodes after its frame-rate step now name
   30 fps.
 
+  Those one-a-second stretches were the gate shut by keyframes it never let
+  through, found by reading the code (the Nov 28 2026 review). Refusing
+  pictures left the encoder hearing nothing, so it took the screen for still
+  and repeated its last picture, a keyframe at once if one was wanted, without
+  asking the gate, which counted every bit of it. Below the floor a keyframe
+  was worth more than a second of WebRTC's target. The repeat a second later
+  was dropped by the congestion window, which asked for the next keyframe,
+  and so on: viewers got one a second of a picture the gate kept from being
+  replaced. Since then nothing is repeated while the gate is leaving out the
+  pictures that come, a keyframe wanted goes with the next one it lets
+  through, and the gate counts no more than 1.5 s of the target ahead
+  however big a frame was, so the 205 KB keyframe above holds it shut for
+  1.5 s, not a minute. Not yet measured on a policed link.
+
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
 A GPU share's H264 goes out in High profile instead of constrained baseline:
