@@ -1719,6 +1719,15 @@ what was driven are in `TESTING.md`).
   ignores its buffer size and made keyframes of 270 to 390 KB for a 41 kbps
   target, and each one takes many seconds to cross a 100 kbps link.
 
+  Those keyframes come from the noise, not from real pictures. Checked offline
+  on Nov 29 2026 with FFmpeg's own `hevc_vaapi` on the same Iris Xe, at 1080p60
+  with a buffer of a tenth of a second, as the share sets it. On a real video
+  and on a test pattern, a keyframe at 100 or 400 kbps was 4 to 12 KB, about
+  what any 1080p keyframe costs, and the low-power encoder matched the default
+  one within a few KB. On the noise at 400 kbps, the low-power encoder made
+  keyframes of 36 to 78 KB, while the default one stayed under 2 KB.
+  `max_frame_size` and `qmax` changed nothing there. So nothing was changed.
+
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
 A GPU share's H264 goes out in High profile instead of constrained baseline:
