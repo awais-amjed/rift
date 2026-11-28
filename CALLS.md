@@ -27,7 +27,16 @@ web and on a phone, where a share can start only from a click or fresh consent,
 it ends and the sharer is told. A share left in another call ends, and so does
 one whose call failed to come back: it can reconnect with the token it holds
 when the call cannot get a new one, and would stream on to a room the sharer is
-not in. Viewers keep
+not in. The share's own connection reconnects by itself as well. A full
+reconnect has the SDK publish its tracks again under new sids, so Rust finds
+the picture and its sound by source (`room::published`), never by the sid it
+published them under; until Nov 28 a codec change after one left the old
+picture up, frozen, beside the new one. The server forgets the attributes a
+share set, so its size, rate and pause are told again then, and on the
+participant a move puts in place; and a picture the SDK failed to publish
+again is published by Rust. A share connection that gives out waits half a
+minute for the call's own rejoin to take it along, and ends if nothing does
+(`room::GAVE_OUT_WAIT`). Not yet driven live (Nov 28). Viewers keep
 watching a stream that drops out and is back within half a minute
 (`WatchResume`), whoever's connection it was that dropped. After the viewer's
 own rejoin the sharer is already in the new room, so no publish announces the

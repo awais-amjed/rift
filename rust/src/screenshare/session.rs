@@ -73,10 +73,57 @@ const AUDIO_TRACK_NAME: &str = "screen_share_audio";
 /// The share's own participant, which a move to another room replaces. Held
 /// where the capture thread's pause announcements and the picture's publishes
 /// both read it, so neither goes on talking to the room that was left.
-type SharedParticipant = Arc<std::sync::Mutex<LocalParticipant>>;
+type SharedParticipant = Arc<ShareParticipant>;
+
+struct ShareParticipant {
+    current: std::sync::Mutex<LocalParticipant>,
+    /// Every attribute the share has set, at its latest value. The server may
+    /// know none of them later: a move puts a new participant in place, and a
+    /// full reconnect joins again on the token, which a set does not change.
+    /// So both tell viewers all of it again ([`tell_again`]), or a minimised
+    /// window's share showed no "Paused" in the room it moved to.
+    told: std::sync::Mutex<HashMap<String, String>>,
+}
+
+impl ShareParticipant {
+    fn new(participant: LocalParticipant) -> SharedParticipant {
+        Arc::new(Self {
+            current: std::sync::Mutex::new(participant),
+            told: std::sync::Mutex::new(HashMap::new()),
+        })
+    }
+
+    fn get(&self) -> LocalParticipant {
+        self.current.lock().unwrap().clone()
+    }
+
+    fn replace(&self, participant: LocalParticipant) {
+        *self.current.lock().unwrap() = participant;
+    }
+
+    /// Keep what viewers are about to be told, so it can be told again.
+    fn note(&self, attributes: &HashMap<String, String>) {
+        self.told.lock().unwrap().extend(attributes.clone());
+    }
+}
+
+/// Tell the share's participant everything viewers were told before, on a
+/// participant the server may know none of it for.
+async fn tell_again(participant: &ShareParticipant) {
+    let told = participant.told.lock().unwrap().clone();
+    if told.is_empty() {
+        return;
+    }
+    if let Err(e) = participant.get().set_attributes(told).await {
+        log::warn!("screenshare: telling viewers about the share again: {e:?}");
+    }
+}
 
 struct Session {
     room: Room,
+    /// Let go of when the share stops or moves, so the room's follower
+    /// ([`follow_room`]) knows it is not the share's any more.
+    held: room::Held,
     /// The LiveKit the room is on, so a move to the same one can tell whether
     /// the share is already there.
     livekit_url: String,
@@ -147,7 +194,7 @@ pub(crate) async fn start(config: ScreenShareConfig) -> Result<String, String> {
     let room_sid = room.sid().await.to_string();
     log::info!("screenshare: connected to room {room_name} ({room_sid})");
 
-    let participant: SharedParticipant = Arc::new(std::sync::Mutex::new(room.local_participant()));
+    let participant = ShareParticipant::new(room.local_participant());
     let (capture, video, audio, publisher) = match bring_up(&room, &participant, &config).await {
         Ok(parts) => parts,
         Err(reason) => {
@@ -160,8 +207,11 @@ pub(crate) async fn start(config: ScreenShareConfig) -> Result<String, String> {
         }
     };
 
+    let held = room::Held::new();
+    follow_room(&room, held.clone(), Arc::downgrade(&video));
     *slot = Some(Session {
         room,
+        held,
         livekit_url: config.livekit_url.clone(),
         capture: Some(capture),
         cursor: config.cursor,
@@ -188,6 +238,7 @@ pub(crate) async fn stop() -> Result<String, String> {
     let mut slot = SESSION.lock().await;
     let Some(Session {
         room,
+        held,
         capture,
         audio,
         publisher,
@@ -201,6 +252,7 @@ pub(crate) async fn stop() -> Result<String, String> {
         log::info!("screenshare: stop with nothing running");
         return Ok("No active session".to_string());
     };
+    held.let_go();
     if let Some(publisher) = publisher {
         publisher.abort();
     }
@@ -259,13 +311,24 @@ pub(crate) async fn move_to(to: ShareRoom) -> Result<(), String> {
         log::info!("screenshare: already back in the call's room");
         return Ok(());
     }
-    let room = room::connect(
+    // Let go of first: a join into the same LiveKit under the same identity
+    // has the server throw the old connection out, which is not the share's
+    // connection giving out.
+    session.held.let_go();
+    let room = match room::connect(
         &to.livekit_url,
         &to.livekit_token,
         &to.e2ee_key,
         to.e2ee_key_index,
     )
-    .await?;
+    .await
+    {
+        Ok(room) => room,
+        Err(reason) => {
+            session.held.take_back();
+            return Err(reason);
+        }
+    };
     log::info!(
         "screenshare: moving to room {} ({})",
         room.name(),
@@ -273,8 +336,16 @@ pub(crate) async fn move_to(to: ShareRoom) -> Result<(), String> {
     );
 
     let old = std::mem::replace(&mut session.room, room);
+    session.held = room::Held::new();
+    follow_room(
+        &session.room,
+        session.held.clone(),
+        Arc::downgrade(&session.video),
+    );
     session.livekit_url = to.livekit_url;
-    *session.participant.lock().unwrap() = session.room.local_participant();
+    session
+        .participant
+        .replace(session.room.local_participant());
     let audio = session.audio.take();
     let had_audio = audio.is_some();
     let (closed, _) = tokio::join!(
@@ -297,6 +368,7 @@ pub(crate) async fn move_to(to: ShareRoom) -> Result<(), String> {
         );
         return Err(reason);
     }
+    tell_again(&session.participant).await;
     if had_audio {
         session.audio = audio::start(
             &session.room,
@@ -498,9 +570,9 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
             }
             // The window switched away from may have been minimised, which
             // viewers were told; this one is not.
-            let participant = session.participant.lock().unwrap().clone();
             let attributes = HashMap::from([(PAUSED_ATTRIBUTE.to_string(), false.to_string())]);
-            if let Err(e) = participant.set_attributes(attributes).await {
+            session.participant.note(&attributes);
+            if let Err(e) = session.participant.get().set_attributes(attributes).await {
                 log::warn!("screenshare: telling viewers paused=false: {e:?}");
             }
         }
@@ -537,10 +609,7 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
 
 /// Take the share's sound off the room and stop capturing it.
 async fn end_sound(room: &Room, handle: AudioCaptureHandle) {
-    let track = handle.track();
-    if let Err(e) = room.local_participant().unpublish_track(&track).await {
-        log::warn!("screenshare: unpublishing the sound: {e:?}");
-    }
+    room::unpublish_every(&room.local_participant(), TrackSource::ScreenshareAudio).await;
     let _ = tokio::task::spawn_blocking(move || handle.terminate()).await;
 }
 
@@ -560,12 +629,45 @@ async fn share_track() -> Option<(Arc<Video>, LocalVideoTrack)> {
         let session = slot.as_ref()?;
         (session.room.local_participant(), session.video.clone())
     };
-    let sid = video.track.lock().await.clone()?;
-    let publication = participant.get_track_publication(&sid)?;
+    let publication = room::published(&participant, TrackSource::Screenshare)?;
     match publication.track()? {
         LocalTrack::Video(track) => Some((video, track)),
         _ => None,
     }
+}
+
+/// Follows what the share's connection does by itself, until it closes.
+///
+/// A full reconnect joins the room again: the SDK publishes the picture and
+/// its sound again by itself, and the server has forgotten what viewers were
+/// told, so that is told again. A republish of the SDK's that failed is only
+/// in its log, and leaves a share that says it is sharing with nothing
+/// published; that one is published again here. A connection that gave out
+/// ends the share, unless the call takes it along first
+/// (`room::still_held_after_giving_out`).
+fn follow_room(room: &Room, held: room::Held, video: Weak<Video>) {
+    let mut events = room.subscribe();
+    tokio::spawn(async move {
+        while let Some(event) = events.recv().await {
+            if room::gave_out(&event) {
+                log::warn!("screenshare: the share's connection gave out");
+                if room::still_held_after_giving_out(&held).await {
+                    log::warn!("screenshare: the call did not take the share along; ending it");
+                    crate::api::screenshare::emit_screenshare_event(
+                        crate::api::screenshare::types::ScreenshareEvent::SourceClosed,
+                    );
+                }
+                return;
+            }
+            if !matches!(event, RoomEvent::Reconnected) || !held.is_held() {
+                continue;
+            }
+            let Some(video) = video.upgrade() else {
+                return;
+            };
+            video.after_reconnect().await;
+        }
+    });
 }
 
 /// How often a GPU share asks whether the server has paused its picture.
@@ -743,7 +845,7 @@ async fn bring_up(
         participant: participant.clone(),
         slot: std::sync::Mutex::new(capture.slot()),
         settings: std::sync::Mutex::new(TrackSettings::from(config)),
-        track: Mutex::new(None),
+        published: Mutex::new(false),
         #[cfg(gpu_encoder)]
         gpu: std::sync::Mutex::new(None),
         #[cfg(gpu_encoder)]
@@ -849,10 +951,11 @@ struct Video {
     slot: std::sync::Mutex<VideoSlot>,
     /// Changed by [`update`]; read each time the picture is published.
     settings: std::sync::Mutex<TrackSettings>,
-    /// The published track, once there is one. Held for the whole of a
-    /// publish, so a change made while a minimised window is opening waits
-    /// for the first publish and then redoes it, rather than racing it.
-    track: Mutex<Option<TrackSid>>,
+    /// Whether the picture is published. Not its sid, which a full reconnect
+    /// changes (`room::published`). Held for the whole of a publish, so a
+    /// change made while a minimised window is opening waits for the first
+    /// publish and then redoes it, rather than racing it.
+    published: Mutex<bool>,
     /// The picture's encoder and the source it feeds, while the GPU makes it.
     #[cfg(gpu_encoder)]
     gpu: std::sync::Mutex<Option<GpuPicture>>,
@@ -896,9 +999,9 @@ impl Video {
     /// published, waiting on a minimised window, publishes now.
     async fn rebind(&self, native: Size, held: Option<(Feed, Size)>) -> Result<(), String> {
         {
-            let mut track = self.track.lock().await;
-            if track.is_none() {
-                return self.publish_locked(&mut track, native).await;
+            let mut published = self.published.lock().await;
+            if !*published {
+                return self.publish_locked(&mut published, native).await;
             }
             let target = target_size(native, self.settings.lock().unwrap().max_height);
             if let Some((Feed::Raw(source), size)) = &held {
@@ -915,15 +1018,36 @@ impl Video {
         self.change_picture().await
     }
 
+    /// Put right what a reconnect of the share's connection lost — see
+    /// [`follow_room`].
+    async fn after_reconnect(&self) {
+        tell_again(&self.participant).await;
+        {
+            let published = self.published.lock().await;
+            if !*published
+                || room::published(&self.participant(), TrackSource::Screenshare).is_some()
+            {
+                return;
+            }
+        }
+        log::warn!("screenshare: the reconnect lost the picture; publishing it again");
+        if let Err(reason) = self.republish().await {
+            log::warn!("screenshare: {reason}");
+            crate::api::screenshare::emit_screenshare_event(
+                crate::api::screenshare::types::ScreenshareEvent::SourceClosed,
+            );
+        }
+    }
+
     /// Who publishes the picture now — see [`SharedParticipant`].
     fn participant(&self) -> LocalParticipant {
-        self.participant.lock().unwrap().clone()
+        self.participant.get()
     }
 
     /// Size a video source for the first frame, start feeding it, publish it.
     async fn publish(&self, native: Size) -> Result<(), String> {
-        let mut track = self.track.lock().await;
-        self.publish_locked(&mut track, native).await
+        let mut published = self.published.lock().await;
+        self.publish_locked(&mut published, native).await
     }
 
     /// Takes the new height and rate, and says whether either changed.
@@ -974,8 +1098,10 @@ impl Video {
     #[cfg(gpu_encoder)]
     async fn reopen_gpu(&self) -> Option<Result<(), String>> {
         let opened = {
-            let track = self.track.lock().await;
-            track.as_ref()?;
+            let published = self.published.lock().await;
+            if !*published {
+                return None;
+            }
             let settings = *self.settings.lock().unwrap();
             let (source, old, published_fps, published_bitrate) = {
                 let gpu = self.gpu.lock().unwrap();
@@ -1034,7 +1160,7 @@ impl Video {
                         published_bitrate,
                         size: target,
                     });
-                    announce_picture(&self.participant(), target, settings.fps);
+                    announce_picture(&self.participant, target, settings.fps);
                     Ok(())
                 }
                 Err(reason) => Err(reason),
@@ -1058,10 +1184,10 @@ impl Video {
     /// Viewers stay subscribed — the share's connection is what they watch —
     /// and see the picture blink.
     async fn republish(&self) -> Result<(), String> {
-        let mut track = self.track.lock().await;
-        let Some(old) = track.take() else {
+        let mut published = self.published.lock().await;
+        if !std::mem::take(&mut *published) {
             return Ok(());
-        };
+        }
         let native = self
             .slot()
             .native()
@@ -1069,10 +1195,8 @@ impl Video {
         self.slot().detach();
         #[cfg(gpu_encoder)]
         self.close_gpu().await;
-        if let Err(e) = self.participant().unpublish_track(&old).await {
-            log::warn!("screenshare: unpublishing the old picture: {e:?}");
-        }
-        self.publish_locked(&mut track, native).await
+        // The old picture comes down as the new one is published.
+        self.publish_locked(&mut published, native).await
     }
 
     /// Take the picture down until there is one to show: a share switched to
@@ -1081,16 +1205,15 @@ impl Video {
     /// change made meanwhile — the menu, a codec step, a reconnect — would
     /// look for a frame there is none of, and end the share.
     async fn unpublish(&self) {
-        let mut track = self.track.lock().await;
-        let Some(old) = track.take() else {
-            return;
-        };
-        self.slot().detach();
-        #[cfg(gpu_encoder)]
-        self.close_gpu().await;
-        if let Err(e) = self.participant().unpublish_track(&old).await {
-            log::warn!("screenshare: unpublishing the picture: {e:?}");
+        let mut published = self.published.lock().await;
+        if std::mem::take(&mut *published) {
+            self.slot().detach();
+            #[cfg(gpu_encoder)]
+            self.close_gpu().await;
         }
+        // Even with nothing published: a minimised window's publish that a
+        // switch aborted may have got its track up.
+        room::unpublish_every(&self.participant(), TrackSource::Screenshare).await;
     }
 
     /// Publish the picture again on the participant a move just put in
@@ -1098,8 +1221,8 @@ impl Video {
     /// unpublish; a share still waiting on a minimised window publishes on the
     /// new participant when the window opens.
     async fn move_to_room(&self) -> Result<(), String> {
-        let mut track = self.track.lock().await;
-        if track.take().is_none() {
+        let mut published = self.published.lock().await;
+        if !std::mem::take(&mut *published) {
             return Ok(());
         }
         let native = self
@@ -1109,14 +1232,14 @@ impl Video {
         self.slot().detach();
         #[cfg(gpu_encoder)]
         self.close_gpu().await;
-        self.publish_locked(&mut track, native).await
+        self.publish_locked(&mut published, native).await
     }
 
-    async fn publish_locked(
-        &self,
-        track: &mut Option<TrackSid>,
-        native: Size,
-    ) -> Result<(), String> {
+    /// Publish the picture, taking down any the share connection still
+    /// carries first: the one being replaced, or one a reconnect or an
+    /// aborted publish left there. Viewers take the first picture they find.
+    async fn publish_locked(&self, published: &mut bool, native: Size) -> Result<(), String> {
+        room::unpublish_every(&self.participant(), TrackSource::Screenshare).await;
         #[allow(unused_mut)]
         let mut settings = *self.settings.lock().unwrap();
         let target = target_size(native, settings.max_height);
@@ -1134,7 +1257,7 @@ impl Video {
         #[cfg(gpu_encoder)]
         while let Some(codec) = GpuCodec::for_share(settings.codec) {
             let target = gpu_target(target);
-            let published = if codec == GpuCodec::H265
+            let result = if codec == GpuCodec::H265
                 && !server_takes_h265(&self.participant().enabled_publish_codecs())
             {
                 Err("this server does not take H265".to_string())
@@ -1143,10 +1266,10 @@ impl Video {
             } else {
                 Err(format!("no GPU here encodes {codec}"))
             };
-            match published {
-                Ok(sid) => {
-                    *track = Some(sid);
-                    announce_picture(&self.participant(), target, settings.fps);
+            match result {
+                Ok(()) => {
+                    *published = true;
+                    announce_picture(&self.participant, target, settings.fps);
                     return Ok(());
                 }
                 Err(reason) => settings = self.fall_back(&reason),
@@ -1165,9 +1288,9 @@ impl Video {
             *self.gpu.lock().unwrap() = None;
         }
         self.slot().attach(Feed::Raw(source.clone()), target);
-        let sid = publish_video_track(&self.participant(), source, &settings, None).await?;
-        *track = Some(sid);
-        announce_picture(&self.participant(), target, settings.fps);
+        publish_video_track(&self.participant(), source, &settings, None).await?;
+        *published = true;
+        announce_picture(&self.participant, target, settings.fps);
         Ok(())
     }
 
@@ -1178,7 +1301,7 @@ impl Video {
         target: Size,
         codec: GpuCodec,
         settings: &TrackSettings,
-    ) -> Result<TrackSid, String> {
+    ) -> Result<(), String> {
         let source = NativeVideoSource::new_encoded(VideoResolution {
             width: target.width,
             height: target.height,
@@ -1206,7 +1329,7 @@ impl Video {
         log::info!("screenshare: encoding on {}", feed.name());
         let feed = Arc::new(feed);
         self.slot().attach(Feed::Gpu(feed.clone()), target);
-        let sid = publish_video_track(
+        publish_video_track(
             &self.participant(),
             source.clone(),
             settings,
@@ -1220,7 +1343,7 @@ impl Video {
             published_bitrate: settings.bitrate,
             size: target,
         });
-        Ok(sid)
+        Ok(())
     }
 
     /// Close the GPU picture's encoder, if there is one, before another opens:
@@ -1387,16 +1510,17 @@ fn encoder_settings(
 /// Tells the room the size and rate a newly published picture goes out at.
 /// Not awaited: the share is up either way, and a viewer without it falls
 /// back to what it measures.
-fn announce_picture(participant: &LocalParticipant, size: Size, fps: u32) {
-    let participant = participant.clone();
+fn announce_picture(participant: &ShareParticipant, size: Size, fps: u32) {
+    let attributes = HashMap::from([
+        (
+            SIZE_ATTRIBUTE.to_string(),
+            format!("{}x{}", size.width, size.height),
+        ),
+        (FPS_ATTRIBUTE.to_string(), fps.to_string()),
+    ]);
+    participant.note(&attributes);
+    let participant = participant.get();
     tokio::spawn(async move {
-        let attributes = HashMap::from([
-            (
-                SIZE_ATTRIBUTE.to_string(),
-                format!("{}x{}", size.width, size.height),
-            ),
-            (FPS_ATTRIBUTE.to_string(), fps.to_string()),
-        ]);
         if let Err(e) = participant.set_attributes(attributes).await {
             log::warn!("screenshare: telling viewers the picture: {e:?}");
         }
@@ -1435,18 +1559,22 @@ async fn publish_when_opened(video: Arc<Video>, mut started: Started) {
 /// for each could finish out of order, and leave a live share showing paused.
 fn announce_paused(participant: SharedParticipant) -> Box<dyn Fn(bool) + Send> {
     let (said, mut heard) = tokio::sync::watch::channel(false);
+    let noted = participant.clone();
     tokio::runtime::Handle::current().spawn(async move {
         // Over once the capture lets go of the sender.
         while heard.changed().await.is_ok() {
             let paused = *heard.borrow_and_update();
-            let participant = participant.lock().unwrap().clone();
             let attributes = HashMap::from([(PAUSED_ATTRIBUTE.to_string(), paused.to_string())]);
-            if let Err(e) = participant.set_attributes(attributes).await {
+            if let Err(e) = participant.get().set_attributes(attributes).await {
                 log::warn!("screenshare: telling viewers paused={paused}: {e:?}");
             }
         }
     });
     Box::new(move |paused| {
+        noted.note(&HashMap::from([(
+            PAUSED_ATTRIBUTE.to_string(),
+            paused.to_string(),
+        )]));
         let _ = said.send(paused);
     })
 }

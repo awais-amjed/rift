@@ -12,6 +12,8 @@ use tokio::sync::Mutex;
 
 struct Session {
     room: Room,
+    /// Let go of when the share stops — see [`end_if_it_gives_out`].
+    held: room::Held,
     audio: AudioCaptureHandle,
 }
 
@@ -63,17 +65,20 @@ pub(crate) async fn start(config: SoundShareConfig) -> Result<String, String> {
         return Err("Could not capture that application’s sound".to_string());
     };
 
-    *slot = Some(Session { room, audio });
+    let held = room::Held::new();
+    end_if_it_gives_out(&room, held.clone());
+    *slot = Some(Session { room, held, audio });
     log::info!("sound share: started");
     Ok(format!("Connected to room: {room_name} ({room_sid})"))
 }
 
 pub(crate) async fn stop() -> Result<String, String> {
     let mut slot = SESSION.lock().await;
-    let Some(Session { room, audio }) = slot.take() else {
+    let Some(Session { room, held, audio }) = slot.take() else {
         log::info!("sound share: stop with nothing running");
         return Ok("No active session".to_string());
     };
+    held.let_go();
 
     // Room teardown and the capture thread's join run at the same time: the
     // room closing is what tells the room the sound has stopped, and waiting
@@ -87,4 +92,24 @@ pub(crate) async fn stop() -> Result<String, String> {
     }
     log::info!("sound share: stopped");
     Ok("Stopped successfully".to_string())
+}
+
+/// Ends the share when its connection gives out by itself, unless the call
+/// starts it again on its new room first (`SoundShareCubit.followCall`). Left
+/// up, it said it was sharing into a room it had left.
+fn end_if_it_gives_out(room: &Room, held: room::Held) {
+    let mut events = room.subscribe();
+    tokio::spawn(async move {
+        while let Some(event) = events.recv().await {
+            if !room::gave_out(&event) {
+                continue;
+            }
+            log::warn!("sound share: the connection gave out");
+            if room::still_held_after_giving_out(&held).await {
+                log::warn!("sound share: the call did not start it again; ending it");
+                soundshare::emit_event(SoundShareEvent::SourceEnded);
+            }
+            return;
+        }
+    });
 }
