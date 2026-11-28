@@ -274,6 +274,30 @@ impl Share {
         self.stop = Self::publish_gpu(&self.room, gpu_codec, false).await;
     }
 
+    /// As a share stepping down for a viewer reaches it: a flat picture in
+    /// [codec], from libwebrtc's own encoder as a VP9 share is sent, published
+    /// before the old one goes.
+    async fn change_flat(&mut self, codec: VideoCodec) {
+        let participant = self.room.local_participant();
+        let old: Vec<TrackSid> = participant.track_publications().into_keys().collect();
+        let old_stop = std::mem::replace(&mut self.stop, Arc::new(AtomicBool::new(false)));
+        publish_flat(
+            &self.room,
+            TrackSource::Screenshare,
+            codec,
+            SHADE,
+            &self.stop,
+        )
+        .await;
+        old_stop.store(true, Ordering::SeqCst);
+        for sid in old {
+            participant
+                .unpublish_track(&sid)
+                .await
+                .expect("unpublishes");
+        }
+    }
+
     /// Publishes a picture from the GPU's encoder on [room], until what it
     /// answers is set.
     #[cfg(gpu_encoder)]
@@ -1783,5 +1807,52 @@ async fn live_watch_leaves_nothing_running_after_the_call() {
     assert!(
         !after.iter().any(|n| n.starts_with("SyntheticAudio")),
         "LiveKit's runtime is gone after the call: {after:?}"
+    );
+}
+
+/// Watched in H264, a share steps down to VP9 at once, as it does for a
+/// viewer that decodes on the CPU: the new picture is published before the
+/// old one goes, and the old one's subscription, asked for first, can land
+/// after the new one's. On Nov 28 2026 about one watch in three then kept the
+/// sound and drew nothing, with no give-up either.
+#[cfg(gpu_encoder)]
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a LiveKit server and a GPU H264 encoder; see the module doc"]
+async fn live_watch_keeps_a_picture_stepped_down_as_it_is_watched() {
+    use crate::screenshare::encoder::GpuCodec;
+    let _ = env_logger::builder().is_test(true).try_init();
+    let server = Server::from_env();
+    let key = shared_key();
+    let share_identity = "member~desk_share";
+    const TEXTURE: u64 = 9;
+    const ROUNDS: usize = 12;
+    let name = room_name("step-on-watch");
+    let mut share =
+        Share::start_gpu_h264(&server, &name, share_identity, &key, KEY_INDEX, false).await;
+    let mut blank = Vec::new();
+    for round in 0..ROUNDS {
+        // Each Watch opens a watch connection of its own, as the app does.
+        let voice = start_watching(&server, &name, key.clone(), KEY_INDEX).await;
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let from = marks(TEXTURE);
+        let lost_before = session::lost_reasons().len();
+        session::watch(share_identity.to_string(), TEXTURE, mark_address(), false)
+            .await
+            .expect("watches");
+        share.change_flat(VideoCodec::VP9).await;
+        let drew = marked(TEXTURE, from, 10, Duration::from_secs(8)).await;
+        let gave_up = session::lost_reasons().len() > lost_before;
+        log::info!("step-on-watch test: round {round}: drew {drew}, gave up {gave_up}");
+        if !drew {
+            blank.push((round, gave_up));
+        }
+        session::stop().await;
+        let _ = voice.close().await;
+        share.change_gpu(GpuCodec::H264).await;
+    }
+    share.end().await;
+    assert!(
+        blank.is_empty(),
+        "watches that drew nothing, of {ROUNDS} (round, gave up): {blank:?}"
     );
 }

@@ -1408,6 +1408,11 @@ what was driven are in `TESTING.md`).
   H264 there, with a note. Each move publishes a new track, and a viewer may hear of
   the new track before the old one goes, so a watch connection lets a picture go only
   if it came from the track that left, and judges "no picture" by the new track alone.
+  The old track's subscription can also land after the new one's, when a Watch makes
+  the share step down at once, and take the picture's place for a moment: when it
+  goes, the watch connection shows the share's picture still subscribed. Until Nov 28
+  2026 it showed nothing, sound and no picture about one Watch in three for a viewer
+  decoding on the CPU (`live_watch_keeps_a_picture_stepped_down_as_it_is_watched`).
   A client whose watched shares do not decode on the GPU (X11, Windows without a
   decoder, `RIFT_WATCH_DECODE=cpu`) does not offer H265 at all, though sending decodes
   nothing. The server settles a connection's codecs from its first video section, a

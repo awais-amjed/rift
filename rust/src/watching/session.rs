@@ -672,6 +672,22 @@ fn watched_still(
     false
 }
 
+/// A picture of [participant]'s share this connection still receives, other
+/// than [gone]'s.
+fn other_picture(
+    participant: &RemoteParticipant,
+    gone: &TrackSid,
+) -> Option<(TrackSid, RemoteVideoTrack)> {
+    participant
+        .track_publications()
+        .into_values()
+        .filter(|publication| publication.sid() != *gone && wanted(publication))
+        .find_map(|publication| match publication.track() {
+            Some(RemoteTrack::Video(track)) => Some((publication.sid(), track)),
+            _ => None,
+        })
+}
+
 /// The room's side: a watched share publishing, its picture or sound arriving
 /// or going, and the connection ending.
 async fn follow_room(mut events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>, shares: Shares) {
@@ -741,17 +757,30 @@ async fn follow_room(mut events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>
                 participant,
             } => {
                 let sid = Some(publication.sid());
+                let mut picture_went = false;
                 if let Some(watched) = lock(&shares).get_mut(participant.identity().as_str()) {
                     match track {
                         RemoteTrack::Video(_) if watched.picture_track == sid => {
                             watched.picture = None;
                             watched.picture_track = None;
+                            picture_went = true;
                         }
                         RemoteTrack::Audio(_) if watched.sound_track == sid => {
                             watched.sound = None;
                             watched.sound_track = None;
                         }
                         _ => {}
+                    }
+                }
+                // A share changing codec publishes its new picture before the
+                // old one goes, and the old one's subscription, asked for
+                // first, can land after the new one's and take its place. Its
+                // going then left nothing drawn while the new one kept
+                // arriving (Nov 28 2026), so the one still here is shown.
+                if picture_went {
+                    if let Some((sid, track)) = other_picture(&participant, &publication.sid()) {
+                        log::info!("watching: a picture went, showing the share's other one");
+                        show(&shares, participant.identity().as_str(), sid, track);
                     }
                 }
             }
