@@ -1983,8 +1983,12 @@ D3D11 as well, VP8 aside (below).
   track in the call, so the badge and the stats card ask Rust
   (`watch_share_stats`) for libwebrtc's own counters for its picture, and
   the call's sampler turns them into rates as it does the call's. Decoded on
-  the GPU they still count: the pass-through decoder hands libwebrtc a
-  picture of the right size for each frame. Verified Nov 3 in Rust
+  the GPU the size still counts, since the pass-through decoder hands
+  libwebrtc a picture of the right size for each frame, but frames decoded
+  are the pictures Rift's own decoder made (`frames::pictures`): libwebrtc
+  counts each frame as it passes, before Rift's decoder skips, flushes or
+  fails on it, so a stalled decoder read 60 a second (since Nov 28; not yet
+  driven in the app). Verified Nov 3 in Rust
   (`live_watch_`, `live_gpu_watch`): the size and codec sent and 30 pictures a
   second for 30 sent, through CUDA for VP8, VP9 and H264. Then in the app
   (Nov 3, two clients, NVIDIA): the badge and the stats card showed the

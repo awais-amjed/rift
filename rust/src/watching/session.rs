@@ -256,16 +256,18 @@ pub(crate) async fn unwatch(identity: &str) {
 /// is not arriving. The track is read out under the lock and asked after it,
 /// so a poll never holds up a watch or an unwatch.
 pub(crate) async fn stats(identity: &str) -> Option<WatchStats> {
-    let track = {
+    let (track, texture) = {
         let slot = SESSION.lock().await;
         let session = slot.as_ref()?;
-        if !lock(&session.shares).contains_key(identity) {
-            return None;
-        }
-        picture_of(session, identity)?
+        let texture = lock(&session.shares).get(identity)?.texture;
+        (picture_of(session, identity)?, texture)
     };
     let reports = track.get_stats().await.ok()?;
-    super::stats::received(&reports)
+    let stats = super::stats::received(&reports)?;
+    match (decode::gpu(), frames::pictures(texture)) {
+        (Some(_), Some(pictures)) => Some(super::stats::decoded_on_gpu(stats, pictures)),
+        _ => Some(stats),
+    }
 }
 
 /// [identity]'s picture as this connection receives it.

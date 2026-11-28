@@ -160,6 +160,8 @@ struct Slot<P> {
     failed: bool,
     /// A picture has come since the slot opened.
     came: bool,
+    /// Every picture handed over since the slot opened, drawn or not.
+    pictures: u64,
     /// How evenly they come, for the log.
     pace: Pace,
 }
@@ -186,6 +188,7 @@ impl<P: Picture> Table<P> {
                 mark,
                 failed: false,
                 came: false,
+                pictures: 0,
                 pace: Pace::default(),
             },
         );
@@ -213,6 +216,7 @@ impl<P: Picture> Table<P> {
         }
         slot.newest = Some(picture);
         slot.came = true;
+        slot.pictures += 1;
         Some(slot.mark)
     }
 
@@ -231,6 +235,10 @@ impl<P: Picture> Table<P> {
 
     fn is_open(&self, texture: u64) -> bool {
         self.slots.contains_key(&texture)
+    }
+
+    fn pictures(&self, texture: u64) -> Option<u64> {
+        self.slots.get(&texture).map(|slot| slot.pictures)
     }
 
     /// The newest picture, lent until [unlock]; none when nothing new came.
@@ -293,6 +301,12 @@ pub(crate) fn delivered(texture: u64) -> bool {
 /// Whether [texture] still takes pictures: opened, and not closed since.
 pub(crate) fn is_open(texture: u64) -> bool {
     with_table(|t| t.is_open(texture))
+}
+
+/// How many pictures [texture] has been handed since it opened; None when it
+/// is not open.
+pub(crate) fn pictures(texture: u64) -> Option<u64> {
+    with_table(|t| t.pictures(texture))
 }
 
 /// Hand the runner a new picture for [texture]. False when nothing watches it.
@@ -409,6 +423,24 @@ mod tests {
         table.expect_picture(7);
         assert!(!table.delivered(7), "a new track, nothing from it yet");
         assert!(!table.delivered(8), "nothing watches it");
+    }
+
+    #[test]
+    fn a_slot_counts_every_picture_handed_over() {
+        let alive = Arc::new(AtomicUsize::new(0));
+        let mut table = Table::new();
+        assert_eq!(table.pictures(7), None);
+        table.open(7, None);
+        for n in 0..3 {
+            table.deliver(7, Fake::new(n, &alive));
+        }
+        assert!(table.lock(7).is_some());
+        table.unlock(7, true);
+        // Replacing one the runner never took counts too.
+        table.deliver(7, Fake::new(3, &alive));
+        assert_eq!(table.pictures(7), Some(4));
+        table.open(7, None);
+        assert_eq!(table.pictures(7), Some(0), "opened again, counted afresh");
     }
 
     #[test]

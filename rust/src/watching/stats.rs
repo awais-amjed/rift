@@ -3,10 +3,13 @@
 //! share the call receives (`VideoStatsSampler` in the app), for one Rust does.
 //!
 //! The counters go to the app as they are, cumulative, and it turns two polls
-//! into rates, as it does for the call's. Decoded on the GPU they still count:
-//! the pass-through decoder hands libwebrtc a picture of the right size for
-//! each frame it is given, so frames decoded and the picture's size are the
-//! frames that reached Rift's decoder.
+//! into rates, as it does for the call's. Decoded on the GPU, libwebrtc's
+//! pass-through decoder hands it a picture of the right size for each frame it
+//! is given, before Rift's decoder has seen it, so its frames decoded would
+//! count frames Rift then skipped, flushed or failed on: a stalled decoder
+//! read 60 a second. There the pictures Rift's decoder made are counted
+//! instead ([`decoded_on_gpu`]).
+
 use crate::api::watching::WatchStats;
 use livekit::webrtc::stats::{IceCandidatePairState, RtcStats};
 
@@ -48,6 +51,15 @@ pub(crate) fn received(stats: &[RtcStats]) -> Option<WatchStats> {
         codec,
         rtt_ms,
     })
+}
+
+/// [stats] for a share Rift decodes on the GPU, which has made [pictures]
+/// pictures for it: those are the frames decoded, and the rate is left to the
+/// app to take from two polls.
+pub(crate) fn decoded_on_gpu(mut stats: WatchStats, pictures: u64) -> WatchStats {
+    stats.frames_decoded = u32::try_from(pictures).unwrap_or(u32::MAX);
+    stats.frames_per_second = 0.0;
+    stats
 }
 
 #[cfg(test)]
@@ -116,5 +128,16 @@ mod tests {
         let stats = received(&[inbound("video", "c1")]).expect("an inbound picture");
         assert_eq!(stats.rtt_ms, None);
         assert_eq!(stats.codec, "");
+    }
+
+    #[test]
+    fn on_the_gpu_the_pictures_made_are_the_frames_decoded() {
+        let stats = received(&[inbound("video", "c1")]).expect("an inbound picture");
+        let stats = decoded_on_gpu(stats, 420);
+        assert_eq!(stats.frames_decoded, 420);
+        assert_eq!(stats.frames_per_second, 0.0, "left to the app's two polls");
+        assert_eq!((stats.width, stats.height), (1920, 1080));
+        assert_eq!(stats.bytes_received, 4_000_000);
+        assert_eq!(decoded_on_gpu(stats, u64::MAX).frames_decoded, u32::MAX);
     }
 }
