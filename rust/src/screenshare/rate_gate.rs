@@ -90,11 +90,7 @@ impl RateGate {
     pub(crate) fn spent(&mut self, bytes: usize, keyframe: bool, now: Instant) {
         self.drain(now);
         self.ahead_bits += bytes as f64 * 8.0;
-        if self.target_bps > 0 {
-            self.ahead_bits = self
-                .ahead_bits
-                .min(f64::from(self.target_bps) * MOST_AHEAD_SECONDS);
-        }
+        self.cap();
         if keyframe {
             self.last_keyframe = Some(now);
             self.counts.keyframes += 1;
@@ -107,6 +103,7 @@ impl RateGate {
     pub(crate) fn admits(&mut self, target_bps: u32, now: Instant) -> bool {
         self.drain(now);
         self.target_bps = target_bps;
+        self.cap();
         let open = self.ahead_bits <= f64::from(target_bps) * AHEAD_SECONDS;
         self.counts.offered += 1;
         if !open {
@@ -132,6 +129,18 @@ impl RateGate {
         }
         self.reported_at = Some(now);
         Some(std::mem::take(&mut self.counts))
+    }
+
+    /// Holds what is counted ahead to [`MOST_AHEAD_SECONDS`] of the target
+    /// as it is now, not as it was when a frame was counted: the target falls
+    /// soon after a keyframe too big for the link, and a 351 KB one capped at
+    /// 1.2 Mbps then kept the gate shut for 45 s at 41 kbps (Nov 29 2026).
+    fn cap(&mut self) {
+        if self.target_bps > 0 {
+            self.ahead_bits = self
+                .ahead_bits
+                .min(f64::from(self.target_bps) * MOST_AHEAD_SECONDS);
+        }
     }
 
     fn drain(&mut self, now: Instant) {
@@ -310,6 +319,22 @@ mod tests {
         assert!(!gate.admits(target, start + Duration::from_millis(500)));
         let reopens = MOST_AHEAD_SECONDS - AHEAD_SECONDS + 0.05;
         assert!(gate.admits(target, start + Duration::from_secs_f64(reopens)));
+    }
+
+    /// The Nov 29 2026 policed run: a 351 KB keyframe counted while the
+    /// target was still 1.2 Mbps, then WebRTC's target fell to 41 kbps. Capped
+    /// at the old target, the gate stayed shut for 45 s.
+    #[test]
+    fn a_target_that_falls_after_a_keyframe_keeps_the_cap_at_the_new_target() {
+        let mut gate = RateGate::new();
+        let start = Instant::now();
+        assert!(gate.admits(1_200_000, start));
+        gate.spent(351_000, true, start);
+        let low = 41_000;
+        let at = |seconds: f64| start + Duration::from_secs_f64(seconds);
+        assert!(!gate.admits(low, at(0.1)));
+        let reopens = 0.1 + MOST_AHEAD_SECONDS - AHEAD_SECONDS + 0.05;
+        assert!(gate.admits(low, at(reopens)));
     }
 
     #[test]

@@ -1692,7 +1692,28 @@ what was driven are in `TESTING.md`).
   pictures that come, a keyframe wanted goes with the next one it lets
   through, and the gate counts no more than 1.5 s of the target ahead
   however big a frame was, so the 205 KB keyframe above holds it shut for
-  1.5 s, not a minute. Not yet measured on a policed link.
+  1.5 s, not a minute.
+
+  Measured on Linux on Nov 29 2026, with Intel VAAPI H265 sharing a full
+  screen of noise at 1080p60 and LiveKit's download policed to 100 kbps from
+  a container. A Rust viewer was on the same server
+  (`live_gpu_screen_share_rate_climb`, 90 s a run). With Smoothness the share
+  stepped down to 360p, where a keyframe is about 5 KB, and the code before
+  the fix and after it looked alike. Sharpness keeps 1080p, where the
+  encoder's keyframes ran to 200 to 600 KB. There the code before the fix
+  locked up 30 s in, twice out of two: one picture a second went out, and the
+  viewer had one a second for the rest of the run. After the fix the share
+  came back to 6 to 20 pictures a second.
+
+  That run also found a second fault. The cap was set at the target when a
+  frame was counted. A 351 KB keyframe counted at 1.2 Mbps, early in the
+  share, was still 1.8 Mbit when the target fell to 41 kbps, and it kept the
+  gate shut for 45 s. The cap now follows the target as it falls. Two more
+  runs had no gate shut for a whole 5 s report.
+
+  The viewer still went without a picture for 4 to 8 s at times. VAAPI
+  ignores its buffer size and made keyframes of 270 to 390 KB for a 41 kbps
+  target, and each one takes many seconds to cross a 100 kbps link.
 
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
