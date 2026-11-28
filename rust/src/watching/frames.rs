@@ -229,6 +229,10 @@ impl<P: Picture> Table<P> {
         self.slots.get(&texture).is_some_and(|slot| slot.came)
     }
 
+    fn is_open(&self, texture: u64) -> bool {
+        self.slots.contains_key(&texture)
+    }
+
     /// The newest picture, lent until [unlock]; none when nothing new came.
     fn lock(&mut self, texture: u64) -> Option<WatchPlanes> {
         let slot = self.slots.get_mut(&texture)?;
@@ -284,6 +288,11 @@ pub(crate) fn expect_picture(texture: u64) {
 /// [expect_picture].
 pub(crate) fn delivered(texture: u64) -> bool {
     with_table(|t| t.delivered(texture))
+}
+
+/// Whether [texture] still takes pictures: opened, and not closed since.
+pub(crate) fn is_open(texture: u64) -> bool {
+    with_table(|t| t.is_open(texture))
 }
 
 /// Hand the runner a new picture for [texture]. False when nothing watches it.
@@ -400,6 +409,19 @@ mod tests {
         table.expect_picture(7);
         assert!(!table.delivered(7), "a new track, nothing from it yet");
         assert!(!table.delivered(8), "nothing watches it");
+    }
+
+    #[test]
+    fn a_closed_slot_is_not_open() {
+        let mut table: Table<Fake> = Table::new();
+        assert!(!table.is_open(7));
+        table.open(7, None);
+        assert!(table.is_open(7));
+        table.close(7);
+        assert!(
+            !table.is_open(7),
+            "closed: a decode still finishing is no one's"
+        );
     }
 
     #[test]

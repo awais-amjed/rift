@@ -202,6 +202,7 @@ fn decode(
         stall_for_test(received);
         let Some(codec) = Codec::of(frame.codec) else {
             give_up(
+                texture,
                 identity,
                 &format!("{:?} is not decoded on the GPU", frame.codec),
             );
@@ -239,7 +240,7 @@ fn decode(
                     decoder = Some(opened);
                 }
                 Err(why) => {
-                    give_up(identity, &why);
+                    give_up(texture, identity, &why);
                     return;
                 }
             },
@@ -260,7 +261,11 @@ fn decode(
                 }
             }
             Err(DecodeError::NoGpuDecoder) => {
-                give_up(identity, &format!("the GPU cannot decode this {codec:?}"));
+                give_up(
+                    texture,
+                    identity,
+                    &format!("the GPU cannot decode this {codec:?}"),
+                );
                 return;
             }
             Err(DecodeError::Failed(err)) => {
@@ -271,7 +276,7 @@ fn decode(
                     } else {
                         format!("{codec:?} keyframes did not decode ({err})")
                     };
-                    give_up(identity, &why);
+                    give_up(texture, identity, &why);
                     return;
                 }
                 log::warn!("watching: a picture did not decode ({err}), waiting for a keyframe");
@@ -382,7 +387,14 @@ impl Asking {
 }
 
 /// The GPU cannot show this share: the app watches the call's way instead.
-fn give_up(identity: &str, why: &str) {
+/// Nothing when [texture] was closed meanwhile, as when the share was
+/// unwatched while a decode was in flight: the connection is not this
+/// share's to give up, and may be showing others.
+fn give_up(texture: u64, identity: &str, why: &str) {
+    if !frames::is_open(texture) {
+        log::info!("watching: a decode for a share no longer watched failed: {why}");
+        return;
+    }
     log::warn!("watching: not decoding on the GPU: {why}");
     session::lost(&format!("decoding {identity} on the GPU failed: {why}"));
 }
