@@ -133,7 +133,9 @@ add_custom_command(
     "${FFENC_SOURCE_DIR}/dmabuf_caps.h" "${FFENC_SOURCE_DIR}/nvenc_gl.c"
     "${FFENC_SOURCE_DIR}/nvenc_gl.h" "${FFENC_SOURCE_DIR}/nvenc_gl_geometry.c"
     "${FFENC_SOURCE_DIR}/nvenc_gl_geometry.h"
-    "${FFENC_SOURCE_DIR}/ffenc.h" ${FFENC_PATCHES}
+    "${FFENC_SOURCE_DIR}/ffenc.h" "${FFENC_SOURCE_DIR}/ffdec.c"
+    "${FFENC_SOURCE_DIR}/ffdec.h" "${FFENC_SOURCE_DIR}/ff_shared.h"
+    ${FFENC_PATCHES}
   COMMENT "Building FFmpeg's GPU encoders (native/ffenc)"
   VERBATIM)
 add_custom_target(rift_ffenc ALL DEPENDS "${FFENC_LIBRARY}")
