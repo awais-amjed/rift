@@ -428,11 +428,15 @@ pub(crate) async fn update(quality: ShareQuality) -> Result<ShareQuality, String
     if new_codec || new_picture {
         // A track's codec is settled when it is published, so another codec
         // is another track; a size or rate alone may keep the one it has.
-        let changed = if new_codec {
-            session.video.republish().await
-        } else {
-            session.video.change_picture().await
-        };
+        let changed = unless_stopped(async {
+            if new_codec {
+                session.video.republish().await
+            } else {
+                session.video.change_picture().await
+            }
+        })
+        .await
+        .ok_or_else(|| START_STOPPED.to_string())?;
         if let Err(reason) = changed {
             // The old picture is already gone, so the share has nothing to
             // show: end it, the way a closed window does.
@@ -464,6 +468,18 @@ pub(crate) async fn update(quality: ShareQuality) -> Result<ShareQuality, String
         share_audio: session.audio.is_some(),
         ..quality
     })
+}
+
+/// Runs `work` unless a stop comes first. A publish waits out the share
+/// connection's own reconnect, for up to a minute (the SDK's
+/// `wait_reconnection`), and holds the share all that while, and with it the
+/// stop, and Leave. Cut off, `work` leaves the picture unpublished, and the
+/// stop closes the room with whatever it had made.
+async fn unless_stopped<T>(work: impl std::future::Future<Output = T>) -> Option<T> {
+    tokio::select! {
+        done = work => Some(done),
+        () = STOPS.asked() => None,
+    }
 }
 
 /// Whether a switch stops the old capture before starting the new one.
@@ -562,7 +578,10 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
 
     match first {
         Some(native) => {
-            if let Err(reason) = session.video.rebind(native, held).await {
+            let rebound = unless_stopped(session.video.rebind(native, held))
+                .await
+                .ok_or_else(|| START_STOPPED.to_string())?;
+            if let Err(reason) = rebound {
                 crate::api::screenshare::emit_screenshare_event(
                     crate::api::screenshare::types::ScreenshareEvent::SourceClosed,
                 );

@@ -577,6 +577,8 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       return now;
     } catch (e) {
       HelperMethods.printDebug('✗ Screen share change error: $e');
+      // Stopped while it changed: nothing to say.
+      if (e == _startStopped) return null;
       emit(
         state.copyWith(
           notice: Notice.error(
