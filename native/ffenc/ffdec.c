@@ -175,6 +175,12 @@ static int open_cuda(RiftFfdec* dec, const char* node) {
     if (cu->cuDeviceGetName(name, sizeof(name), device) == CUDA_SUCCESS) {
       snprintf(dec->driver, sizeof(dec->driver), "%s, through CUDA", name);
     }
+  } else {
+    // CUDA's first card, which on a machine with two NVIDIA cards may not
+    // be the one the runner draws with: the log says so.
+    snprintf(dec->driver, sizeof(dec->driver),
+             "CUDA device 0, as %s was not matched to one",
+             node ? node : "the card");
   }
   cuda_free_functions(&cu);
   AVDictionary* options = NULL;
