@@ -175,11 +175,12 @@ RIFT_FFENC_EXPORT int32_t rift_ffenc_repeat(RiftFfenc* enc,
                                             int64_t timestamp_us,
                                             int32_t keyframe);
 
-// ── Pictures already on the GPU (Windows, NVENC) ────────────────────────
+// ── Pictures already on the GPU (Windows: NVENC, AMF, Quick Sync) ───────
 //
 // A Windows Graphics Capture frame, drawn into NV12 on the same device and
-// encoded, without coming to the CPU (d3d11_nv12.c). rift_ffenc_repeat repeats
-// the last one.
+// encoded, without coming to the CPU (d3d11_nv12.c). Quick Sync's are copied
+// into its own surfaces (to_qsv_surface). rift_ffenc_repeat repeats the last
+// one.
 
 // 1 when rift_ffenc_send_d3d11 works on this encoder.
 RIFT_FFENC_EXPORT int32_t rift_ffenc_takes_d3d11(const RiftFfenc* enc);
