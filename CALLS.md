@@ -1769,7 +1769,7 @@ never on the timeout; the owner saw it come almost at once. In the fifth no
 keyframe had gone by yet, and the picture came at 0.25 s. Not yet tried on
 the web, a phone or Windows, which run the same code.
 
-## Watching a share through Rust — [Built November 2026, Linux and Windows; `gpu-codecs` branch]
+## Watching a share through Rust — [Built November 2026, Linux and Windows]
 
 On a desktop, flutter_webrtc turned every decoded picture of a watched share
 into RGBA on the CPU and uploaded that, which is most of what watching cost a
@@ -1784,8 +1784,9 @@ GPU can, it decodes the picture too, and nothing of it comes to the CPU
 runner draws the same planes with Direct3D 11 (`windows/runner/stream_texture.cpp`),
 on a device of its own on the adapter Flutter draws with, waits for the GPU,
 and hands Flutter the texture's shared handle, which ANGLE opens
-(`docs/gpu-codecs/STEP3_WINDOWS.md`). Driven in the app Nov 4 (below); there
-libwebrtc still decodes, on the CPU.
+(`docs/gpu-codecs/STEP3_WINDOWS.md`). Driven in the app Nov 4 (below), when
+libwebrtc still decoded there on the CPU; it now decodes on the GPU through
+D3D11 as well, VP8 aside (below).
 
 - **One connection per call,** `<user>~<device>_watch`, opened with the first
   share watched this way and closed with the last. The server mints it only
@@ -1975,8 +1976,9 @@ libwebrtc still decodes, on the CPU.
   `rift_watch_frame_unlock`) sends the call back to watching through the
   call's connection. Elsewhere (X11, Windows without a decoder there,
   `RIFT_WATCH_DECODE=cpu`)
-  libwebrtc decodes, as above. Rift's FFmpeg library carries the three
-  decoders for it, through VAAPI and NVDEC, from 1.2 to 4.2 MB on Linux.
+  libwebrtc decodes, as above. Rift's FFmpeg library carries the four
+  decoders for it (H264, H265, VP8, VP9), through VAAPI and NVDEC, from 1.2 to
+  4.2 MB on Linux.
 - **Receive stats from the watch connection.** A share Rust holds has no
   track in the call, so the badge and the stats card ask Rust
   (`watch_share_stats`) for libwebrtc's own counters for its picture, and
