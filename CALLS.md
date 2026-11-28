@@ -986,7 +986,11 @@ beside an NVIDIA or AMD card gets the card's encoder, as on Linux. With GPU
 capture on, Windows Graphics Capture opens its device on that card's adapter
 (`takes_textures`), so its pictures reach the encoder as D3D11 textures;
 without it they come from memory, and the GPU the screen is on does not
-matter. Measured Oct 5 2026 through Media Foundation at 60 fps: 52
+matter. FFmpeg's AMF waits only for a picture on the GPU (`amfenc.c`), so one
+from memory stayed inside until the next came, and a keystroke on a still
+screen reached the viewer a picture late; the library now waits up to 20 ms
+for it (`rift_ffenc_receive`, since Nov 28 2026, from reading FFmpeg; not yet
+run on an AMD card). Measured Oct 5 2026 through Media Foundation at 60 fps: 52
 to 67% of a core, against VP9's 186 to 196% (`TESTING.md`).
 
 On Linux an NVIDIA GPU is driven through **FFmpeg's NVENC encoder**, as on

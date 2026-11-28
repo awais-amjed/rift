@@ -28,6 +28,7 @@
 #include <libavutil/hwcontext_qsv.h>
 
 #include "d3d11_nv12.h"
+#include <libavutil/time.h>
 #endif
 
 // The GPU APIs this library drives, told apart by the encoder's name: FFmpeg
@@ -82,8 +83,16 @@ struct RiftFfenc {
   // Sync's are copies in its own surfaces (`device` and `frames`).
   D3d11Nv12* d3d11;
   AVFrame* last;
+  // Pictures from memory AMF has taken and not yet given back. With no D3D11
+  // frames it does not wait for one (amfenc.c counts only those), so the
+  // last picture of a burst stayed inside until the next came: a keystroke
+  // on a still screen reached the viewer a picture late (rift_ffenc_receive).
+  int amf_waiting;
 #endif
 };
+
+// How long rift_ffenc_receive waits for AMF's picture from memory.
+#define AMF_WAIT_US 20000
 
 // ── NVENC at exit (Linux) ─────────────────────────────────────────────────
 //
@@ -698,6 +707,9 @@ int32_t rift_ffenc_send(RiftFfenc* enc, const uint8_t* nv12,
     own->pts = timestamp_us;
     own->pict_type = keyframe ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
     err = avcodec_send_frame(enc->codec, own);
+#if defined(_WIN32)
+    if (err >= 0 && enc->api == API_AMF) enc->amf_waiting++;
+#endif
   } else {
     AVFrame* gpu = av_frame_alloc();
     if (!gpu) {
@@ -863,6 +875,21 @@ int32_t rift_ffenc_receive(RiftFfenc* enc, RiftFfencPacket* packet) {
   }
   av_packet_unref(enc->packet);
   int err = avcodec_receive_packet(enc->codec, enc->packet);
+#if defined(_WIN32)
+  // Only while a picture is inside, so the caller's last call, which expects
+  // nothing, does not wait. One that does not come in time is given up on and
+  // comes out with the next: a driver that stalls costs one wait, not one a
+  // picture.
+  if (enc->amf_waiting > 0) {
+    int64_t until = av_gettime_relative() + AMF_WAIT_US;
+    while (err == AVERROR(EAGAIN) && av_gettime_relative() < until) {
+      av_usleep(500);
+      err = avcodec_receive_packet(enc->codec, enc->packet);
+    }
+    if (err == AVERROR(EAGAIN)) enc->amf_waiting = 0;
+    if (err >= 0) enc->amf_waiting--;
+  }
+#endif
   UNLOCK(enc);
   if (err == AVERROR(EAGAIN) || err == AVERROR_EOF) return 0;
   if (err < 0) return err;
