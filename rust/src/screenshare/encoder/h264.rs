@@ -173,7 +173,11 @@ fn shorter_slice_type(nal: &[u8], units: &[(u8, &[u8])]) -> Option<Vec<u8>> {
     let end = bits.at;
     let short_type = slice_type - 5;
     let saved = exp_golomb_len(slice_type) - exp_golomb_len(short_type);
-    let longer_id = longer_by(idr_pic_id, saved)?;
+    // Past 16383 (or 32767) no id is long enough, so the id is taken modulo
+    // the ids that are: consecutive ids stay distinct, which is all H264 asks
+    // of consecutive IDRs, and every slice of one picture gets the same one.
+    // A session reaches it only after hours of a viewer asking for keyframes.
+    let longer_id = longer_by(idr_pic_id % (1 << (16 - saved / 2)), saved)?;
 
     let mut prefix = Vec::with_capacity(end);
     push_exp_golomb(&mut prefix, first_mb);
@@ -598,6 +602,45 @@ mod tests {
             }
         }
         assert_eq!(longer_by(65_535, 4), None);
+        // Taken modulo the ids long enough, as a rewrite does, every id has
+        // one, and consecutive ids still differ.
+        for extra in [2, 4] {
+            let longer = |id: u32| longer_by(id % (1 << (16 - extra / 2)), extra).unwrap();
+            for id in 16_380..70_000 {
+                assert_ne!(longer(id), longer(id + 1), "{id}");
+                assert_eq!(
+                    exp_golomb_len(longer(id)),
+                    exp_golomb_len(id % (1 << (16 - extra / 2))) + extra
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_keyframe_with_a_large_id_is_rewritten_too() {
+        // first_mb 0, slice type 7, PPS 0, frame_num 0 (8 bits), idr_pic_id
+        // 20000, then a stop bit.
+        let mut header = Vec::new();
+        for value in [0, 7, 0] {
+            push_exp_golomb(&mut header, value);
+        }
+        header.extend([false; 8]);
+        push_exp_golomb(&mut header, 20_000);
+        header.push(true);
+        let mut rbsp = vec![0u8; header.len().div_ceil(8)];
+        for (at, &bit) in header.iter().enumerate() {
+            if bit {
+                rbsp[at / 8] |= 0x80 >> (at % 8);
+            }
+        }
+        let mut idr = vec![0, 0, 1, 0x25];
+        idr.extend(escape(&rbsp));
+        let payload = join(&[QSV_SPS, QSV_PPS, &idr]);
+        assert_eq!(idr_fields(&payload), [0, 7, 0, 20_000]);
+        let rewritten = with_readable_pps_id(&payload).expect("rewritten");
+        assert!(idr_readable_when_encrypted(&rewritten));
+        let id = longer_by(20_000 % (1 << 14), 4).unwrap();
+        assert_eq!(idr_fields(&rewritten), [0, 2, 0, id]);
     }
 
     #[test]
