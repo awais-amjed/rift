@@ -65,11 +65,18 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
       HelperMethods.printDebug('✗ Screen share switch error: $e');
       // Stopped while it waited on the desktop's picker, or the picker was
       // closed: nothing to say.
-      if (!state.isSharing || e == ScreenshareCubit.pickerClosed) return;
+      if (e == ScreenshareCubit.pickerClosed ||
+          e == ScreenshareCubit._startStopped) {
+        return;
+      }
+      // On Windows a switch that fails has ended the share already: Rust
+      // says so (`SourceClosed`) before it answers, and the reason is this.
       emit(
         state.copyWith(
           notice: Notice.error(
-            'Could not switch the stream: $e',
+            state.isSharing
+                ? 'Could not switch the stream: $e'
+                : 'The stream ended: $e',
             duration: Notice.long,
           ),
         ),
