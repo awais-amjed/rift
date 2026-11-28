@@ -31,7 +31,9 @@ pub(crate) async fn start(room: &Room, request: AudioCapture) -> Option<AudioCap
     };
     super::publish_and_feed(
         room,
-        Box::new(move |commands, frames| linux_all::spawn_capture_thread(wanted, commands, frames)),
+        Box::new(move |commands, frames, opened| {
+            linux_all::spawn_capture_thread(wanted, commands, frames, opened)
+        }),
         &request.track_name,
         request.on_ended,
     )

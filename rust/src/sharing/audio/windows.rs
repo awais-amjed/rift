@@ -1,6 +1,6 @@
 //! Windows: WASAPI loopback, of one process or of everything but Rift.
 use super::{
-    samples_from_le_bytes, AudioCapture, AudioCaptureHandle, Command, Pcm, NUM_CHANNELS,
+    samples_from_le_bytes, AudioCapture, AudioCaptureHandle, Command, Opened, Pcm, NUM_CHANNELS,
     SAMPLE_RATE,
 };
 use crate::api::screenshare::types::AudioSource;
@@ -40,7 +40,9 @@ pub(crate) async fn start(room: &Room, request: AudioCapture) -> Option<AudioCap
     }
     super::publish_and_feed(
         room,
-        Box::new(move |commands, frames| spawn_capture_thread(pid, commands, frames)),
+        Box::new(move |commands, frames, opened| {
+            spawn_capture_thread(pid, commands, frames, opened)
+        }),
         &request.track_name,
         request.on_ended,
     )
@@ -51,56 +53,68 @@ fn spawn_capture_thread(
     pid: Option<u32>,
     commands: Receiver<Command>,
     frames: FrameSender<Pcm>,
+    opened: Opened,
 ) -> JoinHandle<()> {
-    thread::spawn(move || {
-        if wasapi::initialize_mta().is_err() {
-            log::warn!("audio: could not initialise COM on the capture thread");
-            return;
-        }
-        let Some((_client, capture, ready)) = open_capture(pid) else {
-            return;
-        };
-        let process = pid.and_then(ProcessWatch::open);
+    thread::Builder::new()
+        .name("share-audio".to_string())
+        .spawn(move || run_capture(pid, commands, frames, opened))
+        .expect("no audio capture thread")
+}
 
-        let mut buffer = vec![0u8; READ_BUFFER_BYTES];
-        'capture: loop {
-            match commands.try_recv() {
-                Ok(Command::Terminate) | Err(TryRecvError::Disconnected) => break,
-                Err(TryRecvError::Empty) => {}
-            }
-            // A process loopback stream outlives the process: once it quits,
-            // reads just come back empty, for good. Leaving is what tells the
-            // feed task the source went away, as a closed stream does on Linux.
-            if process.as_ref().is_some_and(ProcessWatch::has_exited) {
-                log::info!("audio: the captured process exited");
+fn run_capture(
+    pid: Option<u32>,
+    commands: Receiver<Command>,
+    frames: FrameSender<Pcm>,
+    opened: Opened,
+) {
+    if wasapi::initialize_mta().is_err() {
+        log::warn!("audio: could not initialise COM on the capture thread");
+        return;
+    }
+    let Some((_client, capture, ready)) = open_capture(pid) else {
+        return;
+    };
+    opened.say();
+    let process = pid.and_then(ProcessWatch::open);
+
+    let mut buffer = vec![0u8; READ_BUFFER_BYTES];
+    'capture: loop {
+        match commands.try_recv() {
+            Ok(Command::Terminate) | Err(TryRecvError::Disconnected) => break,
+            Err(TryRecvError::Empty) => {}
+        }
+        // A process loopback stream outlives the process: once it quits,
+        // reads just come back empty, for good. Leaving is what tells the
+        // feed task the source went away, as a closed stream does on Linux.
+        if process.as_ref().is_some_and(ProcessWatch::has_exited) {
+            log::info!("audio: the captured process exited");
+            break;
+        }
+        // Read only when Windows says a packet is ready, and only the
+        // packets waiting. Asking every 5 ms whether or not one was
+        // crashed Windows 10 (build 19045) inside AUDIOSES on the first
+        // read of a process loopback stream (Oct 24 2026); Windows 11
+        // let it pass.
+        if ready.wait_for_event(WAIT_MS).is_err() {
+            continue;
+        }
+        while let Ok(Some(waiting)) = capture.get_next_packet_size() {
+            if waiting == 0 {
                 break;
             }
-            // Read only when Windows says a packet is ready, and only the
-            // packets waiting. Asking every 5 ms whether or not one was
-            // crashed Windows 10 (build 19045) inside AUDIOSES on the first
-            // read of a process loopback stream (Oct 24 2026); Windows 11
-            // let it pass.
-            if ready.wait_for_event(WAIT_MS).is_err() {
-                continue;
-            }
-            while let Ok(Some(waiting)) = capture.get_next_packet_size() {
-                if waiting == 0 {
-                    break;
-                }
-                let Ok((frame_count, _)) = capture.read_from_device(&mut buffer) else {
-                    break;
-                };
-                let bytes = frame_count as usize * NUM_CHANNELS as usize * 2;
-                if frames
-                    .blocking_send(Pcm::read_now(samples_from_le_bytes(&buffer[..bytes])))
-                    .is_err()
-                {
-                    break 'capture;
-                }
+            let Ok((frame_count, _)) = capture.read_from_device(&mut buffer) else {
+                break;
+            };
+            let bytes = frame_count as usize * NUM_CHANNELS as usize * 2;
+            if frames
+                .blocking_send(Pcm::read_now(samples_from_le_bytes(&buffer[..bytes])))
+                .is_err()
+            {
+                break 'capture;
             }
         }
-        log::info!("audio: capture thread exiting");
-    })
+    }
+    log::info!("audio: capture thread exiting");
 }
 
 /// A handle kept on the process being captured, to notice it quitting.

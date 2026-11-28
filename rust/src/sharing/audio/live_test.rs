@@ -8,7 +8,7 @@
 //! LiveKit encodes a track in mono unless the publisher says it is stereo,
 //! and our fork of the SDK is what says so (`rust/Cargo.toml`). And it goes
 //! out without DTX, which cuts quiet sound out as if it were silence.
-use super::{publish_and_feed, Command, Pcm, NUM_CHANNELS, SAMPLE_RATE};
+use super::{publish_and_feed, Command, Opened, Pcm, NUM_CHANNELS, SAMPLE_RATE};
 use crate::screenshare::live_test::{fresh_room, shared_key, viewer_as, Server, KEY_INDEX};
 use futures_util::StreamExt;
 use livekit::prelude::*;
@@ -69,8 +69,9 @@ async fn live_share_sound_reaches_a_listener_in_stereo() {
     let (listener, mut events) = viewer_as(&server, &room_name, "listener").await;
 
     // Paced like a device, so the feed's catch-up has nothing to drop.
-    let spawn: super::SpawnCapture = Box::new(|commands, frames| {
+    let spawn: super::SpawnCapture = Box::new(|commands, frames, opened: Opened| {
         std::thread::spawn(move || {
+            opened.say();
             let start = Instant::now();
             for index in 0.. {
                 if commands

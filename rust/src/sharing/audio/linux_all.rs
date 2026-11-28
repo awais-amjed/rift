@@ -16,7 +16,7 @@ use super::linux::connect_stream;
 use super::linux_app::App;
 use super::mixer::Mixer;
 use super::pulse;
-use super::{samples_from_le_bytes, Command, Pcm};
+use super::{samples_from_le_bytes, Command, Opened, Pcm};
 use crate::api::screenshare::types::AudioSource;
 use crate::pulse::Connection;
 use libpulse_binding as pa;
@@ -60,94 +60,106 @@ pub(super) fn spawn_capture_thread(
     wanted: Wanted,
     commands: Receiver<Command>,
     frames: FrameSender<Pcm>,
+    opened: Opened,
 ) -> JoinHandle<()> {
-    thread::spawn(move || {
-        let Some(mut connection) = Connection::open("rift-screenshare-audio") else {
-            return;
-        };
-        let changed = watch_sink_inputs(&mut connection);
-        let rift = Rift::current();
-        let mut followed: HashMap<u32, Followed> = HashMap::new();
-        let mut mixer = Mixer::default();
-        let mut listing: Option<Arc<Mutex<Listing>>> = None;
-        let mut listed_at: Option<Instant> = None;
-        // When the picked application last had a stream, and was last
-        // looked for.
-        let mut heard_at = Instant::now();
-        let mut checked_at = Instant::now();
-        match &wanted {
-            Wanted::AllButRift => log::info!("audio: capturing everything but Rift"),
-            Wanted::App(app) => log::info!("audio: capturing {}", app.describe()),
+    thread::Builder::new()
+        .name("share-audio".to_string())
+        .spawn(move || run_capture(wanted, commands, frames, opened))
+        .expect("no audio capture thread")
+}
+
+fn run_capture(
+    wanted: Wanted,
+    commands: Receiver<Command>,
+    frames: FrameSender<Pcm>,
+    opened: Opened,
+) {
+    let Some(mut connection) = Connection::open("rift-screenshare-audio") else {
+        return;
+    };
+    opened.say();
+    let changed = watch_sink_inputs(&mut connection);
+    let rift = Rift::current();
+    let mut followed: HashMap<u32, Followed> = HashMap::new();
+    let mut mixer = Mixer::default();
+    let mut listing: Option<Arc<Mutex<Listing>>> = None;
+    let mut listed_at: Option<Instant> = None;
+    // When the picked application last had a stream, and was last
+    // looked for.
+    let mut heard_at = Instant::now();
+    let mut checked_at = Instant::now();
+    match &wanted {
+        Wanted::AllButRift => log::info!("audio: capturing everything but Rift"),
+        Wanted::App(app) => log::info!("audio: capturing {}", app.describe()),
+    }
+    'capture: loop {
+        match commands.try_recv() {
+            Ok(Command::Terminate) | Err(TryRecvError::Disconnected) => break,
+            Err(TryRecvError::Empty) => {}
         }
-        'capture: loop {
-            match commands.try_recv() {
-                Ok(Command::Terminate) | Err(TryRecvError::Disconnected) => break,
-                Err(TryRecvError::Empty) => {}
-            }
-            if !connection.turn() {
-                log::warn!("audio: PulseAudio mainloop failed");
-                break;
-            }
-            let due = listed_at.is_none_or(|at| at.elapsed() >= RELIST_EVERY);
-            if listing.is_none() && due && changed.swap(false, Ordering::SeqCst) {
-                listed_at = Some(Instant::now());
-                listing = Some(Listing::ask(&mut connection));
-            }
-            let answer = listing.as_ref().and_then(|l| l.lock().unwrap().answer());
-            if let Some(answer) = answer {
-                listing = None;
-                match answer {
-                    Some((playing, monitors)) => {
-                        let playing = playing.into_iter().filter(|input| match &wanted {
-                            Wanted::AllButRift => !rift.plays(input),
-                            Wanted::App(app) => app.plays(input),
-                        });
-                        follow(
-                            &mut connection,
-                            &mut followed,
-                            &mut mixer,
-                            playing,
-                            &monitors,
-                        );
-                    }
-                    // Asked again on the next turn it may be.
-                    None => changed.store(true, Ordering::SeqCst),
+        if !connection.turn() {
+            log::warn!("audio: PulseAudio mainloop failed");
+            break;
+        }
+        let due = listed_at.is_none_or(|at| at.elapsed() >= RELIST_EVERY);
+        if listing.is_none() && due && changed.swap(false, Ordering::SeqCst) {
+            listed_at = Some(Instant::now());
+            listing = Some(Listing::ask(&mut connection));
+        }
+        let answer = listing.as_ref().and_then(|l| l.lock().unwrap().answer());
+        if let Some(answer) = answer {
+            listing = None;
+            match answer {
+                Some((playing, monitors)) => {
+                    let playing = playing.into_iter().filter(|input| match &wanted {
+                        Wanted::AllButRift => !rift.plays(input),
+                        Wanted::App(app) => app.plays(input),
+                    });
+                    follow(
+                        &mut connection,
+                        &mut followed,
+                        &mut mixer,
+                        playing,
+                        &monitors,
+                    );
                 }
-            }
-            followed.retain(|&index, f| {
-                let open = read(&mut f.stream, index, &mut mixer);
-                if !open {
-                    log::info!("audio: stopped following sink-input #{index}");
-                    let _ = f.stream.disconnect();
-                    mixer.remove(index);
-                }
-                open
-            });
-            if let Wanted::App(app) = &wanted {
-                if !followed.is_empty() {
-                    heard_at = Instant::now();
-                }
-                if checked_at.elapsed() >= CHECK_APP_EVERY {
-                    checked_at = Instant::now();
-                    // A sound share reports this upwards and ends; a screen
-                    // share carries on in silence.
-                    if app.ended(heard_at.elapsed()) {
-                        log::info!("audio: the application is gone");
-                        break;
-                    }
-                }
-            }
-            while let Some(frame) = mixer.next_frame() {
-                if frames.blocking_send(Pcm::read_now(frame)).is_err() {
-                    break 'capture;
-                }
+                // Asked again on the next turn it may be.
+                None => changed.store(true, Ordering::SeqCst),
             }
         }
-        for (_, mut f) in followed {
-            let _ = f.stream.disconnect();
+        followed.retain(|&index, f| {
+            let open = read(&mut f.stream, index, &mut mixer);
+            if !open {
+                log::info!("audio: stopped following sink-input #{index}");
+                let _ = f.stream.disconnect();
+                mixer.remove(index);
+            }
+            open
+        });
+        if let Wanted::App(app) = &wanted {
+            if !followed.is_empty() {
+                heard_at = Instant::now();
+            }
+            if checked_at.elapsed() >= CHECK_APP_EVERY {
+                checked_at = Instant::now();
+                // A sound share reports this upwards and ends; a screen
+                // share carries on in silence.
+                if app.ended(heard_at.elapsed()) {
+                    log::info!("audio: the application is gone");
+                    break;
+                }
+            }
         }
-        log::info!("audio: capture thread exiting");
-    })
+        while let Some(frame) = mixer.next_frame() {
+            if frames.blocking_send(Pcm::read_now(frame)).is_err() {
+                break 'capture;
+            }
+        }
+    }
+    for (_, mut f) in followed {
+        let _ = f.stream.disconnect();
+    }
+    log::info!("audio: capture thread exiting");
 }
 
 /// Set whenever a stream starts, ends or changes, starting set so the first

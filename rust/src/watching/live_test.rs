@@ -848,7 +848,7 @@ impl ToneShare {
     const TEXTURE: u64 = 0;
 
     async fn start(what: &str) -> ToneShare {
-        use crate::sharing::audio::{publish_and_feed, Command, Pcm, SpawnCapture};
+        use crate::sharing::audio::{publish_and_feed, Command, Opened, Pcm, SpawnCapture};
         let server = Server::from_env();
         let name = room_name(what);
         let key = shared_key();
@@ -863,8 +863,9 @@ impl ToneShare {
         .expect("watches");
         session::set_volume(Self::IDENTITY, 1.0).await;
         let share = Share::start(&server, &name, Self::IDENTITY, &key, KEY_INDEX).await;
-        let spawn: SpawnCapture = Box::new(|commands, frames| {
+        let spawn: SpawnCapture = Box::new(|commands, frames, opened: Opened| {
             std::thread::spawn(move || {
+                opened.say();
                 let start = Instant::now();
                 for index in 0.. {
                     if commands

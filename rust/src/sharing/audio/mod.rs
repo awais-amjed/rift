@@ -138,9 +138,30 @@ impl From<&SoundShareConfig> for AudioSelection {
 }
 
 /// A platform's capture thread: reads audio until told to stop or until the
-/// receiver goes away, and sends interleaved samples down `frames`.
+/// receiver goes away, and sends interleaved samples down `frames`. It says
+/// through [`Opened`] once its capture is open.
 pub(crate) type SpawnCapture =
-    Box<dyn FnOnce(Receiver<Command>, FrameSender<Pcm>) -> JoinHandle<()> + Send>;
+    Box<dyn FnOnce(Receiver<Command>, FrameSender<Pcm>, Opened) -> JoinHandle<()> + Send>;
+
+/// How a capture thread says its capture opened. One that returns without
+/// saying so could not open it: its track is taken down again, and the share
+/// says there is no sound, rather than ticking sound nobody hears.
+pub(crate) struct Opened(mpsc::SyncSender<()>);
+
+impl Opened {
+    pub(crate) fn say(self) {
+        let _ = self.0.send(());
+    }
+}
+
+/// How long a capture thread is given to open its capture. Opening waits on
+/// the sound server, which can take a connection and never answer.
+const OPEN_WAIT: Duration = Duration::from_secs(5);
+
+/// How long a stop waits for a capture thread, as `Capture::stop` waits for
+/// the picture's: one stuck opening never reads its command, and the stop
+/// holds the share, and Leave, until it has finished.
+const STOP_WAIT: Duration = Duration::from_secs(2);
 
 /// What a capture that stops on its own calls, on the feed task. The source
 /// going away — the application closing, the stream ending — reaches us as the
@@ -164,9 +185,26 @@ impl AudioCaptureHandle {
         // Dropping the feed task drops its receiver, which also unblocks a
         // capture thread that is mid-send.
         self.feed_task.abort();
-        if self.capture_thread.join().is_err() {
-            log::warn!("audio: capture thread panicked");
+        join_within(self.capture_thread, STOP_WAIT);
+    }
+}
+
+/// Join `thread` if it ends within `limit`, or leave it behind. It owns only
+/// its own connection to the sound server and a sender nobody reads.
+fn join_within(thread: JoinHandle<()>, limit: Duration) {
+    let deadline = Instant::now() + limit;
+    while !thread.is_finished() {
+        if Instant::now() >= deadline {
+            log::warn!(
+                "audio: the capture thread did not stop in {} s; leaving it behind",
+                limit.as_secs()
+            );
+            return;
         }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    if thread.join().is_err() {
+        log::warn!("audio: capture thread panicked");
     }
 }
 
@@ -249,7 +287,7 @@ pub(crate) async fn publish_and_feed(
     );
     let track =
         LocalAudioTrack::create_audio_track(track_name, RtcAudioSource::Native(source.clone()));
-    if let Err(e) = room
+    let publication = match room
         .local_participant()
         .publish_track(
             LocalTrack::Audio(track),
@@ -269,14 +307,34 @@ pub(crate) async fn publish_and_feed(
         )
         .await
     {
-        log::warn!("audio: could not publish the track: {e:?}");
-        return None;
-    }
+        Ok(publication) => publication,
+        Err(e) => {
+            log::warn!("audio: could not publish the track: {e:?}");
+            return None;
+        }
+    };
     log::info!("audio: track published");
 
     let (command_tx, command_rx) = mpsc::channel();
     let (frame_tx, mut frame_rx) = tokio::sync::mpsc::channel::<Pcm>(FRAMES_IN_FLIGHT);
-    let capture_thread = spawn(command_rx, frame_tx);
+    let (opened_tx, opened_rx) = mpsc::sync_channel(1);
+    let capture_thread = spawn(command_rx, frame_tx, Opened(opened_tx));
+    // Before the feed starts, so a capture that never opened is no source
+    // that went away (`on_ended`): it is this start failing.
+    let opened = tokio::task::spawn_blocking(move || opened_rx.recv_timeout(OPEN_WAIT).is_ok())
+        .await
+        .unwrap_or(false);
+    if !opened {
+        log::warn!("audio: the capture did not open; taking its track down");
+        let participant = room.local_participant();
+        if let Err(e) = participant.unpublish_track(&publication.sid()).await {
+            log::warn!("audio: unpublishing the track: {e:?}");
+        }
+        let _ = command_tx.send(Command::Terminate);
+        drop(frame_rx);
+        let _ = tokio::task::spawn_blocking(move || join_within(capture_thread, STOP_WAIT)).await;
+        return None;
+    }
     let stopping = Arc::new(AtomicBool::new(false));
     let ended_flag = Arc::clone(&stopping);
     let feed_task = tokio::spawn(async move {
@@ -344,6 +402,22 @@ mod tests {
             pid: Some(7),
             playing: true,
         }
+    }
+
+    #[test]
+    fn a_stop_leaves_a_capture_thread_that_does_not_end() {
+        let stuck = std::thread::spawn(|| std::thread::sleep(Duration::from_secs(10)));
+        let started = Instant::now();
+        join_within(stuck, Duration::from_millis(100));
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_stop_joins_a_capture_thread_that_ends() {
+        let ending = std::thread::spawn(|| std::thread::sleep(Duration::from_millis(20)));
+        let started = Instant::now();
+        join_within(ending, Duration::from_secs(5));
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 
     fn pid(pid: u32) -> AudioSelection {
