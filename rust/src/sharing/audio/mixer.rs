@@ -20,7 +20,9 @@ const SLACK: usize = 2 * FRAME;
 /// What a lane that ran short needs again before it plays.
 const PRIME: usize = 2 * FRAME;
 /// The most a lane may hold. A stream that starts with a backlog would
-/// otherwise put that backlog's delay on everything after it.
+/// otherwise put that backlog's delay on everything after it. One that joins
+/// lanes already playing may hold no more than they do: its backlog went out
+/// in a burst that drained the others, and they sat out [`PRIME`] after it.
 const MOST: usize = 10 * FRAME;
 
 #[derive(Default)]
@@ -39,9 +41,15 @@ pub(crate) struct Mixer {
 
 impl Mixer {
     pub(crate) fn push(&mut self, lane: u32, samples: &[i16]) {
+        let others_play = self.lanes.iter().any(|(&id, l)| id != lane && l.primed);
         let lane = self.lanes.entry(lane).or_default();
         lane.samples.extend(samples);
-        if lane.samples.len() > MOST {
+        let most = if lane.primed || !others_play {
+            MOST
+        } else {
+            FRAME + SLACK
+        };
+        if lane.samples.len() > most {
             let excess = lane.samples.len() - (FRAME + SLACK);
             lane.samples.drain(..excess);
         }
@@ -122,8 +130,8 @@ mod tests {
     #[test]
     fn a_paused_lane_does_not_hold_up_the_others() {
         let mut mixer = Mixer::default();
-        mixer.push(1, &[5; PRIME]);
         mixer.push(2, &[7; 10 * FRAME]);
+        mixer.push(1, &[5; PRIME]);
         let out = frames(&mut mixer);
         // Lane 2 plays down to its slack; lane 1 is in the first two frames.
         assert_eq!(out.len(), 8);
@@ -135,8 +143,8 @@ mod tests {
     #[test]
     fn a_lane_that_ran_short_waits_to_prime_again() {
         let mut mixer = Mixer::default();
-        mixer.push(1, &[1; PRIME + FRAME / 2]);
         mixer.push(2, &[2; 9 * FRAME]);
+        mixer.push(1, &[1; PRIME + FRAME / 2]);
         let out = frames(&mut mixer);
         // Half a frame of lane 1, then silence from it.
         assert_eq!(out[2][..FRAME / 2], vec![3; FRAME / 2]);
@@ -147,6 +155,32 @@ mod tests {
         assert_eq!(mixer.next_frame().unwrap(), vec![2; FRAME]);
         mixer.push(1, &[1; FRAME]);
         assert_eq!(mixer.next_frame().unwrap(), vec![3; FRAME]);
+    }
+
+    #[test]
+    fn a_late_lane_with_a_backlog_does_not_starve_the_others() {
+        let mut mixer = Mixer::default();
+        // Lane 1 plays steadily, a fragment every turn.
+        mixer.push(1, &[1; FRAME + SLACK]);
+        let mut out = frames(&mut mixer);
+        for _ in 0..5 {
+            mixer.push(1, &[1; FRAME]);
+            out.extend(frames(&mut mixer));
+        }
+        // Lane 2 starts with a backlog, then keeps pace.
+        mixer.push(1, &[1; FRAME]);
+        mixer.push(2, &[100; 9 * FRAME]);
+        out.extend(frames(&mut mixer));
+        for _ in 0..10 {
+            mixer.push(1, &[1; FRAME]);
+            mixer.push(2, &[100; FRAME]);
+            out.extend(frames(&mut mixer));
+        }
+        assert!(out.len() >= 16);
+        assert!(
+            out.iter().all(|frame| frame[0] % 100 == 1),
+            "lane 1 is in every frame"
+        );
     }
 
     #[test]
