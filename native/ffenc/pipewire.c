@@ -2,21 +2,27 @@
  * Rust as DMA-BUFs or memory buffers.
  *
  * From OBS Studio's plugins/linux-pipewire/pipewire.c (at 1d4d119). Kept as
- * OBS wrote them: build_format and build_format_params, init_format_info,
- * renegotiate_format, return_unused_pw_buffer and find_latest_buffer,
- * on_param_changed_cb, and the state and core callbacks. Changed for Rift:
- * OBS's source, textures, cursor and rendering are gone; one stream per
- * connection; GLib and OBS's arrays replaced by plain C; the explicit-sync acquire point is waited on
- * here, on the CPU, where OBS has its GPU wait, and the release point is
- * signalled when Rust gives the buffer back; the picture handed up carries
- * the crop and turn OBS reads, for the encoder to apply; the format asks
- * for a maxFramerate, which OBS leaves to the compositor; and a buffer lent
- * to Rust keeps its memory and fds after PipeWire frees it (struct Held),
- * since OBS uses each buffer inside its process callback and Rift does not;
- * and a picture that comes while Rust holds its fill waits in the stream
- * until Rust lets one go (on_wake), where OBS would draw it at once; and
- * remove_modifier_from_format says whether it removed anything, so a
- * modifier that fails for every picture in flight renegotiates once.
+ * OBS wrote them: init_format_info, renegotiate_format,
+ * return_unused_pw_buffer and find_latest_buffer, on_param_changed_cb, and
+ * the state and core callbacks. Changed for Rift:
+ *  - OBS's source, textures, cursor and rendering are gone; one stream per
+ *    connection; GLib and OBS's arrays replaced by plain C.
+ *  - The explicit-sync acquire point is waited on here, on the CPU, where
+ *    OBS has its GPU wait, and the release point is signalled when Rust
+ *    gives the buffer back.
+ *  - The picture handed up carries the crop and turn OBS reads, for the
+ *    encoder to apply.
+ *  - The format (build_format) asks for a maxFramerate, which OBS leaves to
+ *    the compositor, and sets no cap on the size.
+ *  - A buffer lent to Rust keeps its memory and fds after PipeWire frees it
+ *    (struct Held), since OBS uses each buffer inside its process callback
+ *    and Rift does not; and a picture that comes while Rust holds its fill
+ *    waits in the stream until Rust lets one go (on_wake), where OBS would
+ *    draw it at once.
+ *  - remove_modifier_from_format says whether it removed anything, so a
+ *    modifier that fails for every picture in flight renegotiates once.
+ *  - build_format_params leaves out a format with no room left in the
+ *    builder (add_format_param), and the builder is four times OBS's size.
  *
  * Copyright 2020 Georges Basile Stavracas Neto <georges.stavracas@gmail.com>
  *
@@ -359,6 +365,24 @@ static inline struct spa_pod* build_format(RiftPwStream* s,
   return spa_pod_builder_pop(b, &format_frame);
 }
 
+// Room for every format's pod with its modifiers: one builder holds them
+// all, and 4096 bytes held about 236 modifiers across the four formats.
+#define PARAMS_BUFFER_SIZE 16384
+
+// Adds a format pod to params, unless the builder ran out of room for it:
+// then that format is left out, rather than a NULL handed to PipeWire.
+static void add_format_param(const struct spa_pod** params, uint32_t* count,
+                             struct spa_pod* pod, uint32_t spa_format,
+                             bool with_modifiers) {
+  if (!pod) {
+    av_log(NULL, AV_LOG_WARNING,
+           "pipewire: no room for format %u%s; left out\n", spa_format,
+           with_modifiers ? " with modifiers" : "");
+    return;
+  }
+  params[(*count)++] = pod;
+}
+
 static bool build_format_params(RiftPwStream* s,
                                 struct spa_pod_builder* pod_builder,
                                 const struct spa_pod** params,
@@ -379,18 +403,22 @@ static bool build_format_params(RiftPwStream* s,
     if (s->format_info[i].n_modifiers == 0) {
       continue;
     }
-    params[params_count++] = build_format(
-        s, pod_builder, s->format_info[i].spa_format,
-        s->format_info[i].modifiers, s->format_info[i].n_modifiers);
+    add_format_param(
+        params, &params_count,
+        build_format(s, pod_builder, s->format_info[i].spa_format,
+                     s->format_info[i].modifiers, s->format_info[i].n_modifiers),
+        s->format_info[i].spa_format, true);
   }
 
 build_shm:
   for (size_t i = 0; i < s->n_format_info; i++) {
-    params[params_count++] =
-        build_format(s, pod_builder, s->format_info[i].spa_format, NULL, 0);
+    add_format_param(
+        params, &params_count,
+        build_format(s, pod_builder, s->format_info[i].spa_format, NULL, 0),
+        s->format_info[i].spa_format, false);
   }
   *n_params = params_count;
-  return true;
+  return params_count > 0;
 }
 
 static void init_format_info(RiftPwStream* s, const char* render_node,
@@ -470,7 +498,7 @@ static void renegotiate_format(void* data, uint64_t expirations) {
 
   pw_thread_loop_lock(s->thread_loop);
 
-  uint8_t params_buffer[4096];
+  uint8_t params_buffer[PARAMS_BUFFER_SIZE];
   struct spa_pod_builder pod_builder =
       SPA_POD_BUILDER_INIT(params_buffer, sizeof(params_buffer));
   uint32_t n_params;
@@ -1132,7 +1160,7 @@ RiftPwStream* rift_pw_open(int32_t fd, uint32_t node_id, int32_t max_fps,
   pw_stream_add_listener(s->stream, &s->stream_listener, &stream_events, s);
 
   /* Stream parameters */
-  uint8_t params_buffer[4096];
+  uint8_t params_buffer[PARAMS_BUFFER_SIZE];
   struct spa_pod_builder pod_builder =
       SPA_POD_BUILDER_INIT(params_buffer, sizeof(params_buffer));
   const struct spa_pod* params[2 * N_SUPPORTED_FORMATS];
