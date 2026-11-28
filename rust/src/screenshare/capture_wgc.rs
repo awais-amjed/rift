@@ -164,7 +164,9 @@ static SHARE_DEVICE: Mutex<Option<SharedDevice>> = Mutex::new(None);
 struct SharedDevice(ID3D11Device);
 
 // SAFETY: a D3D11 device is free-threaded; only its immediate context is not, and
-// this device's is multithread-protected and used on `gpu-encoder` alone.
+// this device's is multithread-protected. It is used by `gpu-encoder`, the
+// duplication thread and the frame pool's thread, each holding the device's
+// lock across any run of state and draw calls.
 unsafe impl Send for SharedDevice {}
 
 /// The device an encoder opening now should take pictures on, if any.

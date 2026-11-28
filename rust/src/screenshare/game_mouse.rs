@@ -19,7 +19,7 @@
 use std::time::{Duration, Instant};
 
 /// How often the hold is looked at. Leaving the game is noticed within this,
-/// and a look is three calls into Windows.
+/// and a look is a few cheap calls into Windows.
 const EVERY: Duration = Duration::from_millis(250);
 
 /// A rectangle in desktop pixels, right and bottom outside it, as Windows

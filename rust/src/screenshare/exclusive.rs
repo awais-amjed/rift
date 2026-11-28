@@ -33,9 +33,10 @@ const LOOK_AFTER: u32 = 3;
 const LOOKS: u32 = 3;
 
 thread_local! {
-    /// Whether this share's sharer has been told. A share keeps one capture
-    /// thread for its life, through each hand-over to libwebrtc's capturer and
-    /// back, each of which starts a new [`QuietRun`].
+    /// Whether this share's sharer has been told. A capture keeps one thread
+    /// for its life, through each hand-over to libwebrtc's capturer and back,
+    /// each of which starts a new [`QuietRun`]. A switch on Windows starts a
+    /// new capture, so a game switched to is told of again.
     static TOLD: Cell<bool> = const { Cell::new(false) };
 }
 

@@ -41,9 +41,11 @@ typedef enum Api { API_NONE, API_VAAPI, API_NVENC, API_QSV, API_AMF } Api;
 
 struct RiftFfenc {
   Api api;
-  // VAAPI's GPU and its picture pool. NULL for NVENC, QSV and AMF, which
-  // take the picture from memory and upload it themselves, but for the pool
-  // of NVENC's GL path, when it has one.
+  // The GPU and the picture pool pictures go in on. The device is VAAPI's,
+  // or on Windows Quick Sync's on the share's device (open_qsv_surfaces). The
+  // pool is VAAPI's, NVENC's GL path's on Linux, on Windows the D3D11
+  // conversion's for NVENC and AMF, or Quick Sync's surfaces. NULL for an
+  // encoder that takes the picture from memory.
   AVBufferRef* device;
   AVBufferRef* frames;
   AVCodecContext* codec;
