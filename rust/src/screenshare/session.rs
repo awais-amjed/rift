@@ -1527,16 +1527,23 @@ fn announce_picture(participant: &ShareParticipant, size: Size, fps: u32) {
     });
 }
 
-/// The rest of a share that started on a minimised window. A stop aborts it;
-/// a window closed while waiting has already told Flutter, which stops it.
+/// The rest of a share that started on a minimised window. A stop or a
+/// switch aborts it before it stops the capture, so a capture that ends while
+/// this waits ended by itself: the window was closed, or came back and never
+/// gave a picture. Either way the share has nothing to show and ends, the way
+/// a closed window ends one that is running. Flutter may have heard already,
+/// from the capture, and a second word is nothing to it.
 async fn publish_when_opened(video: Arc<Video>, mut started: Started) {
+    let ended = |why: &str| {
+        log::info!("screenshare: gave up waiting: {why}");
+        crate::api::screenshare::emit_screenshare_event(
+            crate::api::screenshare::types::ScreenshareEvent::SourceClosed,
+        );
+    };
     while let Some(progress) = started.recv().await {
         match progress {
             Progress::Waiting | Progress::Picking | Progress::Picked => {}
-            Progress::Failed(reason) => {
-                log::info!("screenshare: gave up waiting: {reason}");
-                return;
-            }
+            Progress::Failed(reason) => return ended(&reason),
             Progress::FirstFrame(native) => {
                 if let Err(reason) = video.rebind(native, None).await {
                     // The share is up with nothing to show and no way to put
@@ -1550,6 +1557,7 @@ async fn publish_when_opened(video: Arc<Video>, mut started: Started) {
             }
         }
     }
+    ended("the capture stopped");
 }
 
 /// Tells the room, as an attribute of the share's own connection, when the
