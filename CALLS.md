@@ -50,8 +50,11 @@ that picker with its portal session, and the capture thread ends within a second
 (`portal::open`'s `cancel`, since Nov 28; until then the picker stayed open and
 the thread waited on it, checked Nov 21). Seen on GNOME 50 by reading the
 portal's windows over AT-SPI: "Share Screen" there while the picker waited, gone
-after the cancel (`live_portal_closes_a_picker_no_longer_wanted`). Not yet seen
-on KDE, or from the app's Stop. libwebrtc's own picker, after a fall back to its
+after the cancel (`live_portal_closes_a_picker_no_longer_wanted`). The same test
+on KDE Plasma 6.8 (Fedora 45, xdg-desktop-portal-kde 6.8.3), Nov 28, by
+screenshot: "Screen Sharing Requested" up at 3 s, gone at 8 s, the open
+answering in 5.03 s. From the app (Leave while the picker is up) it was seen on
+GNOME only. libwebrtc's own picker, after a fall back to its
 capturer, is not Rust's to close.
 
 ## A call belongs to its server, not to the selection
