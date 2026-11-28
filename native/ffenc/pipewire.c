@@ -3,11 +3,10 @@
  *
  * From OBS Studio's plugins/linux-pipewire/pipewire.c (at 1d4d119). Kept as
  * OBS wrote them: build_format and build_format_params, init_format_info,
- * remove_modifier_from_format and renegotiate_format,
- * return_unused_pw_buffer and find_latest_buffer, on_param_changed_cb, and
- * the state and core callbacks. Changed for Rift: OBS's source, textures,
- * cursor and rendering are gone; one stream per connection; GLib and OBS's
- * arrays replaced by plain C; the explicit-sync acquire point is waited on
+ * renegotiate_format, return_unused_pw_buffer and find_latest_buffer,
+ * on_param_changed_cb, and the state and core callbacks. Changed for Rift:
+ * OBS's source, textures, cursor and rendering are gone; one stream per
+ * connection; GLib and OBS's arrays replaced by plain C; the explicit-sync acquire point is waited on
  * here, on the CPU, where OBS has its GPU wait, and the release point is
  * signalled when Rust gives the buffer back; the picture handed up carries
  * the crop and turn OBS reads, for the encoder to apply; the format asks
@@ -15,7 +14,9 @@
  * to Rust keeps its memory and fds after PipeWire frees it (struct Held),
  * since OBS uses each buffer inside its process callback and Rift does not;
  * and a picture that comes while Rust holds its fill waits in the stream
- * until Rust lets one go (on_wake), where OBS would draw it at once.
+ * until Rust lets one go (on_wake), where OBS would draw it at once; and
+ * remove_modifier_from_format says whether it removed anything, so a
+ * modifier that fails for every picture in flight renegotiates once.
  *
  * Copyright 2020 Georges Basile Stavracas Neto <georges.stavracas@gmail.com>
  *
@@ -434,13 +435,17 @@ static void clear_format_info(RiftPwStream* s) {
   s->n_format_info = 0;
 }
 
-static void remove_modifier_from_format(RiftPwStream* s, uint32_t spa_format,
+// Whether anything was removed: each picture still in flight when one
+// fails to import asks again, and only the first should renegotiate.
+static bool remove_modifier_from_format(RiftPwStream* s, uint32_t spa_format,
                                         uint64_t modifier) {
+  bool removed = false;
   for (size_t i = 0; i < s->n_format_info; i++) {
     struct format_info* info = &s->format_info[i];
     if (info->spa_format != spa_format) continue;
 
     if (!check_pw_version(&s->server_version, 0, 3, 40)) {
+      removed |= info->n_modifiers > 0;
       info->n_modifiers = 0;
       continue;
     }
@@ -450,8 +455,10 @@ static void remove_modifier_from_format(RiftPwStream* s, uint32_t spa_format,
       if (info->modifiers[j] != modifier)
         info->modifiers[kept++] = info->modifiers[j];
     }
+    removed |= kept < info->n_modifiers;
     info->n_modifiers = kept;
   }
+  return removed;
 }
 
 static void renegotiate_format(void* data, uint64_t expirations) {
@@ -1178,10 +1185,12 @@ void rift_pw_drop_modifier(RiftPwStream* s, uint32_t drm_format,
   pw_thread_loop_lock(s->thread_loop);
   for (size_t i = 0; i < s->n_format_info; i++) {
     if (s->format_info[i].drm_format != drm_format) continue;
+    if (!remove_modifier_from_format(s, s->format_info[i].spa_format,
+                                     modifier))
+      continue;
     av_log(NULL, AV_LOG_INFO,
            "pipewire: modifier 0x%" PRIx64 " did not import, dropped\n",
            modifier);
-    remove_modifier_from_format(s, s->format_info[i].spa_format, modifier);
     pw_loop_signal_event(pw_thread_loop_get_loop(s->thread_loop), s->reneg);
   }
   pw_thread_loop_unlock(s->thread_loop);
