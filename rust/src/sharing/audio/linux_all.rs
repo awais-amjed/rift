@@ -101,6 +101,17 @@ fn run_capture(
             log::warn!("audio: PulseAudio mainloop failed");
             break;
         }
+        // The loop turns on with a server that is gone, and nothing it
+        // follows ever changes again: a share of a program still running
+        // stayed up in silence, and a listing asked of the dead context
+        // panicked the thread.
+        if matches!(
+            connection.context.get_state(),
+            pa::context::State::Failed | pa::context::State::Terminated
+        ) {
+            log::warn!("audio: lost the PulseAudio server");
+            break;
+        }
         let due = listed_at.is_none_or(|at| at.elapsed() >= RELIST_EVERY);
         if listing.is_none() && due && changed.swap(false, Ordering::SeqCst) {
             listed_at = Some(Instant::now());
