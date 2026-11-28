@@ -383,8 +383,8 @@ static void memory_between(void) {
 // A format and modifier that have imported this share and fail once are a
 // passing failure, a game filling the GPU's memory say: the last picture goes
 // out again, the caller is told to send this one again, and the modifier
-// stays. One that never has is refused, and a long
-// run of the first kind ends in the encoder failing.
+// stays. One that never has is refused, and a second of the first kind in a
+// row ends in the encoder failing.
 static void passing_failure(void) {
   RiftFfenc* enc = open_encoder(1280, 720);
   Buffer b;
@@ -415,11 +415,15 @@ static void passing_failure(void) {
   CHECK(err == RIFT_FFENC_IMPORT_FAILED, "passing: a new modifier returned %d", err);
   gone.modifier = b.dmabuf.modifier;
 
+  // The limit is in time, not pictures: 10 ms apart, 300 are three seconds.
   err = 0;
-  for (int i = 0; i < 300 && err >= 0; i++) {
+  int sent = 0;
+  for (; sent < 300 && err >= 0; sent++) {
     err = rift_ffenc_send_dmabuf(enc, &gone, NULL, at += 16667, 0);
     drain(enc, &stream);
+    if (err >= 0) usleep(10000);
   }
+  CHECK(sent > 50, "passing: gave up after %d failures, before a second", sent);
   err = rift_ffenc_send_dmabuf(enc, &gone, NULL, at += 16667, 0);
   CHECK(err < 0 && err != RIFT_FFENC_IMPORT_FAILED,
         "passing: a long run of failures returned %d", err);
