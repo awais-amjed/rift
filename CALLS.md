@@ -1534,7 +1534,12 @@ what was driven are in `TESTING.md`).
   tenth more, and lowered as soon as it sits 0.02 above what they call for:
   moved only in steps of a tenth, a scale raised to 1.10 by one slow second
   stayed there while 59 of 60 pictures came, and the gate left out up to 40 of
-  every 300 (AMD's AMF beside Warzone, Nov 22 2026). The pictures are counted
+  every 300 (AMD's AMF beside Warzone, Nov 22 2026). It is lowered within the
+  second too, from a quarter of a second in, once more pictures have come than
+  it budgets for: lowered only at the second's end, a scale of three from a
+  game's menu stayed into gameplay, the encoder handed up to three times the
+  target for a second or two while the gate left out the excess (found by
+  reading the code, Nov 28 2026). The pictures are counted
   before the gate, or each it left out would make the next ones bigger, but
   after a step down to fewer of them (below), which they are then budgeted for. The
   gate itself still holds the encoder to the target. Proven by unit tests,

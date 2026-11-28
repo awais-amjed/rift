@@ -20,6 +20,14 @@ use std::time::{Duration, Instant};
 /// How long the pictures are counted over before the rate is set again.
 const WINDOW: Duration = Duration::from_secs(1);
 
+/// How soon in a window the scale may be lowered, once more pictures have
+/// come than it budgets for. Lowered only at the window's end, a scale of 3
+/// from a game's menu stayed for up to a second of gameplay, and a mixed
+/// window kept it near 2 for another: the encoder was handed twice to three
+/// times WebRTC's target, and the rate gate left out a half to two thirds of
+/// the pictures meanwhile (the Nov 28 2026 review, 30#2).
+const LOWER_AFTER: Duration = Duration::from_millis(250);
+
 /// The most the rate is scaled by: past it, a picture after a still spell
 /// would be one budgeted for a third of a second or more, and the rate gate
 /// leaves the next ones out.
@@ -68,10 +76,19 @@ impl FrameRateScale {
             return;
         };
         let elapsed = now.duration_since(start);
+        let came = offered.wrapping_sub(at_start);
         if elapsed < WINDOW {
+            if elapsed >= LOWER_AFTER && came > 0 {
+                let fps = f64::from(came) / elapsed.as_secs_f64();
+                let scale = (f64::from(self.nominal_fps) / fps).clamp(1.0, MOST);
+                if scale < self.scale - SLACK {
+                    self.scale = scale;
+                    self.rising = None;
+                    self.since = Some((offered, now));
+                }
+            }
             return;
         }
-        let came = offered.wrapping_sub(at_start);
         self.since = Some((offered, now));
         let fps = f64::from(came) / elapsed.as_secs_f64();
         // Nothing came: a still screen sends nothing to encode, and the
@@ -218,5 +235,22 @@ mod tests {
         scale.observe(0, start);
         scale.observe(5, start + ms(900));
         assert!((scale.scale() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_full_rate_after_a_slow_spell_lowers_the_scale_within_half_a_second() {
+        let start = Instant::now();
+        let mut scale = FrameRateScale::new(60);
+        let mut offered = 0;
+        scale.observe(0, start);
+        feed(&mut scale, start, &mut offered, 0, 3, 5);
+        assert_eq!(scale.scale(), MOST);
+        // Gameplay begins, half way into a window.
+        let base = offered;
+        for n in 1..=5u64 {
+            offered = base + (60 * n / 10) as u32;
+            scale.observe(offered, start + ms(3050 + n * 100));
+        }
+        assert!(scale.scale() < 1.1, "{}", scale.scale());
     }
 }
