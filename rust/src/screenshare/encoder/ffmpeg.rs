@@ -184,7 +184,7 @@ fn load() -> Result<Library, String> {
     // SAFETY: the library is Rift's own, built from native/ffenc, and runs no
     // code on load beyond FFmpeg's static initialisers.
     let library = unsafe { Library::new(&path) }
-        .map_err(|e| format!("FFmpeg's library did not load from {}: {e}", path.display()))?;
+        .map_err(|e| crate::logging::load_failure("FFmpeg's library", &path, &e.to_string()))?;
     // SAFETY: each symbol is looked up with the type ffenc.h gives it, and the
     // version check refuses a library built for another interface.
     unsafe {

@@ -132,7 +132,7 @@ fn open() -> Result<Runtime, String> {
     // SAFETY: the library is Rift's own, built from native/dpdfnet, and runs
     // no code on load.
     let library = unsafe { Library::new(&path) }
-        .map_err(|e| format!("Ceva's runtime did not load from {}: {e}", path.display()))?;
+        .map_err(|e| crate::logging::load_failure("Ceva's runtime", &path, &e.to_string()))?;
     // SAFETY: each symbol is looked up with the type rift_dpdfnet.h gives it,
     // and the version check refuses a library built for another interface.
     unsafe {

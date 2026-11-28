@@ -285,6 +285,24 @@ const SECRET_NAMES: [&str; 8] = [
     "signature",
 ];
 
+/// "`what` did not load from `path`: `error`", naming the library by its file
+/// alone. It is installed under the user's home on Linux and Windows, so the
+/// full path puts their name in a log they send, and `dlerror`'s text repeats
+/// it.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub(crate) fn load_failure(what: &str, path: &Path, error: &str) -> String {
+    let name = path
+        .file_name()
+        .map_or_else(|| "its file".into(), |name| name.to_string_lossy());
+    let full = path.to_string_lossy();
+    let error = if full.is_empty() {
+        error.to_string()
+    } else {
+        error.replace(&*full, &name)
+    };
+    format!("{what} did not load from {name}: {error}")
+}
+
 /// `message` with token-shaped values replaced by `[redacted]`: anything that
 /// looks like a JWT, the word after `Bearer`, and the value of a parameter in
 /// [SECRET_NAMES] (`name=value`, `name: value` or JSON's `"name":"value"`).
@@ -406,6 +424,22 @@ fn value_end(bytes: &[u8], i: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    #[test]
+    fn a_library_that_did_not_load_is_named_by_its_file() {
+        let line = load_failure(
+            "FFmpeg's library",
+            Path::new("/home/alice/rift/librift_ffenc.so"),
+            "/home/alice/rift/librift_ffenc.so: cannot open shared object file",
+        );
+        assert!(!line.contains("alice"), "{line}");
+        assert_eq!(
+            line,
+            "FFmpeg's library did not load from librift_ffenc.so: \
+             librift_ffenc.so: cannot open shared object file"
+        );
+    }
 
     #[test]
     fn civil_dates() {
