@@ -134,8 +134,8 @@ pub fn list_capture_sources(capture_full_screen: bool) -> Vec<CaptureSource> {
     }
 }
 
-/// A small JPEG preview of one source, at most 320 px wide. Windows only so
-/// far; elsewhere `None`, which the picker renders as a plain tile.
+/// A small JPEG preview of one source, at most 320 px wide. On Windows and
+/// Linux; elsewhere `None`, which the picker renders as a plain tile.
 pub fn get_capture_source_thumbnail(
     capture_full_screen: bool,
     source_index: u32,

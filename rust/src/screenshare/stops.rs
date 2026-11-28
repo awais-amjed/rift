@@ -25,7 +25,7 @@ impl Stops {
 
     /// A stop is on its way. Anything waiting in [`asked`](Self::asked) hears
     /// it, and so does whatever starts waiting until the guard is dropped,
-    /// which the stop holds until it has the share.
+    /// which the stop holds until it has finished.
     pub(crate) fn begin(&self) -> StopGuard<'_> {
         self.asked.fetch_add(1, Ordering::SeqCst);
         self.notify.notify_waiters();

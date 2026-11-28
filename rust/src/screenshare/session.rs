@@ -1489,9 +1489,6 @@ impl Video {
     }
 }
 
-/// The size the GPU encodes a `target` at: the same, unless it is bigger than
-/// a hardware encoder takes, when it is scaled down to fit rather than going
-/// to VP9 on the CPU.
 /// Whether a server's list of the codecs it takes has H265 on it. One with
 /// H265 off, or too old to have it, does not refuse a track in H265: viewers
 /// just get no picture (`CALLS.md`, *Stepping a share down*).
@@ -1500,6 +1497,9 @@ fn server_takes_h265(codecs: &[String]) -> bool {
     codecs.iter().any(|codec| codec == "video/h265")
 }
 
+/// The size the GPU encodes a `target` at: the same, unless it is bigger than
+/// a hardware encoder takes, when it is scaled down to fit rather than going
+/// to VP9 on the CPU.
 #[cfg(gpu_encoder)]
 fn gpu_target(target: Size) -> Size {
     let fitted = fit_within(target, encoder::MAX_SIZE);

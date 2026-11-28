@@ -61,8 +61,8 @@ Future<List<CaptureSource>> listCaptureSources({
   captureFullScreen: captureFullScreen,
 );
 
-/// A small JPEG preview of one source, at most 320 px wide. Windows only so
-/// far; elsewhere `None`, which the picker renders as a plain tile.
+/// A small JPEG preview of one source, at most 320 px wide. On Windows and
+/// Linux; elsewhere `None`, which the picker renders as a plain tile.
 Future<Uint8List?> getCaptureSourceThumbnail({
   required bool captureFullScreen,
   required int sourceIndex,
