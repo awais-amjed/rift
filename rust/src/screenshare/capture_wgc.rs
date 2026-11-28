@@ -390,7 +390,7 @@ impl Session {
     fn read_light(&self, target: Target) {
         if let Session::Wgc(wgc) = self {
             if let Some(monitor) = target.monitor() {
-                wgc.hdr.set_light(hdr::light_of(monitor));
+                wgc.hdr.set_light(hdr::light_of(monitor, wgc.hdr.light()));
             }
         }
     }
@@ -498,7 +498,7 @@ fn open_session(
     }
     let item = item_for(target)?;
     let size = item.Size()?;
-    let light = target.monitor().and_then(hdr::light_of);
+    let light = target.monitor().and_then(|monitor| hdr::light_of(monitor, None));
     if light.is_some() {
         hdr::log_light(light);
     }

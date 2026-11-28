@@ -80,9 +80,23 @@ impl Light {
     /// From Windows' SDR white level (1000 for 80 nits) and the screen's
     /// reported peak, either missing.
     fn new(white_level: Option<u32>, reported_peak: Option<f32>) -> Light {
+        Light::read(white_level, reported_peak, None)
+    }
+
+    /// As [`Light::new`], but a white level that could not be read keeps
+    /// `previous`'s white: one failed read every few seconds otherwise took a
+    /// white set to 240 nits down to 80, and the shader tripled the SDR
+    /// picture's brightness until the next.
+    fn read(
+        white_level: Option<u32>,
+        reported_peak: Option<f32>,
+        previous: Option<Light>,
+    ) -> Light {
         let white = white_level
             .filter(|&level| level > 0)
-            .map_or(UNREAD_WHITE, |level| level as f32 * 80.0 / 1000.0);
+            .map(|level| level as f32 * 80.0 / 1000.0)
+            .or(previous.map(|light| light.white))
+            .unwrap_or(UNREAD_WHITE);
         let peak = reported_peak
             .filter(|peak| peak.is_finite() && *peak > white && *peak <= 10_000.0)
             .unwrap_or(UNREPORTED_PEAK.max(white));
@@ -91,14 +105,15 @@ impl Light {
 }
 
 /// The light of `monitor` while it shows HDR; `None` for an SDR screen, whose
-/// pictures need nothing done.
-pub(super) fn light_of(monitor: HMONITOR) -> Option<Light> {
+/// pictures need nothing done. `previous` is the light read before, whose
+/// white is kept if this read of it fails.
+pub(super) fn light_of(monitor: HMONITOR, previous: Option<Light>) -> Option<Light> {
     let peak = hdr_peak(monitor)?;
     let white = sdr_white_level(monitor);
-    if white.is_none() {
+    if white.is_none() && previous.is_none() {
         log::warn!("capture: the HDR screen's SDR brightness could not be read");
     }
-    Some(Light::new(white, peak))
+    Some(Light::read(white, peak, previous))
 }
 
 /// The monitor a window shows on, most of it.
@@ -390,6 +405,11 @@ impl WgcHdr {
         }
     }
 
+    /// The screen's light as last read.
+    pub(super) fn light(&self) -> Option<Light> {
+        *self.light.lock().unwrap()
+    }
+
     /// The screen's light now, read again by the share every few seconds: a
     /// window moved to another screen, HDR turned on or off, or the SDR
     /// brightness moved. It takes the pool to the other format if it must.
@@ -486,6 +506,22 @@ mod tests {
             }
         );
         assert_eq!(Light::new(Some(0), Some(0.0)).white, 80.0);
+    }
+
+    #[test]
+    fn an_unread_white_keeps_the_last_one() {
+        let before = Light::new(Some(3000), Some(1000.0));
+        assert_eq!(Light::read(None, Some(1000.0), Some(before)).white, 240.0);
+        assert_eq!(
+            Light::read(Some(0), Some(1000.0), Some(before)).white,
+            240.0
+        );
+        assert_eq!(Light::read(None, Some(1000.0), None).white, 80.0);
+        // A white read again is taken, whatever came before.
+        assert_eq!(
+            Light::read(Some(1000), Some(1000.0), Some(before)).white,
+            80.0
+        );
     }
 
     #[test]

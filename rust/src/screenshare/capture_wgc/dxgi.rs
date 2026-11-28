@@ -230,7 +230,7 @@ unsafe impl Send for Screen {}
 
 impl Screen {
     fn open(device: &ID3D11Device, monitor: HMONITOR) -> Result<Screen> {
-        let light = hdr::light_of(monitor);
+        let light = hdr::light_of(monitor, None);
         hdr::log_light(light);
         let mut refused_16_told = false;
         let (duplication, desktop, size) =
@@ -268,7 +268,7 @@ impl Screen {
     /// until they go.
     fn again(&mut self) -> Result<()> {
         self.duplication = None;
-        let light = hdr::light_of(self.monitor);
+        let light = hdr::light_of(self.monitor, self.light);
         if light.is_some() != self.light.is_some() {
             hdr::log_light(light);
         }
@@ -308,7 +308,7 @@ impl Screen {
         }
         self.light_read = Instant::now();
         // Gone to SDR: the duplication is taken back, and read again then.
-        if let Some(light) = hdr::light_of(self.monitor) {
+        if let Some(light) = hdr::light_of(self.monitor, self.light) {
             if Some(light) != self.light {
                 hdr::log_light(Some(light));
             }
