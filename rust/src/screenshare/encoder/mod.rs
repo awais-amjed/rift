@@ -212,6 +212,12 @@ impl Nv12Frame {
     pub(crate) fn len_for(width: u32, height: u32) -> usize {
         width as usize * height as usize * 3 / 2
     }
+
+    /// Whether it is a whole picture of `width` by `height`: the encoder
+    /// reads that many bytes from it, and is handed no length to check.
+    pub(crate) fn fits(&self, width: u32, height: u32) -> bool {
+        self.data.len() == Self::len_for(width, height)
+    }
 }
 
 /// A Wayland share's picture still on the GPU, as the compositor's DMA-BUF.
@@ -320,5 +326,16 @@ mod tests {
     #[test]
     fn an_nv12_picture_is_one_and_a_half_bytes_a_pixel() {
         assert_eq!(Nv12Frame::len_for(1920, 1080), 3_110_400);
+    }
+
+    #[test]
+    fn only_a_whole_picture_fits() {
+        let frame = |len| Nv12Frame {
+            data: vec![0; len],
+            timestamp_us: 0,
+        };
+        assert!(frame(3_110_400).fits(1920, 1080));
+        assert!(!frame(3_110_399).fits(1920, 1080));
+        assert!(!frame(3_110_400).fits(2560, 1440));
     }
 }

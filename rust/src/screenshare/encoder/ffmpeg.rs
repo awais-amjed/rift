@@ -789,8 +789,16 @@ impl FfmpegSession {
         let started = Instant::now();
         let sent = match input {
             EncoderInput::Nv12(frame) => {
-                // SAFETY: `raw` is live, and the picture is copied before the
-                // call returns.
+                if !frame.fits(self.settings.width, self.settings.height) {
+                    return Err(EncodeError::Failed(format!(
+                        "a picture of {} bytes is not {}x{}",
+                        frame.data.len(),
+                        self.settings.width,
+                        self.settings.height
+                    )));
+                }
+                // SAFETY: `raw` is live, the picture is as long as the library
+                // reads, and it is copied before the call returns.
                 let code = unsafe {
                     (self.api.send)(
                         self.raw,
