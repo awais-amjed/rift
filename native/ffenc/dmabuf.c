@@ -225,7 +225,11 @@ static int build_graph(DmabufPath* path, const Shape* s) {
     av_log(NULL, AV_LOG_WARNING,
            "rift: the GPU cannot turn the picture upright; sent as it is\n");
     path->turn_refused = 1;
-    return build_graph(path, s);
+    err = build_graph(path, s);
+    // Failing without the turn too, the turn was not what failed (no
+    // memory, say): the next build tries it again.
+    if (err < 0) path->turn_refused = 0;
+    return err;
   }
   return err;
 }
