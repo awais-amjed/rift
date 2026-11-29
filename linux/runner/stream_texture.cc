@@ -89,6 +89,10 @@ FlTextureRegistrar* registrar = nullptr;
 std::mutex live_mutex;
 std::map<int64_t, FlTexture*> live;
 
+// Seconds a texture is kept after it is let go (|Dispose|): well past the
+// frame being drawn then.
+constexpr guint kKeptAfterDispose = 5;
+
 // GL names of textures let go. Only the raster thread has Flutter's context
 // current, so they are deleted there, at the next draw of any stream. CUDA's
 // registrations of them go first, by the library that made them.
@@ -493,19 +497,50 @@ bool Draw(RiftStreamTexture* self, const WatchPlanes& p) {
   return true;
 }
 
-// Before the first picture: one black pixel, so Flutter has something to show.
+// Whether the context has what the drawing uses: samplers, vertex arrays,
+// one-channel textures, row lengths and `#version 300 es`. Flutter asks for
+// an ES 2 context and gets ES 3 from any current driver, but one that stops
+// at ES 2 has none of these, and libepoxy ends the process at the first call
+// to a function nothing provides.
+bool CanDraw() {
+  static const bool can =
+      epoxy_gl_version() >= (epoxy_is_desktop_gl() ? 33 : 30);
+  return can;
+}
+
+// Before the first picture: one black pixel, so Flutter has something to
+// show. Also all there is where nothing can be drawn (CanDraw), so only ES 2
+// here.
 void DrawBlack(RiftStreamTexture* self) {
-  SavedState saved;
+  GLint active = 0, bound = 0, alignment = 0, unpack_buffer = 0, row_length = 0;
+  glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+  glActiveTexture(GL_TEXTURE0);
+  glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+  glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+  if (CanDraw()) {
+    glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack_buffer);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row_length);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+  }
   const uint8_t black[4] = {0, 0, 0, 255};
   glGenTextures(1, &self->out);
-  glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-  glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-  glActiveTexture(GL_TEXTURE0);
-  Allocate(self->out, GL_RGBA8, GL_RGBA, 1, 1);
-  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE,
-                  black);
+  glBindTexture(GL_TEXTURE_2D, self->out);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+               black);
   self->width = self->height = 0;
+  if (CanDraw()) {
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpack_buffer);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, row_length);
+  }
+  glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+  glBindTexture(GL_TEXTURE_2D, bound);
+  glActiveTexture(active);
 }
 
 gboolean Populate(FlTextureGL* texture, uint32_t* target, uint32_t* name,
@@ -514,7 +549,9 @@ gboolean Populate(FlTextureGL* texture, uint32_t* target, uint32_t* name,
   Bury();
   WatchPlanes planes{};
   if (self->lock(static_cast<uint64_t>(self->id), &planes) == 1) {
-    const bool drawn = Draw(self, planes);
+    // Handed back undrawn where nothing can be: a share is then watched
+    // through the call, and a chat video says it has no surface.
+    const bool drawn = CanDraw() && Draw(self, planes);
     self->unlock(static_cast<uint64_t>(self->id), drawn ? 1 : 0);
   } else if (self->out == 0) {
     DrawBlack(self);
@@ -538,9 +575,11 @@ extern "C" void rift_stream_texture_mark(uint64_t id) {
   }
 }
 
-// Whether a picture decoded on the GPU can be drawn here: GTK draws with EGL
-// under Wayland, which imports DMA-BUFs where it has the extension. Under X11
-// GTK 3 draws with GLX, which cannot.
+// Whether a picture decoded on the GPU can be drawn here: Flutter draws with
+// EGL, which imports DMA-BUFs where it has the extension. Only asked under
+// Wayland. Under X11 it was GTK 3's GLX context, which cannot; since Flutter
+// 3.50 the engine opens its own EGL display on X11 too, so it may well work
+// there now, but that has not been tried.
 bool TakesGpuPictures() {
   static const bool takes = [] {
     GdkDisplay* gdk = gdk_display_get_default();
@@ -609,7 +648,20 @@ FlMethodResponse* Dispose(FlValue* args) {
   }
   if (texture != nullptr) {
     fl_texture_registrar_unregister_texture(registrar, texture);
-    g_object_unref(texture);
+    // Kept a while longer. The raster thread takes the texture from the
+    // registrar without a reference and may be inside |Populate| for it
+    // now, and the engine's own unregistering is a task posted to that
+    // thread, not done by the time this returns: freed here, a share let go
+    // while it drew was drawn into freed memory. Kept, its address, which is
+    // its id, is not handed to the next texture either, so a decode still
+    // finishing for this share cannot land in the next one.
+    g_timeout_add_seconds(
+        kKeptAfterDispose,
+        [](gpointer object) -> gboolean {
+          g_object_unref(object);
+          return G_SOURCE_REMOVE;
+        },
+        texture);
   }
   return FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
 }

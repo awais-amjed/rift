@@ -1991,7 +1991,9 @@ D3D11 as well, VP8 aside (below).
 - **Decoded on the GPU** where it can be (`rust/src/watching/decode`,
   Linux and Windows). At start (`init_app`), before any room, Rust chooses how the
   process's LiveKit runtime decodes: where Rift's FFmpeg library loads and
-  GTK draws through EGL (Wayland), or on Windows where adapter 0 has a D3D11
+  the session is Wayland (X11 is left out: GTK 3 drew there with GLX, which
+  cannot take the pictures; Flutter 3.50 draws with EGL on X11 as well, which
+  may take them, not tried), or on Windows where adapter 0 has a D3D11
   video decoder for H264 or VP9, the runtime decodes nothing (pass-through,
   from the LiveKit fork, `RIFT.md` there). Each watched share's picture is
   then read still encoded and decrypted, on a thread of its own, and decoded
