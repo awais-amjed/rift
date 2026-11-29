@@ -65,6 +65,18 @@ class MainActivity : FlutterActivity() {
         chatClips = ChatClips.register(applicationContext, flutterEngine)
     }
 
+    /**
+     * Back with nothing left to go back to: Rift goes to the background, as
+     * any app does on Android 16 and later, where the system handles this
+     * itself. Below that Flutter answers it with finish(), which took the
+     * engine down with a call still in it: nobody was told it was left, and
+     * the call's service stayed up with buttons wired to nothing.
+     */
+    override fun popSystemNavigator(): Boolean {
+        moveTaskToBack(true)
+        return true
+    }
+
     override fun onDestroy() {
         channel?.setMethodCallHandler(null)
         channel = null
