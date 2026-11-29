@@ -21,7 +21,8 @@ namespace rift {
 // Written from libwebrtc's audio threads (render for the call, capture for
 // the mic), configured and read from Dart's. An audio thread never waits: it
 // only try-locks, and a block that finds the lock taken is dropped, which
-// costs a clip 10 ms rather than costing the call a glitch.
+// costs a clip 10 ms rather than costing the call a glitch. So Dart's side
+// holds a lane's lock only for a copy of it (Snapshot).
 class ClipStore {
  public:
   static constexpr int kRate = 48000;
@@ -113,7 +114,8 @@ class ClipStore {
 
   Lane call_;
   Lane mic_;
-  // Where the last snapshot placed the mic (Stats).
+  // Where the last snapshot placed the mic, and the mic frames it mixed in
+  // (Stats): none for a clip without the mic.
   int64_t last_offset_ = 0;
   int64_t last_mic_ = 0;
   std::atomic<bool> writing_{false};

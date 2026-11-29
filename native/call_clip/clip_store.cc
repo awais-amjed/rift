@@ -211,32 +211,54 @@ int64_t ClipStore::Frames() {
 }
 
 int64_t ClipStore::Snapshot(int16_t* out, int64_t max_frames) {
-  std::lock_guard<std::mutex> call_lock(call_.lock);
-  std::lock_guard<std::mutex> mic_lock(mic_.lock);
-  if (!call_.ring) return 0;
-  const int64_t n = call_.ring->CopyNewest(out, max_frames);
+  last_offset_ = last_mic_ = 0;
+  if (max_frames <= 0) return 0;
+  // Each lane is locked only for its own copy, and nothing slow happens under
+  // either lock: an audio thread that finds one taken drops its block, and
+  // held through the whole copy and mix (tens of milliseconds at two
+  // minutes) the next clip lost the audio played meanwhile. Dart's buffer is
+  // fresh from calloc, so its pages are touched here first, not under the
+  // call's lock.
+  std::fill(out, out + max_frames * 2, int16_t{0});
+  int64_t n = 0, call_end_us = -1, call_paused = 0;
+  {
+    std::lock_guard<std::mutex> lock(call_.lock);
+    if (!call_.ring) return 0;
+    n = call_.ring->CopyNewest(out, max_frames);
+    call_end_us = call_.end_us;
+    call_paused = call_.paused_seen;
+  }
+  // Configured only from this thread, so it cannot go between the locks.
   if (!mic_.ring || n == 0) return n;
 
   std::vector<int16_t> mic(static_cast<size_t>(n));
-  const int64_t m = mic_.ring->CopyNewest(mic.data(), n);
+  int64_t m = 0, mic_end_us = -1, mic_paused = 0;
+  {
+    std::lock_guard<std::mutex> lock(mic_.lock);
+    m = mic_.ring->CopyNewest(mic.data(), n);
+    mic_end_us = mic_.end_us;
+    mic_paused = mic_.paused_seen;
+  }
   // The mic's newest frame sits where it was recorded: as far before the
   // call's newest as it stopped before the call did, less the pauses
-  // between them, which the call's ring skipped.
+  // between them, which the call's ring skipped. Each lane's end is the one
+  // its copy was taken at.
   int64_t offset = 0;
-  if (call_.end_us >= 0 && mic_.end_us >= 0) {
-    const int64_t between = call_.end_us - mic_.end_us -
-                            (call_.paused_seen - mic_.paused_seen);
+  if (call_end_us >= 0 && mic_end_us >= 0) {
+    const int64_t between = call_end_us - mic_end_us - (call_paused - mic_paused);
     if (between > 0) offset = between * kRate / 1000000;
   }
   const int64_t start = n - offset - m;
-  last_offset_ = offset;
-  last_mic_ = m;
+  int64_t mixed = 0;
   for (int64_t i = 0; i < m; ++i) {
     const int64_t at = start + i;
     if (at < 0 || at >= n) continue;
     out[at * 2] = Saturate(int32_t{out[at * 2]} + mic[i]);
     out[at * 2 + 1] = Saturate(int32_t{out[at * 2 + 1]} + mic[i]);
+    mixed++;
   }
+  last_offset_ = offset;
+  last_mic_ = mixed;
   return n;
 }
 

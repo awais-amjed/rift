@@ -414,6 +414,43 @@ void ConfigureWhileWriting() {
 
 }  // namespace
 
+// The log's "mic mixed in" counts what was mixed: none for a mic silent for
+// longer than the clip, and none for a clip without the mic after one with.
+void MixedCountIsWhatWasMixed() {
+  rift::ClipStore store;
+  store.Configure(30, true);
+  store.SetWriting(true, 0);
+  int64_t now = 0;
+  auto block = Block(48000, 500, 0, 0);
+  auto mic = Block(48000, 700, 0, 0);
+  for (int i = 0; i < 100; ++i) {
+    store.WriteCall(block.data(), 480, 48000, 2, now);
+    store.WriteMic(mic.data(), 480, 48000, now);
+    now += 10000;
+  }
+  std::vector<int64_t> stats(rift::ClipStore::kStatsCount);
+  std::vector<int16_t> pcm(48000 * 30 * 2);
+  store.Snapshot(pcm.data(), store.Frames());
+  store.Stats(stats.data());
+  CHECK(stats[15] == 48000);
+
+  // The mic then muted for 40 s: everything it holds is from before a
+  // 30 s clip starts.
+  for (int i = 0; i < 4000; ++i) {
+    store.WriteCall(block.data(), 480, 48000, 2, now);
+    now += 10000;
+  }
+  store.Snapshot(pcm.data(), store.Frames());
+  store.Stats(stats.data());
+  CHECK(stats[15] == 0);
+  CHECK(stats[14] > 48000 * 30);
+
+  store.Configure(30, false);
+  store.Snapshot(pcm.data(), store.Frames());
+  store.Stats(stats.data());
+  CHECK(stats[14] == 0 && stats[15] == 0);
+}
+
 int main() {
   RingWraps();
   RingResizeKeepsNewest();
@@ -430,6 +467,7 @@ int main() {
   MicAcrossAPause();
   ShorterKeepsNewest();
   ConfigureWhileWriting();
+  MixedCountIsWhatWasMixed();
   if (g_failed == 0) std::printf("clip store: all passed\n");
   return g_failed == 0 ? 0 : 1;
 }

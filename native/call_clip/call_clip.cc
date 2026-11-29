@@ -99,6 +99,11 @@ int32_t rift_call_clip_available(void) {
 }
 
 void rift_call_clip_configure(int32_t seconds, int32_t include_mic) {
+  // The longest clip is two minutes (AppCubit.clipLengths). A length read
+  // back from a damaged saved state is held to that, rather than allocating
+  // what it says and ending the process at every join when that fails.
+  constexpr int32_t kLongestSeconds = 120;
+  if (seconds > kLongestSeconds) seconds = kLongestSeconds;
   rift::g_store.Configure(seconds, include_mic != 0);
 }
 
