@@ -24,10 +24,13 @@ part 'wake_channel_keys.dart';
 part 'wake_server_channels.dart';
 
 /// What [WakeServerReader.readCalls] found on one server.
+/// [timedOut]: the server did not answer within [WakeServerReader.callsDeadline],
+/// so its messages are not asked for either.
 typedef WakeCallRead = ({
   String? token,
   APIResponse? unread,
   List<WakeCallChange> changes,
+  bool timedOut,
 });
 
 /// Over the helper budget and one job: reading one server from a push-woken
@@ -67,7 +70,7 @@ class WakeServerReader with _WakeChannelKeysMixin, _WakeChannelsMixin {
 
   /// How long one server may take to say which calls ring. A wake asks
   /// every server about calls before reading any messages, and one server
-  /// down must not hold the others' rings past the caller's thirty seconds.
+  /// down must not hold the others' rings past the 45 seconds a ring lasts.
   static const callsDeadline = Duration(seconds: 8);
 
   /// Which DM calls started or stopped ringing on [server] since the last
@@ -88,7 +91,12 @@ class WakeServerReader with _WakeChannelKeysMixin, _WakeChannelsMixin {
     try {
       return await _readCalls(server, seed, calls).timeout(callsDeadline);
     } on TimeoutException {
-      return (token: null, unread: null, changes: const <WakeCallChange>[]);
+      return (
+        token: null,
+        unread: null,
+        changes: const <WakeCallChange>[],
+        timedOut: true,
+      );
     }
   }
 
@@ -99,7 +107,12 @@ class WakeServerReader with _WakeChannelKeysMixin, _WakeChannelsMixin {
   ) async {
     final token = await _signIn(server, seed);
     if (token == null) {
-      return (token: null, unread: null, changes: const <WakeCallChange>[]);
+      return (
+        token: null,
+        unread: null,
+        changes: const <WakeCallChange>[],
+        timedOut: false,
+      );
     }
     final (answer, unread) = await (
       _repo.myDmCalls(
@@ -115,7 +128,12 @@ class WakeServerReader with _WakeChannelKeysMixin, _WakeChannelsMixin {
       ),
     ).wait;
     if (!answer.success) {
-      return (token: token, unread: unread, changes: const <WakeCallChange>[]);
+      return (
+        token: token,
+        unread: unread,
+        changes: const <WakeCallChange>[],
+        timedOut: false,
+      );
     }
     final prefs = (unread.data as Map<String, dynamic>?)?['prefs'];
     final dmLevels = NotificationLevel.mapFrom(
@@ -145,6 +163,7 @@ class WakeServerReader with _WakeChannelKeysMixin, _WakeChannelsMixin {
               ).isMuted
             : null,
       ),
+      timedOut: false,
     );
   }
 

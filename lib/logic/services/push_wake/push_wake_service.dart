@@ -104,22 +104,30 @@ class PushWakeService {
       }
       await calls.save();
 
-      final centralHarvest = await (central ?? WakeCentralReader()).read(
-        seed,
-        marks,
-        storageSuffix: suffix,
-        aboutCentral: aboutCentral,
-      );
-      final serverHarvests = <WakeHarvest>[
-        for (final (i, server) in index.servers.indexed)
-          await reader.read(
-            server,
-            seed,
-            marks,
-            token: callReads[i].token,
-            unread: callReads[i].unread,
-          ),
-      ];
+      // Then messages, from every source at once. A server that did not
+      // answer about calls in time is not asked: its read would wait out a
+      // second sign-in's whole timeout, and one after another, every
+      // notification of the wake waited behind each server that was down.
+      final (centralHarvest, serverHarvests) = await (
+        (central ?? WakeCentralReader()).read(
+          seed,
+          marks,
+          storageSuffix: suffix,
+          aboutCentral: aboutCentral,
+        ),
+        Future.wait([
+          for (final (i, server) in index.servers.indexed)
+            callReads[i].timedOut
+                ? Future.value(failedHarvest)
+                : reader.read(
+                    server,
+                    seed,
+                    marks,
+                    token: callReads[i].token,
+                    unread: callReads[i].unread,
+                  ),
+        ]),
+      ).wait;
 
       final items = [
         ...centralHarvest.items,
