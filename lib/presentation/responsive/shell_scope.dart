@@ -67,12 +67,45 @@ class ShellScope extends InheritedWidget {
       immersive != old.immersive;
 }
 
+/// Hands everything below it the window's [LayoutMode], and tells a widget
+/// only when the mode itself changes.
+///
+/// `MediaQuery.sizeOf` tells its readers of every change of size, and a window
+/// dragged wider changes size on every step. Read that way, the mode rebuilt
+/// every widget that asked for it — the channel list, each message's
+/// selection area, every row and button — on every step of a resize, and on
+/// Windows each step waits for its frame, so the window's edge trailed the
+/// pointer while an empty Flutter app kept up. Around the app's navigator
+/// (`main.dart`), so pages, dialogs and overlays all read it.
+class LayoutModeScope extends StatelessWidget {
+  final Widget child;
+
+  const LayoutModeScope({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => _LayoutModeScope(
+    mode: LayoutMode.forWidth(MediaQuery.sizeOf(context).width),
+    child: child,
+  );
+}
+
+class _LayoutModeScope extends InheritedWidget {
+  final LayoutMode mode;
+
+  const _LayoutModeScope({required this.mode, required super.child});
+
+  @override
+  bool updateShouldNotify(_LayoutModeScope old) => mode != old.mode;
+}
+
 /// [LayoutMode] for the current window, for widgets that only need to know how
 /// much room they have and have no interest in the panes.
 ///
-/// Reads the media query directly rather than the shell, so it works on every
-/// screen — settings and onboarding included — and rebuilds only on a resize.
+/// From [LayoutModeScope] rather than the shell, so it works on every screen —
+/// settings and onboarding included — and rebuilds a widget only when the mode
+/// changes. Without a scope above (a widget test) it reads the media query.
 extension LayoutModeContext on BuildContext {
   LayoutMode get layoutMode =>
+      dependOnInheritedWidgetOfExactType<_LayoutModeScope>()?.mode ??
       LayoutMode.forWidth(MediaQuery.sizeOf(this).width);
 }

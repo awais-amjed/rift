@@ -35,6 +35,7 @@ import 'presentation/common/notices/notice_listeners.dart';
 import 'presentation/common/selected_server_scope.dart';
 import 'presentation/common/title_bar_overlay.dart';
 import 'presentation/responsive/phone_text_scale.dart';
+import 'presentation/responsive/shell_scope.dart';
 import 'presentation/routing/app_routes.dart';
 import 'presentation/screens/home/calls/incoming_call_overlay.dart';
 import 'presentation/screens/pip/pip_overlay.dart';
@@ -172,25 +173,27 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                       // this `MaterialApp` installs — around it there is no theme
                       // to read and every toast fell back to the package's own.
                       builder: EasyLoading.init(
-                        builder: (context, child) => PhoneTextScale(
-                          child: SelectedServerScope(
-                            child: ToastificationWrapper(
-                              // Clear of the title bar: a toast arrives in the same
-                              // corner the window buttons live in.
-                              config: const ToastificationConfig(
-                                alignment: Alignment.topRight,
-                                itemWidth: AppToast.maxWidth,
-                                marginBuilder: _toastMargin,
-                              ),
-                              // Around the navigator, so a ringing call is above
-                              // every page, dialog and sheet — see IncomingCallOverlay.
-                              child: GpuResetListener(
-                                child: NoticeListeners(
-                                  child: CentralVaultListener(
-                                    child: PipOverlay(
-                                      child: TitleBarOverlay(
-                                        child: IncomingCallOverlay(
-                                          child: child!,
+                        builder: (context, child) => LayoutModeScope(
+                          child: PhoneTextScale(
+                            child: SelectedServerScope(
+                              child: ToastificationWrapper(
+                                // Clear of the title bar: a toast arrives in the same
+                                // corner the window buttons live in.
+                                config: const ToastificationConfig(
+                                  alignment: Alignment.topRight,
+                                  itemWidth: AppToast.maxWidth,
+                                  marginBuilder: _toastMargin,
+                                ),
+                                // Around the navigator, so a ringing call is above
+                                // every page, dialog and sheet — see IncomingCallOverlay.
+                                child: GpuResetListener(
+                                  child: NoticeListeners(
+                                    child: CentralVaultListener(
+                                      child: PipOverlay(
+                                        child: TitleBarOverlay(
+                                          child: IncomingCallOverlay(
+                                            child: child!,
+                                          ),
                                         ),
                                       ),
                                     ),
