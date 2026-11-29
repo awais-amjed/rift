@@ -42,6 +42,7 @@ class TrayIcon {
   LRESULT Handle(UINT message, WPARAM wparam, LPARAM lparam) noexcept;
 
   void AddToShell();
+  void RetryAdd();
   void OpenMenu();
 
   std::function<void(Choice)> on_choice_;
@@ -54,6 +55,8 @@ class TrayIcon {
   // every icon. Hidden windows hear it; message-only ones would not.
   UINT taskbar_created_ = 0;
   bool menu_open_ = false;
+  // Tries left at an icon the shell refused (AddToShell).
+  int retries_left_ = 0;
   // Cleared by the destructor. The menu's own message loop runs Flutter's
   // tasks, so Rift can quit, and this go away, while the menu is open.
   std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);

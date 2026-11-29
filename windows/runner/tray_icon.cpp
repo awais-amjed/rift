@@ -15,6 +15,10 @@ constexpr UINT kWmTrayEvent = WM_APP + 1;
 constexpr UINT kIconId = 1;
 constexpr UINT kMenuShow = 1;
 constexpr UINT kMenuQuit = 2;
+// Another try at an icon the shell refused, every two seconds for a minute.
+constexpr UINT_PTR kRetryTimer = 1;
+constexpr UINT kRetryMs = 2000;
+constexpr int kRetries = 30;
 
 }  // namespace
 
@@ -63,6 +67,7 @@ TrayIcon::TrayIcon(std::function<void(Choice)> on_choice)
 TrayIcon::~TrayIcon() {
   *alive_ = false;
   if (window_ != nullptr) {
+    ::KillTimer(window_, kRetryTimer);
     ::Shell_NotifyIconW(NIM_DELETE, &data_);
     ::DestroyWindow(window_);
   }
@@ -80,9 +85,25 @@ void TrayIcon::SetMicOn(bool on) {
 }
 
 void TrayIcon::AddToShell() {
-  // Failing is not the end of it: at sign-in the taskbar may not be there yet,
-  // and TaskbarCreated tries again.
-  ::Shell_NotifyIconW(NIM_ADD, &data_);
+  // Failing is not the end of it. At sign-in the taskbar may not be there yet,
+  // and TaskbarCreated tries again. Or it is there and too busy to answer in
+  // time, which is when Rift starts --minimized: no TaskbarCreated follows,
+  // and Rift ran with no window and no icon. So a refusal tries again on a
+  // timer too.
+  retries_left_ = kRetries;
+  ::KillTimer(window_, kRetryTimer);
+  if (!::Shell_NotifyIconW(NIM_ADD, &data_)) {
+    ::SetTimer(window_, kRetryTimer, kRetryMs, nullptr);
+  }
+}
+
+void TrayIcon::RetryAdd() {
+  // An add that timed out sometimes went in after all, and adding it again
+  // then fails for good.
+  if (::Shell_NotifyIconW(NIM_MODIFY, &data_) ||
+      ::Shell_NotifyIconW(NIM_ADD, &data_) || --retries_left_ <= 0) {
+    ::KillTimer(window_, kRetryTimer);
+  }
 }
 
 void TrayIcon::OpenMenu() {
@@ -129,6 +150,10 @@ LRESULT TrayIcon::Handle(UINT message, WPARAM wparam, LPARAM lparam) noexcept {
   }
   if (taskbar_created_ != 0 && message == taskbar_created_) {
     AddToShell();
+    return 0;
+  }
+  if (message == WM_TIMER && wparam == kRetryTimer) {
+    RetryAdd();
     return 0;
   }
   return ::DefWindowProcW(window_, message, wparam, lparam);
