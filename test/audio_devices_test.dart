@@ -115,4 +115,31 @@ void main() {
       );
     });
   });
+
+  group('moveTarget', () {
+    test('moves to a default that is not the one in force', () {
+      expect(
+        AudioDevices.moveTarget(now: 'headset', inForce: 'speakers'),
+        'headset',
+      );
+    });
+
+    test('stays when the call is already there', () {
+      expect(
+        AudioDevices.moveTarget(now: 'speakers', inForce: 'speakers'),
+        isNull,
+      );
+    });
+
+    test('stays when there is nowhere to go', () {
+      expect(AudioDevices.moveTarget(now: null, inForce: 'speakers'), isNull);
+    });
+
+    test('moves a call that was on no device at all', () {
+      expect(
+        AudioDevices.moveTarget(now: 'speakers', inForce: null),
+        'speakers',
+      );
+    });
+  });
 }

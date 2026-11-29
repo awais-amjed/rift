@@ -84,6 +84,7 @@ part 'livekit_audio_reception.dart';
 part 'livekit_capture_revive.dart';
 part 'livekit_clipping.dart';
 part 'livekit_connection.dart';
+part 'livekit_default_devices.dart';
 part 'livekit_dm_call.dart';
 part 'livekit_e2ee.dart';
 part 'livekit_leave.dart';
@@ -118,6 +119,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
         _RustWatchMixin,
         _VoiceActivityMixin,
         _CaptureReviveMixin,
+        _DefaultDevicesMixin,
         _WatchRequestMixin,
         _ClippingMixin {
   @override
@@ -773,6 +775,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
   ///
   /// A null [deviceId] names no device, which leaves the plugin on its first
   /// entry — for "System default" where the default cannot be resolved.
+  @override
   Future<void> refreshAudioInput(String? deviceId) {
     _captureDeviceId = deviceId;
     return _refreshMicrophoneCapture();

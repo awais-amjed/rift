@@ -21,6 +21,7 @@ mixin _LiveKitLeaveMixin on Cubit<LiveKitState>, _E2EEMixin {
   WatchResume get _watchResume;
   Future<void> _stopVoiceActivityMonitor();
   void _resetCaptureRevive();
+  void _stopFollowingDeviceChanges();
   void _resetMicSilence();
   void _forgetMicHold();
   Future<void> _endRustWatch();
@@ -116,6 +117,7 @@ mixin _LiveKitLeaveMixin on Cubit<LiveKitState>, _E2EEMixin {
     // disconnecting both land here, so two teardowns can otherwise overlap and
     // disconnect and dispose the same Room twice over.
     _resetCaptureRevive();
+    _stopFollowingDeviceChanges();
     _forgetMicHold();
     // The mic closed before the silence lifts. Under push-to-talk with the
     // key up the track is live, kept quiet only by the silence, and the room

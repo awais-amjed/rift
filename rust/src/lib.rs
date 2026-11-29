@@ -7,7 +7,7 @@ mod call_clip;
 mod clips;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod cue;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 mod device_watch;
 mod diagnostics;
 #[cfg(any(target_os = "windows", target_os = "linux"))]

@@ -147,8 +147,19 @@ class HostPlatform {
 
   /// Whether Rift has to watch for audio devices coming and going itself.
   /// WebRTC never reports a change on Linux, where its device observer is
-  /// not implemented; elsewhere `Hardware.onDeviceChange` carries them.
-  static bool get watchesAudioDevicesItself => !kIsWeb && Platform.isLinux;
+  /// not implemented, and on Windows it did not report the default changing
+  /// (Windows 10 VM, Nov 29 2026), which a call on "System default" follows
+  /// ([followsDefaultAudioDeviceByHand]). Elsewhere `Hardware.onDeviceChange`
+  /// carries them.
+  static bool get watchesAudioDevicesItself =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows);
+
+  /// Whether a call on "System default" has to be moved to a new default by
+  /// Rift. WebRTC's device module on Windows opens the endpoint it was given
+  /// by id and stays there; on Linux its default entry follows the system,
+  /// and in a browser the browser does. See `AudioDevices.movedTo`.
+  static bool get followsDefaultAudioDeviceByHand =>
+      !kIsWeb && Platform.isWindows;
 
   /// Whether the OS lowers other applications' volume during a call.
   ///

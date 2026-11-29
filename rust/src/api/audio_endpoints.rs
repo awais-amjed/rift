@@ -23,7 +23,7 @@
 
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 use crate::audio_endpoints;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 use crate::device_watch;
 use crate::frb_generated::StreamSink;
 
@@ -105,13 +105,15 @@ pub fn default_input_endpoint() -> Option<String> {
 /// Sends an event whenever an audio device is added or removed or the system
 /// default changes, until Dart stops listening.
 ///
-/// Linux only. WebRTC's PulseAudio module never reports a change (its device
-/// observer is not implemented there, so `ondevicechange` never fires), and a
-/// headset plugged in while settings were open stayed missing from the list.
+/// Linux and Windows. WebRTC's PulseAudio module never reports a change (its
+/// device observer is not implemented there, so `ondevicechange` never
+/// fires), and a headset plugged in while settings were open stayed missing
+/// from the list. On Windows it did not report the default changing (Windows
+/// 10 VM, Nov 29 2026), which a call on "System default" has to follow.
 /// Elsewhere WebRTC reports changes itself, and the stream ends at once.
 pub fn audio_device_changes(sink: StreamSink<()>) {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     device_watch::start(sink);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
     drop(sink);
 }

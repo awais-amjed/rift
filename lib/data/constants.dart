@@ -301,6 +301,11 @@ class K {
   /// stream and stopped playout, which a fresh mic must come after.
   static const Duration captureReviveDelay = Duration(seconds: 2);
 
+  /// How long a call on Windows waits after the last of a run of device
+  /// changes before moving to the new default: plugging a headset in is
+  /// several changes in a row, and each move restarts the call's sound.
+  static const Duration deviceChangeSettle = Duration(milliseconds: 500);
+
   /// How long the mic stays silent after a full reconnect has sent who may
   /// hear it, with anybody's ears shut to you. The server does not answer
   /// the list, so this stands in for its round trip, with room to spare.

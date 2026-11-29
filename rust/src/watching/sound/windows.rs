@@ -37,6 +37,13 @@ const BUFFER_DURATION_HNS: i64 = 10_000_000;
 /// output again.
 const FAILURES_TO_GIVE_UP: u32 = 3;
 
+/// How often a share playing on Windows' default asks whether the default has
+/// moved, in frames: once a second. WebRTC's device module, which plays the
+/// call, is moved to the new default by the call itself (`LiveKitCubit`), so
+/// the share has to follow too, or a headset Windows makes the default
+/// mid-call plays the call and not the share, or the share and not the call.
+const DEFAULT_LOOK_FRAMES: u32 = 100;
+
 pub(super) fn run(frames: Receiver<Vec<i16>>, gain: &Gain) -> Result<(), String> {
     // See `audio_endpoints::list` on why the result is not checked.
     let _ = wasapi::initialize_mta().ok();
@@ -60,7 +67,16 @@ fn play_until_fed(
     // Each frame is 10 ms; the feed ends, and with it this, when the share
     // stops playing.
     while let Ok(frame) = frames.recv() {
-        if output.as_ref().map(|output| output.change) != Some(output_changes()) {
+        let default_look = played % DEFAULT_LOOK_FRAMES == DEFAULT_LOOK_FRAMES - 1;
+        let stale = match output.as_ref() {
+            None => true,
+            Some(playing) => {
+                playing.change != output_changes()
+                    || (default_look
+                        && default_moved(playing.on_default.as_deref(), default_id().as_deref()))
+            }
+        };
+        if stale {
             if let Some(old) = output.take() {
                 old.stop();
             }
@@ -117,6 +133,9 @@ fn failure_for_test(_played: u32) -> Result<(), String> {
 /// A started render stream, and the output change it was opened for.
 struct Output {
     change: u64,
+    /// The default's id, when this plays on the default rather than on a
+    /// device of its own: what [`default_moved`] holds it against.
+    on_default: Option<String>,
     client: AudioClient,
     render: AudioRenderClient,
     drift: Drift,
@@ -134,11 +153,17 @@ impl Output {
             }
             device
         });
+        let on_default = chosen.is_none();
         let device = match chosen {
             Some(device) => device,
             None => DeviceEnumerator::new()
                 .and_then(|enumerator| enumerator.get_default_device(&Direction::Render))
                 .map_err(|e| format!("no output: {e:?}"))?,
+        };
+        let on_default = if on_default {
+            device.get_id().ok()
+        } else {
+            None
         };
         let mut client = device
             .get_iaudioclient()
@@ -170,6 +195,7 @@ impl Output {
         );
         Ok(Output {
             change,
+            on_default,
             client,
             render,
             drift: Drift::new(STEADY_SAMPLES),
@@ -195,6 +221,24 @@ impl Output {
     fn stop(self) {
         let _ = self.client.stop_stream();
     }
+}
+
+/// Windows' default output now, quietly: asked once a second, and a moment
+/// with no default (the last device unplugged) is not worth a line each time.
+fn default_id() -> Option<String> {
+    DeviceEnumerator::new()
+        .ok()?
+        .get_default_device(&Direction::Render)
+        .ok()?
+        .get_id()
+        .ok()
+}
+
+/// Whether a player opened on the default `opened` should move to `now`.
+/// Not when it plays on a device of its own (no `opened`), nor while there is
+/// no default to move to.
+fn default_moved(opened: Option<&str>, now: Option<&str>) -> bool {
+    matches!((opened, now), (Some(opened), Some(now)) if opened != now)
 }
 
 /// Room for more, in samples, while the output holds `queued` of `held`.
@@ -225,6 +269,15 @@ mod tests {
 
     fn frame() -> Vec<i16> {
         (0..FRAME as i16).map(|i| i + 1).collect()
+    }
+
+    #[test]
+    fn moves_only_from_the_default_to_another_default() {
+        assert!(default_moved(Some("a"), Some("b")));
+        assert!(!default_moved(Some("a"), Some("a")));
+        // A device of its own stays, and so does the default with none to go to.
+        assert!(!default_moved(None, Some("b")));
+        assert!(!default_moved(Some("a"), None));
     }
 
     #[test]

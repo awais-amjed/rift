@@ -45,6 +45,9 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
   Future<void> toggleMicrophone();
   Future<void> _refreshMicrophoneCapture();
 
+  /// Implemented by [_DefaultDevicesMixin].
+  void _followDeviceChanges();
+
   /// Implemented by [_DmCallConnectMixin].
   Future<void> rejoinDmCall();
 
@@ -414,6 +417,8 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
       } else {
         await _syncMicrophoneTransmission();
       }
+      // From the devices just applied, as Windows changes them.
+      _followDeviceChanges();
       // Joined muted, the call plays at 16 kHz until the mic has run once —
       // see [PlayoutWarmup]. After the devices, so it opens the chosen one.
       // Push-to-talk with the key up already runs it, sending silence.

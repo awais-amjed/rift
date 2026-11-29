@@ -71,25 +71,26 @@ class AudioDevices {
   /// Fires when an audio device comes or goes, or the system default
   /// changes.
   ///
-  /// WebRTC reports that through `Hardware.onDeviceChange` everywhere but
-  /// Linux, where its device observer is not implemented, so on Linux a
-  /// PulseAudio watcher in the Rust library reports it instead
-  /// ([HostPlatform.watchesAudioDevicesItself]). One watcher serves the
-  /// whole process, started on first listen. It reaches for the sound server
-  /// again if that restarts; one that could not be reached at all is tried
-  /// again by the next listen.
+  /// WebRTC reports that through `Hardware.onDeviceChange`, but not on
+  /// Linux, where its device observer is not implemented, and on Windows not
+  /// the default changing. There a watcher in the Rust library reports it
+  /// instead ([HostPlatform.watchesAudioDevicesItself]): PulseAudio's events
+  /// on Linux, Windows' endpoint notifications on Windows. One watcher serves
+  /// the whole process, started on first listen. On Linux it reaches for the
+  /// sound server again if that restarts; one that could not be reached at
+  /// all is tried again by the next listen.
   static Stream<void> get changes {
     if (!HostPlatform.watchesAudioDevicesItself) {
       return Hardware.instance.onDeviceChange.stream;
     }
-    return _pulseChanges ??= audioDeviceChanges()
+    return _ownChanges ??= audioDeviceChanges()
         .handleError((Object e) {
           HelperMethods.printDebug('[AudioDevices] device watch ended: $e');
         })
         .transform(
           StreamTransformer<void, void>.fromHandlers(
             handleDone: (sink) {
-              _pulseChanges = null;
+              _ownChanges = null;
               sink.close();
             },
           ),
@@ -97,7 +98,7 @@ class AudioDevices {
         .asBroadcastStream();
   }
 
-  static Stream<void>? _pulseChanges;
+  static Stream<void>? _ownChanges;
 
   /// What the pickers offer, and whether a pick can be put in force now.
   ///
@@ -205,7 +206,8 @@ class AudioDevices {
   /// and so follows the system default as it changes (verified Oct 2 2026:
   /// changing the default mic and speaker in GNOME moved a running call with
   /// them). On Windows it is the endpoint Windows names as the default now,
-  /// matched by id; a later change there is not followed.
+  /// matched by id, and a later change there is followed by the call itself
+  /// ([movedTo], `LiveKitCubit`).
   static Future<MediaDevice?> systemDefault({required bool isInput}) async {
     if (kIsWeb) {
       return MediaDevice(
@@ -261,9 +263,52 @@ class AudioDevices {
     Room? room,
   }) async {
     if (isInput) return Hardware.instance.selectAudioInput(device);
-    if (room != null) return room.setAudioOutputDevice(device);
-    await Hardware.instance.selectAudioOutput(device);
+    if (room != null) {
+      await room.setAudioOutputDevice(device);
+    } else {
+      await Hardware.instance.selectAudioOutput(device);
+    }
+    outputInForce = device.deviceId;
   }
+
+  /// The output the device module was last given, by [select]: one for the
+  /// whole process, as the module's own choice is. What [movedTo] holds the
+  /// choice against, since the settings picker moves the call as well as a
+  /// join does.
+  static String? outputInForce;
+
+  /// Where the call's input or output should be now, when that is not where
+  /// it is ([inForce]): the device [chosenId] names while it is listed, else
+  /// the system default ([systemDefault]), as [applySaved] puts it on joining.
+  /// Null when the call is already there, or there is nowhere to go — no
+  /// default, or one the device module cannot open.
+  ///
+  /// Asked on every device change during a call on Windows
+  /// ([HostPlatform.followsDefaultAudioDeviceByHand]), where the module stays
+  /// on the endpoint it was given. Without it, a headset Windows made the
+  /// default mid-call played nothing of the call, while a share watched after
+  /// it played there, its player opening the default anew (Windows 10 VM,
+  /// Nov 29 2026, two separate outputs). It also carries the call to the
+  /// default when the chosen device is unplugged, and back once it returns.
+  static Future<MediaDevice?> movedTo({
+    required String? chosenId,
+    required String? inForce,
+    required bool isInput,
+  }) async {
+    final listed = isInput ? await inputs() : await outputs();
+    final chosen = byId(listed, chosenId);
+    final target = chosen ?? await systemDefault(isInput: isInput);
+    final id = moveTarget(now: target?.deviceId, inForce: inForce);
+    if (id == null || target == null) return null;
+    if (!await _isUsable(target, isInput: isInput)) return null;
+    return target;
+  }
+
+  /// The id the call should move to: [now], unless it is already there or
+  /// there is nothing to move to.
+  @visibleForTesting
+  static String? moveTarget({required String? now, required String? inForce}) =>
+      now == null || now == inForce ? null : now;
 
   /// Applies the saved devices — or, where nothing is saved or the saved one
   /// is no longer listed, the system default ([systemDefault]) — and reports

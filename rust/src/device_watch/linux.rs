@@ -1,5 +1,5 @@
 //! Linux: telling Dart when an audio device comes or goes, or the default
-//! changes. Why WebRTC does not is in `api::audio_endpoints`.
+//! changes, from PulseAudio's own events.
 
 use crate::frb_generated::StreamSink;
 use crate::pulse::Connection;
