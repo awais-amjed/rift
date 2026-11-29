@@ -147,6 +147,10 @@
                 <data android:scheme="https"
                       android:host="joinrift.app"
                       android:path="/join"/>
+                <!-- The invite page's own address once the site has answered
+                     /join with its redirect, and so what a person copies off
+                     it and sends on. Android matches the path exactly. -->
+                <data android:path="/join/"/>
             </intent-filter>
         </activity>
         <!-- Name fixed by flutter_foreground_task. stopWithTask, because a
