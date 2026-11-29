@@ -3,9 +3,9 @@
   "short_name": "Rift",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#0175C2",
-  "theme_color": "#0175C2",
-  "description": "Rift - Connect, Converse, Commune.",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
+  "description": "Chat, voice and screen sharing, end-to-end encrypted, on servers you run.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [

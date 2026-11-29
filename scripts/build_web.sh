@@ -9,6 +9,10 @@
 # reason. The same goes for the picture classifier's model, copied in beside
 # it.
 #
+# CanvasKit is served from the app's own origin, never Flutter's default of
+# www.gstatic.com: it is script, run without an integrity check in the page
+# that holds the seed and every key, and whoever serves it could read them.
+#
 #   scripts/build_web.sh           # worker, then `flutter build web --release`
 #   scripts/build_web.sh --worker  # worker only, before `flutter run -d chrome`
 #
@@ -38,9 +42,27 @@ rm -f web/e2ee.worker.dart.js.deps web/e2ee.worker.dart.js.map
 # the web fetches from beside the app (ModelRepository.servedBeside). Named
 # as it is published, so the version the code pins is the one it finds.
 published=$(sed -n "s/^ *published: '\(image_safety[^']*\)',/\1/p" lib/data/model_catalog.dart)
+if [[ -z $published ]]; then
+  echo "No published image_safety name in lib/data/model_catalog.dart" >&2
+  exit 1
+fi
 mkdir -p web/models
 rm -f web/models/*
 cp assets/models/image_safety.tflite "web/models/$published"
 
 [[ ${1:-} == --worker ]] && exit 0
-flutter build web --release "$@"
+flutter build web --release --no-web-resources-cdn "$@"
+
+# Held to it, so a Flutter that changes the flag's meaning fails here rather
+# than quietly loading Google's copy again.
+out=build/web
+for ((i = 1; i <= $#; i++)); do
+  case ${!i} in
+    -o | --output) j=$((i + 1)); out=${!j} ;;
+    --output=*) out=${!i#--output=} ;;
+  esac
+done
+if ! grep -q '"useLocalCanvasKit":true' "$out/flutter_bootstrap.js"; then
+  echo "$out/flutter_bootstrap.js does not use the local CanvasKit" >&2
+  exit 1
+fi

@@ -11,3 +11,18 @@
 # no-cache again for both; this file covers the pages.dev addresses.
 /*
   Cache-Control: no-cache
+
+# The page holds the seed, the vault and every channel key, so it runs only
+# its own script: no CDN, nothing inline. wasm-unsafe-eval is CanvasKit
+# compiling its own .wasm, and blob: is the audio worklet LiveKit builds in
+# the page for the mic test and the speaking ring (addAudioRenderer); only
+# script already running here can make a blob: URL. It talks to whichever
+# servers its person joins, which can be anywhere, so connect-src stays open;
+# fonts.gstatic.com is where the engine fetches a fallback font for a glyph
+# Geist lacks. Never framed: the whole app is one canvas, a click or two from
+# deleting things.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src * data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY

@@ -5,12 +5,12 @@
 
     <meta charset="UTF-8">
     <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-    <meta name="description" content="A new Flutter project">
+    <meta name="description" content="Rift in the browser: chat, voice and screen sharing, end-to-end encrypted, on servers you run.">
 
     <!-- iOS meta tags & icons -->
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <meta name="apple-mobile-web-app-title" content="rift">
+    <meta name="apple-mobile-web-app-title" content="Rift">
     <link rel="apple-touch-icon" href="icons/icon.png">
 
     <!-- Favicon -->
@@ -52,16 +52,5 @@
 </div>
 
 <script src="flutter_bootstrap.js" async></script>
-
-<script>
-    // Remove the loading screen once Flutter signals it is ready
-    window.addEventListener('flutter-first-frame', function () {
-      var screen = document.getElementById('loading-screen');
-      if (screen) {
-        screen.classList.add('hidden');
-        setTimeout(function () { screen.remove(); }, 450);
-      }
-    });
-</script>
 </body>
 </html>

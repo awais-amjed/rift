@@ -46,8 +46,23 @@ self.addEventListener('install', (event) => {
 });
 
 // In control of the pages already open, so the first video plays streamed.
+// And the caches a Flutter worker from an older build filled are emptied:
+// this worker replaced it but never reads them, and nothing else would ever
+// delete them. Nothing here caches, so every flutter- cache is that worker's.
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      caches
+        .keys()
+        .then((names) =>
+          Promise.all(
+            names.filter((n) => n.startsWith('flutter-')).map((n) => caches.delete(n)),
+          ),
+        )
+        .catch(() => {}),
+    ]),
+  );
 });
 
 // The page says it still has a video open, so the worker is not stopped
