@@ -36,6 +36,10 @@ abstract final class NoiseFilter {
 
   static void setSilenced(bool silenced) {}
 
+  static void holdSilence() {}
+
+  static void releaseSilence() {}
+
   static Future<void> forMicTest(
     NoiseSuppression mode, {
     required bool autoGain,

@@ -2346,7 +2346,11 @@ with it on, and was gone without the warm-up. What remains is libwebrtc's, not
 the warm-up's: each time recording started (a second warm-up in the same run
 too), about 40 ms of the microphone, some 15–20 dB down, reached the output,
 with either end of the connection or both turned off. Whether a first unmute
-in a call does the same was not measured.
+in a call does the same was not measured. Since Nov 29 the noise filter's gate
+is closed for the warm-up as well (`NoiseFilter.holdSilence`): the track being
+off mutes it only after the audio processing, and a clip takes the mic there,
+so a clip held the room of somebody who joined muted. Whether that also takes
+the 40 ms out of the output was not measured.
 
 **On Windows, libwebrtc is kept off the system's echo canceller.** With echo
 cancellation on, its audio device asks for the Voice Capture DMO
@@ -2480,7 +2484,12 @@ through the call. Not:
 - your own microphone, unless "Include my mic" is on. Then the noise filter
   hands the ring the mic after its model, volume and gate, which is what the
   call hears from you, and it is mixed into both channels when a clip is
-  taken, lined up by each block's arrival time.
+  taken, lined up by each block's arrival time. The voices are at the level
+  Rift played them, after the call volume and each person's volume, and the
+  mic at the level it was sent, so with the call volume turned down the
+  others are quieter beside you in a clip too. While the playout warm-up
+  runs (a join with the mic off) the gate is closed, so nothing of the room
+  reaches a clip then.
 
 Each clip logs what the ring took in since clipping started, for a bug report
 about one: per side, the blocks and their rate, the seconds kept, the quiet

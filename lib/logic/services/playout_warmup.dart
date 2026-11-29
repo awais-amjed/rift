@@ -5,6 +5,7 @@ import 'package:livekit_client/livekit_client.dart';
 
 import '../helper_methods.dart';
 import 'host_platform.dart';
+import 'noise_filter.dart';
 
 /// Runs the microphone for a moment, inside the app only, so a call heard
 /// muted plays at full quality.
@@ -18,8 +19,7 @@ import 'host_platform.dart';
 /// of 16 kHz. So somebody who joined muted heard every voice, every shared
 /// game and every song cut off just under 8 kHz until they first unmuted.
 /// Measured Oct 10 2026: 7.3 kHz muted from the start, the source's 20 kHz
-/// once the microphone had run, and still after muting again. The copy is
-/// also mono, whatever arrives; that needs the library itself changed.
+/// once the microphone had run, and still after muting again.
 ///
 /// The module only learns the rate from recording, and WebRTC only records
 /// for a stream that is sending. So the microphone is sent from one peer
@@ -27,7 +27,10 @@ import 'host_platform.dart';
 /// are closed. Nothing leaves the app and nobody in the call sees the
 /// microphone open. The track is off while it is sent, so what crosses is
 /// silence: the receiving end plays what it gets like any call audio, and
-/// with the track on it played your own microphone back to you. The rate
+/// with the track on it played your own microphone back to you. The noise
+/// filter's gate is closed for it too ([NoiseFilter.holdSilence]): the track
+/// being off mutes it after the audio processing, where a clip's mic is
+/// taken, so a clip held the room of somebody who had joined muted. The rate
 /// then holds until the app quits, so this runs once per session.
 ///
 /// Linux and Windows ([HostPlatform.playoutFollowsMicRate]). Windows joined
@@ -65,6 +68,7 @@ class PlayoutWarmup {
     LocalAudioTrack? track;
     rtc.RTCPeerConnection? sender;
     rtc.RTCPeerConnection? receiver;
+    NoiseFilter.holdSilence();
     try {
       track = await LocalAudioTrack.create(options);
       // Recording is what teaches the module, not what is sent, so the
@@ -109,6 +113,7 @@ class PlayoutWarmup {
         await pc?.close();
       }
       await track?.stop();
+      NoiseFilter.releaseSilence();
     }
   }
 }

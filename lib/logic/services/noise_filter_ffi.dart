@@ -282,8 +282,31 @@ abstract final class NoiseFilter {
 
   /// Push-to-talk with the key up: everything the microphone hears goes out
   /// as silence from the next 10 ms, while the device keeps running.
-  static void setSilenced(bool silenced) =>
-      _native?.setSilenced?.call(silenced ? 1 : 0);
+  static void setSilenced(bool silenced) {
+    _silenced = silenced;
+    _applySilence();
+  }
+
+  static bool _silenced = false;
+  static int _silentHolds = 0;
+
+  /// Silence, as [setSilenced], until [releaseSilence], whatever push-to-talk
+  /// sets meanwhile: for the microphone [PlayoutWarmup] runs. A clip's mic is
+  /// taken after this gate (`CallClipMic`), so without it a clip held the
+  /// room of somebody who joined muted, and the warm-up played it back.
+  static void holdSilence() {
+    _silentHolds++;
+    _applySilence();
+  }
+
+  static void releaseSilence() {
+    if (_silentHolds > 0) _silentHolds--;
+    _applySilence();
+  }
+
+  static void _applySilence() => _native?.setSilenced?.call(
+    _silenced || _silentHolds > 0 ? 1 : 0,
+  );
 
   /// Puts [mode]'s model on the microphone, or takes it off. A model's files
   /// download the first time it is put on ([_loadRnnoise],
