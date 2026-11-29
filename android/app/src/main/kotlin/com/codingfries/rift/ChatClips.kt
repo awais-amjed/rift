@@ -149,11 +149,13 @@ class ChatClips private constructor(
             result.error("bad-length", "No length", null)
             return
         }
+        val producer = textures.createSurfaceProducer()
         try {
-            val clip = Clip(textures.createSurfaceProducer(), length)
+            val clip = Clip(producer, length)
             clips[clip.id] = clip
             result.success(clip.id)
         } catch (e: Exception) {
+            producer.release()
             result.error("open", e.javaClass.simpleName, null)
         }
     }
@@ -223,8 +225,10 @@ class ChatClips private constructor(
 
         fun close() {
             player.removeListener(this)
-            player.release()
+            // The file first: the player's loader may be waiting on a read
+            // from Dart, and release() waits on the loader, on this thread.
             file.close()
+            player.release()
             producer.release()
         }
 

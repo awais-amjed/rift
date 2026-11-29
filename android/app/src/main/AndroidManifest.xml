@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Everything the app does is over the network: Supabase for the server,
          LiveKit for the call. Without this it builds and then reaches nothing,
          which looks exactly like every server being offline. -->
@@ -29,6 +30,17 @@
 
     <!-- So a call survives the screen going off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+
+    <!-- Messages, calls ringing and the call's own notification. It also
+         arrives from plugins' manifests, but it is the app's to ask for. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+    <!-- flutter_foreground_task's start at boot, which Rift never uses: there
+         is no call to hold up then. Left in, Android started the process at
+         every boot for nothing. -->
+    <uses-permission
+        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
+        tools:node="remove"/>
 
     <!-- A foreground service is what keeps a call alive once the app is in
          the background — LiveKit's SDK does not run one — and from Android 14
@@ -140,6 +152,9 @@
             android:exported="false"
             android:stopWithTask="true"
             android:foregroundServiceType="microphone|camera|mediaProjection"/>
+        <receiver
+            android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
+            tools:node="remove"/>
         <!-- The call notification's icon, which flutter_foreground_task can
              only find by this name (CallForegroundService). Unnamed, it falls
              back to the launcher icon, which draws as an empty circle. -->

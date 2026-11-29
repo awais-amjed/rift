@@ -119,7 +119,9 @@ class InviteLinkListener {
     }
     final invite = InviteLink.parse(link);
     if (invite == null) {
-      HelperMethods.printDebug('InviteLinkListener: not an invite – $link');
+      // Not the link itself: it came from outside, and a mistyped invite
+      // still holds a server's address and code. The log goes in bug reports.
+      HelperMethods.printDebug('InviteLinkListener: a link that is not an invite');
       return;
     }
     final receiver = _onInvite;
