@@ -102,31 +102,35 @@ class AppToast extends StatelessWidget {
     // so left to itself a short toast sat at the column's left, up to a
     // hundred pixels in from where the margin says toasts go. Held to the
     // column's end, every toast's right edge lines up with the margin.
-    return Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: maxWidth),
-        child: _Clickable(
-          onTap: onTap,
-          onHover: onHover,
-          child: Container(
-            decoration: BoxDecoration(
-              color: theme.bgElevated,
-              borderRadius: BorderRadius.circular(K.radiusCard),
-              border: Border.all(color: theme.borderElevated),
-              boxShadow: AppShadows.popover,
-            ),
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(_icon, size: K.iconButton, color: accent),
-                const SizedBox(width: 10),
-                Flexible(child: _selectable(_words(theme))),
-                const SizedBox(width: 8),
-                AppToastClose(onTap: onClose),
-              ],
+    // The padding under it keeps stacked toasts apart.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: K.toastGap),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: maxWidth),
+          child: _Clickable(
+            onTap: onTap,
+            onHover: onHover,
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.bgElevated,
+                borderRadius: BorderRadius.circular(K.radiusCard),
+                border: Border.all(color: theme.borderElevated),
+                boxShadow: AppShadows.popover,
+              ),
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(_icon, size: K.iconButton, color: accent),
+                  const SizedBox(width: 10),
+                  Flexible(child: _selectable(_words(theme))),
+                  const SizedBox(width: 8),
+                  AppToastClose(onTap: onClose),
+                ],
+              ),
             ),
           ),
         ),

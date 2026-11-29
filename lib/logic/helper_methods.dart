@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:toastification/toastification.dart';
 
 import '../presentation/common/app_toast.dart';
+import '../presentation/common/toast_dismiss.dart';
 import '../presentation/routing/app_routes.dart';
 import 'services/app_log.dart';
 
@@ -71,11 +72,16 @@ class HelperMethods {
   }) {
     toastification.showCustom(
       autoCloseDuration: autoClose ? autoCloseDuration : null,
+      // The timer runs from now, shown or not: one that ran out before Rift
+      // drew it is dropped rather than left up for good ([dismissToast]).
+      callbacks: const ToastificationCallbacks(
+        onAutoCompleteCompleted: dismissToast,
+      ),
       builder: (context, item) => AppToast(
         title: title,
         description: description,
         type: type,
-        onClose: () => toastification.dismiss(item),
+        onClose: () => dismissToast(item),
         actions: actions,
         // Held while the mouse is on it: a toast that leaves halfway through
         // being read, or with its text half selected, is gone for good.
@@ -83,7 +89,7 @@ class HelperMethods {
         onTap: onTap == null
             ? null
             : () {
-                toastification.dismiss(item);
+                dismissToast(item);
                 onTap();
               },
       ),

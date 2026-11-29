@@ -14,6 +14,10 @@ class K {
   /// Fully round — pills, presence dots, colour swatches.
   static const double radiusPill = 999;
 
+  /// Between toasts stacked in the corner. toastification lays them edge to
+  /// edge, and its own cards bring their margin; ours have none.
+  static const double toastGap = 8;
+
   /// Not a step of the scale: the rail's server chips are squircles, and a
   /// squircle's radius follows its size (see [avatarRadiusRatio]).
   static const double radiusRailChip = serverRailChipSize * avatarRadiusRatio;

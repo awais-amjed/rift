@@ -7,6 +7,7 @@ import 'package:toastification/toastification.dart';
 import '../../../data/repositories/session_repository.dart';
 import '../../../logic/services/notification_service.dart';
 import '../../common/server_scope.dart';
+import '../../common/toast_dismiss.dart';
 import '../../theme/app_motion.dart';
 import 'in_app_message_banner.dart';
 
@@ -125,7 +126,8 @@ class _InAppMessageToastsState extends State<InAppMessageToasts> {
     final showing = _shown.remove(key);
     if (showing == null) return;
     showing.clock?.cancel();
-    toastification.dismiss(showing.item);
+    // Its clock runs from when it was asked for, and may end before it is up.
+    dismissToast(showing.item);
   }
 
   static Widget _slideDown(

@@ -351,7 +351,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   `showDialog` — that one opens on the selected server, whatever it was opened from.
 - Toasts/errors go through `HelperMethods.showToast` / `showError` (toastification) — no
   SnackBars — called from the presentation layer, not from a cubit: a cubit sets a `Notice`
-  in its state and `NoticeListeners` shows it (`CODE_STYLE.md` §8). Logging through `HelperMethods.printDebug`, not bare `print` (Dart side): its lines go to the app's log in every build, which people send with a bug report, so never log a secret or anything from a message (`ARCHITECTURE.md` §9).
+  in its state and `NoticeListeners` shows it (`CODE_STYLE.md` §8). A toast is closed with
+  `dismissToast`, never `toastification.dismiss`: toastification lists a toast only after
+  the next frame, so one closed before Rift drew it stayed up for good. Logging through `HelperMethods.printDebug`, not bare `print` (Dart side): its lines go to the app's log in every build, which people send with a bug report, so never log a secret or anything from a message (`ARCHITECTURE.md` §9).
 - `buildWhen` / `listenWhen` are used on hot-path builders to limit rebuilds (see
   `home_screen.dart`); do the same for anything rebuilding inside the call screen.
   A chat screen rebuilds per upload tick, keystroke and arrival, so each part of it
