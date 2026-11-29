@@ -123,6 +123,94 @@ class _ChannelChatViewState extends State<ChannelChatView>
                 status == ChannelChatStatus.healingKey ||
                 status == ChannelChatStatus.error);
         final composing = status == ChannelChatStatus.ready || opening;
+        // Built outside the LayoutBuilder below, which runs again on every
+        // step of a window resize for the live bar's height: the same widgets
+        // handed back each time are left alone, where built inside it the
+        // header, the history and the composer were rebuilt on every step,
+        // and on Windows each step waits for its frame.
+        final header = ChatHeader(
+          onShowPins: chatState.channelId == null
+              ? null
+              : (anchor) => _showPins(context, anchor),
+        );
+        final body = Expanded(
+          child: FetchingLatestOverlay(
+            fetching:
+                chatState.showingSaved &&
+                (status == ChannelChatStatus.loading ||
+                    status == ChannelChatStatus.healingKey),
+            child: _buildBody(context, chatState),
+          ),
+        );
+        // Sending needs the key too, so read-only gets the banner in the
+        // composer's place rather than a composer that would refuse every
+        // message typed into it. Waiting keeps the slot too: a composer that
+        // is plainly coming says "this will work later", where an absent one
+        // says this channel has none.
+        final Widget? notice = status == ChannelChatStatus.readOnly
+            ? const ChatReadOnlyBanner()
+            : status == ChannelChatStatus.waitingForKey
+            ? const ChatReadOnlyBanner(waitingForKey: true)
+            : status == ChannelChatStatus.error && chatState.showingSaved
+            ? SavedCopyNotice(onRetry: context.read<ChannelChatCubit>().retry)
+            : null;
+        final typing =
+            BlocSelector<
+              ChannelChatCubit,
+              ChannelChatState,
+              Map<String, String>
+            >(
+              selector: (s) => s.typingUsers,
+              builder: (context, typing) =>
+                  TypingIndicator(names: typing.values.toList()),
+            );
+        final gate = TimeOutGate(
+          until: context.select<ServerCubit, DateTime?>(
+            (c) => c.state.meOn(serverId)?.timedOutUntil,
+          ),
+          child: !_canPost(context)
+              ? const ComposerNotice(
+                  icon: Icons.campaign_outlined,
+                  text:
+                      'You can\'t send messages in this '
+                      'channel.',
+                )
+              : ChatComposer(
+                  conversation: chatState.channelId,
+                  canSend: status == ChannelChatStatus.ready,
+                  onSend: (text, attachments, preview, toBotId) =>
+                      _send(context, text, attachments, preview, toBotId),
+                  replyingTo: replyingTo,
+                  onCancelReply: cancelReply,
+                  // A channel is the one surface with somebody to ring
+                  // who is not already being written to.
+                  replyPings: replyPings,
+                  onToggleReplyPing: setReplyPing,
+                  onTyping: () =>
+                      context.read<ChannelChatCubit>().notifyTyping(),
+                  canAttach: _canAttach(context),
+                  maxAttachmentBytes: _maxAttachmentBytes(context),
+                  remainingStorageBytes: _remainingStorage(context),
+                  // Every file goes as it is where encryption is off, so
+                  // there is no choice to offer per file.
+                  offersPlainFiles:
+                      !_notEncrypted(context) && _isPublic(context),
+                  notEncrypted: _notEncrypted(context),
+                  bots: context.select((ChannelChatCubit c) => c.state.bots),
+                  onCreatePoll: _canCreatePoll(context)
+                      ? () => _createPoll(context)
+                      : null,
+                  onMentionSearch: (query) =>
+                      _searchMentionable(context, query),
+                  onCommandSuggest: (bot, command, text) =>
+                      _askBot(context, bot, command, text),
+                  selfUserId: context
+                      .read<ServerCubit>()
+                      .state
+                      .meOn(serverId)
+                      ?.id,
+                ),
+        );
         // No background of its own: the content panel it sits in owns
         // that, and painting over it would break the panel's rounding.
         return DefaultTextStyle.merge(
@@ -132,20 +220,8 @@ class _ChannelChatViewState extends State<ChannelChatView>
               child: LayoutBuilder(
                 builder: (context, box) => Column(
                   children: [
-                    ChatHeader(
-                      onShowPins: chatState.channelId == null
-                          ? null
-                          : (anchor) => _showPins(context, anchor),
-                    ),
-                    Expanded(
-                      child: FetchingLatestOverlay(
-                        fetching:
-                            chatState.showingSaved &&
-                            (status == ChannelChatStatus.loading ||
-                                status == ChannelChatStatus.healingKey),
-                        child: _buildBody(context, chatState),
-                      ),
-                    ),
+                    header,
+                    body,
                     // A phone's way back into the call, just above whatever
                     // holds the composer's slot. Nothing on a desktop.
                     if (!composing) ...[
@@ -154,94 +230,12 @@ class _ChannelChatViewState extends State<ChannelChatView>
                       // they are read whether or not they can be voted in.
                       ChannelLiveBar(chatHeight: box.maxHeight),
                     ],
-                    // Sending needs the key too, so read-only gets the banner
-                    // in the composer's place rather than a composer that would
-                    // refuse every message typed into it.
-                    // Waiting keeps the slot too: a composer that is plainly
-                    // coming says "this will work later", where an absent one
-                    // says this channel has none.
-                    if (status == ChannelChatStatus.readOnly)
-                      const ChatReadOnlyBanner()
-                    else if (status == ChannelChatStatus.waitingForKey)
-                      const ChatReadOnlyBanner(waitingForKey: true)
-                    else if (status == ChannelChatStatus.error &&
-                        chatState.showingSaved)
-                      SavedCopyNotice(
-                        onRetry: context.read<ChannelChatCubit>().retry,
-                      ),
+                    ?notice,
                     if (composing) ...[
-                      BlocSelector<
-                        ChannelChatCubit,
-                        ChannelChatState,
-                        Map<String, String>
-                      >(
-                        selector: (s) => s.typingUsers,
-                        builder: (context, typing) =>
-                            TypingIndicator(names: typing.values.toList()),
-                      ),
+                      typing,
                       const MiniCallBar(),
                       ChannelLiveBar(chatHeight: box.maxHeight),
-                      TimeOutGate(
-                        until: context.select<ServerCubit, DateTime?>(
-                          (c) => c.state.meOn(serverId)?.timedOutUntil,
-                        ),
-                        child: !_canPost(context)
-                            ? const ComposerNotice(
-                                icon: Icons.campaign_outlined,
-                                text:
-                                    'You can\'t send messages in this '
-                                    'channel.',
-                              )
-                            : ChatComposer(
-                                conversation: chatState.channelId,
-                                canSend: status == ChannelChatStatus.ready,
-                                onSend: (text, attachments, preview, toBotId) =>
-                                    _send(
-                                      context,
-                                      text,
-                                      attachments,
-                                      preview,
-                                      toBotId,
-                                    ),
-                                replyingTo: replyingTo,
-                                onCancelReply: cancelReply,
-                                // A channel is the one surface with somebody to ring
-                                // who is not already being written to.
-                                replyPings: replyPings,
-                                onToggleReplyPing: setReplyPing,
-                                onTyping: () => context
-                                    .read<ChannelChatCubit>()
-                                    .notifyTyping(),
-                                canAttach: _canAttach(context),
-                                maxAttachmentBytes: _maxAttachmentBytes(
-                                  context,
-                                ),
-                                remainingStorageBytes: _remainingStorage(
-                                  context,
-                                ),
-                                // Every file goes as it is where encryption is off, so
-                                // there is no choice to offer per file.
-                                offersPlainFiles:
-                                    !_notEncrypted(context) &&
-                                    _isPublic(context),
-                                notEncrypted: _notEncrypted(context),
-                                bots: context.select(
-                                  (ChannelChatCubit c) => c.state.bots,
-                                ),
-                                onCreatePoll: _canCreatePoll(context)
-                                    ? () => _createPoll(context)
-                                    : null,
-                                onMentionSearch: (query) =>
-                                    _searchMentionable(context, query),
-                                onCommandSuggest: (bot, command, text) =>
-                                    _askBot(context, bot, command, text),
-                                selfUserId: context
-                                    .read<ServerCubit>()
-                                    .state
-                                    .meOn(serverId)
-                                    ?.id,
-                              ),
-                      ),
+                      gate,
                     ],
                   ],
                 ),
