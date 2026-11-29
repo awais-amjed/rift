@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "utils.h"
+
 namespace {
 
 // The old installer's app id (inno_bundle's `id` in pubspec.yaml, before
@@ -97,9 +99,9 @@ void RemoveRunValues() {
     DWORD length = 256;
     const LSTATUS status = ::RegEnumValueW(key, i, name, &length, nullptr,
                                            nullptr, nullptr, nullptr);
-    if (status == ERROR_NO_MORE_ITEMS) break;
     // A longer name than any of Rift's.
-    if (status != ERROR_SUCCESS) continue;
+    if (status == ERROR_MORE_DATA) continue;
+    if (status != ERROR_SUCCESS) break;
     const std::wstring value(name, length);
     if (IsNameOrProfile(value, L"Rift")) doomed.push_back(value);
   }
@@ -194,8 +196,7 @@ void RemoveLegacyInstall() {
   if (!InstalledByVelopack()) return;
   // A profile is a second identity on the same machine (StorageNamespace),
   // and only the person's own one should be asking for the administrator.
-  wchar_t profile[2];
-  if (::GetEnvironmentVariableW(L"RIFT_PROFILE", profile, 2) > 0) return;
+  if (!RiftProfile().empty()) return;
   if (LegacyRemovalRefused()) return;
   const std::wstring uninstaller = LegacyUninstaller();
   if (uninstaller.empty()) return;

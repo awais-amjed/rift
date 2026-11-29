@@ -16,8 +16,9 @@ std::string Utf8FromUtf16(const wchar_t* utf16_string);
 // encoded in UTF-8. Returns an empty std::vector<std::string> on failure.
 std::vector<std::string> GetCommandLineArguments();
 
-// The profile Dart resolves (StorageNamespace): RIFT_PROFILE when set,
-// otherwise `dev` for a debug build and none for release.
+// The profile Dart resolves (StorageNamespace): RIFT_PROFILE when set, else
+// `--rift-profile=<name>` on the command line, else `dev` for a debug or
+// profile build and none for release.
 std::wstring RiftProfile();
 
 #endif  // RUNNER_UTILS_H_

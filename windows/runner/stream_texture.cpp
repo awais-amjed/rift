@@ -14,6 +14,8 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "stream_device.h"
 #include "stream_draw.h"
@@ -38,6 +40,8 @@ struct Stream {
   StreamDraw draw;
   int64_t id = -1;
   FlutterDesktopGpuSurfaceDescriptor descriptor = {};
+  // Draws that failed in a row on a device still there. The raster thread's.
+  int failed_draws = 0;
 };
 
 FlutterDesktopPluginRegistrarRef plugin = nullptr;
@@ -56,10 +60,18 @@ std::mutex live_mutex;
 std::map<int64_t, Stream*> live;
 
 // The app's log: Rust's (rust/src/logging.rs), found in its library by name
-// once Dart has loaded it, which is before the first `create`. The
-// debugger's output until then.
-void AppLog(const char* line) {
-  using LogFn = void (*)(const char*);
+// once Dart has loaded it, which is before the first `create` but long after
+// the window's start. What is said before then goes to the debugger and is
+// kept, at most |kEarlyLines| of it, for Rust to take once its log is up
+// (`rift_runner_log_ready`): the GPU watch is set up at the start, and its
+// lines are the ones that say, in a bug report, why a white window was never
+// started again.
+using LogFn = void (*)(const char*);
+std::mutex early_mutex;
+std::vector<std::string> early_lines;
+constexpr size_t kEarlyLines = 64;
+
+LogFn FindAppLog() {
   static std::atomic<LogFn> log{nullptr};
   LogFn found = log.load();
   if (found == nullptr) {
@@ -69,12 +81,28 @@ void AppLog(const char* line) {
       log.store(found);
     }
   }
+  return found;
+}
+
+// Hands the kept lines to |log|, first, so they keep their order.
+void FlushEarly(LogFn log) {
+  std::lock_guard<std::mutex> lock(early_mutex);
+  for (const auto& kept : early_lines) log(kept.c_str());
+  early_lines.clear();
+  early_lines.shrink_to_fit();
+}
+
+void AppLog(const char* line) {
+  LogFn found = FindAppLog();
   if (found != nullptr) {
+    FlushEarly(found);
     found(line);
-  } else {
-    OutputDebugStringA(line);
-    OutputDebugStringA("\n");
+    return;
   }
+  OutputDebugStringA(line);
+  OutputDebugStringA("\n");
+  std::lock_guard<std::mutex> lock(early_mutex);
+  if (early_lines.size() < kEarlyLines) early_lines.emplace_back(line);
 }
 
 // A black pixel, shared like a picture, for a texture with none yet.
@@ -177,7 +205,12 @@ const FlutterDesktopGpuSurfaceDescriptor* Obtain(size_t, size_t,
       const HRESULT reason = gpu->device->GetDeviceRemovedReason();
       if (reason != S_OK) LoseGpu(gpu, reason);
     }
-    self->unlock(static_cast<uint64_t>(self->id), drawn ? 1 : 0);
+    // Handed back undrawn, the share goes to the call's connection for the
+    // rest of the watch. A GPU that stalled past the draw's second once is not
+    // a lost one, so that waits for a second failure in a row.
+    self->failed_draws = drawn ? 0 : self->failed_draws + 1;
+    const bool give_up = gpu->lost || self->failed_draws >= 2;
+    self->unlock(static_cast<uint64_t>(self->id), drawn || !give_up ? 1 : 0);
   }
   if (gpu->lost) return nullptr;
   HANDLE handle = self->draw.handle();
@@ -293,6 +326,12 @@ void Dispose(const flutter::EncodableMap& args, Result result) {
 
 extern "C" __declspec(dllexport) ID3D11Device* rift_stream_d3d11_device() {
   return LendGpuDevice();
+}
+
+// Rust's log is up (rust/src/logging.rs, `init`): the lines said before it
+// go there now.
+extern "C" __declspec(dllexport) void rift_runner_log_ready() {
+  if (LogFn found = FindAppLog()) FlushEarly(found);
 }
 
 extern "C" __declspec(dllexport) int32_t rift_stream_adapter_luid(

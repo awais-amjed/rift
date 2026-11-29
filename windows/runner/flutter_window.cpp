@@ -45,8 +45,9 @@ bool StartedMinimized() {
 
 }  // namespace
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(const flutter::DartProject& project,
+                             SingleInstance* single_instance)
+    : project_(project), single_instance_(single_instance) {}
 
 FlutterWindow::~FlutterWindow() {}
 
@@ -75,6 +76,7 @@ bool FlutterWindow::OnCreate() {
   SetupPttChannel();
   SetupSeenChannel();
   SetupTrayChannel();
+  SetupSingleInstanceChannel();
   SetupMicBadge();
   SetupGpuWatch();
 
@@ -203,7 +205,8 @@ void FlutterWindow::SetupPttChannel() {
 
   auto handler = std::make_unique<
       flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
-      // onListen: Dart subscriber connected — install the global hook.
+      // onListen: Dart subscriber connected — start the hook thread, which
+      // puts a hook in once Dart says which it wants (rift/ptt_hooks).
       [this](const flutter::EncodableValue* /*arguments*/,
              std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&&
                  events)
@@ -213,7 +216,7 @@ void FlutterWindow::SetupPttChannel() {
         GlobalKeyHook::Instance().Start(GetHandle());
         return nullptr;
       },
-      // onCancel: Dart subscriber disconnected — remove the hook.
+      // onCancel: Dart subscriber disconnected — remove the hooks.
       [this](const flutter::EncodableValue* /*arguments*/)
           -> std::unique_ptr<
               flutter::StreamHandlerError<flutter::EncodableValue>> {
@@ -318,6 +321,24 @@ void FlutterWindow::SetupTrayChannel() {
       });
 }
 
+void FlutterWindow::SetupSingleInstanceChannel() {
+  single_instance_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "rift/single_instance",
+          &flutter::StandardMethodCodec::GetInstance());
+  single_instance_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "quitting") {
+          result->NotImplemented();
+          return;
+        }
+        if (single_instance_) single_instance_->Quitting();
+        result->Success();
+      });
+}
+
 void FlutterWindow::SetupMicBadge() {
   mic_badge_ = std::make_unique<MicBadge>(GetHandle());
   mic_badge_channel_ =
@@ -371,6 +392,12 @@ void FlutterWindow::SetupGpuWatch() {
     if (device) {
       gpu_watch_ = std::make_unique<GpuWatch>(GetHandle(), std::move(device));
     }
+  }
+  // Said before Dart has loaded Rust's log, so the runner keeps these lines
+  // until it has (stream_texture.cpp, AppLog). The first says, in a bug
+  // report, that a lost GPU would have been heard.
+  if (gpu_watch_ && gpu_watch_->listening()) {
+    StreamLog("gpu: watching Flutter's GPU for a loss");
   }
   if (!gpu_watch_) {
     StreamLog("gpu: no device to watch Flutter's GPU with");

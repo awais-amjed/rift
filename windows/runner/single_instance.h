@@ -16,9 +16,8 @@ static constexpr UINT kWmShowRunningCopy = WM_APP + 101;
 // more for every click on the icon. So a second launch hands over to the
 // running copy and exits, the way a single-window desktop app is expected to.
 //
-// The profile is the same one Dart resolves (StorageNamespace): RIFT_PROFILE
-// when set, otherwise `dev` for a debug build and none for release. Copies on
-// different profiles still run side by side.
+// The profile is the same one Dart resolves (RiftProfile, StorageNamespace).
+// Copies on different profiles still run side by side.
 class SingleInstance {
  public:
   SingleInstance() = default;
@@ -34,11 +33,25 @@ class SingleInstance {
   // Shows |window| each time a later launch asks for it.
   void ListenForLaunches(HWND window);
 
+  // This copy has begun to quit (Dart's TrayService.quit, over
+  // rift/single_instance). It hides the window, saves for up to three
+  // seconds and closes, and a launch meanwhile was handed to it, showed the
+  // closing window and exited: Rift was not running, and the person had to
+  // start it a third time. From now on a launch waits for this copy to end and
+  // goes on as the first.
+  void Quitting();
+
  private:
   static void CALLBACK OnLaunch(PVOID window, BOOLEAN timed_out);
 
+  // The copy that holds |running_| is quitting: waits for it to go, and
+  // takes the mutex. False when it is not quitting, or did not go in time.
+  bool LeavingCopyGone();
+
   HANDLE running_ = nullptr;
+  bool owned_ = false;
   HANDLE launched_ = nullptr;
+  HANDLE quitting_ = nullptr;
   HANDLE wait_ = nullptr;
 };
 

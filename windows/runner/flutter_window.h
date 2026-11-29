@@ -13,6 +13,7 @@
 #include "gpu_watch.h"
 #include "mic_badge.h"
 #include "seen_watch.h"
+#include "single_instance.h"
 #include "stream_texture.h"
 #include "tray_icon.h"
 #include "win32_window.h"
@@ -21,7 +22,9 @@
 class FlutterWindow : public Win32Window {
  public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  // |single_instance| is told when Dart begins to quit, and outlives this.
+  FlutterWindow(const flutter::DartProject& project,
+                SingleInstance* single_instance);
   virtual ~FlutterWindow();
 
  protected:
@@ -69,6 +72,13 @@ class FlutterWindow : public Win32Window {
 
   // Configure |tray_channel_| against the running Flutter engine.
   void SetupTrayChannel();
+
+  // MethodChannel on which Dart says it has begun to quit
+  // (SingleInstance::Quitting), as the Linux runner hears it too.
+  SingleInstance* single_instance_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      single_instance_channel_;
+  void SetupSingleInstanceChannel();
 
   // MethodChannel on which Dart says whether people in the call can hear the
   // person: the taskbar's badge and the tray's icon show it.

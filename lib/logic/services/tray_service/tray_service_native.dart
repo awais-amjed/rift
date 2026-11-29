@@ -35,9 +35,10 @@ class TrayService {
   TrayIcon? _icon;
   WindowsTray? _windowsTray;
 
-  /// The Linux runner's single copy (`linux/runner/single_instance.h`), told
-  /// when a quit begins: a launch from then on waits for this copy to exit
-  /// and starts afresh, where it was handed to a window about to close.
+  /// The runner's single copy (`single_instance.h` in the Linux and Windows
+  /// runners), told when a quit begins: a launch from then on waits for this
+  /// copy to exit and starts afresh, where it was handed to a window about to
+  /// close.
   static const _launches = MethodChannel('rift/single_instance');
 
   /// The desktop's close requests, heard once there is an icon to hide to.
@@ -136,9 +137,7 @@ class TrayService {
   Future<void> quit() async {
     if (_quitting) return;
     _quitting = true;
-    if (Platform.isLinux) {
-      unawaited(_launches.invokeMethod<void>('quitting').catchError((_) {}));
-    }
+    unawaited(_launches.invokeMethod<void>('quitting').catchError((_) {}));
     AppWindow.hide();
     await BeforeQuit.instance.run();
     final tray = _windowsTray;

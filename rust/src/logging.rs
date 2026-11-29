@@ -75,11 +75,36 @@ pub fn init() {
             log::set_max_level(level);
         }
     }
+    #[cfg(target_os = "windows")]
+    take_runner_early_lines();
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         write_line("PANIC", "rust", &info.to_string());
         previous(info);
     }));
+}
+
+/// What the Windows runner said before this library was loaded, which is when
+/// it sets up its watch on Flutter's GPU: it keeps those lines until asked
+/// (`windows/runner/stream_texture.cpp`, `rift_runner_log_ready`), and they
+/// come back through [rift_runner_log]. Nothing when the exe is not the
+/// runner, as in a test.
+#[cfg(target_os = "windows")]
+fn take_runner_early_lines() {
+    use windows::core::s;
+    use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    // SAFETY: the export, when the exe has it, is the runner's, taking
+    // nothing and answering nothing.
+    unsafe {
+        let Ok(exe) = GetModuleHandleW(None) else {
+            return;
+        };
+        let Some(export) = GetProcAddress(exe, s!("rift_runner_log_ready")) else {
+            return;
+        };
+        let export: unsafe extern "C" fn() = std::mem::transmute(export);
+        export();
+    }
 }
 
 /// `info` and up, as `RUST_LOG` can change.

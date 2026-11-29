@@ -71,10 +71,28 @@ std::wstring RiftProfile() {
     profile.resize(size);
     profile.resize(::GetEnvironmentVariableW(L"RIFT_PROFILE", profile.data(),
                                              size));
-  } else {
-#ifdef _DEBUG
-    profile = L"dev";
-#endif
+    if (!profile.empty()) return profile;
   }
+  // `--rift-profile=<name>`, as Dart reads it (StorageNamespace.readArguments):
+  // the last one wins, and an empty name is none. A profile's Run value at
+  // sign-in and a notification press start Rift this way, with no variable,
+  // and that copy held the default profile's objects while Dart ran it as
+  // its own: it found the person's own Rift running and exited.
+  constexpr wchar_t kFlag[] = L"--rift-profile=";
+  constexpr size_t kFlagLength = sizeof(kFlag) / sizeof(kFlag[0]) - 1;
+  int argc = 0;
+  wchar_t** argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+  for (int i = 1; argv != nullptr && i < argc; i++) {
+    const std::wstring arg(argv[i]);
+    if (arg.size() > kFlagLength && arg.compare(0, kFlagLength, kFlag) == 0) {
+      profile = arg.substr(kFlagLength);
+    }
+  }
+  ::LocalFree(argv);
+  if (!profile.empty()) return profile;
+#ifdef RIFT_DEV_BUILD
+  // Dart's `!kReleaseMode`: a debug or a profile build.
+  profile = L"dev";
+#endif
   return profile;
 }

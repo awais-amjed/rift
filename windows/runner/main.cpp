@@ -50,6 +50,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   CheckLastStartAndMark();
 
+  // Initialize COM, so that it is available for use in the library and/or
+  // plugins. Before RemoveLegacyInstall: ShellExecuteEx asks for it.
+  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
   ApplyInstalledAppUserModelId();
   RemoveLegacyInstall();
 
@@ -58,10 +62,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
   }
-
-  // Initialize COM, so that it is available for use in the library and/or
-  // plugins.
-  ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
   // Before flutter_webrtc makes its audio device (echo_canceller.h).
   KeepWebRtcEchoCanceller();
 
@@ -83,7 +83,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // over FFI, which needs Dart on the window's thread.
   project.set_ui_thread_policy(flutter::UIThreadPolicy::RunOnPlatformThread);
 
-  FlutterWindow window(project);
+  FlutterWindow window(project, &single_instance);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"rift", origin, size)) {
@@ -98,6 +98,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
+  // A no-op after the usual close. A bare quit (Application.quit, where
+  // AppWindow.close was not taken) ends the loop with the window still open,
+  // and its engine and MicBadge were then torn down after CoUninitialize,
+  // which once faulted in flutter_windows.dll.
+  window.Destroy();
   ReleaseWebRtcEchoCanceller();
   ::CoUninitialize();
   return EXIT_SUCCESS;
