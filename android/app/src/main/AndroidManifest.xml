@@ -78,6 +78,14 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- An invite is app_links' (InviteLinkListener) alone. Left on,
+                 Flutter also handed the link to the router as a page, and
+                 https://joinrift.app/join, a path it has no page for, drew
+                 "Page Not Found" over the home screen. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

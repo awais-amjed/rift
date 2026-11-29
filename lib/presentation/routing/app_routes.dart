@@ -29,6 +29,10 @@ class AppRoutes {
     navigatorKey: navigatorKey,
     observers: [WindowDimObserver()],
     refreshListenable: _VaultRefreshListenable(vaultCubit),
+    // A place the app has no page for, from outside it: a link Android also
+    // handed the router, or a stale address in a browser. Home, rather than
+    // go_router's own "Page Not Found".
+    onException: (_, _, router) => router.go(home),
     redirect: (context, state) {
       final vaultState = vaultCubit.state;
       final isOnboarding = state.matchedLocation == onboarding;
