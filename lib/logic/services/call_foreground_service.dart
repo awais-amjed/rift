@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../helper_methods.dart';
 import 'call_notification_content.dart';
 import 'call_notification_task.dart';
+import 'call_service_keeper.dart';
 import 'host_platform.dart';
 import 'notification_service.dart';
 
@@ -35,8 +36,10 @@ import 'notification_service.dart';
 /// Declare all three at once and every plain call would be starting a service
 /// with two unmet prerequisites. So the manifest lists them as what this
 /// service *may* be, and each start says which of them it actually is — see
-/// [_types]. The service is restarted rather than amended when that set
-/// changes, because the type is fixed at `startForeground`.
+/// `CallServiceKeeper._types`. The service is restarted rather than amended
+/// when that set changes, because the type is fixed at `startForeground`, and
+/// only while Rift can be seen, since Android refuses a start from the
+/// background: [CallServiceKeeper] holds those rules.
 ///
 /// A type left out is not cosmetic: Android cuts off the hardware it names
 /// once the app is in the background. Without `camera` a backgrounded video
@@ -54,36 +57,28 @@ class CallForegroundService {
 
   static bool _initialised = false;
 
-  /// Whether a share is running, so stopping one knows whether to drop the
-  /// service or fall back to the call's own.
-  static bool _sharing = false;
+  static final CallServiceKeeper _keeper = CallServiceKeeper(
+    backend: const _PluginBackend(),
+    inFront: _inFront,
+    log: HelperMethods.printDebug,
+  );
 
-  /// Whether viewers cannot see the running share (`PhoneEncoderWatch`).
-  static bool _shareNotSeen = false;
+  /// Rift's window can be seen: resumed, or under Android's own sheet (the
+  /// share's consent), which reports it inactive. Not yet known counts as
+  /// seen, as nothing asks before the first frame.
+  static bool _inFront() => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
 
-  /// The last set applied, so a change that does not move it does not restart
-  /// the service for nothing.
-  static List<ForegroundServiceTypes>? _applied;
-
-  /// What the notification is about: which call, and whether the mic is on.
-  static String? _channelName;
-  static String? _serverName;
-  static bool _micEnabled = true;
+  // ignore: unused_field
+  static AppLifecycleListener? _lifecycle;
 
   /// What its buttons do. Held here rather than passed through the service
   /// because a press arrives long after the call was joined, from an isolate
   /// that knows nothing but a button id.
   static VoidCallback? _onToggleMute;
   static VoidCallback? _onLeave;
-
-  /// The status-bar icon, named in the manifest's meta-data — the only way the
-  /// plugin takes one. Without it the plugin uses the launcher icon, and
-  /// Android, which draws a notification icon from its alpha alone, showed an
-  /// empty circle. Given on every update too: one that leaves it out falls
-  /// back to the launcher icon again.
-  static const _icon = NotificationIcon(
-    metaDataName: 'com.codingfries.rift.NOTIFICATION_ICON',
-  );
 
   static void _ensureInitialised() {
     if (_initialised) return;
@@ -111,16 +106,20 @@ class CallForegroundService {
         // Nothing to run on a timer. The service exists to hold the process
         // up, and the call itself is driven from the main isolate.
         eventAction: ForegroundTaskEventAction.nothing(),
-        // The call cannot outlive the app, so neither should this. Without it
-        // a swiped-away app leaves a notification for a call that is over.
+        // Not started at boot: there is no call to hold up then.
         autoRunOnBoot: false,
         allowWakeLock: true,
       ),
     );
+    // What waited for Rift to be seen is done when it is.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_keeper.cameIntoView()),
+    );
     _initialised = true;
   }
 
-  /// A button pressed in the shade, forwarded from the handler isolate.
+  /// A message from the handler isolate: a button pressed in the shade, or
+  /// the notification swiped away.
   ///
   /// Anything else on the port is not ours and is ignored rather than guessed
   /// at — the port is shared by whatever else the app might one day run.
@@ -130,93 +129,14 @@ class CallForegroundService {
         _onToggleMute?.call();
       case kCallLeaveButtonId:
         _onLeave?.call();
+      case kCallNotificationDismissed:
+        unawaited(_keeper.refresh());
     }
-  }
-
-  /// What the shade should be saying right now — see [callNotificationContent],
-  /// which is where the wording lives.
-  static CallNotificationContent get _content => callNotificationContent(
-    channelName: _channelName,
-    serverName: _serverName,
-    micEnabled: _micEnabled,
-    sharing: _sharing,
-    shareNotSeen: _shareNotSeen,
-  );
-
-  /// Mute and leave: the two things you do to a call you are not looking at.
-  static List<NotificationButton> _buttons(CallNotificationContent content) => [
-    NotificationButton(
-      id: CallNotificationContent.muteId,
-      text: content.muteLabel,
-    ),
-    const NotificationButton(
-      id: CallNotificationContent.leaveId,
-      text: CallNotificationContent.leaveLabel,
-    ),
-  ];
-
-  /// What the service may claim right now.
-  ///
-  /// `camera` is conditional on the permission rather than on the camera
-  /// being *on*: the prerequisite Android checks is the grant, and asking for
-  /// the type while the camera happens to be off costs nothing while saving a
-  /// restart at the moment it is switched on. It is absent until the camera
-  /// has been used once, because that is when the grant happens.
-  static Future<List<ForegroundServiceTypes>> _types() async {
-    return [
-      ForegroundServiceTypes.microphone,
-      if (await Permission.camera.isGranted) ForegroundServiceTypes.camera,
-      if (_sharing) ForegroundServiceTypes.mediaProjection,
-    ];
-  }
-
-  /// Brings the service in line with what is running, restarting it only when
-  /// the set of types has actually moved.
-  static Future<void> _apply({bool force = false}) async {
-    _ensureInitialised();
-    final types = await _types();
-    final applied = _applied;
-    if (!force &&
-        applied != null &&
-        applied.length == types.length &&
-        applied.toSet().containsAll(types) &&
-        await FlutterForegroundTask.isRunningService) {
-      return;
-    }
-
-    if (await FlutterForegroundTask.isRunningService) {
-      await FlutterForegroundTask.stopService();
-    }
-    final content = _content;
-    await FlutterForegroundTask.startService(
-      serviceTypes: types,
-      notificationTitle: content.title,
-      notificationText: content.text,
-      notificationIcon: _icon,
-      notificationButtons: _buttons(content),
-      callback: callNotificationTask,
-    );
-    _applied = types;
-  }
-
-  /// Rewrites the notification in place.
-  ///
-  /// Not [_apply]: that restarts the service, which would take
-  /// `mediaProjection` away for an instant and end a running capture. Muting
-  /// must not stop a screen share.
-  static Future<void> _refresh() async {
-    if (!await FlutterForegroundTask.isRunningService) return;
-    final content = _content;
-    await FlutterForegroundTask.updateService(
-      notificationTitle: content.title,
-      notificationText: content.text,
-      notificationIcon: _icon,
-      notificationButtons: _buttons(content),
-    );
   }
 
   /// Holds the process up for the duration of a call, and says in the shade
-  /// which call it is.
+  /// which call it is. A rejoin of the same call lands here too, and keeps
+  /// the service it has.
   static Future<void> callStarted({
     required String channelName,
     String? serverName,
@@ -224,15 +144,16 @@ class CallForegroundService {
     required VoidCallback onToggleMute,
     required VoidCallback onLeave,
   }) async {
-    if (!HostPlatform.isMobile) return;
+    if (!HostPlatform.isAndroid) return;
+    _ensureInitialised();
+    _onToggleMute = onToggleMute;
+    _onLeave = onLeave;
     try {
-      _sharing = false;
-      _channelName = channelName;
-      _serverName = serverName;
-      _micEnabled = micEnabled;
-      _onToggleMute = onToggleMute;
-      _onLeave = onLeave;
-      await _apply(force: true);
+      await _keeper.callStarted(
+        channelName: channelName,
+        serverName: serverName,
+        micEnabled: micEnabled,
+      );
     } catch (e) {
       // A call that runs without the service is still a call — it is only
       // less likely to survive the app being put away. Not worth refusing to
@@ -245,14 +166,12 @@ class CallForegroundService {
   /// starts. Returns whether it is now in force: false means the capture
   /// should not be attempted, because Android will refuse it.
   static Future<bool> screenShareStarting() async {
-    if (!HostPlatform.isMobile) return true;
+    if (!HostPlatform.isAndroid) return true;
+    _ensureInitialised();
+    _shareProblemOver();
     try {
-      _sharing = true;
-      _shareProblemOver();
-      await _apply();
-      return true;
+      return await _keeper.screenShareStarting();
     } catch (e) {
-      _sharing = false;
       HelperMethods.printDebug(
         'CallForegroundService: could not add mediaProjection – $e',
       );
@@ -262,11 +181,10 @@ class CallForegroundService {
 
   /// Drops back to the call's own service once sharing ends.
   static Future<void> screenShareStopped() async {
-    if (!HostPlatform.isMobile || !_sharing) return;
-    _sharing = false;
+    if (!HostPlatform.isAndroid) return;
     _shareProblemOver();
     try {
-      await _apply();
+      await _keeper.screenShareStopped();
     } catch (e) {
       HelperMethods.printDebug(
         'CallForegroundService: could not drop back – $e',
@@ -281,9 +199,9 @@ class CallForegroundService {
   /// without a sound or a pop-up, so only a person opening the shade would
   /// ever read it.
   static Future<void> shareNotSeen({required bool alert}) async {
-    if (!HostPlatform.isMobile || !_sharing) return;
-    _shareNotSeen = true;
-    final content = _content;
+    if (!HostPlatform.isAndroid || !_keeper.sharing) return;
+    _keeper.shareNotSeen = true;
+    final content = _keeper.content;
     if (alert) {
       unawaited(
         NotificationService.instance.showShareProblem(
@@ -293,7 +211,7 @@ class CallForegroundService {
       );
     }
     try {
-      await _refresh();
+      await _keeper.refresh();
     } catch (e) {
       HelperMethods.printDebug(
         'CallForegroundService: could not report the share – $e',
@@ -303,8 +221,8 @@ class CallForegroundService {
 
   /// Nothing is left to warn about once that share has ended.
   static void _shareProblemOver() {
-    if (!_shareNotSeen) return;
-    _shareNotSeen = false;
+    if (!_keeper.shareNotSeen) return;
+    _keeper.shareNotSeen = false;
     unawaited(NotificationService.instance.cancelShareProblem());
   }
 
@@ -312,10 +230,10 @@ class CallForegroundService {
   /// or a moderator. The notification says so and its button flips to the
   /// other verb.
   static Future<void> micChanged(bool enabled) async {
-    if (!HostPlatform.isMobile || _micEnabled == enabled) return;
-    _micEnabled = enabled;
+    if (!HostPlatform.isAndroid || _keeper.micEnabled == enabled) return;
+    _keeper.micEnabled = enabled;
     try {
-      await _refresh();
+      await _keeper.refresh();
     } catch (e) {
       HelperMethods.printDebug(
         'CallForegroundService: could not follow the mic – $e',
@@ -332,10 +250,9 @@ class CallForegroundService {
   /// the camera in the background for the rest of a share is much the smaller
   /// problem, and the share ending re-applies the set anyway.
   static Future<void> cameraChanged() async {
-    if (!HostPlatform.isMobile || _sharing) return;
-    if (!await FlutterForegroundTask.isRunningService) return;
+    if (!HostPlatform.isAndroid) return;
     try {
-      await _apply();
+      await _keeper.cameraChanged();
     } catch (e) {
       HelperMethods.printDebug(
         'CallForegroundService: could not follow the camera – $e',
@@ -343,24 +260,85 @@ class CallForegroundService {
     }
   }
 
-  /// The call is over; nothing is holding the process up any more.
+  /// The call is over; nothing is holding the process up any more. Only a
+  /// real end: a rejoin keeps the service ([CallServiceKeeper]).
   static Future<void> callEnded() async {
-    if (!HostPlatform.isMobile) return;
-    _sharing = false;
+    if (!HostPlatform.isAndroid) return;
     _shareProblemOver();
-    _applied = null;
-    _channelName = null;
-    _serverName = null;
     // Dropped so a press that raced the hang-up cannot reach a call that has
     // already gone.
     _onToggleMute = null;
     _onLeave = null;
     try {
-      if (await FlutterForegroundTask.isRunningService) {
-        await FlutterForegroundTask.stopService();
-      }
+      await _keeper.callEnded();
     } catch (e) {
       HelperMethods.printDebug('CallForegroundService: could not stop – $e');
     }
   }
+}
+
+/// [CallServiceBackend] on flutter_foreground_task.
+class _PluginBackend implements CallServiceBackend {
+  const _PluginBackend();
+
+  /// The status-bar icon, named in the manifest's meta-data — the only way the
+  /// plugin takes one. Without it the plugin uses the launcher icon, and
+  /// Android, which draws a notification icon from its alpha alone, showed an
+  /// empty circle. Given on every update too: one that leaves it out falls
+  /// back to the launcher icon again.
+  static const _icon = NotificationIcon(
+    metaDataName: 'com.codingfries.rift.NOTIFICATION_ICON',
+  );
+
+  /// Mute and leave: the two things you do to a call you are not looking at.
+  static List<NotificationButton> _buttons(CallNotificationContent content) => [
+    NotificationButton(
+      id: CallNotificationContent.muteId,
+      text: content.muteLabel,
+    ),
+    const NotificationButton(
+      id: CallNotificationContent.leaveId,
+      text: CallNotificationContent.leaveLabel,
+    ),
+  ];
+
+  static Object? _failure(ServiceRequestResult result) => switch (result) {
+    ServiceRequestFailure(:final error) => error,
+    ServiceRequestSuccess() => null,
+  };
+
+  @override
+  Future<bool> get isRunning => FlutterForegroundTask.isRunningService;
+
+  @override
+  Future<bool> get cameraGranted => Permission.camera.isGranted;
+
+  @override
+  Future<Object?> start(
+    List<ForegroundServiceTypes> types,
+    CallNotificationContent content,
+  ) async => _failure(
+    await FlutterForegroundTask.startService(
+      serviceTypes: types,
+      notificationTitle: content.title,
+      notificationText: content.text,
+      notificationIcon: _icon,
+      notificationButtons: _buttons(content),
+      callback: callNotificationTask,
+    ),
+  );
+
+  @override
+  Future<Object?> update(CallNotificationContent content) async => _failure(
+    await FlutterForegroundTask.updateService(
+      notificationTitle: content.title,
+      notificationText: content.text,
+      notificationIcon: _icon,
+      notificationButtons: _buttons(content),
+    ),
+  );
+
+  @override
+  Future<Object?> stop() async =>
+      _failure(await FlutterForegroundTask.stopService());
 }

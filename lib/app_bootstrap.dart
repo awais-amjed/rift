@@ -20,6 +20,7 @@ import 'logic/services/app_exit_reasons.dart';
 import 'logic/services/app_log.dart';
 import 'logic/services/app_window.dart';
 import 'logic/services/browser_apis.dart';
+import 'logic/services/call_foreground_service.dart';
 import 'logic/services/chat_clip/chat_clip.dart';
 import 'logic/services/file_save/save_target.dart';
 import 'logic/services/gpu_codecs.dart';
@@ -77,6 +78,9 @@ class AppBootstrap {
       await TrustedRoots.addOnWindows();
       // Android's record of how the runs before this one ended.
       unawaited(AppExitReasons.log());
+      // A call's service left up by an activity that finished in this
+      // process, whose call went with it. Nothing else would end it.
+      unawaited(CallForegroundService.callEnded());
       CryptoRepository.blobCipher = const NativeBlobCipher();
       CryptoRepository.signatureVerifier = const NativeSignatureVerifier();
       // First after the bridge: it may put a downloaded update in place and

@@ -304,6 +304,8 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
   /// A join that will not happen, said in the state. The people it showed
   /// belong to a call this device is not in.
   void _failJoin(ConnectionFailure failure) {
+    // A rejoin that failed is the end of the call its service was kept for.
+    unawaited(CallForegroundService.callEnded());
     _appCubit.setParticipants([]);
     emit(
       state.copyWith(

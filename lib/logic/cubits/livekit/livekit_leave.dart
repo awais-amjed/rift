@@ -87,6 +87,8 @@ mixin _LiveKitLeaveMixin on Cubit<LiveKitState>, _E2EEMixin {
         }
 
         await _cleanupRoom();
+        // Nothing left to hold the process up for.
+        unawaited(CallForegroundService.callEnded());
         // The call's key ring goes with the call. Holding it would leave the
         // last channel's key in memory long after leaving, and would key the
         // next call with it if a load ever failed quietly. Nothing joins
@@ -106,11 +108,11 @@ mixin _LiveKitLeaveMixin on Cubit<LiveKitState>, _E2EEMixin {
   /// pages use. See [disconnect].
   static const _pageSlide = Duration(milliseconds: 450);
 
+  /// Takes the room down, for a leave and for a rejoin alike. Not the call's
+  /// foreground service: a rejoin keeps it, since Android refuses to start
+  /// one again while Rift is out of sight. A leave ends it ([disconnect]), as
+  /// does a join that failed (`_failJoin`).
   Future<void> _cleanupRoom() async {
-    // Nothing left to hold the process up for. Unconditional: this is the one
-    // path every teardown goes through, and a notification for a call that
-    // has ended is worse than one that is a moment late.
-    unawaited(CallForegroundService.callEnded());
     NoiseFilter.callEnded();
 
     // Claim the room and its listeners before the first await. Connecting and

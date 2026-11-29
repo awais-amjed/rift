@@ -972,6 +972,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
     _cancelPushToTalkRelease();
     await _appSubscription?.cancel();
     await _cleanupRoom();
+    unawaited(CallForegroundService.callEnded());
     await _endRustWatch();
     await _closeRustWatchEvents();
     await _micLevelController.close();
