@@ -621,13 +621,17 @@ thread, so watching a 1080p60 stream cost a laptop 117% of a core in front, 122%
 minimised and 105–118% behind a maximised window.
 
 **What counts as not seen.** `AppSeenListener` asks the app lifecycle: hidden,
-paused or detached. On Windows the lifecycle never says it: with Dart on its own
-thread, minimising and hiding the window changed nothing in it, only losing and
-regaining the focus (inactive, resumed). The Windows runner says it instead
-(`SeenWatch`, `rift/window_seen`). It reports minimised or hidden, and covered:
-the foreground window belongs to another app, is above Rift in the order windows
-are drawn, and covers all of Rift that is on screen. The desktop, a click-through
-or see-through overlay and a cloaked window cover nothing. It looks again when
+paused or detached. On Windows the lifecycle did not say it while Dart had a
+thread of its own (Oct to Nov 2026): minimising and hiding the window changed
+nothing in it, only losing and regaining the focus (inactive, resumed). Whether
+it does now that Dart is back on the window's thread has not been checked. The
+Windows runner says it either way (`SeenWatch`, `rift/window_seen`). It reports
+minimised, hidden or on another virtual desktop, and covered: a window of
+another app is above Rift in the order windows are drawn and covers all of Rift
+that is on screen. That is usually the foreground window, but not always: a
+borderless game over Rift on one monitor still covers it while a browser on the
+other has the focus, so every window above Rift is asked (Nov 29). The desktop,
+a click-through or see-through overlay and a cloaked window cover nothing. It looks again when
 the foreground changes, when any window finishes moving or sizing or is
 minimised or restored (WinEvent hooks), when Rift's own window moves, shows,
 hides or changes place in that order, and once a second while another app is in

@@ -20,11 +20,20 @@ RECT DrawnRect(HWND window) {
   return rect;
 }
 
-// Whether the window in front could hide what is under it at all. The
+// Not drawn: on another virtual desktop, or a suspended store app.
+bool Cloaked(HWND window) {
+  DWORD cloaked = 0;
+  return SUCCEEDED(::DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked,
+                                           sizeof(cloaked))) &&
+         cloaked != 0;
+}
+
+// Whether a window could hide what is under it at all. The
 // desktop is the foreground when it is clicked, and lies under everything;
 // a click-through or see-through overlay shows what is behind it; a cloaked
 // window is not drawn.
 bool CanCover(HWND front) {
+  if (!::IsWindowVisible(front) || ::IsIconic(front)) return false;
   if (front == ::GetShellWindow()) return false;
   wchar_t name[32] = {};
   ::GetClassNameW(front, name, 32);
@@ -45,22 +54,26 @@ bool CanCover(HWND front) {
       return false;
     }
   }
-  DWORD cloaked = 0;
-  if (SUCCEEDED(::DwmGetWindowAttribute(front, DWMWA_CLOAKED, &cloaked,
-                                        sizeof(cloaked))) &&
-      cloaked != 0) {
-    return false;
-  }
-  return true;
+  return !Cloaked(front);
 }
 
-// Whether |front| is above |window| in the order windows are drawn.
-bool Above(HWND front, HWND window) {
-  for (HWND h = ::GetWindow(window, GW_HWNDPREV); h != nullptr;
-       h = ::GetWindow(h, GW_HWNDPREV)) {
-    if (h == front) return true;
+// Whether |other|, a window of another app, hides all of |shown|. A window
+// that is not the foreground is held to more: overlays sit above everything
+// without the focus, as tool windows or drawn by composition alone (Game Bar),
+// and may be see-through without saying so. Taken for covering, Rift's
+// pictures would stop while somebody looks at them; missed, they only go on
+// being drawn.
+bool Covers(HWND other, const RECT& shown, bool in_front) {
+  DWORD process = 0;
+  ::GetWindowThreadProcessId(other, &process);
+  if (process == ::GetCurrentProcessId() || !CanCover(other)) return false;
+  if (!in_front && (::GetWindowLongPtrW(other, GWL_EXSTYLE) &
+                    (WS_EX_TOOLWINDOW | WS_EX_NOREDIRECTIONBITMAP)) != 0) {
+    return false;
   }
-  return false;
+  const RECT over = DrawnRect(other);
+  return over.left <= shown.left && over.top <= shown.top &&
+         over.right >= shown.right && over.bottom >= shown.bottom;
 }
 
 }  // namespace
@@ -118,15 +131,14 @@ void SeenWatch::Check() {
 
 bool SeenWatch::Seen() const {
   if (::IsIconic(window_) || !::IsWindowVisible(window_)) return false;
+  // On another virtual desktop.
+  if (Cloaked(window_)) return false;
   const HWND front = ::GetForegroundWindow();
-  if (front == nullptr) return true;
-  DWORD front_process = 0;
-  ::GetWindowThreadProcessId(front, &front_process);
-  if (front_process == ::GetCurrentProcessId()) return true;
-  if (!CanCover(front)) return true;
-  // The window in front is not always above: Rift shown from the tray
-  // without the foreground, or kept on top, is drawn over it.
-  if (!Above(front, window_)) return true;
+  if (front != nullptr) {
+    DWORD front_process = 0;
+    ::GetWindowThreadProcessId(front, &front_process);
+    if (front_process == ::GetCurrentProcessId()) return true;
+  }
 
   // What of Rift is on screen; a part off every monitor is seen by nobody
   // either. A part in a gap between monitors of different sizes still has
@@ -140,11 +152,17 @@ bool SeenWatch::Seen() const {
   const RECT rift = DrawnRect(window_);
   RECT shown{};
   if (!::IntersectRect(&shown, &rift, &screen)) return false;
-  const RECT over = DrawnRect(front);
-  const bool covered = over.left <= shown.left && over.top <= shown.top &&
-                       over.right >= shown.right &&
-                       over.bottom >= shown.bottom;
-  return !covered;
+
+  // Any one window above Rift that covers it, not only the one in front: a
+  // borderless game over Rift on one monitor still covers it while a click on
+  // the other monitor gives a browser the focus. The window in front is not
+  // always above, either: Rift shown from the tray without the foreground, or
+  // kept on top, is drawn over it.
+  for (HWND h = ::GetWindow(window_, GW_HWNDPREV); h != nullptr;
+       h = ::GetWindow(h, GW_HWNDPREV)) {
+    if (Covers(h, shown, h == front)) return false;
+  }
+  return true;
 }
 
 void CALLBACK SeenWatch::OnWinEvent(HWINEVENTHOOK /*hook*/, DWORD /*event*/,
