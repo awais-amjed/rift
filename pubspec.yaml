@@ -67,8 +67,12 @@ dependencies:
   # needs Dart on the window's own thread (windows/runner/main.cpp).
   window_manager: ^0.7.0
   # Already window_manager's own; named here for the displays the window is
-  # fitted to before it shows (AppWindow.workAreas, fitWindowToScreens).
-  nativeapi: ^0.6.1
+  # fitted to before it shows (AppWindow.workAreas, fitWindowToScreens), and
+  # to hold it at 0.6.2 or later. Before that its window manager asked
+  # Windows to report every pointer move to the window's thread, and Windows
+  # then no longer merged the moves: a window dragged by its edge with a fast
+  # mouse replayed each one and fell far behind the pointer (TESTING.md).
+  nativeapi: ^0.6.2
   # Already livekit_client's own; named here because the title bar says when
   # the device has no network (see NetworkCubit).
   connectivity_plus: ^7.3.1
