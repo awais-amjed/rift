@@ -70,6 +70,10 @@ void AudioPlayer::SetSourceUrl(std::string url) {
           winrt::to_hstring(url).c_str(), sourceResolutionFlags, nullptr,
           &objectType, reinterpret_cast<IUnknown**>(mediaSource.put_void())));
 
+      // RIFT PATCH: disposed while the source was opened: the engine is
+      // shut down. A dispose landing after this look makes the call below
+      // fail (MF_E_SHUTDOWN), caught here, with no handler left to tell.
+      if (IsDisposed()) return;
       m_mediaEngineWrapper->SetMediaSource(mediaSource.get());
     } catch (const std::exception& ex) {
       this->OnError("WindowsAudioError",
@@ -113,6 +117,7 @@ void AudioPlayer::SetSourceBytes(std::vector<uint8_t> bytes) {
     sourceResolver->CreateObjectFromByteStream(
         stream, nullptr, sourceResolutionFlags, nullptr, &objectType,
         reinterpret_cast<IUnknown**>(mediaSource.put_void()));
+    if (IsDisposed()) return;  // RIFT PATCH: as in SetSourceUrl.
     m_mediaEngineWrapper->SetMediaSource(mediaSource.get());
   } catch (...) {
     // Forward errors to event stream, as this is called asynchronously
@@ -140,6 +145,7 @@ void AudioPlayer::OnMediaError(MF_MEDIA_ENGINE_ERR error, HRESULT hr) {
 }
 
 void AudioPlayer::OnError(const std::string& code, const std::string& message) {
+  std::lock_guard<std::mutex> lock(m_lock);  // RIFT PATCH
   if (this->_eventHandler) {
     this->_eventHandler->Error(code, message, nullptr);
   }
@@ -148,6 +154,7 @@ void AudioPlayer::OnError(const std::string& code, const std::string& message) {
 void AudioPlayer::OnError(const std::string& code,
                           const std::string& message,
                           const flutter::EncodableValue& details) {
+  std::lock_guard<std::mutex> lock(m_lock);  // RIFT PATCH
   if (this->_eventHandler) {
     this->_eventHandler->Error(code, message, &details);
   }
@@ -161,24 +168,34 @@ void AudioPlayer::OnMediaStateChange(
   }
 }
 
-void AudioPlayer::OnPrepared(bool isPrepared) {
+// RIFT PATCH: whether Dispose has run.
+bool AudioPlayer::IsDisposed() {
+  std::lock_guard<std::mutex> lock(m_lock);
+  return _disposed;
+}
+
+// RIFT PATCH: every event goes through here, under the lock Dispose takes.
+void AudioPlayer::Emit(const flutter::EncodableMap& event) {
+  std::lock_guard<std::mutex> lock(m_lock);
   if (this->_eventHandler) {
-    this->_eventHandler->Success(std::make_unique<flutter::EncodableValue>(
-        flutter::EncodableMap({{flutter::EncodableValue("event"),
-                                flutter::EncodableValue("audio.onPrepared")},
-                               {flutter::EncodableValue("value"),
-                                flutter::EncodableValue(isPrepared)}})));
+    this->_eventHandler->Success(
+        std::make_unique<flutter::EncodableValue>(event));
   }
 }
 
+void AudioPlayer::OnPrepared(bool isPrepared) {
+  Emit(flutter::EncodableMap({{flutter::EncodableValue("event"),
+                               flutter::EncodableValue("audio.onPrepared")},
+                              {flutter::EncodableValue("value"),
+                               flutter::EncodableValue(isPrepared)}}));
+}
+
 void AudioPlayer::OnPlaybackEnded() {
-  if (this->_eventHandler) {
-    this->_eventHandler->Success(std::make_unique<flutter::EncodableValue>(
-        flutter::EncodableMap({{flutter::EncodableValue("event"),
-                                flutter::EncodableValue("audio.onComplete")},
-                               {flutter::EncodableValue("value"),
-                                flutter::EncodableValue(true)}})));
-  }
+  Emit(flutter::EncodableMap({{flutter::EncodableValue("event"),
+                               flutter::EncodableValue("audio.onComplete")},
+                              {flutter::EncodableValue("value"),
+                               flutter::EncodableValue(true)}}));
+  if (IsDisposed()) return;  // RIFT PATCH: its engine is shut down.
   if (GetReleaseMode() == ReleaseMode::loop) {
     Play();
   } else {
@@ -188,35 +205,27 @@ void AudioPlayer::OnPlaybackEnded() {
 
 void AudioPlayer::OnDurationUpdate() {
   auto duration = m_mediaEngineWrapper->GetDuration();
-  if (this->_eventHandler) {
-    this->_eventHandler->Success(
-        std::make_unique<flutter::EncodableValue>(flutter::EncodableMap(
-            {{flutter::EncodableValue("event"),
-              flutter::EncodableValue("audio.onDuration")},
-             {flutter::EncodableValue("value"),
-              isnan(duration)
-                  ? flutter::EncodableValue(std::monostate{})
-                  : flutter::EncodableValue(ConvertSecondsToMs(duration))}})));
-  }
+  Emit(flutter::EncodableMap(
+      {{flutter::EncodableValue("event"),
+        flutter::EncodableValue("audio.onDuration")},
+       {flutter::EncodableValue("value"),
+        isnan(duration)
+            ? flutter::EncodableValue(std::monostate{})
+            : flutter::EncodableValue(ConvertSecondsToMs(duration))}}));
 }
 
 void AudioPlayer::OnSeekCompleted() {
-  if (this->_eventHandler) {
-    this->_eventHandler->Success(
-        std::make_unique<flutter::EncodableValue>(flutter::EncodableMap(
-            {{flutter::EncodableValue("event"),
-              flutter::EncodableValue("audio.onSeekComplete")},
-             {flutter::EncodableValue("value"),
-              flutter::EncodableValue(true)}})));
-  }
+  Emit(flutter::EncodableMap({{flutter::EncodableValue("event"),
+                               flutter::EncodableValue("audio.onSeekComplete")},
+                              {flutter::EncodableValue("value"),
+                               flutter::EncodableValue(true)}}));
 }
 
 void AudioPlayer::OnLog(const std::string& message) {
-  this->_eventHandler->Success(std::make_unique<flutter::EncodableValue>(
-      flutter::EncodableMap({{flutter::EncodableValue("event"),
-                              flutter::EncodableValue("audio.onLog")},
-                             {flutter::EncodableValue("value"),
-                              flutter::EncodableValue(message)}})));
+  Emit(flutter::EncodableMap({{flutter::EncodableValue("event"),
+                               flutter::EncodableValue("audio.onLog")},
+                              {flutter::EncodableValue("value"),
+                               flutter::EncodableValue(message)}}));
 }
 
 void AudioPlayer::SendInitialized() {
@@ -237,10 +246,18 @@ void AudioPlayer::ReleaseMediaSource() {
 }
 
 void AudioPlayer::Dispose() {
+  {
+    // RIFT PATCH: first, under the lock, so no event reaches the handler
+    // the plugin destroys straight after, and a source still being opened
+    // is not handed to the engine. The engine is released outside the lock:
+    // its calls wait on threads of its own, which may be waiting for it.
+    std::lock_guard<std::mutex> lock(m_lock);
+    _disposed = true;
+    _methodChannel = nullptr;
+    _eventHandler = nullptr;
+  }
   ReleaseMediaSource();
   m_mediaEngineWrapper->Shutdown();
-  _methodChannel = nullptr;
-  _eventHandler = nullptr;
 }
 
 void AudioPlayer::SetReleaseMode(ReleaseMode releaseMode) {

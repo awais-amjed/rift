@@ -166,6 +166,12 @@ dependency_overrides:
   # this can go.
   audioplayers_linux:
     path: third_party/audioplayers_linux
+  # The Windows side of audioplayers, kept here so disposing a player while
+  # its sound is still loading does not crash Rift.
+  # third_party/audioplayers_windows/RIFT_PATCHES.md says what differs and
+  # when this can go.
+  audioplayers_windows:
+    path: third_party/audioplayers_windows
 
 flutter:
 

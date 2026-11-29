@@ -48,7 +48,9 @@ class AudioplayersWindowsPlugin : public Plugin {
   virtual ~AudioplayersWindowsPlugin();
 
  private:
-  std::map<std::string, std::unique_ptr<AudioPlayer>> audioPlayers;
+  // RIFT PATCH: shared, so a source still loading on its own thread keeps
+  // its player alive after a dispose (see SetSourceUrl below).
+  std::map<std::string, std::shared_ptr<AudioPlayer>> audioPlayers;
 
   BinaryMessenger* binaryMessenger;
   std::unique_ptr<MethodChannel<EncodableValue>> methods{};
@@ -72,7 +74,7 @@ class AudioplayersWindowsPlugin : public Plugin {
 
   void CreatePlayer(std::string playerId);
 
-  AudioPlayer* GetPlayer(std::string playerId);
+  std::shared_ptr<AudioPlayer> GetPlayer(std::string playerId);
 
   void OnGlobalLog(const std::string& message);
 };
@@ -194,7 +196,10 @@ void AudioplayersWindowsPlugin::HandleMethodCall(
       return;
     }
 
-    std::thread(&AudioPlayer::SetSourceUrl, player, url).detach();
+    // RIFT PATCH: the thread holds the player. Given the bare pointer, a
+    // dispose while the source was still being opened deleted the player
+    // under the thread, which then crashed on it.
+    std::thread([player, url]() { player->SetSourceUrl(url); }).detach();
   } else if (method_call.method_name().compare("setSourceBytes") == 0) {
     auto data = GetArgument<std::vector<uint8_t>>("bytes", args,
                                                   std::vector<uint8_t>{});
@@ -205,7 +210,10 @@ void AudioplayersWindowsPlugin::HandleMethodCall(
       return;
     }
 
-    std::thread(&AudioPlayer::SetSourceBytes, player, data).detach();
+    // RIFT PATCH: as for setSourceUrl.
+    std::thread([player, data = std::move(data)]() mutable {
+      player->SetSourceBytes(std::move(data));
+    }).detach();
   } else if (method_call.method_name().compare("getDuration") == 0) {
     auto duration = player->GetDuration();
     result->Success(isnan(duration)
@@ -276,7 +284,7 @@ void AudioplayersWindowsPlugin::CreatePlayer(std::string playerId) {
   eventChannel->SetStreamHandler(std::move(eventHandler));
 
   auto player =
-      std::make_unique<AudioPlayer>(playerId, methods.get(), eventHandlerPtr);
+      std::make_shared<AudioPlayer>(playerId, methods.get(), eventHandlerPtr);
   audioPlayers.insert(std::make_pair(playerId, std::move(player)));
 
   // Keep the event channel and handler alive as long as the plugin/player
@@ -284,12 +292,13 @@ void AudioplayersWindowsPlugin::CreatePlayer(std::string playerId) {
   playerEventChannels[playerId] = std::move(eventChannel);
 }
 
-AudioPlayer* AudioplayersWindowsPlugin::GetPlayer(std::string playerId) {
+std::shared_ptr<AudioPlayer> AudioplayersWindowsPlugin::GetPlayer(
+    std::string playerId) {
   auto searchPlayer = audioPlayers.find(playerId);
   if (searchPlayer == audioPlayers.end()) {
     return nullptr;
   }
-  return searchPlayer->second.get();
+  return searchPlayer->second;
 }
 
 void AudioplayersWindowsPlugin::OnGlobalLog(const std::string& message) {

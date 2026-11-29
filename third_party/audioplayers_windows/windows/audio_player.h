@@ -36,6 +36,7 @@
 #include <future>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 
@@ -123,6 +124,20 @@ class AudioPlayer {
   void OnSeekCompleted();
 
   void OnPrepared(bool isPrepared);
+
+  // RIFT PATCH: sends an event to Dart, unless the player was disposed.
+  void Emit(const flutter::EncodableMap& event);
+
+  // RIFT PATCH: whether Dispose has run.
+  bool IsDisposed();
+
+  // RIFT PATCH: a source is opened on a thread of its own, and the engine
+  // calls back on threads of its own, while Dart may dispose the player at
+  // any moment. The lock orders events against Dispose, which the plugin
+  // follows by destroying the event handler. It is never held across a call
+  // into the engine, whose calls wait on threads of their own.
+  std::mutex m_lock;
+  bool _disposed = false;
 
   std::string _playerId;
 
