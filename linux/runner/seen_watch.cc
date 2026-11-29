@@ -65,6 +65,7 @@ const wl_callback_listener kFrameListener = {OnFrame};
 // repainted to make one: an idle Rift commits nothing, and a request
 // nothing carries is never answered.
 void AskForFrame() {
+  if (watch.window == nullptr) return;
   GdkWindow* window = gtk_widget_get_window(watch.window);
   if (!window || watch.frame) return;
   wl_surface* surface = gdk_wayland_window_get_wl_surface(window);
@@ -77,6 +78,10 @@ void AskForFrame() {
 }
 
 gboolean OnTick(gpointer) {
+  if (watch.window == nullptr) {
+    watch.timer = 0;
+    return G_SOURCE_REMOVE;
+  }
   if (!gtk_widget_get_mapped(watch.window)) {
     Report(false);  // In the tray, or started there.
   } else if (!watch.frame) {
@@ -99,8 +104,17 @@ void Stop() {
   g_clear_pointer(&watch.frame, wl_callback_destroy);
 }
 
+// The window has gone, on the way out. GLib still runs what is due as the
+// app ends, and the timer, never cancelled by Dart, would look at the freed
+// window.
+void OnDestroy(GtkWidget*, gpointer) {
+  Stop();
+  watch.window = nullptr;
+}
+
 FlMethodErrorResponse* OnListen(FlEventChannel*, FlValue*, gpointer) {
   if (!GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default())) return nullptr;
+  if (watch.window == nullptr) return nullptr;
   Stop();
   watch.seen = true;
   watch.reported = false;
@@ -138,6 +152,7 @@ void WatchSeen(GtkWindow* window, FlView* view) {
   watch.window = GTK_WIDGET(window);
   watch.channel = channel;
   g_signal_connect(window, "unmap", G_CALLBACK(OnUnmap), nullptr);
+  g_signal_connect(window, "destroy", G_CALLBACK(OnDestroy), nullptr);
 #endif
   fl_event_channel_set_stream_handlers(channel, OnListen, OnCancel, nullptr,
                                        nullptr);

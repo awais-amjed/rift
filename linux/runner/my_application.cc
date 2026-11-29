@@ -119,7 +119,6 @@ static void my_application_activate(GApplication* application) {
   // a size request on the view is part of what it recomputes them from.
   gtk_widget_set_size_request(GTK_WIDGET(view), 400, 520);
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
-  rift::ListenForLaunches(window);
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
@@ -130,6 +129,7 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   rift::WatchSeen(window, view);
+  rift::ListenForLaunches(window, view);
   rift::InstallNoiseFilter();
   rift::InstallCallClip();
   rift::InstallStreamTextures(view);
@@ -146,7 +146,7 @@ static gboolean my_application_local_command_line(GApplication* application,
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
 
   // A second launch on this profile shows the running copy instead.
-  if (!rift::AcquireSingleInstance()) {
+  if (!rift::AcquireSingleInstance(self->dart_entrypoint_arguments)) {
     *exit_status = 0;
     return TRUE;
   }
