@@ -525,6 +525,23 @@ opens its device as it plays. The fold is not offered on a phone or in a
 browser, where a share's sound comes through the call and the cues play on the
 system's choice.
 
+**When Windows changes its default.** On Linux the call's "System default" is
+WebRTC's own default entry, which follows the system. On Windows it is the
+endpoint that was the default when it was applied, and WebRTC's device module
+stays on it, so the call follows by hand (`_DefaultDevicesMixin`): on each
+device change, 500 ms after the last of a run, the call's output and mic go
+where a join would put them now (`AudioDevices.movedTo`), which also carries
+the call to the default when a chosen device is unplugged and back when it
+returns. WebRTC does not report the default changing on Windows, so the
+changes come from the Rust library's own watch (`device_watch`, Windows'
+endpoint notifications; PulseAudio's events on Linux). A share's player on the
+default asks Windows once a second whether it moved, and reopens there. Before
+this, a headset Windows made the default mid-call got the shares watched after
+it and not the call. Verified Nov 29 2026 in the Windows 10 VM with two
+separate outputs: the share's sound moved within a second, the call 0.4 s
+later, and both came back together; the mic moved both ways with the default
+input.
+
 The soundboard plays with the call. `audioplayers` cannot pick a device on
 the desktop, so with one chosen a clip is decoded whole by the system's own
 decoders, as a chat video is (GStreamer on Linux, Media Foundation's Source
