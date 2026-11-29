@@ -1,17 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12 and later: the same exclusions as backup_rules.xml, for both
-     the cloud backup and a transfer to a new phone. On the new phone the seed's
-     keystore key is not there to open them, so they would only be dead weight.
-     See backup_rules.xml for why these files and no others. -->
+<!-- Nothing of Rift's goes to Android's backup or to a new phone. Android 12 and
+     later read this for both; allowBackup="false" in the manifest covers older
+     ones and the cloud backup, but not a transfer to a new phone, which only
+     this stops.
+
+     None of it works without the seed, and the seed cannot travel this way:
+     flutter_secure_storage keeps it sealed in shared preferences under a key
+     in the Keystore, which never leaves the device. Restored without that key,
+     every read of secure storage failed and Rift stopped at "Rift can't read
+     your keys" for good. What else would go (each server's sign-in, central's
+     session, the saved conversations) is useless without the seed, or worse:
+     signed in to central with no vault. A person moves to a new phone with
+     their backup file or recovery key. -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="root" path="app_flutter/message_cache" />
-        <exclude domain="root" path="app_flutter/rift_dev/message_cache" />
-        <exclude domain="root" path="app_flutter/models" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="root" path="app_flutter/message_cache" />
-        <exclude domain="root" path="app_flutter/rift_dev/message_cache" />
-        <exclude domain="root" path="app_flutter/models" />
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </device-transfer>
 </data-extraction-rules>

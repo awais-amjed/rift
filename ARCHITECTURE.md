@@ -634,9 +634,10 @@ DMs; signing out of central removes central's; a vault reset removes everything;
 a channel the server stops listing is pruned. File operations run in the order
 asked, and a wipe refuses writes asked for after it, because leaving a server is
 exactly what makes the chat cubits save the conversation that is closing. Not on
-the web, whose storage is the browser's. Left out of Android's backup and
-phone-to-phone transfer (`res/xml/backup_rules.xml`): it is only a cache, and
-unreadable without the keystore's seed. On the desktops it stays out of the
+the web, whose storage is the browser's. Android backs up nothing of Rift's and
+moves nothing to a new phone (`res/xml/data_extraction_rules.xml`): the seed's
+Keystore key cannot go with it, and without the key the restored copy of secure
+storage could not be read at all. On the desktops it stays out of the
 Documents folder, which Windows often syncs to OneDrive
 (`StorageNamespace.profileDirectory`). iOS backs it up, sealed but not yet
 excluded. See `MessageCache` and `SavedConversation`.
