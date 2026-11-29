@@ -59,11 +59,14 @@ void ClipStore::Configure(int seconds, bool include_mic) {
     call_.ring.reset();
     mic_.ring.reset();
     call_.end_us = mic_.end_us = -1;
+    call_.stats = mic_.stats = LaneStats{};
     return;
   }
   const int64_t capacity = static_cast<int64_t>(seconds) * kRate;
+  if (!call_.ring) call_.stats = LaneStats{};
   call_.ring = call_.ring ? call_.ring->Resized(capacity) : ClipRing(capacity, 2);
   if (include_mic) {
+    if (!mic_.ring) mic_.stats = LaneStats{};
     mic_.ring = mic_.ring ? mic_.ring->Resized(capacity) : ClipRing(capacity, 1);
   } else {
     mic_.ring.reset();
@@ -99,7 +102,18 @@ void ClipStore::Keep(Lane& lane, int converted, bool stereo, int block_frames,
     // several rejoins) skipped.
     const int64_t gap_us =
         now_us - lane.end_us - block_us - (paused - lane.paused_seen);
-    if (gap_us > kGapUs) lane.ring->WriteSilence(gap_us * kRate / 1000000);
+    if (gap_us > kGapUs) {
+      lane.ring->WriteSilence(gap_us * kRate / 1000000);
+      lane.stats.quiet += gap_us * kRate / 1000000;
+      lane.stats.gaps++;
+      lane.stats.longest_gap_us = (std::max)(lane.stats.longest_gap_us, gap_us);
+    }
+  }
+  lane.stats.blocks++;
+  lane.stats.kept += converted;
+  if (lane.stats.rate != rate) {
+    if (lane.stats.rate != 0) lane.stats.rate_changes++;
+    lane.stats.rate = rate;
   }
   lane.paused_seen = paused;
   const int channels = lane.ring->Channels();
@@ -169,8 +183,26 @@ void ClipStore::CatchUp(int64_t now_us) {
   const int64_t gap_us = until - call_.end_us - (paused - call_.paused_seen);
   if (gap_us <= kGapUs) return;
   call_.ring->WriteSilence(gap_us * kRate / 1000000);
+  call_.stats.quiet += gap_us * kRate / 1000000;
+  call_.stats.gaps++;
+  call_.stats.longest_gap_us = (std::max)(call_.stats.longest_gap_us, gap_us);
   call_.end_us = until;
   call_.paused_seen = paused;
+}
+
+void ClipStore::Stats(int64_t* out) {
+  std::lock_guard<std::mutex> call_lock(call_.lock);
+  std::lock_guard<std::mutex> mic_lock(mic_.lock);
+  int i = 0;
+  for (Lane* lane : {&call_, &mic_}) {
+    const LaneStats& s = lane->stats;
+    for (int64_t v : {s.blocks, s.kept, s.quiet, s.gaps, s.longest_gap_us,
+                      s.rate, s.rate_changes}) {
+      out[i++] = v;
+    }
+  }
+  out[i++] = last_offset_;
+  out[i++] = last_mic_;
 }
 
 int64_t ClipStore::Frames() {
@@ -197,6 +229,8 @@ int64_t ClipStore::Snapshot(int16_t* out, int64_t max_frames) {
     if (between > 0) offset = between * kRate / 1000000;
   }
   const int64_t start = n - offset - m;
+  last_offset_ = offset;
+  last_mic_ = m;
   for (int64_t i = 0; i < m; ++i) {
     const int64_t at = start + i;
     if (at < 0 || at >= n) continue;

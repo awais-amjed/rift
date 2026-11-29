@@ -118,6 +118,12 @@ int64_t rift_call_clip_snapshot(int16_t* out, int64_t max_frames) {
   return rift::g_store.Snapshot(out, max_frames);
 }
 
+int32_t rift_call_clip_stats(int64_t* out, int32_t count) {
+  if (out == nullptr || count < rift::ClipStore::kStatsCount) return 0;
+  rift::g_store.Stats(out);
+  return rift::ClipStore::kStatsCount;
+}
+
 void rift_call_clip_format(int32_t* rate, int32_t* channels) {
   if (rate != nullptr) *rate = rift::g_render_rate.load();
   if (channels != nullptr) *channels = rift::g_render_channels.load();

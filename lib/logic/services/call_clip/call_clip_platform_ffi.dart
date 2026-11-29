@@ -23,6 +23,8 @@ class _FfiCallClip implements CallClipNative {
   final int Function() _frames;
   final int Function(Pointer<Int16>, int) _snapshot;
   final void Function(Pointer<Int32>, Pointer<Int32>) _format;
+  // Null in a runner from before it.
+  final int Function(Pointer<Int64>, int)? _stats;
 
   _FfiCallClip._(
     this._available,
@@ -31,6 +33,7 @@ class _FfiCallClip implements CallClipNative {
     this._frames,
     this._snapshot,
     this._format,
+    this._stats,
   );
 
   static _FfiCallClip? load() {
@@ -58,10 +61,22 @@ class _FfiCallClip implements CallClipNative {
           Void Function(Pointer<Int32>, Pointer<Int32>),
           void Function(Pointer<Int32>, Pointer<Int32>)
         >('rift_call_clip_format'),
+        _lookupStats(exe),
       );
     } catch (e) {
       // A runner from before clips, or one that could not export them.
       HelperMethods.printDebug('[Clips] not in this runner: $e');
+      return null;
+    }
+  }
+
+  static int Function(Pointer<Int64>, int)? _lookupStats(DynamicLibrary exe) {
+    try {
+      return exe.lookupFunction<
+        Int32 Function(Pointer<Int64>, Int32),
+        int Function(Pointer<Int64>, int)
+      >('rift_call_clip_stats');
+    } catch (_) {
       return null;
     }
   }
@@ -85,6 +100,7 @@ class _FfiCallClip implements CallClipNative {
       final frames = _snapshot(buffer, room);
       if (frames <= 0) return null;
       _logFormat();
+      _logStats();
       return CallClipAudio(
         id: ++_issued,
         pcm: Int16List.fromList(buffer.asTypedList(frames * 2)),
@@ -94,6 +110,33 @@ class _FfiCallClip implements CallClipNative {
       );
     } finally {
       calloc.free(buffer);
+    }
+  }
+
+  /// What each lane of the ring took in since clipping started, and where
+  /// the mic went in this clip, for a bug report about one.
+  void _logStats() {
+    final stats = _stats;
+    if (stats == null) return;
+    const count = 16;
+    final out = calloc<Int64>(count);
+    try {
+      if (stats(out, count) != count) return;
+      final v = out.asTypedList(count);
+      String lane(String name, int at) {
+        String seconds(int frames) => (frames / _rate).toStringAsFixed(1);
+        return '$name ${v[at]} blocks at ${v[at + 5]} Hz '
+            '(${v[at + 6]} rate changes), ${seconds(v[at + 1])} s kept, '
+            '${seconds(v[at + 2])} s of quiet in ${v[at + 3]} gaps '
+            '(longest ${(v[at + 4] / 1000).round()} ms)';
+      }
+
+      HelperMethods.printDebug(
+        '[Clips] ${lane('call', 0)}; ${lane('mic', 7)}; '
+        'mic mixed in: ${v[15]} frames, ${v[14]} before the end',
+      );
+    } finally {
+      calloc.free(out);
     }
   }
 

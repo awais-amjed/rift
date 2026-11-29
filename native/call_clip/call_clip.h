@@ -47,6 +47,11 @@ RIFT_CALL_CLIP_EXPORT int64_t rift_call_clip_frames(void);
 RIFT_CALL_CLIP_EXPORT int64_t rift_call_clip_snapshot(int16_t* out,
                                                       int64_t max_frames);
 
+// What the ring has taken in, for the log beside a clip: up to `count` values
+// (ClipStore::Stats). Returns how many it wrote.
+RIFT_CALL_CLIP_EXPORT int32_t rift_call_clip_stats(int64_t* out,
+                                                   int32_t count);
+
 // The rate and channels libwebrtc last played the call at, for the log; 0 and
 // 0 before it has played anything.
 RIFT_CALL_CLIP_EXPORT void rift_call_clip_format(int32_t* rate,

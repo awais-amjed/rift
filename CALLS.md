@@ -2477,6 +2477,17 @@ through the call. Not:
   call hears from you, and it is mixed into both channels when a clip is
   taken, lined up by each block's arrival time.
 
+Each clip logs what the ring took in since clipping started, for a bug report
+about one: per side, the blocks and their rate, the seconds kept, the quiet
+filled in and its longest gap, and how much of the mic was mixed in where
+(`ClipStore::Stats`). On Windows 11 (VM, Nov 29, DPDFNet, someone talking the
+whole time) both sides ran in real time with no gaps, and the mic went into
+the whole minute. The mic in a clip is what the call sends: in that VM, with
+echo cancellation on, the call turned the VM's voice down by 6 to 18 dB
+while the other person talked, though nothing echoed (the call played on
+another device), and the clip had it just as quiet. With echo cancellation
+off the voice went out at full level.
+
 Nothing above about 15 kHz is in a clip, for the reason given under the
 playout section: it is exactly what was heard.
 

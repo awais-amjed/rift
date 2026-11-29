@@ -60,7 +60,28 @@ class ClipStore {
   // channels where it was recorded. Returns the frames written.
   int64_t Snapshot(int16_t* out, int64_t max_frames);
 
+  // What each lane has taken in since it was last emptied, for the log
+  // beside a clip (a bug report about one is otherwise blind): per lane,
+  // call first, kStatsPerLane values in the order of LaneStats; then where
+  // the last snapshot put the mic, frames before the call's end, and how
+  // many mic frames it mixed in.
+  static constexpr int kStatsPerLane = 7;
+  static constexpr int kStatsCount = kStatsPerLane * 2 + 2;
+  void Stats(int64_t* out);
+
  private:
+  struct LaneStats {
+    int64_t blocks = 0;
+    // Frames kept from blocks, and frames of quiet filled in between them.
+    int64_t kept = 0;
+    int64_t quiet = 0;
+    int64_t gaps = 0;
+    int64_t longest_gap_us = 0;
+    // The rate of the last block, and how often it changed.
+    int64_t rate = 0;
+    int64_t rate_changes = 0;
+  };
+
   // One channel brought to kRate.
   struct Converter {
     int rate = 0;
@@ -80,6 +101,7 @@ class ClipStore {
     // paused_us_ as that block found it: what has been paused since is
     // skipped, not kept as quiet.
     int64_t paused_seen = 0;
+    LaneStats stats;
     std::vector<float> left, right;
     std::vector<int16_t> frames;
   };
@@ -91,6 +113,9 @@ class ClipStore {
 
   Lane call_;
   Lane mic_;
+  // Where the last snapshot placed the mic (Stats).
+  int64_t last_offset_ = 0;
+  int64_t last_mic_ = 0;
   std::atomic<bool> writing_{false};
   // When writing last stopped (-1 before it first did), and how long it has
   // been off in all: the pauses a quiet stretch across them leaves out.
