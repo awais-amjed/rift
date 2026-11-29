@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/screens/home/soundshare/sound_share_picker_dialog.dart';
-import 'package:sizer/sizer.dart';
 
 import 'helpers/memory_storage.dart';
 
@@ -32,9 +31,8 @@ void main() {
           // Whose programs heard the list is read with.
           BlocProvider<AppCubit>(create: (_) => AppCubit()),
         ],
-        child: Sizer(
-          builder: (_, _, _) =>
-              const MaterialApp(home: Scaffold(body: SoundSharePickerDialog())),
+        child: const MaterialApp(
+          home: Scaffold(body: SoundSharePickerDialog()),
         ),
       ),
     );

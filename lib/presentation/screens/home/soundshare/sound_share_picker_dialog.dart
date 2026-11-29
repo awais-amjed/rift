@@ -2,7 +2,6 @@ import 'dart:math' show max;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sizer/sizer.dart';
 
 import '../../../../data/constants.dart';
 import '../../../../logic/cubits/app/app_cubit.dart';
@@ -68,8 +67,8 @@ class _SoundSharePickerDialogState extends State<SoundSharePickerDialog> {
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: max(440, 40.w),
-          maxHeight: max(520, 70.h),
+          maxWidth: max(440, MediaQuery.sizeOf(context).width * 0.4),
+          maxHeight: max(520, MediaQuery.sizeOf(context).height * 0.7),
         ),
         child: Padding(
           padding: const EdgeInsets.all(24),

@@ -2,7 +2,6 @@ import 'dart:math' show max;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sizer/sizer.dart';
 
 import '../../../../../data/classes/share_sound_choice.dart';
 import '../../../../../data/classes/shared_window.dart';
@@ -102,7 +101,9 @@ class _ShareSoundDialogState extends State<ShareSoundDialog> {
         side: BorderSide(color: theme.borderPrimary),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: max(440, 40.w)),
+        constraints: BoxConstraints(
+          maxWidth: max(440, MediaQuery.sizeOf(context).width * 0.4),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(

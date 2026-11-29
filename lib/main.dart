@@ -5,7 +5,6 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:go_router/go_router.dart';
 import 'package:keyboard_dismisser/keyboard_dismisser.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sizer/sizer.dart';
 import 'package:toastification/toastification.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -102,6 +101,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_windowEvents?.cancel());
+    _boundsSave?.cancel();
     super.dispose();
   }
 
@@ -138,13 +138,40 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       case WindowBlurredEvent() || WindowMinimizedEvent():
         WindowFocusService.instance.setFocused(false);
       case WindowResizedEvent() when !WindowFullscreen.isOn:
-        final size = AppWindow.size;
-        if (size != null) widget.appCubit.saveWindowSize(size);
+        _sizeMoved = true;
+        _saveBoundsSoon();
       case WindowMovedEvent() when !WindowFullscreen.isOn:
-        final position = AppWindow.position;
-        if (position != null) widget.appCubit.saveWindowPosition(position);
+        _placeMoved = true;
+        _saveBoundsSoon();
       default:
     }
+  }
+
+  // ── Window bounds ──────────────────────────────────────────
+
+  /// The window's size and place are saved once a drag has settled, not on
+  /// each of its steps. Saved per step, every one emitted a new `AppState`,
+  /// which rebuilt each `BlocBuilder` on `AppCubit` and wrote the hydrated
+  /// state out, in the middle of a resize whose every step on Windows waits
+  /// for its frame.
+  static const _boundsSettle = Duration(milliseconds: 400);
+  Timer? _boundsSave;
+  bool _sizeMoved = false;
+  bool _placeMoved = false;
+
+  void _saveBoundsSoon() {
+    _boundsSave?.cancel();
+    _boundsSave = Timer(_boundsSettle, _saveBounds);
+  }
+
+  void _saveBounds() {
+    final size = _sizeMoved && !WindowFullscreen.isOn ? AppWindow.size : null;
+    final position = _placeMoved && !WindowFullscreen.isOn
+        ? AppWindow.position
+        : null;
+    _sizeMoved = _placeMoved = false;
+    if (size != null) widget.appCubit.saveWindowSize(size);
+    if (position != null) widget.appCubit.saveWindowPosition(position);
   }
 
   @override
@@ -154,8 +181,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         appCubit: widget.appCubit,
         vaultCubit: widget.vaultCubit,
         session: widget.session,
-        child: Sizer(
-          builder: (context, orientation, screenType) {
+        child: Builder(
+          builder: (context) {
             // Watched, not `context.theme`: this is what builds the theme,
             // so there is no Theme above it yet to read one from.
             final themeState = context.watch<ThemeCubit>().state;
