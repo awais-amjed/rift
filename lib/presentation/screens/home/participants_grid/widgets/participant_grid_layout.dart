@@ -9,8 +9,8 @@ import '../../../../../data/constants.dart';
 import '../../../../../data/participant_identity.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
-import '../../../../../logic/services/fit_aspect.dart';
 import '../../../../../logic/services/room_tiles.dart';
+import '../../../../../logic/services/share_grid.dart';
 import '../../../../../logic/services/stage_fit.dart';
 import '../../../../../logic/services/voice_tiles.dart';
 import '../../../../responsive/shell_scope.dart';
@@ -276,8 +276,8 @@ class _ParticipantGridLayoutState extends State<ParticipantGridLayout> {
     required double streamRoom,
   }) {
     // Watched screenshares get a hero layout: each share's box is the shape
-    // of its picture, as large as fits, with everything else in a row right
-    // under it. The row stays under the share rather than beside it so the
+    // of its picture, as large as fits, side by side where that gives them
+    // more room ([shareGrid]), with everything else in a row right under them. The row stays under the share rather than beside it so the
     // share keeps the width, and on a tall share it lands behind the floating
     // controls instead of pushing its name badge under them. Shares nobody has
     // opened go in the row too, or in the grid when nothing is being watched:
@@ -299,14 +299,14 @@ class _ParticipantGridLayoutState extends State<ParticipantGridLayout> {
           final width = constraints.maxWidth - padding * 2;
           final shareSpace =
               constraints.maxHeight - padding * 2 - barRoom - gap - railHeight;
-          final slot = (shareSpace - gap * (shares.length - 1)) / shares.length;
-          final shareSizes = [
-            for (final share in shares)
-              fitAspect(
+          final grid = shareGrid(
+            aspects: [
+              for (final share in shares)
                 _aspects[_keyOf(share)] ?? _defaultAspect,
-                Size(width, slot),
-              ),
-          ];
+            ],
+            bounds: Size(width, shareSpace),
+            gap: gap,
+          );
           Widget everyoneElse = CameraRail(
             count: cameras.length,
             height: railHeight,
@@ -318,14 +318,11 @@ class _ParticipantGridLayoutState extends State<ParticipantGridLayout> {
           // to a row and squarer, rather than a strip of tiles too short for
           // their names.
           if (constraints.maxHeight > constraints.maxWidth) {
-            final sharesHeight =
-                shareSizes.fold(0.0, (sum, size) => sum + size.height) +
-                gap * (shares.length - 1);
             final room =
                 constraints.maxHeight -
                 padding * 2 -
                 barRoom -
-                sharesHeight -
+                grid.height -
                 gap;
             final fit = stageFit(
               width: width,
@@ -366,11 +363,23 @@ class _ParticipantGridLayoutState extends State<ParticipantGridLayout> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < shares.length; i++) ...[
+                for (var i = 0; i < shares.length; i += grid.columns) ...[
                   if (i > 0) const SizedBox(height: gap),
-                  SizedBox.fromSize(
-                    size: shareSizes[i],
-                    child: _buildTile(shares[i]),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (
+                        var j = i;
+                        j < min(i + grid.columns, shares.length);
+                        j++
+                      ) ...[
+                        if (j > i) const SizedBox(width: gap),
+                        SizedBox.fromSize(
+                          size: grid.sizes[j],
+                          child: _buildTile(shares[j]),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
                 const SizedBox(height: gap),
