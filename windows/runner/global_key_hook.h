@@ -27,8 +27,8 @@ class GlobalKeyHook {
  public:
   static GlobalKeyHook& Instance();
 
-  // Install the hook and begin posting messages to |hwnd|.
-  // Safe to call multiple times; a second call is a no-op.
+  // Start the hook thread, which posts messages to |hwnd| once Want() asks
+  // for a hook. Safe to call multiple times; a second call is a no-op.
   void Start(HWND hwnd);
 
   // Uninstall the hook and join the hook thread.
@@ -53,6 +53,8 @@ class GlobalKeyHook {
                                                 LPARAM lParam);
   static LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam,
                                              LPARAM lParam);
+  // The hook thread's timer that puts back a hook Windows took out.
+  static VOID CALLBACK CheckHooksAlive(HWND, UINT, UINT_PTR, DWORD);
 
   std::thread hook_thread_;
   DWORD hook_thread_id_ = 0;

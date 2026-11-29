@@ -50,6 +50,14 @@ static std::atomic<int> g_wanted{0};
 // first check, as Win in a quick Win+L is before the lock hides every key-up,
 // a key was otherwise kept down until it was pressed again, and no shortcut
 // without it matched meanwhile.
+//
+// Windows repeats only the key pressed last, though. A swallowed push-to-talk
+// key held while W is pressed to walk stops repeating, and the repeat rule let
+// go of it about 150 ms later with the finger still on it: the mic shut every
+// time someone talked while moving (review, Nov 29). So a key Windows has not
+// seen down that another key went down after is held until the hook hears it
+// let go. Only a release the check itself makes, which says key-ups are being
+// lost (the lock, an elevated window), lets go of those keys too.
 
 // When each key the hook reported down went down, 0 for keys that are up.
 // Hook thread only: the procedures and the timer both run on it.
@@ -60,7 +68,21 @@ static ULONGLONG g_last_down[256] = {};
 static ULONGLONG g_repeat_gap[256] = {};
 // Whether Windows has reported each key down since the hook saw it pressed.
 static bool g_windows_saw_down[256] = {};
+// Whether another keyboard key went down after each key's latest down, which
+// moves auto-repeat off it. The keyboard key that went down last, 0 for none.
+static bool g_superseded[256] = {};
+static UINT g_last_key = 0;
 static UINT_PTR g_held_check_timer = 0;
+
+// When the hook last heard anything, as GetTickCount. Windows takes a
+// low-level hook out without a word when it is slow to answer
+// (LowLevelHooksTimeout), as it can be with a game holding every core, and
+// push-to-talk was then dead until a keybind changed or Rift restarted. So
+// while a hook is in, a timer compares this with the last input Windows saw,
+// and puts the hooks in again when input has gone by without them.
+static std::atomic<DWORD> g_last_heard{0};
+static UINT_PTR g_rehook_timer = 0;
+static constexpr UINT kRehookCheckMs = 5000;
 
 // How often a held key is checked, and how long a fresh press is left alone
 // first: the hook runs before Windows records the press, so asking at once
@@ -92,6 +114,16 @@ static bool IsMouseButton(UINT vk) {
   return vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2;
 }
 
+// The hook's record of |vk| goes back to "up".
+static void Forget(UINT vk) {
+  g_down_since[vk] = 0;
+  g_last_down[vk] = 0;
+  g_repeat_gap[vk] = 0;
+  g_windows_saw_down[vk] = false;
+  g_superseded[vk] = false;
+  if (g_last_key == vk) g_last_key = 0;
+}
+
 static bool StillRepeating(UINT vk, ULONGLONG now) {
   const ULONGLONG last = g_last_down[vk];
   return last != 0 && now - last < RepeatDueWithin(vk);
@@ -100,6 +132,7 @@ static bool StillRepeating(UINT vk, ULONGLONG now) {
 static VOID CALLBACK CheckHeldKeys(HWND, UINT, UINT_PTR, DWORD) {
   const ULONGLONG now = GetTickCount64();
   bool any_held = false;
+  bool released_by_check = false;
   for (UINT vk = 0; vk < 256; ++vk) {
     const ULONGLONG since = g_down_since[vk];
     if (since == 0) continue;
@@ -113,15 +146,30 @@ static VOID CALLBACK CheckHeldKeys(HWND, UINT, UINT_PTR, DWORD) {
       continue;
     }
     if ((IsMouseButton(vk) && !g_windows_saw_down[vk]) ||
+        (g_superseded[vk] && !g_windows_saw_down[vk]) ||
         StillRepeating(vk, now)) {
       any_held = true;
       continue;
     }
-    g_down_since[vk] = 0;
-    g_last_down[vk] = 0;
-    g_repeat_gap[vk] = 0;
-    g_windows_saw_down[vk] = false;
+    Forget(vk);
     PostKey(vk, false, true);
+    released_by_check = true;
+  }
+  // Key-ups are going missing, so the keys only the hook's key-up could let
+  // go of would never be let go of either.
+  if (released_by_check) {
+    for (UINT vk = 0; vk < 256; ++vk) {
+      if (g_down_since[vk] == 0 || !g_superseded[vk] ||
+          g_windows_saw_down[vk]) {
+        continue;
+      }
+      Forget(vk);
+      PostKey(vk, false, true);
+    }
+    any_held = false;
+    for (UINT vk = 0; vk < 256; ++vk) {
+      if (g_down_since[vk] != 0) any_held = true;
+    }
   }
   if (!any_held && g_held_check_timer != 0) {
     KillTimer(nullptr, g_held_check_timer);
@@ -132,22 +180,32 @@ static VOID CALLBACK CheckHeldKeys(HWND, UINT, UINT_PTR, DWORD) {
 // Posts a key or button event and keeps the held-key record in step with it.
 // |from_keyboard| for a key, whose auto-repeat says it is still held.
 static void ReportKey(UINT vk, bool is_down, bool from_keyboard) {
-  PostKey(vk, is_down);
   // The main buttons are left out: Windows reports their logical state to the
   // hook but their physical one to GetAsyncKeyState, and the two differ on a
   // mouse set up for the left hand.
-  if (vk >= 256 || vk == VK_LBUTTON || vk == VK_RBUTTON) return;
-  if (!is_down) {
-    g_down_since[vk] = 0;
-    g_last_down[vk] = 0;
-    g_repeat_gap[vk] = 0;
-    g_windows_saw_down[vk] = false;
+  if (vk >= 256 || vk == VK_LBUTTON || vk == VK_RBUTTON) {
+    PostKey(vk, is_down);
     return;
   }
+  if (!is_down) {
+    PostKey(vk, false);
+    Forget(vk);
+    return;
+  }
+  // Only a new press goes to Dart. Every auto-repeat of whatever key is held
+  // in any app was a message on Rift's main thread, about 30 a second through
+  // a whole game, which Dart threw away. A release the check made clears
+  // |g_down_since|, so the next repeat is a new press again.
+  if (g_down_since[vk] == 0) PostKey(vk, true);
   const ULONGLONG now = GetTickCount64();
   if (from_keyboard) {
     if (g_last_down[vk] != 0) g_repeat_gap[vk] = now - g_last_down[vk];
     g_last_down[vk] = now;
+    if (g_last_key != vk && g_last_key != 0 && g_down_since[g_last_key] != 0) {
+      g_superseded[g_last_key] = true;
+    }
+    g_last_key = vk;
+    g_superseded[vk] = false;
   }
   // Auto-repeat sends more downs; the press is when it first went down.
   if (g_down_since[vk] == 0) g_down_since[vk] = now;
@@ -162,11 +220,30 @@ static void ReportKey(UINT vk, bool is_down, bool from_keyboard) {
 static void ReleaseHeld(bool keyboard) {
   for (UINT vk = 0; vk < 256; ++vk) {
     if (g_down_since[vk] == 0 || IsMouseButton(vk) == keyboard) continue;
-    g_down_since[vk] = 0;
-    g_last_down[vk] = 0;
-    g_repeat_gap[vk] = 0;
-    g_windows_saw_down[vk] = false;
+    Forget(vk);
     PostKey(vk, false, true);
+  }
+}
+
+// Puts a hook in again: the new one first, so no event falls between the two.
+// One heard twice meanwhile does nothing, since only a new press is posted.
+static void Rehook(HHOOK& hook, int id, HOOKPROC proc) {
+  if (hook == nullptr) return;
+  HHOOK fresh = SetWindowsHookEx(id, proc, nullptr, 0);
+  if (fresh == nullptr) return;
+  UnhookWindowsHookEx(hook);
+  hook = fresh;
+}
+
+// Starts or stops the timer that checks the hooks are still in, |check|.
+static void WatchHooks(TIMERPROC check) {
+  const bool any = g_hook != nullptr || g_mouse_hook != nullptr;
+  if (any && g_rehook_timer == 0) {
+    g_last_heard.store(::GetTickCount());
+    g_rehook_timer = SetTimer(nullptr, 0, kRehookCheckMs, check);
+  } else if (!any && g_rehook_timer != 0) {
+    KillTimer(nullptr, g_rehook_timer);
+    g_rehook_timer = 0;
   }
 }
 
@@ -179,8 +256,23 @@ GlobalKeyHook& GlobalKeyHook::Instance() {
   return instance;
 }
 
+// Input Windows saw that no hook heard, a second or more after the hooks last
+// heard anything. With only the keyboard's in, a mouse move counts too and
+// puts it in again for nothing, at most once a check: two calls.
+VOID CALLBACK GlobalKeyHook::CheckHooksAlive(HWND, UINT, UINT_PTR, DWORD) {
+  LASTINPUTINFO input = {};
+  input.cbSize = sizeof(input);
+  if (!GetLastInputInfo(&input)) return;
+  const DWORD heard = g_last_heard.load(std::memory_order_relaxed);
+  if (static_cast<LONG>(input.dwTime - heard) < 1000) return;
+  Rehook(g_hook, WH_KEYBOARD_LL, LowLevelKeyboardProc);
+  Rehook(g_mouse_hook, WH_MOUSE_LL, LowLevelMouseProc);
+  g_last_heard.store(::GetTickCount(), std::memory_order_relaxed);
+}
+
 LRESULT CALLBACK GlobalKeyHook::LowLevelKeyboardProc(int nCode, WPARAM wParam,
                                                       LPARAM lParam) {
+  g_last_heard.store(::GetTickCount(), std::memory_order_relaxed);
   if (nCode >= 0 && g_target_hwnd != nullptr) {
     const auto* kbd = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
     const bool is_down =
@@ -197,6 +289,7 @@ LRESULT CALLBACK GlobalKeyHook::LowLevelKeyboardProc(int nCode, WPARAM wParam,
 
 LRESULT CALLBACK GlobalKeyHook::LowLevelMouseProc(int nCode, WPARAM wParam,
                                                    LPARAM lParam) {
+  g_last_heard.store(::GetTickCount(), std::memory_order_relaxed);
   if (nCode >= 0 && g_target_hwnd != nullptr) {
     // Every pointer move passes through here too, so anything that is not a
     // button goes straight on.
@@ -238,6 +331,11 @@ void GlobalKeyHook::Start(HWND hwnd) {
 
   hook_thread_ = std::thread([this, ready_event]() {
     hook_thread_id_ = GetCurrentThreadId();
+    // Windows waits for this thread on every key, and with push-to-talk on a
+    // mouse button on every pointer move, in every app: a game holding every
+    // core made each wait input delay, and a long one gets the hook taken out.
+    // Its work is microseconds.
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     // The thread's message queue, before Start() returns: a Stop() straight
     // after posts WM_QUIT, which a thread with no queue yet loses, and the
     // join then waits for ever.
@@ -269,6 +367,7 @@ void GlobalKeyHook::Start(HWND hwnd) {
         UnhookWindowsHookEx(g_mouse_hook);
         g_mouse_hook = nullptr;
       }
+      WatchHooks(CheckHooksAlive);
     };
     apply_wanted();
     MSG msg;
@@ -287,10 +386,14 @@ void GlobalKeyHook::Start(HWND hwnd) {
     g_mouse_hook = nullptr;
     if (g_held_check_timer != 0) KillTimer(nullptr, g_held_check_timer);
     g_held_check_timer = 0;
+    if (g_rehook_timer != 0) KillTimer(nullptr, g_rehook_timer);
+    g_rehook_timer = 0;
     for (auto& since : g_down_since) since = 0;
     for (auto& last : g_last_down) last = 0;
     for (auto& gap : g_repeat_gap) gap = 0;
     for (auto& saw : g_windows_saw_down) saw = false;
+    for (auto& superseded : g_superseded) superseded = false;
+    g_last_key = 0;
   });
 
   // Wait until the hook thread has stored its ID.
