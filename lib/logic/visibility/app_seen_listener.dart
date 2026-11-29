@@ -32,8 +32,8 @@ class AppSeenListener extends StatefulWidget {
 
   const AppSeenListener({super.key, required this.child});
 
-  /// Whether anybody can see Rift, for what waits until they can: the call
-  /// clip view. Not [TickerMode], which a page pushed over the one asking
+  /// Whether anybody can see Rift, for what waits until they can: a
+  /// stream's stats. Not [TickerMode], which a page pushed over the one asking
   /// turns off as well. True above this listener, where nothing is hidden.
   static bool seenFrom(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_AppSeen>()?.seen ?? true;

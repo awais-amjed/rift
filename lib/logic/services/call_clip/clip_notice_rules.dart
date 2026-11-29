@@ -61,10 +61,11 @@ String clippedText(String name, int seconds) =>
     '$name clipped the last ${clipSpanText(seconds)}';
 
 /// The notification for your own clip, taken while Rift was in the
-/// background: what was kept, and where it is.
+/// background: what was kept, and where it is. Its trim view opens only if
+/// Rift is focused soon after (`CallClipOpener.openWithin`), so the line names
+/// the list it can always be found in.
 String clippedBackgroundText(int seconds) =>
-    'Kept the last ${clipSpanText(seconds)} of the call. '
-    'It opens to trim when you come back to Rift.';
+    'Kept the last ${clipSpanText(seconds)} of the call. It\'s in Clips.';
 
 /// [seconds] as it follows "the last": "minute", "2 minutes", "30 seconds".
 String clipSpanText(int seconds) => switch (seconds) {

@@ -154,8 +154,9 @@ mixin _ClippingMixin on Cubit<LiveKitState> {
     unawaited(_keepClip(audio));
     unawaited(_tellCall(audio.seconds.clamp(1, ClipSignal.maxSeconds)));
     // Rift may be behind a game: the sound says the press was heard, and
-    // the system's notification what was kept, since the trim view waits
-    // for Rift to be seen. One notification, each press replacing the last.
+    // the system's notification what was kept, since the trim view opens
+    // only if Rift is focused soon after (`CallClipOpener`). One
+    // notification, each press replacing the last.
     unawaited(SoundService.instance.play(AppSound.clip));
     if (!WindowFocusService.instance.isFocused) {
       unawaited(
@@ -206,7 +207,9 @@ mixin _ClippingMixin on Cubit<LiveKitState> {
     }
   }
 
-  /// The trim view has taken clip [id].
+  /// The trim view has taken clip [id], or it will not open: taken in the
+  /// background and Rift not focused in time. It is kept on the device
+  /// either way.
   void takeClip(int id) {
     if (isClosed) return;
     emit(

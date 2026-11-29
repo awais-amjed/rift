@@ -125,8 +125,7 @@ void main() {
     test('your own clip, told while Rift is behind something', () {
       expect(
         clippedBackgroundText(60),
-        'Kept the last minute of the call. '
-        'It opens to trim when you come back to Rift.',
+        "Kept the last minute of the call. It's in Clips.",
       );
     });
   });

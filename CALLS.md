@@ -2423,13 +2423,16 @@ runs from the line to the end of the selection, or from past it to the end of
 the clip (`ClipTrim.playRange`), the line stepped about 30 times a second, and
 back where it started when it runs out. Pause keeps the point, and Space
 plays and pauses. The cue player can only start and stop a sound, so a seek
-while playing starts it again from the new point. A clip taken while Rift is
-hidden opens when Rift is next seen (`AppSeenListener.seenFrom`); up to five
-wait in turn (`LiveKitState.pendingClips`), and a sound of its own (Clips,
-under Settings → Sounds) says the press was heard, since Rift may be behind a
-game. With Rift not focused, a system notification
-says what was kept too, one that each press replaces (`clippedBackgroundText`,
-added Nov 24). **Delete**, beside Save, drops the clip from the ones kept on
+while playing starts it again from the new point. A trim view opens only
+while Rift is focused (`CallClipOpener`); up to five wait in turn
+(`LiveKitState.pendingClips`). A clip taken with Rift in the background opens
+if Rift is focused within 10 seconds of the press, and is otherwise let go:
+it is in the Clips list, and nothing pops up the next time Rift is opened
+(the owner's call, Nov 29; before then every such clip opened whenever Rift
+was next seen). A sound of its own (Clips, under Settings → Sounds) says the
+press was heard, since Rift may be behind a game. With Rift not focused, a
+system notification says what was kept and that it is in Clips, one that
+each press replaces (`clippedBackgroundText`, added Nov 24). **Delete**, beside Save, drops the clip from the ones kept on
 the device after a question; the trim view holds the sound, not the kept clip,
 so it finds it by the moment it was taken (`ClipLibrary.idAt`).
 
