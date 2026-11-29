@@ -9,6 +9,7 @@ import 'call_notification_content.dart';
 /// with the failure, or null: the plugin returns one rather than throwing.
 abstract interface class CallServiceBackend {
   Future<bool> get isRunning;
+  Future<bool> get micGranted;
   Future<bool> get cameraGranted;
   Future<Object?> start(
     List<ForegroundServiceTypes> types,
@@ -89,10 +90,20 @@ class CallServiceKeeper {
     return done;
   }
 
-  /// What the service may claim right now. `camera` once CAMERA is granted,
-  /// which Android checks at the start, not whether the camera is on.
+  /// What the service may claim right now. Android checks each type's
+  /// permission when the service starts, and refuses the whole start for one
+  /// it lacks.
+  ///
+  /// `microphone` once RECORD_AUDIO is granted. Without it a call is listened
+  /// to, and `mediaPlayback` holds it up instead: claimed regardless, the
+  /// start was refused, and someone who only listens lost the call whenever
+  /// Rift was put away. `camera` once CAMERA is granted, not only while the
+  /// camera is on.
   Future<List<ForegroundServiceTypes>> _types() async => [
-    ForegroundServiceTypes.microphone,
+    if (await backend.micGranted)
+      ForegroundServiceTypes.microphone
+    else
+      ForegroundServiceTypes.mediaPlayback,
     if (await backend.cameraGranted) ForegroundServiceTypes.camera,
     if (sharing) ForegroundServiceTypes.mediaProjection,
   ];
@@ -187,7 +198,17 @@ class CallServiceKeeper {
     await _apply();
   });
 
-  /// The notification changed: the mic, a share nobody can see, or the
+  /// The mic was muted or unmuted. The first unmute may also be when
+  /// RECORD_AUDIO was granted, which is a change of types: a call that was
+  /// only listened to now sends the mic, which Android cuts off in the
+  /// background without `microphone`.
+  Future<void> micChanged(bool enabled) => _inTurn(() async {
+    micEnabled = enabled;
+    if (!_callOn || sharing || !await backend.isRunning) return _refresh();
+    if (await _apply()) await _refresh();
+  });
+
+  /// The notification changed: a share nobody can see, or the
   /// person swiped it away (Android 14 lets them), which brings it back.
   Future<void> refresh() => _inTurn(_refresh);
 

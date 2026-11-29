@@ -22,6 +22,11 @@ class _FakeAndroid implements CallServiceBackend {
   @override
   Future<bool> get isRunning async => running;
 
+  bool micGrant = true;
+
+  @override
+  Future<bool> get micGranted async => micGrant;
+
   @override
   Future<bool> get cameraGranted async => false;
 
@@ -138,6 +143,25 @@ void main() {
     await Future.wait([started, ended]);
 
     expect(android.running, isFalse);
+  });
+
+  test('a call only listened to is held up without the microphone type', () async {
+    android.micGrant = false;
+    await join('General');
+    expect(android.types, [ForegroundServiceTypes.mediaPlayback]);
+
+    // Unmuted, and the permission granted at that moment.
+    android.micGrant = true;
+    await keeper.micChanged(true);
+    expect(android.types, [ForegroundServiceTypes.microphone]);
+    expect(android.running, isTrue);
+  });
+
+  test('a mute keeps the service as it is', () async {
+    await join('General');
+    await keeper.micChanged(false);
+    expect(android.starts, 1);
+    expect(android.stops, 0);
   });
 
   test('nothing comes back into view after the call is over', () async {

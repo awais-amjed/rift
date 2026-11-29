@@ -28,7 +28,8 @@ import 'notification_service.dart';
 /// unless a foreground service declaring `mediaProjection` is *already*
 /// running, which is why sharing and calling cannot share one declaration:
 ///
-/// - a call can satisfy `microphone`, because RECORD_AUDIO is granted;
+/// - a call can satisfy `microphone` once RECORD_AUDIO is granted, and
+///   `mediaPlayback` while it is only listened to;
 /// - `camera` only once CAMERA has been granted, which does not happen until
 ///   the camera is first switched on;
 /// - `mediaProjection` only after the user has answered the consent sheet.
@@ -231,9 +232,8 @@ class CallForegroundService {
   /// other verb.
   static Future<void> micChanged(bool enabled) async {
     if (!HostPlatform.isAndroid || _keeper.micEnabled == enabled) return;
-    _keeper.micEnabled = enabled;
     try {
-      await _keeper.refresh();
+      await _keeper.micChanged(enabled);
     } catch (e) {
       HelperMethods.printDebug(
         'CallForegroundService: could not follow the mic – $e',
@@ -309,6 +309,9 @@ class _PluginBackend implements CallServiceBackend {
 
   @override
   Future<bool> get isRunning => FlutterForegroundTask.isRunningService;
+
+  @override
+  Future<bool> get micGranted => Permission.microphone.isGranted;
 
   @override
   Future<bool> get cameraGranted => Permission.camera.isGranted;

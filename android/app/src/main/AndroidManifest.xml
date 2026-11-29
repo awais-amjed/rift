@@ -56,6 +56,11 @@
         android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <!-- A call listened to without the microphone permission: `microphone`
+         needs RECORD_AUDIO granted when the service starts, and Android
+         refuses the whole start without it. -->
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
 
     <!-- Declared not-required so the app still installs on hardware without
          them: a tablet with no camera can still read and type. -->
@@ -151,7 +156,7 @@
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:exported="false"
             android:stopWithTask="true"
-            android:foregroundServiceType="microphone|camera|mediaProjection"/>
+            android:foregroundServiceType="microphone|mediaPlayback|camera|mediaProjection"/>
         <receiver
             android:name="com.pravera.flutter_foreground_task.service.RebootReceiver"
             tools:node="remove"/>
