@@ -86,7 +86,12 @@ class ClipStore {
   // One channel brought to kRate.
   struct Converter {
     int rate = 0;
-    std::unique_ptr<RateConverter> filter;
+    // One of filters, or none at kRate.
+    RateConverter* filter = nullptr;
+    // For 8, 16 and 32 kHz, built by Configure on Dart's thread: building one
+    // on the audio thread, as the rate changed, allocated there.
+    std::unique_ptr<RateConverter> filters[3];
+    void Build();
     // False for a rate libwebrtc's processing never runs at.
     bool Ensure(int new_rate);
     // Writes frames * kRate / rate samples.
@@ -97,8 +102,15 @@ class ClipStore {
     std::mutex lock;
     std::optional<ClipRing> ring;
     Converter convert[2];
-    // When the last block arrived, or -1 before the first.
+    // When the last block arrived, or -1 before the first: where the
+    // newest frame was heard, which a snapshot lines the lanes up by.
     int64_t end_us = -1;
+    // How far the frames kept reach, on the same clock (-1 before the
+    // first): each block adds its own length, whenever it arrives. Blocks
+    // let through together after a stall then use up the time the stall
+    // took, rather than it being kept as quiet before them (review 32,
+    // finding 3). Never behind end_us.
+    int64_t clock_us = -1;
     // paused_us_ as that block found it: what has been paused since is
     // skipped, not kept as quiet.
     int64_t paused_seen = 0;

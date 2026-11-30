@@ -2529,6 +2529,14 @@ clipping off clears even while disconnected: before, a flag left from before
 a rejoin was sent again to the next call. The quiet
 on either side of a pause stays, as silence: libwebrtc hands the tap nothing while
 the call is silent, so the ring fills such a stretch when sound comes back.
+Each side reckons how far its own sound reaches, every block adding its own
+length whenever it arrives, so blocks let through together (the audio thread
+starved beside a game, a playout device that asks for 80 ms at a time) use up
+the time they were late instead of being taken for quiet and then sound as
+well: until Nov 30 each such burst put a hole in the clip and moved that side
+against the other (review 32). A long quiet is noted rather than written out,
+so the first block after minutes of it costs no more than any other; it had
+cleared the whole ring inside one 10 ms block.
 Before Nov 21 a rejoin in the middle of one dropped it, joining audio from
 minutes earlier straight onto what came after (seen in the live check). A
 clip taken during a quiet stretch is filled up to the press the same way

@@ -92,6 +92,65 @@ void RingResizeKeepsNewest() {
   CHECK(larger.Size() == 10);
 }
 
+// A long silence is a span, read back as zeros over what the ring held, and
+// spans written over are forgotten.
+void RingSilenceSpans() {
+  rift::ClipRing ring(20000, 1);
+  std::vector<int16_t> sevens(20000, 7), nines(3000, 9), fives(100, 5);
+  ring.Write(sevens.data(), 20000);
+  ring.WriteSilence(6000);
+  ring.Write(nines.data(), 3000);
+  std::vector<int16_t> out(20000, -1);
+  CHECK(ring.CopyNewest(out.data(), 20000) == 20000);
+  CHECK(out[0] == 7 && out[10999] == 7);
+  CHECK(out[11000] == 0 && out[16999] == 0);
+  CHECK(out[17000] == 9 && out[19999] == 9);
+  // A second span beside the first, and a read of only the newest frames.
+  ring.WriteSilence(5000);
+  ring.Write(fives.data(), 100);
+  CHECK(ring.CopyNewest(out.data(), 5200) == 5200);
+  CHECK(out[0] == 9 && out[99] == 9 && out[100] == 0 && out[5099] == 0);
+  CHECK(out[5100] == 5);
+  CHECK(ring.CopyNewest(out.data(), 20000) == 20000);
+  CHECK(out[5899] == 7 && out[5900] == 0 && out[11899] == 0);
+  CHECK(out[11900] == 9 && out[14899] == 9 && out[14900] == 0);
+  // Sound written over a span is read as sound.
+  std::vector<int16_t> threes(19000, 3);
+  ring.Write(threes.data(), 19000);
+  CHECK(ring.CopyNewest(out.data(), 20000) == 20000);
+  CHECK(out[0] == 0 && out[899] == 0 && out[900] == 5 && out[999] == 5);
+  CHECK(out[1000] == 3 && out[19999] == 3);
+  // Longer than the ring: all of it silence, and so after a resize.
+  ring.WriteSilence(100000);
+  CHECK(ring.Size() == 20000);
+  CHECK(ring.CopyNewest(out.data(), 20000) == 20000);
+  bool silent = true;
+  for (int16_t v : out) silent = silent && v == 0;
+  CHECK(silent);
+  ring.Write(fives.data(), 100);
+  rift::ClipRing larger = ring.Resized(40000);
+  std::vector<int16_t> big(40000, -1);
+  CHECK(larger.CopyNewest(big.data(), 40000) == 20000);
+  CHECK(big[0] == 0 && big[19899] == 0 && big[19900] == 5);
+  // Many short silences between bits of sound: more spans than fit if none
+  // were ever forgotten, each still read as silence.
+  rift::ClipRing small(48000, 1);
+  for (int i = 0; i < 1000; ++i) {
+    small.Write(fives.data(), 1);
+    small.WriteSilence(rift::ClipRing::kSpanFrames);
+  }
+  std::vector<int16_t> tail(48000, -1);
+  CHECK(small.CopyNewest(tail.data(), 48000) == 48000);
+  int sound = 0, other = 0;
+  for (int16_t v : tail) {
+    if (v == 5) ++sound;
+    else if (v != 0) ++other;
+  }
+  // Each 4801 frames apart, the newest 4800 from the end: nine fit.
+  CHECK(sound == 9);
+  CHECK(other == 0);
+}
+
 void OffWritesNothing() {
   rift::ClipStore store;
   auto block = Block(48000, 1000, 1000, 0);
@@ -386,6 +445,81 @@ void ShorterKeepsNewest() {
 
 // Dart reconfigures while the audio thread writes: nothing breaks (run under
 // ThreadSanitizer by test.sh).
+// A playout device that asks for 80 ms at a time gets eight blocks back to
+// back, then nothing for 80 ms: none of that is quiet. Each burst once wrote
+// 70 ms of silence before it (review 32, finding 3).
+void BurstsAreNotQuiet() {
+  rift::ClipStore store;
+  store.Configure(30, false);
+  store.SetWriting(true, 0);
+  int64_t now = 0, f = 0;
+  for (int burst = 0; burst < 100; ++burst) {
+    for (int i = 0; i < 8; ++i, f += 480) {
+      auto call = Block(48000, 1000, 1000, f);
+      store.WriteCall(call.data(), 480, 48000, 2, now);
+    }
+    now += 80000;
+  }
+  CHECK(store.Frames() == f);
+  std::vector<int64_t> stats(rift::ClipStore::kStatsCount);
+  store.Stats(stats.data());
+  CHECK(stats[2] == 0);  // quiet frames
+  std::vector<int16_t> pcm(store.Frames() * 2);
+  const int64_t n = store.Snapshot(pcm.data(), store.Frames());
+  CHECK(std::abs(CrossingsPerSecond(pcm, 0, 0, n) - 2000) < 10);
+}
+
+// The mic's thread starved for 80 ms beside a game: the device kept the
+// sound, and libwebrtc hands it over at once. The first stall is still taken
+// for quiet (nothing says a burst is coming), but what the burst puts ahead
+// is used up by the next stall instead of adding to it.
+void StallsDoNotAddUp() {
+  rift::ClipStore store;
+  store.Configure(30, true);
+  store.SetWriting(true, 0);
+  int64_t now = 0;
+  auto mic = Block(48000, 700, 0, 0);
+  for (int stall = 0; stall < 5; ++stall) {
+    for (int i = 0; i < 50; ++i) {
+      store.WriteMic(mic.data(), 480, 48000, now);
+      now += 10000;
+    }
+    now += 70000;  // 8 blocks due, the first at the usual time
+    for (int i = 0; i < 8; ++i) {
+      store.WriteMic(mic.data(), 480, 48000, now);
+    }
+    now += 10000;
+  }
+  std::vector<int64_t> stats(rift::ClipStore::kStatsCount);
+  store.Stats(stats.data());
+  // Mic lane: one 70 ms gap kept as quiet, not five.
+  CHECK(stats[rift::ClipStore::kStatsPerLane + 3] == 1);
+  CHECK(stats[rift::ClipStore::kStatsPerLane + 2] == 48000 * 70 / 1000);
+}
+
+// A real quiet after a burst put the lane ahead is kept less the time the
+// burst used up, so the lane still matches the wall clock.
+void QuietAfterABurst() {
+  rift::ClipStore store;
+  store.Configure(30, false);
+  store.SetWriting(true, 0);
+  int64_t now = 0, f = 0;
+  for (int i = 0; i < 10; ++i, f += 480) {
+    auto call = Block(48000, 1000, 1000, f);
+    store.WriteCall(call.data(), 480, 48000, 2, now);
+  }
+  // Ten blocks at 0: the frames reach 90 ms. A second of nothing, then a
+  // block: 1 s since the first, less the 90 ms the burst held and the block's
+  // own 10 ms, is quiet.
+  now = 1000000;
+  auto call = Block(48000, 1000, 1000, f);
+  store.WriteCall(call.data(), 480, 48000, 2, now);
+  std::vector<int64_t> stats(rift::ClipStore::kStatsCount);
+  store.Stats(stats.data());
+  CHECK(stats[2] == 48000 * 900 / 1000);
+  CHECK(store.Frames() == 48000 + 480);
+}
+
 void ConfigureWhileWriting() {
   rift::ClipStore store;
   store.Configure(30, true);
@@ -454,6 +588,7 @@ void MixedCountIsWhatWasMixed() {
 int main() {
   RingWraps();
   RingResizeKeepsNewest();
+  RingSilenceSpans();
   OffWritesNothing();
   RatesKeepPitchAndSide();
   MonoGoesToBoth();
@@ -466,6 +601,9 @@ int main() {
   TwoPausesWithoutABlock();
   MicAcrossAPause();
   ShorterKeepsNewest();
+  BurstsAreNotQuiet();
+  StallsDoNotAddUp();
+  QuietAfterABurst();
   ConfigureWhileWriting();
   MixedCountIsWhatWasMixed();
   if (g_failed == 0) std::printf("clip store: all passed\n");

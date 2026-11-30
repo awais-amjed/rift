@@ -16,6 +16,9 @@ constexpr int kMaxBlockOut = 4800;
 // stays where it was said.
 constexpr int64_t kGapUs = 50000;
 
+// The rates libwebrtc's processing runs at besides kRate.
+constexpr int kConverterRates[] = {8000, 16000, 32000};
+
 int16_t ToS16(float v) {
   const float r = std::nearbyint(v);
   if (r > 32767.0f) return 32767;
@@ -31,17 +34,29 @@ int16_t Saturate(int32_t v) {
 
 }  // namespace
 
+void ClipStore::Converter::Build() {
+  for (int i = 0; i < 3; ++i) {
+    if (filters[i]) continue;
+    const int g = std::gcd(kRate, kConverterRates[i]);
+    filters[i] =
+        std::make_unique<RateConverter>(kRate / g, kConverterRates[i] / g);
+  }
+}
+
 bool ClipStore::Converter::Ensure(int new_rate) {
   if (new_rate == rate) return rate == kRate || filter != nullptr;
   rate = new_rate;
-  filter.reset();
+  filter = nullptr;
   if (new_rate == kRate) return true;
-  if (new_rate != 8000 && new_rate != 16000 && new_rate != 32000) {
-    return false;
+  for (int i = 0; i < 3; ++i) {
+    if (kConverterRates[i] != new_rate) continue;
+    if (!filters[i]) return false;
+    // Fresh, as one built for the change would be.
+    filters[i]->Reset();
+    filter = filters[i].get();
+    return true;
   }
-  const int g = std::gcd(kRate, new_rate);
-  filter = std::make_unique<RateConverter>(kRate / g, new_rate / g);
-  return true;
+  return false;
 }
 
 void ClipStore::Converter::Run(const float* in, int frames, float* out) {
@@ -59,6 +74,7 @@ void ClipStore::Configure(int seconds, bool include_mic) {
     call_.ring.reset();
     mic_.ring.reset();
     call_.end_us = mic_.end_us = -1;
+    call_.clock_us = mic_.clock_us = -1;
     call_.stats = mic_.stats = LaneStats{};
     return;
   }
@@ -70,9 +86,10 @@ void ClipStore::Configure(int seconds, bool include_mic) {
     mic_.ring = mic_.ring ? mic_.ring->Resized(capacity) : ClipRing(capacity, 1);
   } else {
     mic_.ring.reset();
-    mic_.end_us = -1;
+    mic_.end_us = mic_.clock_us = -1;
   }
   for (Lane* lane : {&call_, &mic_}) {
+    for (Converter& converter : lane->convert) converter.Build();
     lane->left.reserve(kMaxBlockOut);
     lane->right.reserve(kMaxBlockOut);
     lane->frames.reserve(kMaxBlockOut * 2);
@@ -97,16 +114,24 @@ void ClipStore::Keep(Lane& lane, int converted, bool stereo, int block_frames,
                      int rate, int64_t now_us) {
   const int64_t block_us = static_cast<int64_t>(block_frames) * 1000000 / rate;
   const int64_t paused = paused_us_.load(std::memory_order_acquire);
-  if (lane.end_us >= 0) {
-    // The quiet since the last block is kept, any pauses within it (one or
-    // several rejoins) skipped.
-    const int64_t gap_us =
-        now_us - lane.end_us - block_us - (paused - lane.paused_seen);
+  const int64_t skipped = paused - lane.paused_seen;
+  if (lane.clock_us < 0) {
+    lane.clock_us = now_us;
+  } else {
+    // The quiet since the frames kept ran out is kept, any pauses within it
+    // (one or several rejoins) skipped.
+    const int64_t gap_us = now_us - lane.clock_us - block_us - skipped;
     if (gap_us > kGapUs) {
       lane.ring->WriteSilence(gap_us * kRate / 1000000);
       lane.stats.quiet += gap_us * kRate / 1000000;
       lane.stats.gaps++;
       lane.stats.longest_gap_us = (std::max)(lane.stats.longest_gap_us, gap_us);
+      lane.clock_us = now_us;
+    } else {
+      // Ahead of the wall clock after a burst, until a quiet uses it up;
+      // never behind it, which a slow device would leave it.
+      lane.clock_us =
+          (std::max)(lane.clock_us + skipped + block_us, now_us);
     }
   }
   lane.stats.blocks++;
@@ -170,7 +195,7 @@ void ClipStore::WriteMic(const float* mono, int frames, int rate,
 
 void ClipStore::CatchUp(int64_t now_us) {
   std::lock_guard<std::mutex> lock(call_.lock);
-  if (!call_.ring || call_.end_us < 0) return;
+  if (!call_.ring || call_.clock_us < 0) return;
   // Both changed only from Dart's thread, which this runs on too.
   const bool writing = writing_.load(std::memory_order_acquire);
   const int64_t paused = paused_us_.load(std::memory_order_acquire);
@@ -179,14 +204,16 @@ void ClipStore::CatchUp(int64_t now_us) {
   const int64_t until =
       writing ? now_us
               : (std::max)(stopped_us_.load(std::memory_order_acquire),
-                           call_.end_us);
-  const int64_t gap_us = until - call_.end_us - (paused - call_.paused_seen);
+                           call_.clock_us);
+  // From where the frames kept reach, which a burst may have put past the
+  // last block's arrival.
+  const int64_t gap_us = until - call_.clock_us - (paused - call_.paused_seen);
   if (gap_us <= kGapUs) return;
   call_.ring->WriteSilence(gap_us * kRate / 1000000);
   call_.stats.quiet += gap_us * kRate / 1000000;
   call_.stats.gaps++;
   call_.stats.longest_gap_us = (std::max)(call_.stats.longest_gap_us, gap_us);
-  call_.end_us = until;
+  call_.end_us = call_.clock_us = until;
   call_.paused_seen = paused;
 }
 
