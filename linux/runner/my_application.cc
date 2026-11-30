@@ -90,12 +90,12 @@ static void my_application_activate(GApplication* application) {
   // when reading it, so the window grew or shrank at every start.
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-    gtk_header_bar_set_title(header_bar, "rift");
+    gtk_header_bar_set_title(header_bar, "Rift");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
     gtk_widget_hide(GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "rift");
+    gtk_window_set_title(window, "Rift");
     gtk_window_set_decorated(window, FALSE);
   }
 
