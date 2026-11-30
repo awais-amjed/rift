@@ -8,7 +8,7 @@
 #
 # RIFT_MACOS_SDK is a MacOSX*.sdk copied from Xcode on a Mac
 # (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target,
-# clang and llvm-ar. Writes rust/target/macos-link-libs.txt, the system
+# clang, llvm-ar and llvm-nm. Writes rust/target/macos-link-libs.txt, the system
 # frameworks and libraries the static library needs at link time, and prints
 # the library's path last.
 set -eu
@@ -59,6 +59,21 @@ if [ "$(cat "$STATUS" 2>/dev/null)" != 0 ]; then
   exit 1
 fi
 LIB="$RUST/target/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a"
+
+# The prebuilt libwebrtc inside carries objects of its build tools, each with
+# a main() of its own (protoc plugins, Nov 2026: cppgen_plugin.o,
+# protozero_plugin.o, main.o). The app's link force-loads every object, so
+# they clash with the app's main; nothing calls them, so they go. A name
+# found twice could not be taken out alone, so that stops the build.
+for member in $(llvm-nm -A --defined-only "$LIB" 2>/dev/null |
+    sed -n 's/^[^:]*:\([^:]*\): [0-9a-f]* T _main$/\1/p'); do
+  if [ "$(llvm-ar t "$LIB" | grep -cxF "$member")" != 1 ]; then
+    echo "$member defines main() and appears more than once in $LIB" >&2
+    exit 1
+  fi
+  llvm-ar d "$LIB" "$member"
+  echo "took out $member (a build tool's main)"
+done
 # rustc prints the line only when it links the library again; with nothing to
 # rebuild, the list from the last build still holds.
 LIBS=$(sed -n 's/^note: native-static-libs: //p' "$LOG" | tail -n 1)

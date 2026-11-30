@@ -15,7 +15,7 @@ built by CI's Mac instead.
 ## What they read
 
 - `RIFT_MACOS_SDK`: a `MacOSX*.sdk` folder copied from Xcode (`xcrun --show-sdk-path`
-  on a Mac). Linux needs rustup's `aarch64-apple-darwin` target, `clang` and `llvm-ar`.
+  on a Mac). Linux needs rustup's `aarch64-apple-darwin` target, `clang`, `llvm-ar` and `llvm-nm`.
 - `RIFT_MAC_HOST`: the Mac, as an ssh host.
 - `RIFT_MAC_DIR`: the work folder on the Mac. The repository goes to `rift-app/`
   inside it, the Dart package cache to `pub-cache/`, the dev keychain to
