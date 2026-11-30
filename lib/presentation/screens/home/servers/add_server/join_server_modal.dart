@@ -33,7 +33,7 @@ import '../../../../theme/theme_context.dart';
 /// Takes a [ResolvedInvite] rather than a link, so there is nothing here to
 /// validate but two names — and both start filled in where they can be: the
 /// username from the central handle, the display name from the last server
-/// joined ([JoinDefaults]). Someone on their fifth server should be pressing
+/// joined, or both as they were on a server being rejoined ([JoinDefaults]). Someone on their fifth server should be pressing
 /// one button, not retyping who they are.
 ///
 /// Also the last step of the browser. A listing is an address and an invite
@@ -95,6 +95,8 @@ class _JoinServerModalState extends State<JoinServerModal> {
     final defaults = JoinDefaults.of(
       centralHandle: context.read<CentralDmCubit>().state.myHandle,
       servers: context.read<ServerCubit>().state.servers,
+      serverUrl: widget.invite.serverUrl,
+      serverId: widget.invite.serverId,
     );
     _usernameCtrl.text = defaults.username;
     _displayNameCtrl.text = defaults.displayName;

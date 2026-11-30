@@ -41,5 +41,27 @@ void main() {
       );
       expect(d.displayName, 'Noor A.');
     });
+
+    test('rejoining a server on the list keeps the names held there', () {
+      final d = JoinDefaults.of(
+        centralHandle: null,
+        servers: [server('winnie', 'Winnie'), server('b', 'Later Name')],
+        serverUrl: 'https://winnie.example',
+        serverId: 'winnie',
+      );
+      expect(d.username, 'winnie');
+      expect(d.displayName, 'Winnie');
+    });
+
+    test('the same address with another server id is a new server', () {
+      final d = JoinDefaults.of(
+        centralHandle: 'noor',
+        servers: [server('a', 'Old Name')],
+        serverUrl: 'https://a.example',
+        serverId: 'other',
+      );
+      expect(d.username, 'noor');
+      expect(d.displayName, 'Old Name');
+    });
   });
 }

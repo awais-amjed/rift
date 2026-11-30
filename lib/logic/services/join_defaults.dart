@@ -13,13 +13,28 @@ import '../../data/classes/server.dart';
 /// display name, and the way somebody has been showing up everywhere else is
 /// the best answer to how they want to show up here. Both are only defaults:
 /// the fields stay editable.
+///
+/// Coming back to a server still on the list — kicked, or left — both are
+/// the names already held there. The server keeps that membership and its
+/// names whatever is typed, as the kick dialog promises ("back as
+/// themselves"), so an empty username there was a field to fill in for
+/// nothing.
 class JoinDefaults {
   const JoinDefaults._();
 
   static ({String username, String displayName}) of({
     required String? centralHandle,
     required List<Server> servers,
+    String? serverUrl,
+    String? serverId,
   }) {
+    final held = servers
+        .where((s) => s.supabaseUrl == serverUrl && s.id == serverId)
+        .firstOrNull
+        ?.user;
+    if (held != null && held.username.isNotEmpty) {
+      return (username: held.username, displayName: held.displayName);
+    }
     final latest = servers.isEmpty ? null : servers.last.user;
     return (
       username: centralHandle ?? '',
