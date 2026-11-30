@@ -9,6 +9,15 @@ class AppDelegate: FlutterAppDelegate {
     return false
   }
 
+  // Clicking Rift in the Dock (or opening it again) brings the closed window
+  // back; without this a closed window could only be left by quitting.
+  override func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    if !flag {
+      mainFlutterWindow?.makeKeyAndOrderFront(nil)
+    }
+    return true
+  }
+
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }
