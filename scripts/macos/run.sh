@@ -1,0 +1,48 @@
+#!/bin/sh
+# Mac side of a dev build: builds or runs the copy push.sh made, as "Rift
+# Dev" (bundle id com.codingfries.rift.dev), signed with the dev certificate
+# dev_cert.sh made, its secrets under a keychain name of its own.
+#
+#   scripts/macos/run.sh build   # flutter build macos --debug
+#   scripts/macos/run.sh run     # flutter run -d macos (hot reload)
+#
+# Reads RIFT_MAC_DIR (the work folder, on the external disk: the Dart package
+# cache goes there too) and, if flutter is not on PATH, FLUTTER. Further
+# arguments go to flutter.
+set -eu
+MODE=${1:-}
+case "$MODE" in
+  build|run) shift ;;
+  *) echo "usage: $0 build|run [flutter arguments]" >&2; exit 2 ;;
+esac
+: "${RIFT_MAC_DIR:?RIFT_MAC_DIR must name the work folder on the Mac}"
+FLUTTER=${FLUTTER:-flutter}
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+SIGNING=$RIFT_MAC_DIR/signing
+KEYCHAIN=$SIGNING/rift-dev.keychain-db
+if [ ! -f "$KEYCHAIN" ]; then
+  echo "no dev keychain: run scripts/macos/dev_cert.sh once" >&2
+  exit 1
+fi
+
+export PUB_CACHE="$RIFT_MAC_DIR/pub-cache"
+
+cat > "$REPO/macos/Runner/Configs/Local.xcconfig" <<XC
+// Written by scripts/macos/run.sh for a dev build; never committed.
+PRODUCT_BUNDLE_IDENTIFIER = com.codingfries.rift.dev
+PRODUCT_NAME = Rift Dev
+CODE_SIGN_IDENTITY = Rift Dev
+OTHER_CODE_SIGN_FLAGS = --keychain $KEYCHAIN
+XC
+
+# codesign needs the keychain open. The password is read from its file
+# (mode 600) and never printed; it only guards the dev certificate.
+security unlock-keychain -p "$(cat "$SIGNING/keychain-password")" "$KEYCHAIN"
+
+cd "$REPO"
+DEFINE=--dart-define=RIFT_MAC_KEYCHAIN=com.codingfries.rift.dev
+if [ "$MODE" = build ]; then
+  exec "$FLUTTER" build macos --debug "$DEFINE" "$@"
+else
+  exec "$FLUTTER" run -d macos "$DEFINE" "$@"
+fi
