@@ -140,7 +140,7 @@ void main() {
         const SizedBox(width: 800, child: AppTitleBar()),
       );
 
-      _expectNoFallback(_paintedStyle(tester, 'rift'));
+      _expectNoFallback(_paintedStyle(tester, 'Rift'));
       _expectNoFallback(_paintedStyle(tester, 'No internet'));
     });
 
