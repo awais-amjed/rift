@@ -7,6 +7,20 @@ import '../classes/encrypted_seed.dart';
 import '../classes/encrypted_vault.dart';
 import '../classes/stored_vault.dart';
 
+/// Where the Mac keeps Rift's secrets: the login keychain, under [account].
+///
+/// The data-protection keychain, the plugin's default, needs an Apple Team ID
+/// in the app's signature, which Rift does not have; the login keychain ties
+/// the items to Rift's own certificate instead. The account keeps a dev
+/// build's items (`--dart-define=RIFT_MAC_KEYCHAIN=com.codingfries.rift.dev`,
+/// `scripts/macos/run.sh`) apart from a real Rift's.
+MacOsOptions secureStorageMacOptions({
+  String account = const String.fromEnvironment(
+    'RIFT_MAC_KEYCHAIN',
+    defaultValue: 'com.codingfries.rift',
+  ),
+}) => MacOsOptions(usesDataProtectionKeychain: false, accountName: account);
+
 /// Repository wrapping platform-secure key/value storage.
 ///
 /// Stores the unencrypted master seed (for daily use without password),
@@ -74,8 +88,9 @@ class SecureStorageRepository {
   SecureStorageRepository({FlutterSecureStorage? storage})
     : _storage =
           storage ??
-          const FlutterSecureStorage(
-            aOptions: AndroidOptions(resetOnError: false),
+          FlutterSecureStorage(
+            aOptions: const AndroidOptions(resetOnError: false),
+            mOptions: secureStorageMacOptions(),
           );
 
   // ── Whole vault ──────────────────────────────────────────
