@@ -40,9 +40,12 @@ XC
 security unlock-keychain -p "$(cat "$SIGNING/keychain-password")" "$KEYCHAIN"
 
 cd "$REPO"
+# Rift Dev keeps its secrets in a file in its own folder: the keychain asks
+# for the login password after every rebuild (no Apple Team ID).
 DEFINE=--dart-define=RIFT_MAC_KEYCHAIN=com.codingfries.rift.dev
+FILE_SECRETS=--dart-define=RIFT_MAC_SECRETS_IN_FILE=true
 if [ "$MODE" = build ]; then
-  exec "$FLUTTER" build macos --debug "$DEFINE" "$@"
+  exec "$FLUTTER" build macos --debug "$DEFINE" "$FILE_SECRETS" "$@"
 else
-  exec "$FLUTTER" run -d macos "$DEFINE" "$@"
+  exec "$FLUTTER" run -d macos "$DEFINE" "$FILE_SECRETS" "$@"
 fi

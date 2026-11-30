@@ -112,6 +112,46 @@ void main() {
       );
     });
 
+    test('Windows seals its secrets in a file of its own', () {
+      for (final devFile in [false, true]) {
+        expect(
+          StorageNamespace.secretsPlaceFor(
+            TargetPlatform.windows,
+            macDevFile: devFile,
+          ),
+          SecretsPlace.sealedFile,
+        );
+      }
+    });
+
+    test('a Mac keeps the keychain unless the dev build asks for a file', () {
+      // Without an Apple Team ID every rebuild asks for the login password
+      // before the keychain answers (Dec 1 2026), so Rift Dev keeps a file.
+      expect(
+        StorageNamespace.secretsPlaceFor(
+          TargetPlatform.macOS,
+          macDevFile: false,
+        ),
+        SecretsPlace.plugin,
+      );
+      expect(
+        StorageNamespace.secretsPlaceFor(
+          TargetPlatform.macOS,
+          macDevFile: true,
+        ),
+        SecretsPlace.plainFile,
+      );
+    });
+
+    test('the dev flag means nothing off the Mac', () {
+      for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
+        expect(
+          StorageNamespace.secretsPlaceFor(platform, macDevFile: true),
+          SecretsPlace.plugin,
+        );
+      }
+    });
+
     test('phones keep the app\'s own documents folder', () {
       expect(
         StorageNamespace.baseFolderFor(TargetPlatform.android),

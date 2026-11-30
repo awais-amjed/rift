@@ -124,6 +124,14 @@ decides and the owner can overrule.
 - *(proposed)* **Legacy login keychain.** `flutter_secure_storage` on macOS is
   given `MacOsOptions(usesDataProtectionKeychain: false)`; the data-protection
   keychain needs a Team ID.
+- *(owner, Dec 1 2026)* **A password prompt once per update is accepted.** With
+  no Team ID the keychain ties an item to the exact build, so after an update
+  macOS asks for the login password before Rift reads its seed (seen in Phase 0,
+  stop-check 5); "Always Allow" quiets it until the next update. Rift Dev
+  instead keeps its secrets in a file in its own folder
+  (`RIFT_MAC_SECRETS_IN_FILE`, set by `scripts/macos/run.sh`), since it is
+  rebuilt all day. The Apple account would end the prompt; that stays a later
+  choice.
 - *(proposed)* **Runner code in Objective-C / Objective-C++**, not Swift, except
   the two Flutter template files. Objective-C can be syntax-checked on the laptop
   with clang against the Mac SDK and the FlutterMacOS / WebRTC headers, so the

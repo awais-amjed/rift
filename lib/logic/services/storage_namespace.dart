@@ -60,20 +60,52 @@ class StorageNamespace {
     }
   }
 
-  /// On Windows, keeps this identity's secure storage in its own folder under
-  /// Local AppData rather than the plugin's one file in Roaming AppData (see
-  /// [ProfileSecureStorage]). Elsewhere the plugin's own storage stays. Call
-  /// after [apply] and before anything reads secure storage.
+  /// Where this identity's secrets go ([secretsPlaceFor]): on Windows, sealed
+  /// in a file in its own folder under Local AppData rather than the plugin's
+  /// one file in Roaming AppData (see [ProfileSecureStorage]); in Rift Dev on
+  /// the Mac, a plain file in its folder; elsewhere the plugin's own storage.
+  /// Call after [apply] and before anything reads secure storage.
   static Future<void> useProfileSecureStorage(String suffix) async {
-    if (kIsWeb || !Platform.isWindows) return;
+    if (kIsWeb) return;
+    final place = secretsPlaceFor(
+      defaultTargetPlatform,
+      macDevFile: const bool.fromEnvironment('RIFT_MAC_SECRETS_IN_FILE'),
+    );
+    final file = switch (place) {
+      SecretsPlace.plugin => null,
+      _ => File('${await profileDirectory(suffix)}/secure_storage.dat'),
+    };
+    if (file == null) return;
+    if (place == SecretsPlace.plainFile) {
+      FlutterSecureStoragePlatform.instance = ProfileSecureStorage(
+        file,
+        codec: const UnsealedCodec(),
+      );
+      return;
+    }
     final roaming = (await getApplicationSupportDirectory()).path;
     FlutterSecureStoragePlatform.instance = ProfileSecureStorage(
-      File('${await profileDirectory(suffix)}/secure_storage.dat'),
+      file,
       codec: const DpapiCodec(),
       legacyFile: File('$roaming/flutter_secure_storage.dat'),
       legacyKeys: SecureStorageRepository.namespacedKeys,
     );
   }
+
+  /// Where [platform] keeps the secrets. A Mac's are in the login keychain,
+  /// which without an Apple Team ID asks for the login password after every
+  /// update (Dec 1 2026). People accept that once per update; a developer
+  /// rebuilding all day cannot, so Rift Dev (`scripts/macos/run.sh`, which
+  /// sets `RIFT_MAC_SECRETS_IN_FILE`) keeps them in a file only its user can
+  /// reach, as Linux's keyring and Windows' DPAPI file also allow.
+  static SecretsPlace secretsPlaceFor(
+    TargetPlatform platform, {
+    required bool macDevFile,
+  }) => switch (platform) {
+    TargetPlatform.windows => SecretsPlace.sealedFile,
+    TargetPlatform.macOS when macDevFile => SecretsPlace.plainFile,
+    _ => SecretsPlace.plugin,
+  };
 
   /// Where this identity's files go. Not for web, which has no filesystem —
   /// callers guard on [kIsWeb] and use the browser's own storage instead.
@@ -119,3 +151,8 @@ class StorageNamespace {
 /// The path_provider folder a platform keeps Rift's files in
 /// ([StorageNamespace.baseFolderFor]).
 enum AppFolder { documents, support, cache }
+
+/// Where a platform keeps Rift's secrets ([StorageNamespace.secretsPlaceFor]):
+/// flutter_secure_storage's own store, a file sealed for the user, or a plain
+/// file (Rift Dev on the Mac only).
+enum SecretsPlace { plugin, sealedFile, plainFile }

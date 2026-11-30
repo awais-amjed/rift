@@ -25,11 +25,14 @@ built by CI's Mac instead.
 ## A dev build is not Rift
 
 It is "Rift Dev", bundle id `com.codingfries.rift.dev`, signed with the dev
-certificate, its secrets kept in the login keychain under
-`com.codingfries.rift.dev` (`RIFT_MAC_KEYCHAIN`). So it never reads a real Rift's
-keychain items, and keeps its own data and privacy permissions. Signing with the
-same certificate every time is what lets a rebuilt app keep both: an ad hoc
-signature would look like a new app after every change.
+certificate, its secrets kept in a file in its own folder
+(`~/Library/Application Support/com.codingfries.rift.dev/rift_<profile>/secure_storage.dat`,
+`RIFT_MAC_SECRETS_IN_FILE`), not in the keychain. Without an Apple Team ID the
+keychain asks for the login password after every rebuild (seen Dec 1 2026); a
+real Rift accepts that once per update, a dev build cannot. So it never reads a
+real Rift's keychain items, and keeps its own data and privacy permissions.
+Signing with the same certificate every time is what keeps those permissions
+across rebuilds: an ad hoc signature would look like a new app after every change.
 
 `push.sh` overwrites the Mac's copy, so a file Flutter or Xcode changes there
 (the generated plugin registrant, the Xcode project when packages change) must be

@@ -11,6 +11,19 @@ abstract interface class SecretCodec {
   Uint8List open(Uint8List sealed);
 }
 
+/// Leaves bytes as they are: Rift Dev on the Mac, whose file sits in its
+/// own folder under `~/Library`, which only its user can open
+/// (`StorageNamespace.secretsPlaceFor`). Never for a build people use.
+class UnsealedCodec implements SecretCodec {
+  const UnsealedCodec();
+
+  @override
+  Uint8List seal(Uint8List plain) => plain;
+
+  @override
+  Uint8List open(Uint8List sealed) => sealed;
+}
+
 /// Rift's secure storage on Windows: one profile's keys, sealed for the
 /// signed-in Windows user, in a file in that profile's own folder under Local
 /// AppData.
