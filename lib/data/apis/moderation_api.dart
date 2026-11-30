@@ -41,15 +41,17 @@ class ModerationApi {
     bool? isMuted,
     bool? isDeafened,
     bool? isBanned,
-  }) => _target.call(
-    (server, token) => _repository.moderateUser(
-      server.supabaseUrl,
-      anonKey: server.supabaseKey ?? '',
-      bearerToken: token,
-      userId: userId,
-      isMuted: isMuted,
-      isDeafened: isDeafened,
-      isBanned: isBanned,
+  }) async => _peerRefusal(
+    await _target.call(
+      (server, token) => _repository.moderateUser(
+        server.supabaseUrl,
+        anonKey: server.supabaseKey ?? '',
+        bearerToken: token,
+        userId: userId,
+        isMuted: isMuted,
+        isDeafened: isDeafened,
+        isBanned: isBanned,
+      ),
     ),
   );
 
@@ -58,15 +60,46 @@ class ModerationApi {
   /// A ban the next invite lifts (`kick_member`): out of every call now, and
   /// back as a newcomer — their roles and private-channel seats are gone,
   /// their name and messages are not. `KICK_MEMBERS`, checked by the server.
-  Future<APIResponse> kickMember({required String userId}) => _target.call(
-    (server, token) => _repository.moderateUser(
-      server.supabaseUrl,
-      anonKey: server.supabaseKey ?? '',
-      bearerToken: token,
-      userId: userId,
-      kick: true,
-    ),
-  );
+  Future<APIResponse> kickMember({required String userId}) async =>
+      _peerRefusal(
+        await _target.call(
+          (server, token) => _repository.moderateUser(
+            server.supabaseUrl,
+            anonKey: server.supabaseKey ?? '',
+            bearerToken: token,
+            userId: userId,
+            kick: true,
+          ),
+        ),
+      );
+
+  /// A kick or ban refused because they could do the same to you, said as
+  /// what to do about it. The server only says that they cannot be removed,
+  /// and even the owner read that as a dead end, when taking their role away
+  /// first is all it needs. Matched on the server's words, the code being the
+  /// same for every refusal of permission; anything else is passed through.
+  static APIResponse _peerRefusal(APIResponse response) {
+    final error = response.error ?? '';
+    final String? said;
+    if (error.contains('can kick or ban cannot be kicked')) {
+      said =
+          'They have a role that can kick or ban. Take that role away '
+          'first, then kick them.';
+    } else if (error.contains('can ban cannot be banned')) {
+      said =
+          'They have a role that can ban. Take that role away first, then '
+          'ban them.';
+    } else {
+      return response;
+    }
+    return APIResponse(
+      success: false,
+      data: response.data,
+      error: said,
+      errorCode: response.errorCode,
+      serverTime: response.serverTime,
+    );
+  }
 
   // ── Time-outs ─────────────────────────────────────────────
 
