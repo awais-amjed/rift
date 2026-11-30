@@ -73,10 +73,14 @@ const AUDIO_TRACK_NAME: &str = "screen_share_audio";
 /// The share's own participant, which a move to another room replaces. Held
 /// where the capture thread's pause announcements and the picture's publishes
 /// both read it, so neither goes on talking to the room that was left.
+///
+/// None while the capture opens: the room is joined only once there is a
+/// picture (see [`start`]), and a pause heard before that is noted and told
+/// on joining.
 type SharedParticipant = Arc<ShareParticipant>;
 
 struct ShareParticipant {
-    current: std::sync::Mutex<LocalParticipant>,
+    current: std::sync::Mutex<Option<LocalParticipant>>,
     /// Every attribute the share has set, at its latest value. The server may
     /// know none of them later: a move puts a new participant in place, and a
     /// full reconnect joins again on the token, which a set does not change.
@@ -86,19 +90,27 @@ struct ShareParticipant {
 }
 
 impl ShareParticipant {
-    fn new(participant: LocalParticipant) -> SharedParticipant {
+    /// One with no room yet.
+    fn waiting() -> SharedParticipant {
         Arc::new(Self {
-            current: std::sync::Mutex::new(participant),
+            current: std::sync::Mutex::new(None),
             told: std::sync::Mutex::new(HashMap::new()),
         })
     }
 
-    fn get(&self) -> LocalParticipant {
+    /// None until the share has joined its room.
+    fn get(&self) -> Option<LocalParticipant> {
         self.current.lock().unwrap().clone()
     }
 
+    /// For what exists only once the room is joined: the picture and its
+    /// publishes.
+    fn joined(&self) -> LocalParticipant {
+        self.get().expect("a share publishes only after joining its room")
+    }
+
     fn replace(&self, participant: LocalParticipant) {
-        *self.current.lock().unwrap() = participant;
+        *self.current.lock().unwrap() = Some(participant);
     }
 
     /// Keep what viewers are about to be told, so it can be told again.
@@ -111,10 +123,13 @@ impl ShareParticipant {
 /// participant the server may know none of it for.
 async fn tell_again(participant: &ShareParticipant) {
     let told = participant.told.lock().unwrap().clone();
+    let Some(current) = participant.get() else {
+        return;
+    };
     if told.is_empty() {
         return;
     }
-    if let Err(e) = participant.get().set_attributes(told).await {
+    if let Err(e) = current.set_attributes(told).await {
         log::warn!("screenshare: telling viewers about the share again: {e:?}");
     }
 }
@@ -189,29 +204,46 @@ pub(crate) async fn start(config: ScreenShareConfig) -> Result<String, String> {
         config.share_audio,
     );
 
-    let room = room::connect(
+    // The capture opens before the room is joined. Viewers see a share the
+    // moment its connection is in the room — a tile, a Watch button and the
+    // stream's sound — and under Wayland opening the capture is the
+    // desktop's picker, which waits on a person: joined first, everybody saw
+    // a stream for as long as the picker stayed up, and one that was then
+    // cancelled.
+    let participant = ShareParticipant::waiting();
+    let (capture, started, first) = open_capture(&participant, &config).await?;
+
+    let room = match room::connect(
         &config.livekit_url,
         &config.livekit_token,
         &config.e2ee_key,
         config.e2ee_key_index,
     )
-    .await?;
+    .await
+    {
+        Ok(room) => room,
+        Err(reason) => return Err(stop_capture(capture, reason).await),
+    };
     let room_name = room.name().to_string();
     let room_sid = room.sid().await.to_string();
     log::info!("screenshare: connected to room {room_name} ({room_sid})");
+    participant.replace(room.local_participant());
+    // A window minimised while the picker was up was only noted.
+    tell_again(&participant).await;
 
-    let participant = ShareParticipant::new(room.local_participant());
-    let (capture, video, audio, publisher) = match bring_up(&room, &participant, &config).await {
-        Ok(parts) => parts,
-        Err(reason) => {
-            // Leave nothing behind: a room left open here is a ghost
-            // participant the app has no handle to.
-            if let Err(e) = room.close().await {
-                log::warn!("screenshare: closing after a failed start: {e:?}");
+    let (video, audio, publisher) =
+        match bring_up(&room, &participant, &config, capture.slot(), started, first).await {
+            Ok(parts) => parts,
+            Err(reason) => {
+                // Leave nothing behind: a room left open here is a ghost
+                // participant the app has no handle to.
+                let reason = stop_capture(capture, reason).await;
+                if let Err(e) = room.close().await {
+                    log::warn!("screenshare: closing after a failed start: {e:?}");
+                }
+                return Err(reason);
             }
-            return Err(reason);
-        }
-    };
+        };
 
     let held = room::Held::new();
     follow_room(&room, held.clone(), Arc::downgrade(&video));
@@ -594,7 +626,7 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
             // viewers were told; this one is not.
             let attributes = HashMap::from([(PAUSED_ATTRIBUTE.to_string(), false.to_string())]);
             session.participant.note(&attributes);
-            if let Err(e) = session.participant.get().set_attributes(attributes).await {
+            if let Err(e) = session.participant.joined().set_attributes(attributes).await {
                 log::warn!("screenshare: telling viewers paused=false: {e:?}");
             }
         }
@@ -829,19 +861,18 @@ async fn probe_first_frames() {
 
 /// The pieces of a running share, as [`bring_up`] leaves them.
 type Parts = (
-    Capture,
     Arc<Video>,
     Option<AudioCaptureHandle>,
     Option<JoinHandle<()>>,
 );
 
-/// Everything after the room exists. On any error the capture thread is
-/// already stopped; the caller closes the room.
-async fn bring_up(
-    room: &Room,
+/// Opens the capture and waits for its first picture, or for word that a
+/// minimised window has none yet. Under Wayland this is where the desktop's
+/// picker waits on a person. On an error the capture is already stopped.
+async fn open_capture(
     participant: &SharedParticipant,
     config: &ScreenShareConfig,
-) -> Result<Parts, String> {
+) -> Result<(Capture, Started, Option<Size>), String> {
     let (capture, mut started) = capture::spawn(capture_request(
         &ShareSource::from(config),
         config.codec,
@@ -857,15 +888,26 @@ async fn bring_up(
         first = first_frame(&mut started) => first,
         () = STOPS.asked() => Err(START_STOPPED.to_string()),
     };
-    let first = match waited {
-        Ok(first) => first,
-        Err(reason) => return Err(stop_capture(capture, reason).await),
-    };
+    match waited {
+        Ok(first) => Ok((capture, started, first)),
+        Err(reason) => Err(stop_capture(capture, reason).await),
+    }
+}
 
+/// Everything after the room is joined, on a capture [`open_capture`] has
+/// opened. On an error the caller stops the capture and closes the room.
+async fn bring_up(
+    room: &Room,
+    participant: &SharedParticipant,
+    config: &ScreenShareConfig,
+    slot: VideoSlot,
+    started: Started,
+    first: Option<Size>,
+) -> Result<Parts, String> {
     let video = Arc::new_cyclic(|me| Video {
         me: me.clone(),
         participant: participant.clone(),
-        slot: std::sync::Mutex::new(capture.slot()),
+        slot: std::sync::Mutex::new(slot),
         settings: std::sync::Mutex::new(TrackSettings::from(config)),
         published: Mutex::new(false),
         #[cfg(gpu_encoder)]
@@ -879,9 +921,7 @@ async fn bring_up(
     // session lock, and with it any stop, for as long as that takes.
     let publisher = match first {
         Some(native) => {
-            if let Err(reason) = video.publish(native).await {
-                return Err(stop_capture(capture, reason).await);
-            }
+            video.publish(native).await?;
             None
         }
         None => {
@@ -905,7 +945,7 @@ async fn bring_up(
     } else {
         None
     };
-    Ok((capture, video, audio, publisher))
+    Ok((video, audio, publisher))
 }
 
 /// What a capture of `source` is asked for, at the share's codec, rate and
@@ -1063,7 +1103,7 @@ impl Video {
 
     /// Who publishes the picture now — see [`SharedParticipant`].
     fn participant(&self) -> LocalParticipant {
-        self.participant.get()
+        self.participant.joined()
     }
 
     /// Size a video source for the first frame, start feeding it, publish it.
@@ -1556,7 +1596,7 @@ fn announce_picture(participant: &ShareParticipant, size: Size, fps: u32) {
         (FPS_ATTRIBUTE.to_string(), fps.to_string()),
     ]);
     participant.note(&attributes);
-    let participant = participant.get();
+    let participant = participant.joined();
     tokio::spawn(async move {
         if let Err(e) = participant.set_attributes(attributes).await {
             log::warn!("screenshare: telling viewers the picture: {e:?}");
@@ -1610,7 +1650,11 @@ fn announce_paused(participant: SharedParticipant) -> Box<dyn Fn(bool) + Send> {
         while heard.changed().await.is_ok() {
             let paused = *heard.borrow_and_update();
             let attributes = HashMap::from([(PAUSED_ATTRIBUTE.to_string(), paused.to_string())]);
-            if let Err(e) = participant.get().set_attributes(attributes).await {
+            // Before the room is joined it is only noted, and told on joining.
+            let Some(current) = participant.get() else {
+                continue;
+            };
+            if let Err(e) = current.set_attributes(attributes).await {
                 log::warn!("screenshare: telling viewers paused={paused}: {e:?}");
             }
         }

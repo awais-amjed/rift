@@ -12,10 +12,14 @@ the app holds the two together from both ends. The sharer's app follows every ch
 place (`LiveKitCubit.onChange`, `LiveKitState.leftCall`) rather than at each way
 out, and a share that finishes starting after its call has gone ends at once. A
 desktop share still starting when its call is left is stopped where it waits:
-under Wayland the desktop's picker can stay up for minutes with the share's
-connection already in the room, and Rust's start gives up when a stop comes
-while it waits for the first picture (`session::bring_up`), so a window picked
-after leaving never goes out. One that comes up in the room a rejoin or region
+under Wayland the desktop's picker can stay up for minutes, and Rust's start
+gives up when a stop comes while it waits for the first picture
+(`session::open_capture`), so a window picked after leaving never goes out. The
+share's connection joins the room only after that picture: viewers see a share
+the moment its connection is in, a tile, Watch and the stream's sound, and
+joined first, everybody saw one for as long as the picker was up, and one the
+sharer then cancelled (found Nov 30 2026; the reorder passed the Linux live
+share tests the same day). One that comes up in the room a rejoin or region
 change has just left follows the call as soon as it is up.
 Everybody else's app leaves out, and silences, any share whose owner's connection
 is not in the room (`sharesWithoutOwner`), whatever the sharer's app did, and
