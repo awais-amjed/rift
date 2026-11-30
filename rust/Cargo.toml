@@ -40,6 +40,11 @@ livekit = { version = "0.10.1", features = ["rustls-tls-native-roots"] }
 # portal.rs) and a watched share's pictures (src/watching). livekit and ashpd
 # build on it already, so nothing new ships.
 futures-util = "0.3"
+# JSON: Velopack's release feeds (src/updater) and the report a watched
+# share sends back to its sharer (src/watching/receive_report.rs), which every
+# desktop builds, the Mac included.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 # flutter_rust_bridge installs a logger on Android, iOS and macOS; these two
 # get env_logger from src/logging.rs.
@@ -88,8 +93,6 @@ ureq = "3.4"
 semver = "1"
 ring = "0.17"
 base64 = "0.23"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 # The crash handler (src/diagnostics/crash_signal.rs): sigaction, dladdr and a

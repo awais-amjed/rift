@@ -1,0 +1,71 @@
+#!/bin/sh
+# Cross-compiles Rift's Rust library for Apple Silicon Macs, on Linux, into a
+# static library the Mac app links (rust_builder/macos/rust_lib_rift). The Mac
+# itself never builds Rust: CI's Mac does for releases, this is for day-to-day
+# work.
+#
+#   RIFT_MACOS_SDK=/path/to/MacOSX.sdk scripts/macos/build_rust.sh [release|debug]
+#
+# RIFT_MACOS_SDK is a MacOSX*.sdk copied from Xcode on a Mac
+# (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target,
+# clang and llvm-ar. Writes rust/target/macos-link-libs.txt, the system
+# frameworks and libraries the static library needs at link time, and prints
+# the library's path last.
+set -eu
+PROFILE=${1:-release}
+case "$PROFILE" in
+  release) FLAG=--release ;;
+  debug) FLAG= ;;
+  *) echo "usage: $0 [release|debug]" >&2; exit 2 ;;
+esac
+if [ -z "${RIFT_MACOS_SDK:-}" ]; then
+  echo "RIFT_MACOS_SDK is not set: point it at a MacOSX*.sdk copied from Xcode" >&2
+  exit 1
+fi
+if [ ! -f "$RIFT_MACOS_SDK/SDKSettings.json" ]; then
+  echo "RIFT_MACOS_SDK=$RIFT_MACOS_SDK is not a macOS SDK (no SDKSettings.json)" >&2
+  exit 1
+fi
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+RUST=$(cd "$HERE/../../rust" && pwd)
+MIN=13.0 # the app's minimum macOS (docs/macos/DESIGN.md)
+
+export RIFT_MACOS_SDK
+export PATH="$HERE:$PATH" # the xcrun stand-in
+export SDKROOT="$RIFT_MACOS_SDK"
+export MACOSX_DEPLOYMENT_TARGET=$MIN
+export CC_aarch64_apple_darwin=clang
+export CXX_aarch64_apple_darwin=clang++
+export AR_aarch64_apple_darwin=llvm-ar
+export CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos$MIN -isysroot $RIFT_MACOS_SDK"
+export CXXFLAGS_aarch64_apple_darwin="$CFLAGS_aarch64_apple_darwin"
+
+cd "$RUST"
+mkdir -p target
+# rustc prints the link line as a note on stderr; keep the build's output on
+# the terminal and pick that line out of a copy. A pipe would hide cargo's
+# exit status from sh, so it is written down beside the log.
+LOG=target/macos-build.log
+STATUS=target/macos-build.status
+# shellcheck disable=SC2086 # $FLAG is empty or one word
+rm -f "$STATUS"
+{ rc=0
+  cargo rustc $FLAG --lib --target aarch64-apple-darwin --crate-type staticlib \
+    -- --print native-static-libs || rc=$?
+  echo $rc > "$STATUS"; } 2>&1 | tee "$LOG"
+if [ "$(cat "$STATUS" 2>/dev/null)" != 0 ]; then
+  echo "the cross-build failed (its output is in $RUST/$LOG)" >&2
+  exit 1
+fi
+LIB="$RUST/target/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a"
+# rustc prints the line only when it links the library again; with nothing to
+# rebuild, the list from the last build still holds.
+LIBS=$(sed -n 's/^note: native-static-libs: //p' "$LOG" | tail -n 1)
+[ -n "$LIBS" ] && echo "$LIBS" > target/macos-link-libs.txt
+if [ ! -s target/macos-link-libs.txt ]; then
+  echo "no native-static-libs line yet: delete $LIB and build again" >&2
+  exit 1
+fi
+echo "link with: $(cat target/macos-link-libs.txt)"
+echo "$LIB"
