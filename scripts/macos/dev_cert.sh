@@ -27,10 +27,24 @@ fi
 umask 077
 mkdir -p "$SIGNING"
 chmod 700 "$SIGNING"
+# Apple's own LibreSSL, never a Homebrew OpenSSL earlier on PATH: OpenSSL 3
+# and later seal the .p12 in a way `security import` cannot read, and it says
+# "MAC verification failed (wrong password?)" (found Dec 1 2026).
+OPENSSL=/usr/bin/openssl
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+FINISHED=no
+# A run that stops halfway takes away what it made, so the next run starts clean.
+cleanup() {
+  rm -rf "$TMP"
+  if [ "$FINISHED" != yes ]; then
+    echo "stopped before the end: removing the half-made keychain" >&2
+    security delete-keychain "$KEYCHAIN" 2>/dev/null || rm -f "$KEYCHAIN"
+    rm -f "$SIGNING/keychain-password" "$SIGNING/rift-dev.pem"
+  fi
+}
+trap cleanup EXIT
 
-openssl rand -hex 24 > "$SIGNING/keychain-password"
+"$OPENSSL" rand -hex 24 > "$SIGNING/keychain-password"
 chmod 600 "$SIGNING/keychain-password"
 PW=$(cat "$SIGNING/keychain-password")
 
@@ -47,9 +61,9 @@ keyUsage = critical, digitalSignature
 extendedKeyUsage = critical, codeSigning
 subjectKeyIdentifier = hash
 CNF
-openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$TMP/cert.cnf" \
+"$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$TMP/cert.cnf" \
   -keyout "$TMP/key.pem" -out "$SIGNING/rift-dev.pem" 2>/dev/null
-openssl pkcs12 -export -inkey "$TMP/key.pem" -in "$SIGNING/rift-dev.pem" \
+"$OPENSSL" pkcs12 -export -inkey "$TMP/key.pem" -in "$SIGNING/rift-dev.pem" \
   -name "$NAME" -passout file:"$SIGNING/keychain-password" -out "$TMP/rift-dev.p12"
 
 security create-keychain -p "$PW" "$KEYCHAIN"
@@ -73,4 +87,5 @@ echo "trusting the certificate for code signing (macOS asks on the Mac's screen)
 security add-trusted-cert -r trustRoot -p codeSign -k "$KEYCHAIN" "$SIGNING/rift-dev.pem" ||
   echo "not trusted yet: Keychain Access → $NAME → Trust → Code Signing: Always Trust"
 
+FINISHED=yes
 security find-identity -p codesigning "$KEYCHAIN"
