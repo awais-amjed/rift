@@ -68,6 +68,10 @@ class ContextMenuPanel extends StatelessWidget {
         ),
       );
     }
+    // The rows scroll under the heading when the window is shorter than the
+    // menu: the layout caps the panel at the window's height, and a member's
+    // menu, which ran to Kick and Ban at the bottom, was cut off in a window
+    // 650 px tall.
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: PopoverSurface(
@@ -77,7 +81,15 @@ class ContextMenuPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (heading != null) _buildHeading(themeState),
-            ...children,
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ),
           ],
         ),
       ),
