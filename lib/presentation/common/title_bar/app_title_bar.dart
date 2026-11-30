@@ -154,7 +154,7 @@ class _AppTitleBarState extends State<AppTitleBar> {
         const AppMark(),
         const SizedBox(width: 8),
         Text(
-          'rift',
+          'Rift',
           style: AppText.row.copyWith(letterSpacing: 0.2, color: ink),
         ),
       ],
