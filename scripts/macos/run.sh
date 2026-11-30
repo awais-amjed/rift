@@ -40,6 +40,10 @@ XC
 security unlock-keychain -p "$(cat "$SIGNING/keychain-password")" "$KEYCHAIN"
 
 cd "$REPO"
+# Flutter's incremental Dart build fails here after files arrive by rsync
+# ("A const constructor can't have a body" in a file nobody changed, twice on
+# Dec 1), so every build starts its Dart from clean.
+rm -rf .dart_tool/flutter_build
 # Rift Dev keeps its secrets in a file in its own folder: the keychain asks
 # for the login password after every rebuild (no Apple Team ID).
 DEFINE=--dart-define=RIFT_MAC_KEYCHAIN=com.codingfries.rift.dev
