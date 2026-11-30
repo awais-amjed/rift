@@ -87,19 +87,35 @@ class StorageNamespace {
   static Future<String> sharedDirectory() async =>
       (await _baseDirectory()).path;
 
-  /// The app's own documents folder on mobile and macOS, which are the
-  /// app's by construction (sandboxed). On Windows and Linux, "documents" is
-  /// the person's own Documents folder. That is somewhere a release build would
-  /// scatter its files among theirs, and on Windows it is often synced to
-  /// OneDrive, which would upload Rift's state and saved conversations.
+  /// Which folder holds Rift's files on [platform].
+  ///
+  /// On phones, the app's own documents folder, which is the app's by
+  /// construction (sandboxed). On a desktop, "documents" is the person's own
+  /// Documents folder: a release build would scatter its files among theirs,
+  /// on Windows it is often synced to OneDrive, which would upload Rift's state
+  /// and saved conversations, and on the Mac, where Rift is not sandboxed,
+  /// macOS asked the person to let Rift into it on the first start.
   ///
   /// So Windows uses Local AppData (`%LOCALAPPDATA%\com.codingfries\rift`),
-  /// which never roams or syncs. path_provider calls it the cache directory,
-  /// but Windows does not clear it. Linux uses the XDG data directory
-  /// (`~/.local/share/com.codingfries.rift`).
-  static Future<Directory> _baseDirectory() {
-    if (Platform.isWindows) return getApplicationCacheDirectory();
-    if (Platform.isLinux) return getApplicationSupportDirectory();
-    return getApplicationDocumentsDirectory();
-  }
+  /// which never roams or syncs (path_provider calls it the cache directory,
+  /// but Windows does not clear it); Linux the XDG data directory
+  /// (`~/.local/share/com.codingfries.rift`); the Mac Application Support
+  /// (`~/Library/Application Support/<bundle id>`, so a dev build's files are
+  /// apart from a real Rift's).
+  static AppFolder baseFolderFor(TargetPlatform platform) => switch (platform) {
+    TargetPlatform.windows => AppFolder.cache,
+    TargetPlatform.linux || TargetPlatform.macOS => AppFolder.support,
+    _ => AppFolder.documents,
+  };
+
+  static Future<Directory> _baseDirectory() =>
+      switch (baseFolderFor(defaultTargetPlatform)) {
+        AppFolder.cache => getApplicationCacheDirectory(),
+        AppFolder.support => getApplicationSupportDirectory(),
+        AppFolder.documents => getApplicationDocumentsDirectory(),
+      };
 }
+
+/// The path_provider folder a platform keeps Rift's files in
+/// ([StorageNamespace.baseFolderFor]).
+enum AppFolder { documents, support, cache }

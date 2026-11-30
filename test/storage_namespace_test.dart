@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/repositories/secure_storage_repository.dart';
 import 'package:rift/logic/services/storage_namespace.dart';
@@ -91,5 +92,35 @@ void main() {
           ? 'RIFT_PROFILE is set, and wins'
           : false,
     );
+  });
+
+  group('where a profile\'s files go', () {
+    test('desktops keep them out of the person\'s Documents folder', () {
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.linux),
+        AppFolder.support,
+      );
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.windows),
+        AppFolder.cache,
+      );
+      // Not sandboxed, so Documents is the person's own: macOS asked for
+      // access to it on the first start (Dec 1 2026).
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.macOS),
+        AppFolder.support,
+      );
+    });
+
+    test('phones keep the app\'s own documents folder', () {
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.android),
+        AppFolder.documents,
+      );
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.iOS),
+        AppFolder.documents,
+      );
+    });
   });
 }
