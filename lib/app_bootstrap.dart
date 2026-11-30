@@ -35,6 +35,7 @@ import 'logic/services/preferences_file.dart';
 import 'logic/services/profile_auth_storage.dart';
 import 'logic/services/push_service.dart';
 import 'logic/services/push_wake/wake_central_reader.dart';
+import 'logic/services/rust_library.dart';
 import 'logic/services/sound_service.dart';
 import 'logic/services/storage_namespace.dart';
 import 'logic/services/text_safety.dart';
@@ -71,7 +72,9 @@ class AppBootstrap {
           '${await StorageNamespace.profileDirectory(storageSuffix)}/device_id',
         ),
       );
-      await RustLib.init();
+      await RustLib.init(
+        externalLibrary: rustLibraryFor(defaultTargetPlatform),
+      );
       await AppLog.start(storageSuffix);
       // Before anything connects anywhere: Windows may not have fetched
       // the root a server's certificate needs, and Dart never makes it.
