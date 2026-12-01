@@ -188,9 +188,11 @@ class HostPlatform {
   ///
   /// Linux under Wayland asks the desktop's portal instead, so there is no
   /// list to show up front and nothing to require before starting. X11 lets
-  /// Rift list every window itself.
+  /// Rift list every window itself. A Mac asks Apple's picker: ScreenCaptureKit
+  /// lists only the picker's placeholder, never the screens, and capturing
+  /// without the picker brings macOS's recurring prompt to allow it.
   static bool get picksShareSourceInApp =>
-      !kIsWeb && !(Platform.isLinux && _underWayland);
+      !kIsWeb && !(Platform.isLinux && _underWayland) && !Platform.isMacOS;
 
   /// Whether a share can be captured on the GPU, so the choice is offered.
   ///

@@ -95,10 +95,13 @@ decides and the owner can overrule.
   own encoding on the Mac (Workstream I), not only LiveKit's built-in encoders.
   Unsigned. SPM. Rust built on the laptop. Work in parallel branches off `macos`,
   merged and tested one at a time. Releases built in CI.
-- *(owner)* **Minimum macOS 13 (Ventura)** to start. ScreenCaptureKit with audio
-  needs 13; per-process audio taps need 14.2 and are used where present. Today's
-  project says 10.15 and the podspec 10.11; both move to 13. The minimum rises if
-  a package needs it (Firebase may). Only macOS 27 can be tested by hand; CI
+- *(owner)* **Minimum macOS 14 (Sonoma)**, raised from 13 on Dec 1 2026 for
+  Apple's share picker. ScreenCaptureKit lists only the picker's placeholder,
+  never the screens, and capturing without the picker brings macOS's recurring
+  prompt to allow it, so a share is picked in Apple's picker
+  (`HostPlatform.picksShareSourceInApp` is false, as under Wayland), which needs
+  14. Per-process audio taps need 14.2 and are used where present. The minimum
+  rises if a package needs it (Firebase may). Only macOS 27 can be tested by hand; CI
   starts the app on GitHub's macOS 14 and 15 images as a smoke check, and older
   versions are otherwise tested by users' reports.
 - *(proposed)* **No app sandbox, no hardened runtime.** The sandbox blocks the
@@ -162,7 +165,7 @@ hidden the way the web build hides it. Contents:
    the Mac that builds or runs (`flutter run -d macos`) with the Dart package
    cache and every build output on the external disk, and signs with the Rift
    certificate.
-4. **The runner's ground rules**: macOS 13; sandbox and hardened runtime off;
+4. **The runner's ground rules**: macOS 14; sandbox and hardened runtime off;
    `Info.plist` usage strings for mic, camera, local network; `PRODUCT_NAME` and
    executable name; the command line passed to Dart (`--minimized`,
    `--rift-profile=`); `applicationShouldTerminateAfterLastWindowClosed` false.
@@ -237,7 +240,8 @@ and `ort` for macOS. Flips `MicVolume.adjustable`, `NoiseFilter.canSilence`,
 **C. Sound with a share (Rust).** `sharing/audio` on macOS: ScreenCaptureKit
 audio for a whole screen and for one app (`SCContentFilter`), Core Audio process
 taps on 14.2+ where they give a cleaner per-app capture; the app list for the
-share dialog (`list_sources`). Flips `capturesSystemAudio`.
+share dialog (`list_sources`), or the sound of what Apple's picker chose (Workstream E).
+Flips `capturesSystemAudio`.
 
 **D. Watching and media in a runner texture (runner + Rust).** The Mac
 `rift/stream_texture` plugin (CVPixelBuffer / Metal from Rust's I420 or NV12
@@ -250,12 +254,14 @@ resource loader over the pulled `Source`, poster through
 `chat_audio_source.dart` like Linux's, or played through the Rust decoder).
 Depends on A for output.
 
-**E. Share picker and capture polish (Rust + Dart).** Window owners
-(`CGWindowListCopyWindowInfo`), thumbnails (`image` crate for macOS, or
-`SCScreenshotManager`), ScreenCaptureKit's system picker setting decided and
-stated, thread QoS in `priority.rs`, the Screen Recording permission's first-run
-path (what the user sees when it is off, and a button to the right settings
-pane). Flips `hasShareThumbnails`.
+**E. Share picker and capture polish (Rust + Dart).** Phase 0 settled the
+picker: Apple's (Dec 1 2026). A whole screen opens it on displays; a window goes
+through libwebrtc's generic capturer, whose picker opens on displays with
+windows a tab away, so opening it on windows is a fork patch here if wanted.
+Then: what the share dialog says before Apple's picker appears, a picker
+cancelled or failing, switching what you share (the picker again), and thread
+QoS in `priority.rs`. No thumbnails and no Screen Recording first-run path: the
+picker shows its own previews and grants access per share.
 
 **F. Push-to-talk and call shortcuts anywhere (runner + Dart).** A `CGEventTap`
 answering `rift/ptt_keys` / `rift/ptt_hooks` like the Windows hook (keys and
@@ -306,8 +312,9 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
   desktop libwebrtc Rift patched. Unverified on it: call keys kept out of logs
   (Phase 0 item 6), the frame cryptor with no track (Rift patch 6 crashed
   without it on Windows), `getStats` on a closed connection (patch 4).
-- ScreenCaptureKit's system picker is on by default in LiveKit's capturer and
-  may change what `get_source_list` returns (Workstream E).
+- ScreenCaptureKit's system picker is on by default in LiveKit's capturer, and
+  `get_source_list` then returns only its placeholder (seen Dec 1 2026), so Rift
+  uses the picker (Workstream E).
 - flutter_webrtc's Mac code lacks Rift's patches 4 (`getStats` on a closed
   connection) and 6 (frame cryptor with no track); each workstream that touches
   that code checks whether the crash exists there and ports the patch if so.
@@ -319,7 +326,7 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
 ## Answered by the owner (Nov 30)
 
 Share parity in this release (Workstream I). Release certificate on the laptop.
-Releases built in CI. Minimum macOS 13 to start, raised if a package needs it.
+Releases built in CI. Minimum macOS 14, raised if a package needs it.
 
 ## Left to the builder
 

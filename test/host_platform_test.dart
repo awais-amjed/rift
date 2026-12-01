@@ -11,4 +11,12 @@ void main() {
     () => expect(HostPlatform.capturesShareOnGpu, isTrue),
     skip: !Platform.isWindows,
   );
+
+  // ScreenCaptureKit lists a picker's placeholder, not the Mac's screens, so
+  // the share is picked in Apple's own picker (owner, Dec 1 2026).
+  test(
+    'a Mac picks what to share in Apple\'s picker',
+    () => expect(HostPlatform.picksShareSourceInApp, isFalse),
+    skip: !Platform.isMacOS,
+  );
 }

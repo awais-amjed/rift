@@ -101,8 +101,21 @@ pub(crate) fn source_type(capture_full_screen: bool) -> DesktopCaptureSourceType
     if capture_full_screen {
         DesktopCaptureSourceType::Screen
     } else {
-        DesktopCaptureSourceType::Window
+        window_type()
     }
+}
+
+/// A window on a Mac comes from Apple's picker (`HostPlatform.picksShareSourceInApp`),
+/// which only libwebrtc's generic capturer opens with windows in it: its window
+/// capturer has no picker.
+#[cfg(target_os = "macos")]
+fn window_type() -> DesktopCaptureSourceType {
+    DesktopCaptureSourceType::Generic
+}
+
+#[cfg(not(target_os = "macos"))]
+fn window_type() -> DesktopCaptureSourceType {
+    DesktopCaptureSourceType::Window
 }
 
 /// The source a running share captures, as it was picked from a list Rift

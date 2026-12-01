@@ -41,7 +41,7 @@ export LK_CUSTOM_WEBRTC="$RIFT_MACOS_WEBRTC"
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUST=$(cd "$HERE/../../rust" && pwd)
-MIN=13.0 # the app's minimum macOS (docs/macos/DESIGN.md)
+MIN=14.0 # the app's minimum macOS (docs/macos/DESIGN.md)
 
 export RIFT_MACOS_SDK
 export PATH="$HERE:$PATH" # the xcrun stand-in
