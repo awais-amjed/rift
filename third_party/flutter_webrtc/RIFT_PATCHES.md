@@ -67,7 +67,10 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    coupled to its own echo and noise requests (`audio_engine_device.mm` in
    webrtc-sdk's m150). The default mute mode mutes only through VPIO, so the
    input mixer's takes its place, without restarting the engine (`CALLS.md`,
-   *How a call is played out on the desktop*). Not yet driven on a Mac.
+   *How a call is played out on the desktop*). Driven on a Mac mini Dec 1
+   2026: a virtual mic's speech came through steadily, muting silenced it,
+   and Rift's noise filter ran after WebRTC's processing. BlackHole had to be
+   the output too, which `CALLS.md` explains.
 
 Patches 4 and 6 are not needed on the Mac, read Dec 1 2026 in this copy and in
 webrtc-sdk's m150 source. Disposing a connection there removes it from the

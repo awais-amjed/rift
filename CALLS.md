@@ -2404,8 +2404,18 @@ the factory, flutter_webrtc tells the module Apple's processing is not allowed
 canceller, suppressor and gain control in software, as on Linux and Windows,
 and Rift's noise filter runs after them in the same place. A muted mic is
 then silenced by the module's input mixer, since its default mute works only
-through VPIO. Not yet driven on a Mac: whether WebRTC's canceller does as well
-as Apple's on a MacBook's own speakers and mics is the open question.
+through VPIO. Driven on a Mac mini Dec 1 2026 with speech played into
+BlackHole: the far side heard it steady for two minutes (about −17 dBFS with
+the defaults), nothing while muted, the mic volume from silence at 0% to a
+limited peak of −0.7 dBFS at 200%, and RNNoise and DPDFNet (on ONNX Runtime)
+in turn. That needed BlackHole as the output too. With the input and output on
+different devices, AVAudioEngine runs them as one aggregate device on the
+output's clock, and BlackHole (0.7.1) clears its buffer whenever a read runs
+ahead of its last write, so a few seconds in it went quiet for every reader,
+Rift's own mic test included. So the voice VPIO took away above may have been
+this too, and a person whose mic is a loopback device like BlackHole would
+lose it the same way. The open question is still whether WebRTC's canceller
+does as well as Apple's on a MacBook's own speakers and mics.
 
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
@@ -2454,9 +2464,12 @@ stereo share reached a Linux listener with each ear's tone 94 dB below the
 other (earlier notes calling it mono had measured a mono sender). Web and
 Android use other WebRTC builds and are not affected (not measured). The
 Mac's, WebRTC-SDK, also has a render pre-processor in place (flutter_webrtc's
-`AudioManager`, which the clip tap uses), so it may play the module's copy
-too; not measured, and the warm-up is off there until it is
-(`HostPlatform.playoutFollowsMicRate`).
+`AudioManager`, which the clip tap uses), and its copy is mono: the tap read
+16 kHz from a call joined muted and 32 kHz once the mic had run (Dec 1 2026,
+the clip's format line). Whether the Mac plays that copy, as the other
+desktops do, was not measured, and the warm-up is off there until it is
+(`HostPlatform.playoutFollowsMicRate`). WebRTC-SDK's configuration offers no
+setting for a stereo render.
 
 ## Clipping a call — [Built November 2026, Windows and Linux; the Mac December 2026]
 
@@ -2522,8 +2535,9 @@ same ring and noise filter are built into the Rust library and put on
 flutter_webrtc's `AudioManager`, whose module hands its render pre-processing
 and capture post-processing to objects added to it
 (`native/call_clip/call_clip_mac.mm`, `native/noise_filter/noise_filter_mac.mm`,
-put on by the runner's `rift_audio_processing_install`); not yet driven on a
-Mac.
+put on by the runner's `rift_audio_processing_install`). Driven on a Mac mini
+Dec 1 2026: the ring kept every block, with no gaps, but the call's side
+arrives mono (above), so a Mac's clip has the same sound in both channels.
 
 **What a clip holds:** voices, a sound share, bots, and a stream watched
 through the call. Not:
