@@ -1,6 +1,7 @@
 #import "RiftNative.h"
 
 #import "RiftMicBadge.h"
+#import "RiftSingleInstance.h"
 #import "RiftWindowSeen.h"
 
 void RiftNativeRegister(FlutterViewController *controller) {
@@ -9,4 +10,6 @@ void RiftNativeRegister(FlutterViewController *controller) {
       [controller registrarForPlugin:@"RiftWindowSeen"]];
   [RiftMicBadge registerWithRegistrar:
       [controller registrarForPlugin:@"RiftMicBadge"]];
+  [RiftSingleInstance registerWithRegistrar:
+      [controller registrarForPlugin:@"RiftSingleInstance"]];
 }

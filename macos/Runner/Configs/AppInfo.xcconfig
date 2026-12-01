@@ -9,6 +9,14 @@ EXECUTABLE_NAME = RiftChat
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = com.codingfries.rift
 
+// The link scheme Info.plist claims: rift for Rift itself, rift-dev for any
+// other bundle id (a dev build's, from Local.xcconfig), so that one never
+// takes the invites the installed Rift should get. An invite under either
+// opens the same way (InviteLink.parse reads past the scheme).
+RIFT_URL_SCHEME_com_codingfries_rift = rift
+RIFT_URL_SCHEME_OF_BUNDLE = $(RIFT_URL_SCHEME_$(PRODUCT_BUNDLE_IDENTIFIER:c99extidentifier))
+RIFT_URL_SCHEME = $(RIFT_URL_SCHEME_OF_BUNDLE:default=rift-dev)
+
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 Coding Fries
 

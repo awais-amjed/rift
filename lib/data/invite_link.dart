@@ -92,6 +92,26 @@ class InviteLink {
     return _make(trimmed.substring(0, sep), trimmed.substring(sep + 1));
   }
 
+  /// [parse] for a link the system handed the app, rather than one typed or
+  /// pasted.
+  ///
+  /// macOS hands an app its links as URLs, and from macOS 14 a second `#`,
+  /// which is not legal inside a fragment, comes back escaped as `%23`: the
+  /// separator between the server's address and the code. Put back after the
+  /// first `#` only; nothing an invite carries has a `#` of its own.
+  static InviteLink? fromOpened(String link) {
+    final fragment = link.indexOf('#');
+    if (fragment < 0 || link.indexOf('#', fragment + 1) >= 0) {
+      return parse(link);
+    }
+    return parse(
+      link.substring(0, fragment + 1) +
+          link
+              .substring(fragment + 1)
+              .replaceAll(RegExp('%23', caseSensitive: false), '#'),
+    );
+  }
+
   static InviteLink? _make(String serverUrl, String inviteCode) {
     // Without the trailing slash a link may have been pasted with, which is
     // how every other invite and the server list write the address.

@@ -117,7 +117,7 @@ class InviteLinkListener {
       _echo = null;
       return;
     }
-    final invite = InviteLink.parse(link);
+    final invite = InviteLink.fromOpened(link);
     if (invite == null) {
       // Not the link itself: it came from outside, and a mistyped invite
       // still holds a server's address and code. The log goes in bug reports.
