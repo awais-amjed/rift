@@ -562,20 +562,27 @@ until its watch connection plays a share's sound.
 The soundboard plays with the call. `audioplayers` cannot pick a device on
 the desktop, so with one chosen a clip is decoded whole by the system's own
 decoders, as a chat video is (GStreamer on Linux, Media Foundation's Source
-Reader on Windows; `clips::decode_sound`), and played by the cue player
+Reader on Windows, Extended Audio File Services on the Mac;
+`clips::decode_sound`), and played by the cue player
 (`play_sound`); the player stays for the system default and for a clip that
 will not decode or a device that will not open. Before this, clips played on
 the system default whatever was chosen. Decoding a two-second clip took
 23–57 ms on Linux in each format uploads allow (mp3, m4a, wav, ogg, opus;
 Nov 16, `live_sound_decodes_to_stereo`).
 
-A clip in Ogg is decoded by Rift itself, on both (`clips/sound_ogg.rs`):
+A clip in Ogg is decoded by Rift itself, on Windows and the Mac
+(`clips/sound_ogg.rs`):
 Vorbis by lewton, Opus by the libopus inside libwebrtc. Windows has no Ogg
 reader for a desktop app, Media Foundation answering every one with no byte
 stream handler, Web Media Extensions or not, and the player goes through
 Media Foundation too, so a Windows listener heard nothing from such a clip
 (Nov 19 2026). There an Ogg clip takes the cue player even on the system
 default.
+
+On the Mac every clip takes the cue player, the system default included.
+The player there is AVFoundation's, which tells a file's format by its name,
+and the soundboard's cache names its files by a hash, so every clip on the
+default device failed to load ("Failed to set source", Dec 1 2026).
 
 ## A phone's main thread while a call starts and ends — [Implemented November 2026]
 
