@@ -30,6 +30,8 @@ mod linux_all;
 mod linux_app;
 #[cfg(test)]
 mod live_test;
+#[cfg(any(target_os = "macos", test))]
+mod macos_block;
 #[cfg(any(target_os = "linux", test))]
 mod mixer;
 #[cfg(target_os = "linux")]
