@@ -1088,14 +1088,16 @@ what central already holds about an account; nothing is collected for it.
 
 ## 8. Updates — [Implemented October 2026]
 
-The Windows and Linux apps replace themselves with a newer release through
-Velopack (`rust/src/updater`). The release workflow packs each platform with
-`vpk`: an installer that puts Rift in the person's own folder (no administrator
-prompt to install or update), an AppImage, and for each a full package, a
-delta from the release before, and a feed, `releases.<channel>.json`, listing
-every package with its size and SHA-256. Installed copies list the last hundred
-GitHub releases and read the feeds of only those newer than themselves (the
-deltas from here to the newest), so a check that finds nothing is one request.
+The Windows, Linux and Mac apps replace themselves with a newer release
+through Velopack (`rust/src/updater`). The release workflow packs each
+platform with `vpk`: an installer that puts Rift in the person's own folder
+(no administrator prompt to install or update), an AppImage, a `Rift.app`
+carrying Velopack's `UpdateMac`, and for each a full package, a delta from the
+release before, and a feed, `releases.<channel>.json`, listing every package
+with its size and SHA-256 (the Mac's not yet driven on a Mac). Installed
+copies list the last hundred GitHub releases and read the feeds of only those
+newer than themselves (the deltas from here to the newest), so a check that
+finds nothing is one request.
 The whole check has a minute; a GitHub too slow for that, or erring, fails it,
 since passing over a release it could not read could answer "up to date" with
 a newer one out (verified Nov 10 2026: local slow and failing servers in the
@@ -1135,8 +1137,13 @@ without a reinstall, so it has an offline, passphrase-sealed backup
 `RELEASE_KEYS` beside the old one, and only used once enough copies carry it.
 
 A copy not installed by Velopack — a build run from its folder, the
-`.tar.gz`, the Program Files copy the old Inno Setup installer made — cannot
-update itself and says so in Settings. On Windows the first start of a
+`.tar.gz`, the Program Files copy the old Inno Setup installer made, a Mac dev
+build — cannot update itself and says so in Settings. Neither can a Mac copy
+opened where it was unzipped from a browser's download: macOS runs it from a
+read-only copy at a new path each time (App Translocation), so Rift asks for it
+to be moved into Applications first (`rust/src/updater/mac.rs`). On the Mac the
+packages are Velopack's own `~/Library/Caches/velopack/<id>/packages`, the
+person's own. On Windows the first start of a
 Velopack copy offers to remove that old copy, behind one administrator
 prompt (`windows/runner/velopack_hooks.cpp`).
 

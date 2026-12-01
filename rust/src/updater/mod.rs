@@ -2,16 +2,21 @@
 //!
 //! A release is packed by `vpk` (`.github/workflows/release.yml`): on Windows
 //! into an installer that puts Rift in the user's own folder, on Linux into an
-//! AppImage. A copy installed either way finds newer releases, downloads one
-//! (a download the person can pause, resume and cancel), and replaces itself
+//! AppImage, on macOS into `Rift.app` with Velopack's `UpdateMac` inside it
+//! (signed afterwards on the release manager's machine, `RELEASING.md`). A
+//! copy installed any of these ways finds newer releases, downloads one (a
+//! download the person can pause, resume and cancel), and replaces itself
 //! when Rift quits for it. A copy that was not installed by Velopack — a build
-//! run from its folder, the old installer's, the `.tar.gz` — has nothing to
-//! replace and reports that.
+//! run from its folder, the old installer's, the `.tar.gz`, a Mac dev build —
+//! has nothing to replace and reports that, as does a Mac copy macOS runs
+//! from a read-only place of its own (`mac`).
 //!
 //! Windows' install, update and uninstall hooks run in the runner, before
 //! Flutter starts (`windows/runner/velopack_hooks.cpp`): Velopack gives each
 //! a few seconds, and a whole engine would spend them starting.
 
+#[cfg(any(target_os = "macos", test))]
+mod mac;
 mod signature;
 mod source;
 mod transfer;
@@ -73,6 +78,12 @@ fn installed_manager(
     include_prereleases: bool,
     transfer: Arc<Transfer>,
 ) -> Result<UpdateManager, String> {
+    #[cfg(target_os = "macos")]
+    if std::env::current_exe().is_ok_and(|exe| mac::translocated(&exe)) {
+        return Err("Rift runs from a read-only copy macOS made: move it into \
+                    Applications and open it from there"
+            .to_string());
+    }
     let source = SignedSource::new(include_prereleases, transfer);
     UpdateManager::new(source, None, locator()).map_err(|e| e.to_string())
 }
@@ -83,7 +94,9 @@ fn installed_manager(
 /// computer: whoever made it first owns it, so nobody else could download,
 /// and a package another account put there was applied at the next start,
 /// since nothing checks a package already on disk. `None` elsewhere: on
-/// Windows the packages already sit in the person's own `%LocalAppData%`.
+/// Windows the packages already sit in the person's own `%LocalAppData%`, and
+/// on macOS in their own `~/Library/Caches/velopack/<id>/packages`, beside an
+/// app Velopack finds above the executable (`Rift.app/Contents/MacOS`).
 #[cfg(target_os = "linux")]
 fn locator() -> Option<VelopackLocatorConfig> {
     use std::os::unix::fs::DirBuilderExt;

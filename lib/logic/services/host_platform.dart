@@ -95,10 +95,11 @@ class HostPlatform {
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   /// Whether a release of Rift can replace itself here (`rust/src/updater`):
-  /// Velopack's installer on Windows and its AppImage on Linux. Whether this
-  /// particular copy was installed that way is `UpdateRepository`'s answer.
+  /// Velopack's installer on Windows, its AppImage on Linux and its
+  /// `Rift.app` on macOS (not yet driven on a Mac). Whether this particular
+  /// copy was installed that way is `UpdateRepository`'s answer.
   static bool get selfUpdates =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the settings mic test reads the microphone itself rather than
   /// through WebRTC, which records nothing outside a call. Windows and Linux
