@@ -26,7 +26,9 @@ import '../services/pip_service.dart';
 /// covered, can still be seen and keeps its pictures. On Wayland the Linux
 /// lifecycle never hears minimised either, and that runner tells it from the
 /// compositor no longer asking Rift for frames, which it also stops for a
-/// window wholly covered (`seen_watch.cc`).
+/// window wholly covered (`seen_watch.cc`). On macOS the runner reports the
+/// window's occlusion state, which covers minimised, hidden, another Space
+/// and wholly covered alike (`RiftWindowSeen.m`; not yet driven on a Mac).
 class AppSeenListener extends StatefulWidget {
   final Widget child;
 
@@ -59,7 +61,8 @@ class _AppSeenListenerState extends State<AppSeenListener>
     WidgetsBinding.instance.addObserver(this);
     PipService.instance.isInPip.addListener(_tell);
     _hidden = _isHidden(WidgetsBinding.instance.lifecycleState);
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
+    if (!kIsWeb &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       _seenSub = _kSeenChannel.receiveBroadcastStream().listen((seen) {
         _windowSeen = seen != false;
         _tell();
