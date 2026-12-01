@@ -321,7 +321,7 @@ screens, the shared screen marked in its place while Rift's duplication held
 it, then screen to screen, screen to window and back. Not proven: a real X11 screen (Xwayland films a black
 one), and a Linux window closing after its new capture has started.
 
-## A Mac's share is picked in Apple's picker — [Built December 2026, not yet driven on a Mac]
+## A Mac's share is picked in Apple's picker — [Driven on a Mac Dec 2 2026, libwebrtc's VP9 capture]
 
 ScreenCaptureKit lists only its picker's placeholder, never the screens, and
 capturing without the picker brings back macOS's prompt to allow it, so a
@@ -359,6 +359,21 @@ to be ScreenCaptureKit's with only the single-window mode, a patch to the
 Mac's libwebrtc build (the LiveKit fork's `rift-mac-picker` branch, not yet
 built); Rift then asks for a window capturer instead of the generic one
 (`sources::window_type`).
+
+Driven on a Mac mini on Dec 2 2026, watched from Linux: a screen picked
+26 s after the picker opened, and a switch picked after 28 s, both started
+(before this the pick had to land within the first picture's 10 s). A
+cancel said nothing, on a new share and on a switch, and the share went on.
+The generic picker, "Share a Window or Entire Screen", picks a window by
+hovering it. Stop Sharing in the menu bar ends the share in Rift. A call
+that ends while the picker is up leaves the picker on screen; a pick in it
+then starts nothing.
+
+The menu bar's own Add Windows… or Change Shared Content (macOS's, while a
+share runs) is followed by libwebrtc's capturer, and the new content goes
+out at the size the share started with, letterboxed, as a resized window's
+does. Choosing the whole screen there made macOS ask for Screen Recording
+(replayd, not Rift); Deny left the share running.
 
 ## A phone's share — [Implemented November 2026]
 
