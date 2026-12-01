@@ -5,6 +5,10 @@ mod blob_cipher;
 mod call_clip;
 #[cfg(desktop)]
 mod clips;
+// The Mac's devices and streams, shared by everything below that plays or
+// records there; its pure parts are tested on any computer.
+#[cfg(any(target_os = "macos", test))]
+mod coreaudio;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
 mod cue;
 #[cfg(any(target_os = "windows", target_os = "linux"))]
