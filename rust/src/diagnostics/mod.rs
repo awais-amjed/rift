@@ -14,16 +14,22 @@
 //!   carries them ([windows]). That names only the innermost module, so a
 //!   last-chance filter also writes the whole stack as it crashes
 //!   ([crash_filter]).
-//! - **Linux and Android** catch the signal and write the crash into the
-//!   crashing session's own log, then pass it on ([crash_signal]). Android
-//!   also keeps why each run ended, which Dart reads (`AppExitReasons`).
+//! - **Linux, Android and macOS** catch the signal and write the crash into
+//!   the crashing session's own log, then pass it on ([crash_signal]).
+//!   Android also keeps why each run ended, which Dart reads
+//!   (`AppExitReasons`); macOS still writes its own report.
 //!
 //! Parsing is here, as plain functions; reading is per OS.
 #[cfg(target_os = "windows")]
 mod crash_filter;
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "windows",
+    target_os = "macos"
+))]
 mod crash_line;
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 mod crash_signal;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -42,7 +48,7 @@ const CRASHES: usize = 5;
 pub(crate) fn log_once() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        #[cfg(any(target_os = "linux", target_os = "android"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
         crash_signal::install();
         #[cfg(target_os = "windows")]
         crash_filter::install();
