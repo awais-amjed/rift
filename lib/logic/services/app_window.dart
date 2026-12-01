@@ -80,6 +80,10 @@ abstract final class AppWindow {
     // size is GTK's own, as [size] reads it.
     if (!_isLinux || !setGtkWindowSize(window, size)) {
       window.titleBarStyle = TitleBarStyle.hidden;
+      // The hidden style takes a Mac's traffic lights away with the bar.
+      if (HostPlatform.drawsSystemWindowButtons) {
+        window.isWindowControlButtonsVisible = true;
+      }
       window.contentSize = size.toNative();
     }
     window.minimumSize = minimumSize.toNative();
@@ -105,6 +109,11 @@ abstract final class AppWindow {
   }
 
   static void hide() => _target?.hide();
+
+  /// Shows or hides the system's own window buttons, a Mac's traffic lights
+  /// ([HostPlatform.drawsSystemWindowButtons]).
+  static set systemButtonsVisible(bool on) =>
+      _target?.isWindowControlButtonsVisible = on;
 
   static void minimize() => _target?.minimize();
 

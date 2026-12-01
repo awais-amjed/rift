@@ -26,4 +26,10 @@ void main() {
     'only a Mac keeps running with the window closed',
     () => expect(HostPlatform.keepsRunningWithWindowClosed, Platform.isMacOS),
   );
+
+  // Mac users reach for the traffic lights; Rift draws its own elsewhere.
+  test(
+    'only a Mac keeps the system\'s window buttons',
+    () => expect(HostPlatform.drawsSystemWindowButtons, Platform.isMacOS),
+  );
 }

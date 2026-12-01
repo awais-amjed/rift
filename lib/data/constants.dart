@@ -226,6 +226,10 @@ class K {
   static const double titleBarHotZoneHeight = 40;
   static const double titleBarHiddenSidebarPadding = 20;
 
+  /// Where the brand starts on a Mac's title bar: past the system's close,
+  /// minimise and zoom buttons, which sit at its left.
+  static const double titleBarSystemButtonsInset = 80;
+
   // ── Server rail ───────────────────────────────────────────
   /// The rail lives inside the sidebar panel, so its width is part of
   /// [sidebarWidth] rather than added to it.
