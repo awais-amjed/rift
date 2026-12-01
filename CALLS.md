@@ -546,7 +546,8 @@ separate outputs: the share's sound moved within a second, the call 0.4 s
 later, and both came back together; the mic moved both ways with the default
 input.
 
-**On the Mac** (built Dec 1 2026, not yet driven on a Mac) the cues, the mic
+**On the Mac** (built Dec 1 2026; on a Mac mini the same day the cues and the
+mic test outside a call opened the device chosen, the rest not yet driven) the cues, the mic
 test and a watched share's sound open their devices through the Rust
 library's CoreAudio module (`rust/src/coreaudio`), by the id WebRTC's Mac
 module lists each device under, its CoreAudio UID. Like Linux, the call's
@@ -656,7 +657,8 @@ foreground is caught by that last check. Rift partly covered, or beside a
 fullscreen window on another monitor, keeps its pictures. So does a phone's
 floating window. The Mac runner says it from the window's occlusion state,
 which macOS keeps itself: minimised, hidden, closed, on another Space, or
-wholly covered (`RiftWindowSeen.m`; not yet driven on a Mac).
+wholly covered (`RiftWindowSeen.m`; minimised and hidden driven on a Mac mini
+Dec 1 2026, another Space and a covering window not yet).
 
 Measured Oct 26 2026 on a laptop's Windows (Core i7-12700H, Iris Xe), watching
 a CS2 share at 1080p60 in H264, in % of one core, with frames drawn a second

@@ -1265,7 +1265,10 @@ person to dig it out.
   descriptor, with an alarm in case the unwinder hangs. Then the signal goes
   on to what had it before: the default action, which ends the process as
   before (macOS then writes its own report), or Android's debuggerd, which
-  still writes its tombstone. Not yet driven on a Mac. ART's own
+  still writes its tombstone. On a Mac mini (Dec 1 2026), `kill -SEGV`
+  ended the app with the lines in its log, the handler's frames and
+  `_sigtramp` first; macOS writes no report of a signal another process sent,
+  so its own report after a real fault is not yet seen. ART's own
   faults (its null checks) never reach it. It runs on the thread's own
   stack, not an alternate one: those are a few kilobytes, and formatting a
   line overflowed one. So a stack overflow still ends the process unwritten.
@@ -1284,7 +1287,7 @@ maps and PDB with the run (`RELEASING.md`).
 
 The same start logs each GPU with its driver: from DXGI on Windows (with
 NVIDIA's own version number), from sysfs on Linux, from Metal on macOS (the
-chip's name and its working set; not yet driven on a Mac).
+chip's name and its working set, seen on an M2 Mac mini Dec 1 2026).
 
 **What is in it is what a log line says**, and the log is something people
 send. So a line never carries a secret or anything from a sealed message — a

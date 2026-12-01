@@ -119,7 +119,8 @@ class HostPlatform {
   /// Whether the settings mic test reads the microphone itself rather than
   /// through WebRTC, which records nothing outside a call. Windows, Linux and
   /// macOS have the reader (see `mic_test_capture.dart`; CoreAudio on the
-  /// Mac, not yet driven there); elsewhere the test keeps to WebRTC.
+  /// Mac, driven outside a call Dec 1 2026); elsewhere the test keeps to
+  /// WebRTC.
   static bool get micTestReadsDevice =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
@@ -132,7 +133,7 @@ class HostPlatform {
   /// Whether Rift's own sounds can be played on a chosen output device. The
   /// audio player cannot pick one on the desktop, so Windows, Linux and macOS
   /// play them through the Rust library (`api/cue.rs`; CoreAudio on the Mac,
-  /// not yet driven there); elsewhere they stay on the player and the
+  /// driven there Dec 1 2026); elsewhere they stay on the player and the
   /// system's choice.
   static bool get playsCuesOnChosenOutput =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
