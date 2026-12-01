@@ -273,8 +273,11 @@ static void ReportFlags(int code, CGEventFlags flags) {
     default:
       return;
   }
-  const bool down = (device != 0 && (flags & device) != 0) ||
-                    ((flags & kDeviceBits) == 0 && (flags & general) != 0);
+  // fn has no device bit, so its general flag is all there is.
+  const bool down =
+      device == 0 ? (flags & general) != 0
+                  : (flags & device) != 0 ||
+                        ((flags & kDeviceBits) == 0 && (flags & general) != 0);
   ReportKey(code, down);
 }
 
