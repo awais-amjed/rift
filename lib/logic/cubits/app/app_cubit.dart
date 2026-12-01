@@ -213,6 +213,11 @@ class AppCubit extends HydratedCubit<AppState> {
     emit(state.copyWith(desktopCallShortcuts: Map.unmodifiable(keys)));
   }
 
+  void setKeyHookAllowed(bool allowed) {
+    if (allowed == state.keyHookAllowed) return;
+    emit(state.copyWith(keyHookAllowed: allowed));
+  }
+
   void setDesktopPushToTalkKey(String? key) {
     emit(
       key == null

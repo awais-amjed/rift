@@ -62,4 +62,69 @@ void main() {
       );
     });
   });
+
+  group('what the runners send', () {
+    test('a Windows key, as it came', () {
+      expect(
+        KeyHook.read({'vk_code': 0x78, 'is_down': true, 'by_check': false}),
+        (vk: 0x78, down: true, byCheck: false),
+      );
+    });
+
+    test('a Mac key, in the Windows code for the same logical key', () {
+      // kVK_ANSI_Q on AZERTY types a: Flutter's A.
+      expect(
+        KeyHook.read({
+          'key_code': 0x0c,
+          'plain': 0x61,
+          'shifted': 0x41,
+          'dead': 0,
+          'is_down': false,
+          'by_check': true,
+        }),
+        (vk: 0x41, down: false, byCheck: true),
+      );
+    });
+
+    test('a Mac mouse button', () {
+      expect(KeyHook.read({'button': 3, 'is_down': true, 'by_check': false}), (
+        vk: 0x05,
+        down: true,
+        byCheck: false,
+      ));
+    });
+
+    test('a Mac key Windows has no code for, and the access news, are not '
+        'keys', () {
+      expect(
+        KeyHook.read({
+          'key_code': 0x21,
+          'plain': 0xfc,
+          'shifted': 0xdc,
+          'dead': 0,
+          'is_down': true,
+          'by_check': false,
+        }),
+        isNull,
+      );
+      expect(KeyHook.read({'access': true}), isNull);
+    });
+  });
+
+  group('when a Mac asks for Input Monitoring', () {
+    const none = (keyboard: false, mouse: false);
+    const keys = (keyboard: true, mouse: false);
+    const button = (keyboard: false, mouse: true);
+
+    test('when the first key or button is set', () {
+      expect(shouldAskForHook(before: none, now: keys), isTrue);
+      expect(shouldAskForHook(before: none, now: button), isTrue);
+    });
+
+    test('not when one was set already, nor when they go', () {
+      expect(shouldAskForHook(before: keys, now: button), isFalse);
+      expect(shouldAskForHook(before: keys, now: none), isFalse);
+      expect(shouldAskForHook(before: none, now: none), isFalse);
+    });
+  });
 }

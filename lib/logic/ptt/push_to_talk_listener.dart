@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../cubits/app/app_cubit.dart';
 import '../cubits/livekit/livekit_cubit.dart';
 import '../helper_methods.dart';
+import '../services/host_platform.dart';
 import 'key_hook.dart';
 import 'linux_global_shortcuts.dart';
 import 'mouse_button_bind.dart';
@@ -23,6 +24,13 @@ import 'win32_key_codes.dart';
 /// mouse's hook only while push-to-talk is on a button ([hooksWantedFor]).  Flutter's [HardwareKeyboard] reports the key
 /// too while Rift has focus; the two agree, and the cubit takes a press it
 /// already holds as nothing.
+///
+/// On a Mac the runner's event tap reports keys and buttons the same way, in
+/// the same codes, once the user allows Input Monitoring
+/// ([HostPlatform.hookNeedsPermission]). This asks for it when a key or
+/// shortcut is first set, and keeps `AppState.keyHookAllowed` in step for
+/// Settings. Until then the key works in the window, as on Linux without the
+/// portal.
 ///
 /// On Linux the background half is the desktop's GlobalShortcuts portal
 /// ([LinuxGlobalShortcuts]). Where it is missing or declined, the in-focus handler
@@ -45,7 +53,13 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
     with WidgetsBindingObserver {
   StreamSubscription<HookKey>? _bgSub;
   StreamSubscription<({bool keyboard, bool mouse})>? _hookWants;
+  StreamSubscription<bool>? _accessSub;
   LinuxGlobalShortcuts? _linux;
+
+  /// Whether the hook has reported anything since Rift started. On a Mac a
+  /// tap can be in and hear nothing, and only a key it reports proves it
+  /// will report the push-to-talk key's release too.
+  bool _hookHeard = false;
 
   @override
   void initState() {
@@ -55,19 +69,29 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
     GestureBinding.instance.pointerRouter.addGlobalRoute(_handlePointer);
     _buttonKeyId = context.read<AppCubit>().state.pushToTalkKeyId;
 
-    if (!kIsWeb && Platform.isWindows) {
+    if (HostPlatform.hooksKeys) {
       _bgSub = KeyHook.keys.listen(_handleBgKeyEvent);
       final app = context.read<AppCubit>();
+      if (HostPlatform.hookNeedsPermission) {
+        _accessSub = KeyHook.accessChanges.listen(app.setKeyHookAllowed);
+        unawaited(_readAccess());
+      }
       ({bool keyboard, bool mouse}) wanted(AppState state) => hooksWantedFor(
         pushToTalk: state.pushToTalkEnabled,
         pushToTalkKeyId: state.pushToTalkKeyId,
         calls: state.callShortcuts,
       );
-      unawaited(_want(wanted(app.state)));
-      _hookWants = app.stream
-          .map(wanted)
-          .distinct()
-          .listen((hooks) => unawaited(_want(hooks)));
+      var hooks = wanted(app.state);
+      unawaited(_want(hooks));
+      _hookWants = app.stream.map(wanted).distinct().listen((next) {
+        if (HostPlatform.hookNeedsPermission &&
+            shouldAskForHook(before: hooks, now: next) &&
+            !app.state.keyHookAllowed) {
+          unawaited(_askAccess());
+        }
+        hooks = next;
+        unawaited(_want(next));
+      });
     }
     if (!kIsWeb && Platform.isLinux) {
       _linux = LinuxGlobalShortcuts(
@@ -81,6 +105,7 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
   void dispose() {
     _bgSub?.cancel();
     _hookWants?.cancel();
+    _accessSub?.cancel();
     _linux?.dispose();
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     GestureBinding.instance.pointerRouter.removeGlobalRoute(_handlePointer);
@@ -90,6 +115,11 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from System Settings, where Input Monitoring is switched.
+    if (state == AppLifecycleState.resumed &&
+        HostPlatform.hookNeedsPermission) {
+      unawaited(_readAccess());
+    }
     // The portal reports the key whichever window has focus, release included,
     // so losing focus is no sign the key went up — and forcing one here would
     // leave the debounce believing the key is still held.
@@ -109,14 +139,18 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
   }
 
   bool get _hookHearsPushToTalk {
-    final keyId = context.read<AppCubit>().state.pushToTalkKeyId;
-    return keyId != null && win32VkForLogicalKey(keyId) != null;
+    final app = context.read<AppCubit>().state;
+    final keyId = app.pushToTalkKeyId;
+    if (keyId == null || win32VkForLogicalKey(keyId) == null) return false;
+    // A Mac's tap only once allowed, and heard from since.
+    return !HostPlatform.hookNeedsPermission ||
+        (app.keyHookAllowed && _hookHeard);
   }
 
   // ── In-focus handler (Flutter HardwareKeyboard) ──────────────────────────
 
   bool _handleKeyEvent(KeyEvent event) {
-    if (kIsWeb || !(Platform.isWindows || Platform.isLinux)) return false;
+    if (!HostPlatform.hasPushToTalk) return false;
     if (_linux?.isPushToTalkBound ?? false) return false;
 
     final appState = context.read<AppCubit>().state;
@@ -154,7 +188,7 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
   int? _buttonKeyId;
 
   void _handlePointer(PointerEvent event) {
-    if (kIsWeb || !(Platform.isWindows || Platform.isLinux)) return;
+    if (!HostPlatform.hasPushToTalk) return;
     if (event.kind != PointerDeviceKind.mouse) return;
     // Only these say which buttons are down. A scroll, a hover or the pointer
     // arriving carries none, and read as a release a turn of the wheel while
@@ -194,6 +228,7 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
   // ── Background hook handler (native EventChannel) ────────────────────────
 
   void _handleBgKeyEvent(HookKey key) {
+    _hookHeard = true;
     final appState = context.read<AppCubit>().state;
     if (!appState.pushToTalkEnabled || appState.pushToTalkKeyId == null) {
       return;
@@ -210,6 +245,24 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
       key.down,
       via: key.byCheck ? 'hook held-key check' : 'hook',
     );
+  }
+
+  Future<void> _readAccess() async {
+    try {
+      final allowed = await KeyHook.access();
+      if (mounted) context.read<AppCubit>().setKeyHookAllowed(allowed);
+    } catch (e) {
+      HelperMethods.printDebug('PushToTalkListener: access not read – $e');
+    }
+  }
+
+  Future<void> _askAccess() async {
+    try {
+      final allowed = await KeyHook.askAccess();
+      if (mounted) context.read<AppCubit>().setKeyHookAllowed(allowed);
+    } catch (e) {
+      HelperMethods.printDebug('PushToTalkListener: access not asked – $e');
+    }
   }
 
   static Future<void> _want(({bool keyboard, bool mouse}) hooks) async {
