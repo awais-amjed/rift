@@ -27,6 +27,10 @@ mod gpu_feed;
 mod latest;
 #[cfg_attr(not(desktop), allow(dead_code))]
 mod pacer;
+#[cfg(desktop)]
+pub(crate) mod picker;
+#[cfg(target_os = "macos")]
+mod picker_mac;
 mod pixels;
 #[cfg(desktop)]
 mod priority;

@@ -87,11 +87,12 @@ pub(crate) enum Progress {
     Waiting,
     /// The desktop's picker is up, which waits on a person: the first frame
     /// is not due until [`Picked`](Self::Picked). Wayland on Rift's own
-    /// stream only, where Rift runs the picker (`capture_pw.rs`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// stream, where Rift runs the picker (`capture_pw.rs`), and every Mac
+    /// capture, which Apple's picker chooses (`picker_mac.rs`).
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     Picking,
     /// The picker has its answer, and the first frame is due.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     Picked,
     /// The first frame arrived, at this native size.
     FirstFrame(Size),
@@ -476,6 +477,9 @@ fn run(
         lost: Arc::new(AtomicBool::new(false)),
         arrived: Arc::new(AtomicBool::new(false)),
         unchanged: Arc::new(AtomicU32::new(0)),
+        // Apple's picker comes up as the capture starts, just below.
+        #[cfg(target_os = "macos")]
+        picker: super::picker_mac::PickerWatch::start(progress),
     };
     #[cfg(target_os = "windows")]
     let listed = source.as_ref().map(|source| sources::Listed {
@@ -627,6 +631,10 @@ struct Signals {
     /// Pictures left out since the last report, as nothing had changed in
     /// them ([`StillScreen`]).
     unchanged: Arc<AtomicU32>,
+    /// What Apple's picker answered, which says why a capture ended before
+    /// its first picture.
+    #[cfg(target_os = "macos")]
+    picker: Arc<super::picker_mac::PickerWatch>,
 }
 
 /// Whether a captured picture shows anything to share. Windows' capturer
@@ -639,6 +647,15 @@ pub(crate) fn shows_something(size: Size) -> bool {
 }
 
 impl Signals {
+    /// Why the capture ended for good before its first picture. On a Mac,
+    /// what Apple's picker answered: closed without a choice, or not opened.
+    fn why_no_picture(&self) -> String {
+        #[cfg(target_os = "macos")]
+        return self.picker.why_no_picture();
+        #[cfg(not(target_os = "macos"))]
+        "The selected source is gone".to_string()
+    }
+
     /// A callback for the capturer, which tells `first_frame` how the first
     /// result went.
     fn callback(
@@ -672,7 +689,7 @@ impl Signals {
             }
             Err(CaptureError::Permanent) => {
                 if let Some(tx) = first_frame.take() {
-                    let _ = tx.send(Progress::Failed("The selected source is gone".to_string()));
+                    let _ = tx.send(Progress::Failed(signals.why_no_picture()));
                 }
                 signals.lost.store(true, Ordering::Relaxed);
             }

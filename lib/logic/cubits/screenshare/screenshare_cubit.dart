@@ -219,8 +219,9 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
   static const _startStopped = 'The share was stopped';
 
   /// Rust's word that the desktop's picker was closed without a choice
-  /// (`capture_pw`). The person chose nothing and knows it, so it is no
-  /// failure and nothing is said, at a start or a switch.
+  /// (`picker::PICKER_CLOSED`): the Wayland portal's, or Apple's picker on a
+  /// Mac. The person chose nothing and knows it, so it is no failure and
+  /// nothing is said, at a start or a switch.
   static const pickerClosed =
       "The desktop's picker was closed without a choice";
 

@@ -29,5 +29,17 @@ fn main() {
             println!("cargo:rustc-link-lib=dylib={lib}");
         }
     }
+    // Apple's share picker, heard beside libwebrtc's capturer
+    // (src/screenshare/picker_mac.rs). Its framework is linked with the rest
+    // of the system's (macos-link-libs.txt, the Swift package).
+    if os == "macos" {
+        cc::Build::new()
+            .file("src/screenshare/picker_mac.m")
+            .flag("-fobjc-arc")
+            .warnings(true)
+            .compile("rift_picker_mac");
+        println!("cargo:rustc-link-lib=framework=ScreenCaptureKit");
+        println!("cargo:rerun-if-changed=src/screenshare/picker_mac.m");
+    }
     println!("cargo:rerun-if-changed=build.rs");
 }

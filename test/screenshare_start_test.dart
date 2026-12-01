@@ -238,8 +238,8 @@ void main() {
   });
 
   group('a desktop picker closed without a choice', () {
-    // Rust's words for it (`capture_pw::open`): the person chose nothing,
-    // and knows it.
+    // Rust's words for it (`picker::PICKER_CLOSED`, the Wayland portal's and
+    // Apple's picker's): the person chose nothing, and knows it.
     const closed = "The desktop's picker was closed without a choice";
 
     test('is no failed start', () async {
