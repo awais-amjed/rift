@@ -18,6 +18,18 @@ Xcode 27.2, Objective-C, POSIX shell, `codesign` / `security`.
 
 **Spec:** `docs/macos/DESIGN.md` (Phase 0 section and Decisions).
 
+**Changed while building (Dec 1 2026)** — the steps below are the plan as
+written; the branch differs where the owner decided otherwise, and DESIGN.md
+holds each decision:
+- Minimum macOS is 14, not 13: shares go through Apple's own picker, which
+  needs 14, instead of an in-app list.
+- Rift Dev keeps its secrets in a file in its own folder, not the keychain,
+  which asked for the login password after every rebuild. Release builds
+  keep the login keychain.
+- The Rust library is built on LiveKit's WebRTC with its Objective-C classes
+  renamed `LKRTC…` (`RIFT_MACOS_WEBRTC`), since flutter_webrtc's
+  `WebRTC.framework` brings the plain `RTC…` ones into the same process.
+
 ## Global Constraints
 
 - Minimum macOS 13.0 everywhere it is stated (Xcode project, Package.swift).
