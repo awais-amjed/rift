@@ -546,6 +546,18 @@ separate outputs: the share's sound moved within a second, the call 0.4 s
 later, and both came back together; the mic moved both ways with the default
 input.
 
+**On the Mac** (built Dec 1 2026, not yet driven on a Mac) the cues, the mic
+test and a watched share's sound open their devices through the Rust
+library's CoreAudio module (`rust/src/coreaudio`), by the id WebRTC's Mac
+module lists each device under, its CoreAudio UID. Like Linux, the call's
+"System default" is WebRTC's own entry (id `"default"`), which keeps its audio
+engine on the system's default route as it moves, so nothing follows by hand;
+Rift's own streams on "System default" use Apple's default output unit, which
+moves by itself. WebRTC's module reports devices added and removed but never
+the default moving, so the changes come from the same Rust watch
+(`device_watch`, CoreAudio's notifications). The fold stays off on the Mac
+until its watch connection plays a share's sound.
+
 The soundboard plays with the call. `audioplayers` cannot pick a device on
 the desktop, so with one chosen a clip is decoded whole by the system's own
 decoders, as a chat video is (GStreamer on Linux, Media Foundation's Source
@@ -1946,6 +1958,9 @@ D3D11 as well, VP8 aside (below).
   and on Windows a WASAPI shared-mode stream, which counts its room from what
   the device still holds, as the mic test's playback does, and puts 30 ms of
   silence ahead when it ran dry. It holds about 30 ms on both once settled.
+  On the Mac the same is a CoreAudio output unit fed through a queue the
+  device empties (`watching/sound/macos.rs`, `hold.rs` shared with Windows),
+  reopened on the default when its device goes; not yet driven on a Mac.
   The sound arrives on the system's clock and the output plays on its own, so
   `Drift` watches what the output holds and, when that wanders more than 8 ms
   from where it settled, stretches or squeezes a frame by one left-and-right

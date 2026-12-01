@@ -53,6 +53,9 @@ class HostPlatform {
   /// the call's: where Rift plays both itself, on a device it opens (the watch
   /// connection's sound player, the cue player). Elsewhere a share's sound
   /// comes through the call, and the sounds play on the system's default.
+  /// The Mac has both players, but its watch connection is not on yet
+  /// (`RustWatch.available`), so a share's sound still comes through the
+  /// call there and a Streams choice would do nothing.
   static bool get splitsSoundOutputs =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
@@ -101,24 +104,25 @@ class HostPlatform {
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   /// Whether the settings mic test reads the microphone itself rather than
-  /// through WebRTC, which records nothing outside a call. Windows and Linux
-  /// have the reader (see `mic_test_capture.dart`); elsewhere the test keeps
-  /// to WebRTC.
+  /// through WebRTC, which records nothing outside a call. Windows, Linux and
+  /// macOS have the reader (see `mic_test_capture.dart`; CoreAudio on the
+  /// Mac, not yet driven there); elsewhere the test keeps to WebRTC.
   static bool get micTestReadsDevice =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the settings mic test plays the microphone back, and so mutes
   /// and deafens you while it runs: where it reads the device itself, and in
-  /// the browser, whose own track can simply be played. Android and macOS
-  /// would need a player of their own.
+  /// the browser, whose own track can simply be played. Android would need a
+  /// player of its own.
   static bool get micTestPlaysBack => kIsWeb || micTestReadsDevice;
 
   /// Whether Rift's own sounds can be played on a chosen output device. The
-  /// audio player cannot pick one on the desktop, so Windows and Linux play
-  /// them through the Rust library (`api/cue.rs`); elsewhere they stay on the
-  /// player and the system's choice.
+  /// audio player cannot pick one on the desktop, so Windows, Linux and macOS
+  /// play them through the Rust library (`api/cue.rs`; CoreAudio on the Mac,
+  /// not yet driven there); elsewhere they stay on the player and the
+  /// system's choice.
   static bool get playsCuesOnChosenOutput =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether a soundboard clip in Ogg plays only through the Rust library,
   /// even on the default device. Windows has no Ogg reader for a desktop app,
@@ -131,7 +135,10 @@ class HostPlatform {
   /// The desktop WebRTC library flutter_webrtc ships always installs a
   /// render pre-processor, so every frame played is rebuilt from the audio
   /// processing module's copy, and that copy runs at 16 kHz until something
-  /// has been recorded. See `PlayoutWarmup`.
+  /// has been recorded. See `PlayoutWarmup`. flutter_webrtc's Mac
+  /// `AudioManager` installs one too, so the Mac may do the same, but it has
+  /// not been measured there, and the warm-up restarts the Mac's audio engine
+  /// (and Apple's voice processing with it); off there until it is.
   static bool get playoutFollowsMicRate =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
@@ -142,22 +149,31 @@ class HostPlatform {
   /// system default is at the time — following it when it changes, mid-call
   /// included. So on Linux it
   /// *is* "System default", rather than a second copy of a device to pick.
+  /// The Mac's (the AudioEngine module flutter_webrtc runs there) puts one
+  /// first too, with the id "default" and the default device's name, which
+  /// leaves the engine on the system's default route as it moves (read from
+  /// libwebrtc's `audio_engine_device.mm`; not yet driven on a Mac).
   /// See `AudioDevices.systemDefault`.
-  static bool get listsDefaultAudioDevice => !kIsWeb && Platform.isLinux;
+  static bool get listsDefaultAudioDevice =>
+      !kIsWeb && (Platform.isLinux || Platform.isMacOS);
 
   /// Whether Rift has to watch for audio devices coming and going itself.
   /// WebRTC never reports a change on Linux, where its device observer is
   /// not implemented, and on Windows it did not report the default changing
   /// (Windows 10 VM, Nov 29 2026), which a call on "System default" follows
-  /// ([followsDefaultAudioDeviceByHand]). Elsewhere `Hardware.onDeviceChange`
+  /// ([followsDefaultAudioDeviceByHand]). On the Mac its module reports
+  /// devices added and removed but never the default moving, which renames
+  /// its default entry, and nothing while it is not running; CoreAudio's own
+  /// notifications carry them there. Elsewhere `Hardware.onDeviceChange`
   /// carries them.
   static bool get watchesAudioDevicesItself =>
-      !kIsWeb && (Platform.isLinux || Platform.isWindows);
+      !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
   /// Whether a call on "System default" has to be moved to a new default by
   /// Rift. WebRTC's device module on Windows opens the endpoint it was given
-  /// by id and stays there; on Linux its default entry follows the system,
-  /// and in a browser the browser does. See `AudioDevices.movedTo`.
+  /// by id and stays there; on Linux and the Mac its default entry follows
+  /// the system, and in a browser the browser does. See
+  /// `AudioDevices.movedTo`.
   static bool get followsDefaultAudioDeviceByHand =>
       !kIsWeb && Platform.isWindows;
 

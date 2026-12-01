@@ -142,4 +142,23 @@ void main() {
       );
     });
   });
+
+  // WebRTC's own default entry is "System default" and is not listed beside
+  // the devices; anything else is a device, whatever its name.
+  group('namesDefaultEntry', () {
+    test('knows the default entry of Linux and of the Mac', () {
+      // PulseAudio's, named after the default device.
+      expect(AudioDevices.namesDefaultEntry('default: Built-in Audio'), isTrue);
+      // The Mac's AudioEngine module's.
+      expect(AudioDevices.namesDefaultEntry('default'), isTrue);
+    });
+
+    test('takes no device for it', () {
+      // A CoreAudio UID, a PulseAudio description, a Windows endpoint id.
+      expect(AudioDevices.namesDefaultEntry('BuiltInSpeakerDevice'), isFalse);
+      expect(AudioDevices.namesDefaultEntry('Default Headset'), isFalse);
+      expect(AudioDevices.namesDefaultEntry('defaults'), isFalse);
+      expect(AudioDevices.namesDefaultEntry('{0.0.0.00000000}.{a}'), isFalse);
+    });
+  });
 }

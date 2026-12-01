@@ -19,4 +19,17 @@ void main() {
     () => expect(HostPlatform.picksShareSourceInApp, isFalse),
     skip: !Platform.isMacOS,
   );
+
+  // The Rust library's CoreAudio module plays the cues and reads the mic test
+  // on the device chosen in settings, and watches the devices, since WebRTC's
+  // Mac module never reports the default moving (workstream A, Dec 1 2026).
+  test('a Mac opens its own audio devices', () {
+    expect(HostPlatform.playsCuesOnChosenOutput, isTrue);
+    expect(HostPlatform.micTestReadsDevice, isTrue);
+    expect(HostPlatform.micTestPlaysBack, isTrue);
+    expect(HostPlatform.watchesAudioDevicesItself, isTrue);
+    // WebRTC's "default" entry follows the system, so nothing by hand.
+    expect(HostPlatform.listsDefaultAudioDevice, isTrue);
+    expect(HostPlatform.followsDefaultAudioDeviceByHand, isFalse);
+  }, skip: !Platform.isMacOS);
 }
