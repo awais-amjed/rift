@@ -1,7 +1,7 @@
 #!/bin/sh
 # Mac side of a dev build: builds or runs the copy push.sh made, as "Rift
 # Dev" (bundle id com.codingfries.rift.dev), signed with the dev certificate
-# dev_cert.sh made, its secrets under a keychain name of its own.
+# dev_cert.sh made, its secrets in a file of its own (RIFT_MAC_SECRETS_IN_FILE).
 #
 #   scripts/macos/run.sh build   # flutter build macos --debug
 #   scripts/macos/run.sh run     # flutter run -d macos (hot reload)
