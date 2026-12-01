@@ -8,12 +8,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../frb_generated.dart';
 
 /// Plays `mp3` on `device_id` — the id WebRTC lists the output under (the
-/// endpoint id on Windows, the sink's description on Linux), or `None` for
-/// the default — at `volume` (0 to 1), once or over and over. Answers once the
-/// device has opened, or with why it would not, so the caller can fall back to
-/// the default device.
+/// endpoint id on Windows, the sink's description on Linux, the device's UID
+/// on the Mac), or `None` for the default — at `volume` (0 to 1), once or over
+/// and over. Answers once the device has opened, or with why it would not, so
+/// the caller can fall back to the default device.
 ///
-/// Off Windows and Linux it always fails, and the caller keeps its own player.
+/// Off Windows, Linux and the Mac it always fails, and the caller keeps its
+/// own player.
 Future<CueStarted> playCue({
   String? deviceId,
   required List<int> mp3,
@@ -29,8 +30,9 @@ Future<CueStarted> playCue({
 /// Plays `bytes`, a sound in any format the system can decode — a soundboard
 /// clip — on `device_id` as [play_cue] does, at most `max_ms` of it. The
 /// system decodes it as it does a chat video: GStreamer on Linux, Media
-/// Foundation on Windows. Fails where it cannot, or the device will not
-/// open, so the caller can play it its own way.
+/// Foundation on Windows; the Mac has no decoder here yet. Fails where it
+/// cannot, or the device will not open, so the caller can play it its own
+/// way.
 Future<CueStarted> playSound({
   String? deviceId,
   required List<int> bytes,
