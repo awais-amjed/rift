@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
+import 'package:nativeapi/nativeapi.dart' as na show Size;
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart'
     show WindowCloseRequestedEvent, WindowEvent;
 
 import '../app_window.dart';
 import '../before_quit.dart';
+import '../host_platform.dart';
 import 'windows_tray.dart';
 
 /// The system tray icon — the way back to a window the user has closed.
@@ -27,6 +31,13 @@ import 'windows_tray.dart';
 /// from Dart while Dart had a thread of its own, never heard a click. This
 /// also owns quitting
 /// there, where the icon goes first, so that none is left behind by the exit.
+///
+/// On a Mac the icon sits in the menu bar, drawn in the bar's own colour (a
+/// template image), and any click opens its menu, as the Mac's own do. Closing
+/// the window keeps Rift running there, so quitting is Quit here or the
+/// system's (Cmd+Q, the Dock's Quit), and the system's asks first, so it goes
+/// through the same work ([HostPlatform.keepsRunningWithWindowClosed]). Not
+/// yet driven on a Mac.
 class TrayService {
   TrayService._();
 
@@ -53,14 +64,21 @@ class TrayService {
   /// long as the icon does.
   final List<Object> _retained = [];
 
-  /// A second Quit while the first is saving does nothing.
-  bool _quitting = false;
+  /// The work before quitting, once begun: a second Quit, or the system's
+  /// quit arriving during Rift's own, waits on the same one.
+  Future<void>? _leaving;
+
+  /// The system's quit, heard on a Mac ([_onExitRequested]).
+  AppLifecycleListener? _exitRequests;
 
   /// Whether a tray icon actually exists. False on a desktop without one.
   bool get isShowing => _icon != null || _windowsTray != null;
 
   Future<void> init() async {
     if (isShowing) return;
+    if (HostPlatform.keepsRunningWithWindowClosed) {
+      _exitRequests ??= AppLifecycleListener(onExitRequested: _onExitRequested);
+    }
 
     if (Platform.isWindows) {
       final tray = WindowsTray(onShow: _show, onQuit: quit);
@@ -90,9 +108,20 @@ class TrayService {
     final icon = TrayIcon.create();
     if (icon == null) return null;
 
-    final image = ImageAsset.fromAsset('assets/images/tray_icon.png');
+    final mac = Platform.isMacOS;
+    final image = ImageAsset.fromAsset(
+      mac
+          ? 'assets/images/tray_icon_template.png'
+          : 'assets/images/tray_icon.png',
+    );
     if (image != null) {
       _retained.add(image);
+      // A menu bar icon is the bar's height in points, and a template image
+      // takes the bar's own colour, light or dark.
+      if (mac) {
+        icon.isIconTemplate = true;
+        icon.iconSize = const na.Size(width: 18, height: 18);
+      }
       icon.icon = image;
     }
     icon.setTooltip('Rift');
@@ -110,7 +139,8 @@ class TrayService {
       // pointing at it rather than at `/`), and the panel opens it on any
       // click. Under none, GNOME's AppIndicator panel found no menu and the
       // icon did nothing at all.
-      if (Platform.isLinux) {
+      // A Mac's menu bar icons open their menu on a click too.
+      if (Platform.isLinux || mac) {
         icon.setContextMenuTrigger(ContextMenuTrigger.clicked);
       }
     }
@@ -118,8 +148,10 @@ class TrayService {
     // A left click reopens the window, which is the only thing anyone wants
     // from this icon. Linux reports neither click — the item answers
     // `Activate` without telling anyone — so there it is the menu's Show Rift.
+    // On a Mac the click opens the menu instead; a listener is still added,
+    // since it is what has the icon hear clicks at all.
     icon.addListener((event) {
-      if (event is TrayIconClickedEvent) _show();
+      if (event is TrayIconClickedEvent && !mac) _show();
     });
 
     icon.setVisible(true);
@@ -135,8 +167,13 @@ class TrayService {
   /// through WM_DESTROY, which shuts the engine down while the loop still
   /// runs ([AppWindow.close]).
   Future<void> quit() async {
-    if (_quitting) return;
-    _quitting = true;
+    if (_leaving != null) return;
+    await (_leaving = _leave());
+    AppWindow.close();
+  }
+
+  /// Everything [quit] does before the window goes.
+  Future<void> _leave() async {
     unawaited(_launches.invokeMethod<void>('quitting').catchError((_) {}));
     AppWindow.hide();
     await BeforeQuit.instance.run();
@@ -144,7 +181,13 @@ class TrayService {
     _windowsTray = null;
     await tray?.remove();
     unawaited(_closeRequests?.cancel());
-    AppWindow.close();
+  }
+
+  /// The system asked the app to quit (Cmd+Q, the Dock's Quit, logging out),
+  /// or [quit] ended it: the same work first, then the app may go.
+  Future<AppExitResponse> _onExitRequested() async {
+    await (_leaving ??= _leave());
+    return AppExitResponse.exit;
   }
 
   /// The desktop asked the window to close, and [AppWindow] kept it open.

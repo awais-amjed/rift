@@ -7,6 +7,7 @@ import 'package:nativeapi/nativeapi.dart' show Application, DisplayManager;
 import 'package:window_manager/window_manager.dart';
 
 import 'gtk_window_size.dart';
+import 'host_platform.dart';
 
 /// Rift's one desktop window, through window_manager's native API
 /// (nativeapi).
@@ -134,9 +135,14 @@ abstract final class AppWindow {
 
   /// Closes the window past [keepOpenOnClose], which ends the app once the
   /// runner sees its last window go: on Windows through WM_DESTROY, which
-  /// shuts the engine down while the message loop still runs.
+  /// shuts the engine down while the message loop still runs. On a Mac,
+  /// where a closed window leaves the app running, the app is quit instead.
   static void close() {
     _keepOpen = false;
+    if (HostPlatform.keepsRunningWithWindowClosed) {
+      _tryNative(() => Application.instance.quit(0));
+      return;
+    }
     final window = _target;
     final closing =
         window != null &&

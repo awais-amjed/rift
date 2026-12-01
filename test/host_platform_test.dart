@@ -19,4 +19,11 @@ void main() {
     () => expect(HostPlatform.picksShareSourceInApp, isFalse),
     skip: !Platform.isMacOS,
   );
+
+  // A Mac app runs on with its window closed, so Rift's own quit ends the
+  // app there; elsewhere closing the window is what ends it.
+  test(
+    'only a Mac keeps running with the window closed',
+    () => expect(HostPlatform.keepsRunningWithWindowClosed, Platform.isMacOS),
+  );
 }
