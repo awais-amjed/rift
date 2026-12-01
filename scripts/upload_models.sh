@@ -29,11 +29,18 @@ ort_linux=onnxruntime-linux-x64-$ort_version.tgz
 ort_linux_sha256=d7209b8751b27b862b0c76332c2e20e203396edb5dab700ecf4bb485cf147415
 ort_windows=onnxruntime-win-x64-$ort_version.zip
 ort_windows_sha256=c4eedd29489d5feca21866d054638416f3655bf6b18851b3b6b85c8313e95c35
+# The Mac's comes from Microsoft's NuGet package instead, at 1.28.0:
+# github.com/microsoft/onnxruntime answered 404 when the Mac was ported (Dec 1
+# 2026), and 1.28.2 is not on NuGet. The package is checked against its hash.
+ort_mac_version=1.28.0
+ort_nuget=https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$ort_mac_version/microsoft.ml.onnxruntime.$ort_mac_version.nupkg
+ort_nuget_sha256=769d1d3ea8ab6cd69f737c9dd4d4462aa4ad0ccfa106eaf506efc40d7bead5db
 
 # published name → file in this repository, ceva:<path> for a file in
 # Ceva's DPDFNet download at the commit native/dpdfnet/build.sh pins,
-# ort:<archive>:<path> for one in an ONNX Runtime archive, or rnnoise: for
-# RNNoise's weights, written from third_party/rnnoise
+# ort:<archive>:<path> for one in an ONNX Runtime archive, nuget:<path> for
+# one in ONNX Runtime's NuGet package, or rnnoise: for RNNoise's weights,
+# written from third_party/rnnoise
 models=(
   "image_safety.v1.tflite=assets/models/image_safety.tflite"
   "rnnoise.v1.bin=rnnoise:"
@@ -43,6 +50,7 @@ models=(
   "dpdfnet2_48khz_hr.v1.onnx=rust/models/dpdfnet2_48khz_hr.onnx"
   "libonnxruntime.linux-x64.$ort_version.so=ort:$ort_linux:lib/libonnxruntime.so.$ort_version"
   "onnxruntime.win-x64.$ort_version.dll=ort:$ort_windows:lib/onnxruntime.dll"
+  "libonnxruntime.osx-arm64.$ort_mac_version.dylib=nuget:runtimes/osx-arm64/native/libonnxruntime.dylib"
 )
 
 stage=$(mktemp -d)
@@ -96,6 +104,23 @@ ort_file() {
   echo "$out"
 }
 
+# One file from ONNX Runtime's NuGet package, which is fetched once and
+# checked.
+nuget_file() {
+  local member=$1 dir=$stage/nuget
+  mkdir -p "$dir"
+  if [[ ! -f $dir/ort.nupkg ]]; then
+    curl -fsSL "$ort_nuget" -o "$dir/ort.nupkg"
+    echo "$ort_nuget_sha256  $dir/ort.nupkg" | sha256sum -c --quiet
+  fi
+  local out=$dir/files/$member
+  if [[ ! -f $out ]]; then
+    mkdir -p "$(dirname "$out")"
+    unzip -p "$dir/ort.nupkg" "$member" >"$out"
+  fi
+  echo "$out"
+}
+
 # RNNoise's weights as RNNoise's own write_weights.c writes them from
 # rnnoise_data.c, the form rnnoise_model_from_buffer reads: the runner is built
 # without them (native/noise_filter/CMakeLists.txt). The same every time.
@@ -122,6 +147,8 @@ for entry in "${models[@]}"; do
   elif [[ $source == ort:* ]]; then
     source=${source#ort:}
     source=$(ort_file "${source%%:*}" "${source#*:}")
+  elif [[ $source == nuget:* ]]; then
+    source=$(nuget_file "${source#nuget:}")
   fi
   [[ -f $source ]] || { echo "missing: $source" >&2; exit 1; }
   size=$(stat -c %s "$source")

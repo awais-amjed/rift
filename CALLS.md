@@ -2391,6 +2391,22 @@ the DMO's class in its own process with a factory that refuses
 (`windows/runner/echo_canceller.h`), and libwebrtc cancels echo itself at 48 kHz,
 as on Linux. If registering fails, the DMO is used as before.
 
+**On the Mac, Apple's voice processing is off.** flutter_webrtc builds the
+Mac's calls on WebRTC's AVAudioEngine device module, which records through
+Apple's Voice Processing I/O (VPIO) by default: Apple's echo canceller, noise
+suppressor and gain control, and VPIO turning other apps' sound down. Fed
+speech through a virtual mic (BlackHole, Dec 1 2026), it took the voice away
+within 30 s, and bypassing it does not last: the module sets the bypass again
+from every track's options, at each join and unmute. So right after it makes
+the factory, flutter_webrtc tells the module Apple's processing is not allowed
+(`setPlatformVoiceProcessingAllowed:NO`, patch 7 in
+`third_party/flutter_webrtc/RIFT_PATCHES.md`): the module runs WebRTC's own
+canceller, suppressor and gain control in software, as on Linux and Windows,
+and Rift's noise filter runs after them in the same place. A muted mic is
+then silenced by the module's input mixer, since its default mute works only
+through VPIO. Not yet driven on a Mac: whether WebRTC's canceller does as well
+as Apple's on a MacBook's own speakers and mics is the open question.
+
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
 18 dB on joining muted, with nothing recording, and the warm-up build did the
@@ -2435,11 +2451,14 @@ That was done and measured on Oct 12 2026 (the same stereo test sound, Linux:
 left out: the gain is above most people's hearing, and it means building and
 hosting WebRTC for every desktop platform. The copy keeps both channels: a
 stereo share reached a Linux listener with each ear's tone 94 dB below the
-other (earlier notes calling it mono had measured a mono sender). Web,
-Android and macOS use other WebRTC builds and are not affected (not
-measured).
+other (earlier notes calling it mono had measured a mono sender). Web and
+Android use other WebRTC builds and are not affected (not measured). The
+Mac's, WebRTC-SDK, also has a render pre-processor in place (flutter_webrtc's
+`AudioManager`, which the clip tap uses), so it may play the module's copy
+too; not measured, and the warm-up is off there until it is
+(`HostPlatform.playoutFollowsMicRate`).
 
-## Clipping a call — [Built November 2026, Windows and Linux]
+## Clipping a call — [Built November 2026, Windows and Linux; the Mac December 2026]
 
 With clipping on (Settings, Clips), Rift keeps the last 30 seconds,
 1 minute or 2 minutes of the call as you heard it. The clip shortcut (a fourth
@@ -2498,7 +2517,13 @@ desktop*). It sees the call mixed, in both channels, at the processing rate,
 and keeps it in a ring at 48 kHz stereo 16-bit (`ClipStore`): about 23 MB for
 2 minutes. The audio threads only try-lock it; a block that finds it busy is
 dropped, which costs a clip 10 ms rather than the call a glitch. While
-clipping is off nothing is kept and the tap returns at once.
+clipping is off nothing is kept and the tap returns at once. On the Mac the
+same ring and noise filter are built into the Rust library and put on
+flutter_webrtc's `AudioManager`, whose module hands its render pre-processing
+and capture post-processing to objects added to it
+(`native/call_clip/call_clip_mac.mm`, `native/noise_filter/noise_filter_mac.mm`,
+put on by the runner's `rift_audio_processing_install`); not yet driven on a
+Mac.
 
 **What a clip holds:** voices, a sound share, bots, and a stream watched
 through the call. Not:
@@ -2590,7 +2615,7 @@ attribute is set, the clipper's own included. And two notices:
   clipper's own packet (version 1) is no longer believed.
 
 Every client that joins a call shows the mark and both notices, phones and the
-web included, though only Windows and Linux can clip. **Rift versions from
+web included, though only Windows, Linux and the Mac can clip. **Rift versions from
 before clipping show nothing**, neither the mark nor the notices, and nothing
 on the clipper's side can change that. There is no permission to forbid it,
 by the owner's choice: a call could always be recorded with other software.

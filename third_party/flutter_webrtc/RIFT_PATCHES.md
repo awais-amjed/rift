@@ -54,11 +54,34 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    track just before the published event (the same trace as the report), and
    gone with this patch: the client stayed in the call.
 
+7. **Apple's voice processing is off on the Mac** (`FlutterWebRTCPlugin.m`,
+   in `-initialize:`, marked `RIFT PATCH`; the same in the iOS and
+   `common/darwin` copies, where `TARGET_OS_OSX` leaves it out). Right after
+   the factory is made, its audio device module is told Apple's Voice
+   Processing I/O is not allowed (`setPlatformVoiceProcessingAllowed:NO`), and
+   to mute through its input mixer. WebRTC then cancels echo, suppresses noise
+   and controls gain in software, as on Linux and Windows, and Rift's noise
+   filter runs after it. Fed speech through a virtual mic, VPIO took the voice
+   away (Dec 1 2026); bypassing it instead lasts only until the module applies
+   a track's options again, at every join and unmute, since it keeps the bypass
+   coupled to its own echo and noise requests (`audio_engine_device.mm` in
+   webrtc-sdk's m150). The default mute mode mutes only through VPIO, so the
+   input mixer's takes its place, without restarting the engine (`CALLS.md`,
+   *How a call is played out on the desktop*). Not yet driven on a Mac.
+
+Patches 4 and 6 are not needed on the Mac, read Dec 1 2026 in this copy and in
+webrtc-sdk's m150 source. Disposing a connection there removes it from the
+plugin's map, so a stats poll after it finds nothing, and the closed native
+connection answers stats by itself; and WebRTC's Objective-C frame cryptor
+returns nil for a sender or receiver with no track rather than reading its
+kind, so nothing crashes (the plugin then reports an id for a cryptor that
+does not exist, which later calls refuse).
+
 Nothing else differs. The desktop builds take their libwebrtc from
 `third_party/libwebrtc_version.ini`, upstream's, and build the plugin's C++
 from `common/cpp`. Android and iOS take theirs from their own package managers,
 and the web uses the browser's, so patches 1, 4, 5 and 6 change Linux and Windows
-only, and 2 and 3 Android only.
+only, 2 and 3 Android only, and 7 the Mac only.
 
 ## libwebrtc and call keys
 
@@ -107,6 +130,7 @@ when the plugin lets an app pass its own field trials. Patches 2 to 4 go when
 upstream does the same: a sized and a repeated screen capture on Android, and
 a `getStats` that checks for a closed connection; patch 5 when upstream caches
 libwebrtc by version; patch 6 when upstream or libwebrtc checks for a track
-before it builds a frame cryptor. With all six gone, drop the
+before it builds a frame cryptor; patch 7 if Rift ever chooses Apple's
+voice processing on the Mac. With all seven gone, drop the
 override and this folder. Whatever libwebrtc a new release brings, check a
 call's stderr for `raw_key` once more.

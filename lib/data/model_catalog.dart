@@ -45,8 +45,8 @@ abstract final class ModelCatalog {
   );
 
   /// DPDFNet for ONNX Runtime, on a desktop where Ceva's runtime cannot run
-  /// (no AVX2 and FMA): DPDFNet-8 and DPDFNet-2 as Ceva publishes them
-  /// (huggingface.co/Ceva-IP/DPDFNet, `onnx/`), fetched with
+  /// (no AVX2 and FMA, or a Mac): DPDFNet-8 and DPDFNet-2 as Ceva publishes
+  /// them (huggingface.co/Ceva-IP/DPDFNet, `onnx/`), fetched with
   /// [onnxRuntime] in place of the weights above.
   static const dpdfnetOnnxLarge = ModelFile(
     id: 'dpdfnet8_onnx',
@@ -80,13 +80,32 @@ abstract final class ModelCatalog {
     sha256: '1becbd71adbf49609d33195e29c9214969db3c3de69c81425bebe5a4b69aef97',
   );
 
+  /// ONNX Runtime 1.28.0 for Apple Silicon, the library from Microsoft's
+  /// NuGet package (`Microsoft.ML.OnnxRuntime`,
+  /// `runtimes/osx-arm64/native/libonnxruntime.dylib`, minimum macOS 14),
+  /// since its GitHub releases could not be reached when the Mac was ported
+  /// (Dec 1 2026) and 1.28.2 is not on NuGet. Every Mac runs DPDFNet on it:
+  /// Ceva's runtime is x86 only.
+  static const onnxRuntimeMac = ModelFile(
+    id: 'onnxruntime',
+    name: 'noise model runtime',
+    published: 'libonnxruntime.osx-arm64.1.28.0.dylib',
+    size: 39345168,
+    sha256: '244e53902258550e4b3afc3231c3cf8ba860173fc47a1fb572082ed822e6973f',
+  );
+
   /// This computer's ONNX Runtime, or null where DPDFNet does not run.
-  static ModelFile? get onnxRuntime {
-    if (kIsWeb) return null;
-    if (Platform.isLinux) return onnxRuntimeLinux;
-    if (Platform.isWindows) return onnxRuntimeWindows;
-    return null;
-  }
+  static ModelFile? get onnxRuntime =>
+      kIsWeb ? null : onnxRuntimeFor(Platform.operatingSystem);
+
+  /// The ONNX Runtime built for [os], as `Platform.operatingSystem` names
+  /// it, or null for one DPDFNet does not run on.
+  static ModelFile? onnxRuntimeFor(String os) => switch (os) {
+    'linux' => onnxRuntimeLinux,
+    'windows' => onnxRuntimeWindows,
+    'macos' => onnxRuntimeMac,
+    _ => null,
+  };
 
   /// RNNoise's weights, which the runner leaves out (`native/noise_filter`),
   /// as RNNoise's own `write_weights.c` writes them from the model in
@@ -108,6 +127,7 @@ abstract final class ModelCatalog {
     dpdfnetOnnxSmall,
     onnxRuntimeLinux,
     onnxRuntimeWindows,
+    onnxRuntimeMac,
   ];
 
   /// Every file this version of the app may use. What else is in the

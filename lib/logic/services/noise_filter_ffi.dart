@@ -14,6 +14,7 @@ import '../../data/repositories/model_repository.dart';
 import '../../src/rust/api/mic_test.dart';
 import '../../src/rust/api/noise_filter.dart';
 import '../helper_methods.dart';
+import 'runner_symbols.dart';
 
 part 'noise_filter_dpdfnet_files.dart';
 part 'noise_filter_native.dart';
@@ -22,8 +23,9 @@ part 'noise_filter_native.dart';
 /// mic volume over FFI.
 ///
 /// The noise models run inside libwebrtc's processing of the microphone, on
-/// Linux and Windows (`native/noise_filter` in the runner): RNNoise in the
-/// runner, and DPDFNet from the Rust library. Each one's files are downloaded
+/// Linux, Windows and the Mac (`native/noise_filter`, in the runner, or on the
+/// Mac in the Rust library, on flutter_webrtc's audio processing; not yet
+/// driven on a Mac): RNNoise there, and DPDFNet from the Rust library. Each one's files are downloaded
 /// the first time it is picked. One switch for the whole process: every
 /// capture track, the call's included, goes through the same processing. The
 /// settings mic test reads the device itself, outside libwebrtc, and is
@@ -37,7 +39,8 @@ abstract final class NoiseFilter {
   /// The runner's functions, found at once. They exist before the filter
   /// does: Dart may ask before the runner has put the filter on
   /// (`FlutterWindow::OnCreate` on Windows), and did every time while Dart
-  /// had a thread of its own there.
+  /// had a thread of its own there. On the Mac they are in the Rust library
+  /// ([runnerSymbols]).
   static final _exports = _NativeFilter.load();
 
   /// The runner's filter, once it says it has one ([ready]).

@@ -45,4 +45,12 @@ void main() {
     'only a Mac keeps the system\'s window buttons',
     () => expect(HostPlatform.drawsSystemWindowButtons, Platform.isMacOS),
   );
+
+  // The noise filter and the clip tap are on flutter_webrtc's audio
+  // processing there (native/noise_filter, workstream B, Dec 1 2026).
+  test(
+    'a Mac clips calls',
+    () => expect(HostPlatform.clipsCalls, isTrue),
+    skip: !Platform.isMacOS,
+  );
 }

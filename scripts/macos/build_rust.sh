@@ -12,9 +12,10 @@
 # folder; they take turns (the lock below).
 #
 # RIFT_MACOS_SDK is a MacOSX*.sdk copied from Xcode on a Mac
-# (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target,
-# clang, llvm-ar and llvm-nm. Writes macos-link-libs.txt in the build folder
-# (rust/target unless CARGO_TARGET_DIR says otherwise), the system
+# (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target
+# (and the rust-lld rustup ships), clang, llvm-ar and llvm-nm. Writes
+# macos-link-libs.txt in the build folder (rust/target unless
+# CARGO_TARGET_DIR says otherwise), the system
 # frameworks and libraries the static library needs at link time, and prints
 # the library's path last.
 set -eu
@@ -62,6 +63,11 @@ export CXX_aarch64_apple_darwin=clang++
 export AR_aarch64_apple_darwin=llvm-ar
 export CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos$MIN -isysroot $RIFT_MACOS_SDK"
 export CXXFLAGS_aarch64_apple_darwin="$CFLAGS_aarch64_apple_darwin"
+# A dependency's own cdylib (deep_filter's) is linked on the way, though
+# nothing uses it, and Linux has no Mac linker of its own.
+# rustc hands it ld64's own arguments only when told it is one.
+export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$HERE/dylib_linker.sh"
+export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C linker-flavor=ld64.lld"
 
 cd "$RUST"
 TARGET=${CARGO_TARGET_DIR:-$RUST/target}

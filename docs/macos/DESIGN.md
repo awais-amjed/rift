@@ -328,12 +328,26 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
   (`setIsVoiceProcessingBypassed`) the laptop heard −28 dBFS, and mute still
   silenced it. The bypass resets whenever the engine restarts, on joining and
   on every unmute, so it has to be set again after each. Not yet tried with a
-  real mic. Workstream B decides between VPIO and WebRTC's own processing with
-  Rift's noise models, since the noise filter and mic volume sit in WebRTC's
-  capture processing either way.
+  real mic. **Resolved by Workstream B (Dec 1 2026): VPIO is off.** The
+  bypass reset is the module recomputing it from every track's echo and noise
+  requests (webrtc-sdk m150, `audio_engine_device.mm`), so it cannot be made
+  to last; `setPlatformVoiceProcessingAllowed:NO`, right after the factory is
+  made (flutter_webrtc patch 7), removes VPIO for good and has the module run
+  WebRTC's own echo canceller, noise suppressor and gain control in software,
+  as on Linux and Windows, with Rift's models and mic volume after them; mute
+  goes through the input mixer, since VPIO's mute needs VPIO. Chosen over
+  keeping VPIO because the settings then mean the same on every desktop, a
+  share's sound through the call is not voice-processed, nothing turns other
+  apps or Rift's own cues and watched sound down (A's risk 3), and the switch
+  lasts. Echo cancellation is WebRTC's AEC3 either way the setting is on. Cost
+  if wrong: AEC3 may leave more echo than Apple's tuned canceller on a
+  MacBook's own speakers and mics; the remedy would be a setting that leaves
+  Apple's processing allowed. Not yet driven on a Mac.
 - flutter_webrtc's Mac code lacks Rift's patches 4 (`getStats` on a closed
   connection) and 6 (frame cryptor with no track); each workstream that touches
   that code checks whether the crash exists there and ports the patch if so.
+  Checked by Workstream B (Dec 1 2026): neither crash exists there
+  (`third_party/flutter_webrtc/RIFT_PATCHES.md`).
 - Flutter's SPM support is younger than its CocoaPods support; a plugin that
   misbehaves under it would need CocoaPods for that plugin alone.
 - `window_manager` / `nativeapi` claim macOS support but Rift's use of them has

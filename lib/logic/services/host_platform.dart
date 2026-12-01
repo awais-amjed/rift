@@ -78,11 +78,13 @@ class HostPlatform {
   static bool get hearsShortcutsAnywhere =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
-  /// Whether the last stretch of a call can be kept for clips: the runners
-  /// that hold libwebrtc's playout (`native/call_clip`). The phones, macOS
-  /// and the browser play the call where Rift cannot reach it.
+  /// Whether the last stretch of a call can be kept for clips: where Rift
+  /// taps libwebrtc's playout (`native/call_clip`), in the runner on Windows
+  /// and Linux, and on the Mac through flutter_webrtc's audio processing
+  /// (not yet driven on a Mac). The phones and the browser play the call
+  /// where Rift cannot reach it.
   static bool get clipsCalls =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether a screen share can carry the computer's audio.
   ///
@@ -97,7 +99,9 @@ class HostPlatform {
   ///
   /// On Windows it does whenever echo cancellation is on, and that canceller
   /// gives no microphone audio while nothing is played out — which WebRTC
-  /// does not allow for. See `_CaptureReviveMixin` in the LiveKit cubit.
+  /// does not allow for. See `_CaptureReviveMixin` in the LiveKit cubit. The
+  /// Mac's (Apple's voice processing) is turned off for WebRTC's own
+  /// (`third_party/flutter_webrtc`, patch 7).
   static bool get recordsThroughOsEchoCanceller =>
       !kIsWeb && Platform.isWindows;
 

@@ -8,7 +8,7 @@ import 'clipping_section.dart';
 import 'recent_clips_section.dart';
 
 /// Settings' Clips tab: the switch and what a clip holds, the clip shortcut,
-/// and the clips kept on this device. Windows and Linux only
+/// and the clips kept on this device. Windows, Linux and the Mac only
 /// ([SettingsTab.available], [HostPlatform.clipsCalls]).
 class ClipsContent extends StatelessWidget {
   const ClipsContent({super.key});

@@ -711,9 +711,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
   /// roster learns the mic is closed from an attribute instead
   /// ([VoiceAttributes.pushToTalkIdleKey]).
   ///
-  /// Only where the runner can do it (Linux and Windows); elsewhere the key
-  /// mutes the track as before. The attribute goes out either way, so a
-  /// waiting push-to-talk mic is drawn as one and not as a muted one.
+  /// Only where the runner can do it (Linux, Windows and the Mac); elsewhere
+  /// the key mutes the track as before. The attribute goes out either way,
+  /// so a waiting push-to-talk mic is drawn as one and not as a muted one.
   bool _pushToTalkIdle = false;
 
   @override

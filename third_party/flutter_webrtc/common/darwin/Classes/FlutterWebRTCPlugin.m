@@ -488,6 +488,16 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // CoreAudio ADM requires explicit device initialization on macOS
         RTCAudioDeviceModule* audioDeviceModule = [_peerConnectionFactory audioDeviceModule];
         if (audioDeviceModule) {
+            // RIFT PATCH: Apple's voice processing (VPIO) off, before anything
+            // records, for WebRTC's own echo canceller, noise suppressor and
+            // gain control, after which Rift's noise filter runs as on Linux
+            // and Windows. Bypassing VPIO instead does not last: the module
+            // sets the bypass again from every track's options. VPIO took a
+            // virtual mic's speech away (Dec 1 2026), and ducked other audio.
+            // Without VPIO its mute mode mutes nothing, so the input mixer's
+            // does, which needs no engine restart.
+            [audioDeviceModule setPlatformVoiceProcessingAllowed:NO];
+            [audioDeviceModule setMuteMode:RTCAudioEngineMuteModeInputMixer];
             NSArray* inputDevices = [audioDeviceModule inputDevices];
             if (inputDevices.count > 0) {
                 RTCIODevice* defaultInput = inputDevices[0];

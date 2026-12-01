@@ -137,7 +137,7 @@ mixin _ClippingMixin on Cubit<LiveKitState> {
       return;
     }
     if (!_clipRecorder.available) {
-      _clipNotice('Clipping', 'Clips are made on Windows and Linux.');
+      _clipNotice('Clipping', 'Clips are made on Windows, Linux and the Mac.');
       return;
     }
     if (!_appCubit.state.clippingEnabled) {

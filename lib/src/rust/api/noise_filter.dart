@@ -35,7 +35,8 @@ void setDpdfnetOnnx({
 
 /// Loads DPDFNet's models, if they are not loaded already, and says where to
 /// call them. On a blocking thread, since loading takes about a tenth of a
-/// second. Off Windows and Linux there is no model, and this says so.
+/// second. Off Windows, Linux and the Mac there is no model, and this says
+/// so.
 Future<NoiseModelEntry> loadDpdfnet() =>
     RustLib.instance.api.crateApiNoiseFilterLoadDpdfnet();
 
@@ -64,16 +65,16 @@ void setDpdfnetSmall({required bool small}) =>
 /// What runs DPDFNet here, which says what to download before
 /// [`load_dpdfnet`].
 enum DpdfnetRuntime {
-  /// Not on this platform: DPDFNet runs only on Windows and Linux.
+  /// Not on this platform: DPDFNet runs only on Windows, Linux and the Mac.
   none,
 
   /// Ceva's own runtime, in the app: it needs the models' weights
   /// ([`set_dpdfnet_weights`]).
   ceva,
 
-  /// ONNX Runtime, where Ceva's cannot run (a CPU without AVX2 and FMA, or
-  /// a build without its library): it needs the runtime and the models as
-  /// ONNX files ([`set_dpdfnet_onnx`]).
+  /// ONNX Runtime, where Ceva's cannot run (a CPU without AVX2 and FMA, a
+  /// build without its library, or the Mac): it needs the runtime and the
+  /// models as ONNX files ([`set_dpdfnet_onnx`]).
   onnx,
 }
 

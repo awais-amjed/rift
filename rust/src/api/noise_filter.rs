@@ -11,27 +11,27 @@ pub struct NoiseModelEntry {
 /// What runs DPDFNet here, which says what to download before
 /// [`load_dpdfnet`].
 pub enum DpdfnetRuntime {
-    /// Not on this platform: DPDFNet runs only on Windows and Linux.
+    /// Not on this platform: DPDFNet runs only on Windows, Linux and the Mac.
     None,
     /// Ceva's own runtime, in the app: it needs the models' weights
     /// ([`set_dpdfnet_weights`]).
     Ceva,
-    /// ONNX Runtime, where Ceva's cannot run (a CPU without AVX2 and FMA, or
-    /// a build without its library): it needs the runtime and the models as
-    /// ONNX files ([`set_dpdfnet_onnx`]).
+    /// ONNX Runtime, where Ceva's cannot run (a CPU without AVX2 and FMA, a
+    /// build without its library, or the Mac): it needs the runtime and the
+    /// models as ONNX files ([`set_dpdfnet_onnx`]).
     Onnx,
 }
 
 /// On a blocking thread: the first ask opens Ceva's library.
 pub async fn dpdfnet_runtime() -> DpdfnetRuntime {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         match tokio::task::spawn_blocking(crate::dpdfnet::on_ceva).await {
             Ok(true) => DpdfnetRuntime::Ceva,
             _ => DpdfnetRuntime::Onnx,
         }
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         DpdfnetRuntime::None
     }
@@ -42,9 +42,9 @@ pub async fn dpdfnet_runtime() -> DpdfnetRuntime {
 /// loaded after: the call's and the mic test's.
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_dpdfnet_weights(large: String, small: String) {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::dpdfnet::set_weights(large.into(), small.into());
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     let _ = (large, small);
 }
 
@@ -53,17 +53,18 @@ pub fn set_dpdfnet_weights(large: String, small: String) {
 /// against its hash, for every model loaded after.
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_dpdfnet_onnx(large: String, small: String, runtime: String) {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::dpdfnet::set_onnx(large.into(), small.into(), runtime.into());
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     let _ = (large, small, runtime);
 }
 
 /// Loads DPDFNet's models, if they are not loaded already, and says where to
 /// call them. On a blocking thread, since loading takes about a tenth of a
-/// second. Off Windows and Linux there is no model, and this says so.
+/// second. Off Windows, Linux and the Mac there is no model, and this says
+/// so.
 pub async fn load_dpdfnet() -> Result<NoiseModelEntry, String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         tokio::task::spawn_blocking(crate::dpdfnet::load)
             .await
@@ -71,9 +72,9 @@ pub async fn load_dpdfnet() -> Result<NoiseModelEntry, String> {
         let (process, reset) = crate::dpdfnet::entry_points();
         Ok(NoiseModelEntry { process, reset })
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
-        Err("DPDFNet runs only on Windows and Linux".to_string())
+        Err("DPDFNet runs only on Windows, Linux and the Mac".to_string())
     }
 }
 
@@ -82,11 +83,11 @@ pub async fn load_dpdfnet() -> Result<NoiseModelEntry, String> {
 /// after a call. Starts the count again.
 #[flutter_rust_bridge::frb(sync)]
 pub fn take_dpdfnet_fell_back() -> bool {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::dpdfnet::take_fell_back()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         false
     }
@@ -97,11 +98,11 @@ pub fn take_dpdfnet_fell_back() -> bool {
 /// again.
 #[flutter_rust_bridge::frb(sync)]
 pub fn take_dpdfnet_unfiltered() -> u32 {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::dpdfnet::take_unfiltered()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         0
     }
@@ -111,7 +112,7 @@ pub fn take_dpdfnet_unfiltered() -> u32 {
 /// slow for it in this one.
 #[flutter_rust_bridge::frb(sync)]
 pub fn retry_large_dpdfnet() {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::dpdfnet::retry_large();
 }
 
@@ -119,8 +120,8 @@ pub fn retry_large_dpdfnet() {
 /// mic test; otherwise DPDFNet-8, until this computer proves too slow for it.
 #[flutter_rust_bridge::frb(sync)]
 pub fn set_dpdfnet_small(small: bool) {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::dpdfnet::choose_small(small);
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     let _ = small;
 }

@@ -14,12 +14,7 @@ mod cue;
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 mod device_watch;
 mod diagnostics;
-#[cfg(any(target_os = "windows", target_os = "linux"))]
-mod dpdfnet;
-// DPDFNet is not built for the Mac yet: a stand-in whose model never loads,
-// so the mic test falls back to RNNoise there as the call does.
-#[cfg(target_os = "macos")]
-#[path = "dpdfnet/unbuilt.rs"]
+#[cfg(desktop)]
 mod dpdfnet;
 #[cfg(target_os = "windows")]
 mod ducking;

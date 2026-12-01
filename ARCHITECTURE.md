@@ -1157,11 +1157,14 @@ DPDFNet's weights for Ceva's runtime come next on a desktop, since DPDFNet is
 the default noise model: `NoiseFilter` asks for them the first time it puts
 DPDFNet on, and hands them to the Rust library, which hands them to Ceva's
 (`native/dpdfnet`). A computer where Ceva's
-runtime cannot run (no AVX2 and FMA) fetches ONNX Runtime and the models as
-ONNX files in their place, which the Rust library opens from where they
-landed; nothing of ONNX Runtime is in the app. It is the one file fetched that
-is code, so it is fetched on Linux and Windows alone (`ModelCatalog.onnxRuntime`):
-a phone downloads only data, as Google Play requires. RNNoise's weights are not in
+runtime cannot run (no AVX2 and FMA, or any Mac: Ceva's is x86 only) fetches
+ONNX Runtime and the models as ONNX files in their place, which the Rust
+library opens from where they landed; nothing of ONNX Runtime is in the app.
+It is the one file fetched that is code, so it is fetched on the desktops alone,
+each its own build (`ModelCatalog.onnxRuntime`; the Mac's is Microsoft's
+`osx-arm64` library from its NuGet package, not yet driven on a Mac): a phone
+downloads only data, as Google Play requires. The Mac app is neither sandboxed
+nor hardened, so it loads a library it did not ship. RNNoise's weights are not in
 the runner either: they are fetched the first time RNNoise is put on, or when
 it stands in for a DPDFNet that cannot load, and handed to the runner
 (`rift_noise_filter_set_rnnoise`). While a model's files download, or after

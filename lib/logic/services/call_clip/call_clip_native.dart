@@ -3,14 +3,15 @@ import 'call_clip_platform_stub.dart'
     if (dart.library.ffi) 'call_clip_platform_ffi.dart';
 
 /// The runner's ring of the call (`native/call_clip`), over FFI: on Windows
-/// and Linux, where the runner exports it. Elsewhere, or from a runner built
-/// before it, [available] is false and nothing else does anything.
+/// and Linux, where the runner exports it, and the Mac, where the Rust
+/// library does. Elsewhere, or from a runner built before it, [available] is
+/// false and nothing else does anything.
 abstract class CallClipNative {
   /// The runner's, behind a conditional import: it reaches `dart:ffi`,
   /// which the web build cannot compile.
   factory CallClipNative.platform() => platformCallClip();
 
-  /// Nothing kept, anywhere: the web, macOS, the phones.
+  /// Nothing kept, anywhere: the web and the phones.
   const factory CallClipNative.none() = _NoCallClip;
 
   bool get available;
