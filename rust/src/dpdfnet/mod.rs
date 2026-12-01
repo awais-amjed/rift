@@ -48,6 +48,11 @@ use std::time::{Duration, Instant};
 
 use df::{Complex32, DFState};
 
+#[cfg(any(target_os = "windows", target_os = "linux"))]
+mod ceva;
+// Ceva's runtime is x86 assembly: on the Mac, ONNX Runtime runs the models.
+#[cfg(target_os = "macos")]
+#[path = "ceva_none.rs"]
 mod ceva;
 mod onnx;
 

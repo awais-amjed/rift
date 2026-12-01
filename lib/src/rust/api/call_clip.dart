@@ -19,8 +19,8 @@ Future<Uint8List> callClipWav({
 );
 
 /// `pcm` (interleaved 16-bit) as a constant-rate MP3 at `kbps` (128, 160,
-/// 192, 256 or 320), for the soundboard. Windows and Linux only, where clips
-/// are made.
+/// 192, 256 or 320), for the soundboard. Windows, Linux and the Mac only,
+/// where clips are made.
 Future<Uint8List> callClipMp3({
   required List<int> pcm,
   required int rate,

@@ -8,10 +8,16 @@ import 'package:rift/data/repositories/model_transfer.dart';
 /// name, mapped to where each comes from.
 Map<String, String> _uploaded() {
   final script = File('scripts/upload_models.sh').readAsStringSync();
-  final ort = RegExp(
-    r'^ort_version=(\S+)$',
-    multiLine: true,
-  ).firstMatch(script)!.group(1)!;
+  // The runtimes' versions, which the names are written with.
+  final versions = {
+    for (final m in RegExp(
+      r'^(\w+_version)=(\S+)$',
+      multiLine: true,
+    ).allMatches(script))
+      '\$${m.group(1)}': m.group(2)!,
+  };
+  String expand(String text) =>
+      versions.entries.fold(text, (text, v) => text.replaceAll(v.key, v.value));
   final list = RegExp(
     r'^models=\(\n(.*?)^\)',
     multiLine: true,
@@ -22,9 +28,7 @@ Map<String, String> _uploaded() {
       r'^\s*"([^=]+)=([^"]*)"',
       multiLine: true,
     ).allMatches(list))
-      m.group(1)!.replaceAll(r'$ort_version', ort): m
-          .group(2)!
-          .replaceAll(r'$ort_version', ort),
+      expand(m.group(1)!): expand(m.group(2)!),
   };
 }
 
@@ -52,6 +56,27 @@ void main() {
     for (final f in ModelCatalog.all) {
       expect(f.sha256, matches(RegExp(r'^[0-9a-f]{64}$')), reason: f.published);
       expect(f.size, greaterThan(0), reason: f.published);
+    }
+  });
+
+  // Each desktop downloads the ONNX Runtime built for it: a Mac has no
+  // Ceva's runtime, so every Mac runs DPDFNet on it (workstream B, Dec 1
+  // 2026).
+  test('each desktop has its own ONNX Runtime, and nothing else has one', () {
+    expect(ModelCatalog.onnxRuntimeFor('linux'), ModelCatalog.onnxRuntimeLinux);
+    expect(
+      ModelCatalog.onnxRuntimeFor('windows'),
+      ModelCatalog.onnxRuntimeWindows,
+    );
+    expect(ModelCatalog.onnxRuntimeFor('macos'), ModelCatalog.onnxRuntimeMac);
+    expect(ModelCatalog.onnxRuntimeFor('android'), isNull);
+    expect(ModelCatalog.onnxRuntimeFor('ios'), isNull);
+    for (final runtime in [
+      ModelCatalog.onnxRuntimeLinux,
+      ModelCatalog.onnxRuntimeWindows,
+      ModelCatalog.onnxRuntimeMac,
+    ]) {
+      expect(ModelCatalog.dpdfnet, contains(runtime));
     }
   });
 
