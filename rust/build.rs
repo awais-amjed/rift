@@ -37,6 +37,7 @@ fn main() {
     if os == "macos" {
         build_mac_audio_processing();
         build_mac_av();
+        build_mac_share_sound();
     }
     println!("cargo:rerun-if-changed=build.rs");
 }
@@ -107,6 +108,19 @@ fn build_mac_audio_processing() {
     ] {
         println!("cargo:rerun-if-changed={}", dir.display());
     }
+}
+
+/// A Mac share's sound: Apple's picker heard and ScreenCaptureKit's audio
+/// (src/sharing/audio/macos.m). Its frameworks are linked with the rest of
+/// the system's (the Swift package).
+fn build_mac_share_sound() {
+    const SHARE_SOUND: &str = "src/sharing/audio/macos.m";
+    cc::Build::new()
+        .file(SHARE_SOUND)
+        .flag("-fobjc-arc")
+        .warnings(true)
+        .compile("rift_share_sound_mac");
+    println!("cargo:rerun-if-changed={SHARE_SOUND}");
 }
 
 /// The Mac's chat video and sound player is Objective-C, since

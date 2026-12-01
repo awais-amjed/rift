@@ -1031,6 +1031,44 @@ nothing could stop the share, and it went on sending past Leave. If Rust still
 refuses a start as already sharing, the app shows that share as running, so
 Stop reaches it.
 
+## A Mac share's sound — [Built December 2026, not yet driven on a Mac]
+
+A Mac picks what to share in Apple's picker, so Rift never knows the window's
+process the way Windows does, and lists nothing to pick a sound from. It does
+not need to: the picker hands back an `SCContentFilter`, and ScreenCaptureKit
+records the sound of a filter as well as its picture, per application. A
+whole screen's filter carries every app's sound and a window's carries its
+app's, from all of that app's windows (Apple's rule, WWDC 2022 *Take
+ScreenCaptureKit to the next level*: audio is filtered by app, never by
+window), which is what Windows does by process.
+
+The picker is one for the whole app and tells every listener what was picked,
+so the sound hears it beside whichever capture put the picker up, libwebrtc's
+or Rift's own stream (`rust/src/sharing/audio/macos.m`). Before a share's
+capture opens, new or switched to, the last pick is forgotten
+(`audio::picking`); the share's selection takes the new one once the capture
+has its first picture, which comes after the pick. The sound is then a second
+ScreenCaptureKit stream on the same filter, audio only (its pictures 2×2 at
+one a second and thrown away), asked for 48 kHz stereo and read in whatever
+shape each block says it has (`macos_block.rs`). It asks macOS for nothing:
+the picker's choice is the permission. `excludesCurrentProcessAudio` leaves
+Rift out, so the call, the soundboard and the cues are never shared back into
+the call, as Windows leaves Rift's process out.
+
+A switch to new content restarts the sound on the new pick (every pick is a
+new filter); a picker closed without a choice keeps the old one. A pick
+changed under a running share from the menu bar's sharing item is the
+capture's to follow, and the sound stays with the first pick until the next
+switch. With no pick heard there is no sound, and the share says so.
+
+Not chosen: Core Audio process taps (macOS 14.2+). A tap needs a second
+permission ("System Audio Recording"), a process to tap that the picker's
+filter does not name before macOS 15.2, and misses an app that plays from a
+helper process, as browsers do. The sound share (an app's sound with no
+picture) has no pick to follow, so it is off on the Mac
+(`HostPlatform.sharesSoundAlone`); its Mac shape would be Apple's picker in
+application mode feeding the same stream.
+
 ## Encoding a share on the GPU — [Implemented October 2026]
 
 LiveKit's Rust SDK has no hardware video encoder on Windows: every frame of a

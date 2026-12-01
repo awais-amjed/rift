@@ -61,4 +61,24 @@ void main() {
     () => expect(HostPlatform.clipsCalls, isTrue),
     skip: !Platform.isMacOS,
   );
+
+  // A Mac share's sound is ScreenCaptureKit's audio of what Apple's picker
+  // chose, so there is nothing to pick by hand; the sound share has no pick
+  // to follow and stays off (workstream C, Dec 1 2026).
+  test('a Mac share carries the sound of what was picked', () {
+    expect(HostPlatform.capturesSystemAudio, isTrue);
+    expect(HostPlatform.picksShareAudioSource, isFalse);
+    expect(HostPlatform.listsAudioSourcesByProcess, isFalse);
+    expect(HostPlatform.matchesWindowSound, isFalse);
+    expect(HostPlatform.sharesSoundAlone, isFalse);
+  }, skip: !Platform.isMacOS);
+
+  // Turning the screen share's sound on for the Mac must not turn the sound
+  // share on with it.
+  test('the sound share follows its own getter', () {
+    expect(
+      HostPlatform.sharesSoundAlone,
+      Platform.isWindows || Platform.isLinux,
+    );
+  });
 }

@@ -573,6 +573,8 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
             let _ = tokio::task::spawn_blocking(move || old.stop()).await;
         }
     }
+    // On a Mac the new capture's picker decides the sound too.
+    audio::picking();
     let (capture, mut started) = capture::spawn(request);
     let waited = tokio::select! {
         first = first_frame(&mut started) => Some(first),
@@ -873,6 +875,8 @@ async fn open_capture(
     participant: &SharedParticipant,
     config: &ScreenShareConfig,
 ) -> Result<(Capture, Started, Option<Size>), String> {
+    // On a Mac the capture's picker decides the sound too.
+    audio::picking();
     let (capture, mut started) = capture::spawn(capture_request(
         &ShareSource::from(config),
         config.codec,
