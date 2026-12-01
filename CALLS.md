@@ -654,7 +654,9 @@ hides or changes place in that order, and once a second while another app is in
 front or Rift cannot be seen. A game going fullscreen after it took the
 foreground is caught by that last check. Rift partly covered, or beside a
 fullscreen window on another monitor, keeps its pictures. So does a phone's
-floating window.
+floating window. The Mac runner says it from the window's occlusion state,
+which macOS keeps itself: minimised, hidden, closed, on another Space, or
+wholly covered (`RiftWindowSeen.m`; not yet driven on a Mac).
 
 Measured Oct 26 2026 on a laptop's Windows (Core i7-12700H, Iris Xe), watching
 a CS2 share at 1080p60 in H264, in % of one core, with frames drawn a second

@@ -14,4 +14,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// piece adds its one line to RiftNative.m.
 void RiftNativeRegister(FlutterViewController *controller);
 
+/// Before the engine starts: NO when another copy is running on this
+/// profile and has taken this start over (RiftSingleInstance.h), and this
+/// one is to exit.
+BOOL RiftClaimSingleInstance(void);
+
 NS_ASSUME_NONNULL_END

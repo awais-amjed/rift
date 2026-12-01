@@ -32,4 +32,17 @@ void main() {
     expect(HostPlatform.listsDefaultAudioDevice, isTrue);
     expect(HostPlatform.followsDefaultAudioDeviceByHand, isFalse);
   }, skip: !Platform.isMacOS);
+
+  // A Mac app runs on with its window closed, so Rift's own quit ends the
+  // app there; elsewhere closing the window is what ends it.
+  test(
+    'only a Mac keeps running with the window closed',
+    () => expect(HostPlatform.keepsRunningWithWindowClosed, Platform.isMacOS),
+  );
+
+  // Mac users reach for the traffic lights; Rift draws its own elsewhere.
+  test(
+    'only a Mac keeps the system\'s window buttons',
+    () => expect(HostPlatform.drawsSystemWindowButtons, Platform.isMacOS),
+  );
 }

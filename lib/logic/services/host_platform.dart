@@ -22,6 +22,19 @@ class HostPlatform {
   static bool get drawsOwnWindowChrome =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+  /// Whether closing the window leaves the app running, as a Mac app's does:
+  /// Rift stays in the Dock and the menu bar, and quitting is the app's own
+  /// (Cmd+Q, or Quit in the menu bar icon's menu). So Rift's own quit ends
+  /// the app rather than closing the window, and the system's quit asks Rift
+  /// first, so the call is left and the open chat saved (`TrayService`).
+  static bool get keepsRunningWithWindowClosed => !kIsWeb && Platform.isMacOS;
+
+  /// Whether the window keeps the system's own close, minimise and zoom
+  /// buttons in Rift's title bar, rather than Rift drawing its own: a Mac's
+  /// traffic lights, at the left, which every Mac app has and Mac users
+  /// reach for. Rift's bar leaves room for them and hides them with itself.
+  static bool get drawsSystemWindowButtons => !kIsWeb && Platform.isMacOS;
+
   /// Whether the display has cutouts and system bars to keep clear of.
   ///
   /// Only ever a reason to *check* the insets, never to assume them — a

@@ -14,19 +14,27 @@
 //!   carries them ([windows]). That names only the innermost module, so a
 //!   last-chance filter also writes the whole stack as it crashes
 //!   ([crash_filter]).
-//! - **Linux and Android** catch the signal and write the crash into the
-//!   crashing session's own log, then pass it on ([crash_signal]). Android
-//!   also keeps why each run ended, which Dart reads (`AppExitReasons`).
+//! - **Linux, Android and macOS** catch the signal and write the crash into
+//!   the crashing session's own log, then pass it on ([crash_signal]).
+//!   Android also keeps why each run ended, which Dart reads
+//!   (`AppExitReasons`); macOS still writes its own report.
 //!
 //! Parsing is here, as plain functions; reading is per OS.
 #[cfg(target_os = "windows")]
 mod crash_filter;
-#[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "android",
+    target_os = "windows",
+    target_os = "macos"
+))]
 mod crash_line;
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 mod crash_signal;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -42,7 +50,7 @@ const CRASHES: usize = 5;
 pub(crate) fn log_once() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        #[cfg(any(target_os = "linux", target_os = "android"))]
+        #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
         crash_signal::install();
         #[cfg(target_os = "windows")]
         crash_filter::install();
@@ -50,7 +58,9 @@ pub(crate) fn log_once() {
         let report: Option<fn()> = Some(windows::log);
         #[cfg(target_os = "linux")]
         let report: Option<fn()> = Some(linux::log);
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(target_os = "macos")]
+        let report: Option<fn()> = Some(macos::log);
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         let report: Option<fn()> = None;
         if let Some(report) = report {
             let _ = std::thread::Builder::new()
@@ -197,6 +207,22 @@ fn nvidia_version(packed: i64) -> String {
     format!("{}.{:02}", number / 100, number % 100)
 }
 
+/// One of Metal's GPUs, as the log says it: `gpu: Apple M2, unified
+/// memory, 5461 MB working set`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn metal_gpu_line(name: &str, unified_memory: bool, working_set: u64) -> String {
+    let name = if name.is_empty() { "unnamed" } else { name };
+    let memory = if unified_memory {
+        "unified memory"
+    } else {
+        "memory of its own"
+    };
+    format!(
+        "gpu: {name}, {memory}, {} MB working set",
+        working_set / (1024 * 1024)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +311,18 @@ mod tests {
     #[test]
     fn unescapes_once() {
         assert_eq!(unescape("a &amp;lt; b &amp; c"), "a &lt; b & c");
+    }
+
+    #[test]
+    fn names_a_metal_gpu() {
+        assert_eq!(
+            metal_gpu_line("Apple M2", true, 5_726_797_824),
+            "gpu: Apple M2, unified memory, 5461 MB working set"
+        );
+        assert_eq!(
+            metal_gpu_line("", false, 0),
+            "gpu: unnamed, memory of its own, 0 MB working set"
+        );
     }
 
     #[test]

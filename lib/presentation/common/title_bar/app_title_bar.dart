@@ -10,6 +10,7 @@ import '../../../logic/cubits/app/app_cubit.dart';
 import '../../../logic/cubits/network/network_cubit.dart';
 import '../../../logic/cubits/server_reach/server_reach_cubit.dart';
 import '../../../logic/services/app_window.dart';
+import '../../../logic/services/host_platform.dart';
 import '../../../logic/services/window_dim.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_text.dart';
@@ -27,7 +28,8 @@ import 'window_button.dart';
 /// connection chip.
 ///
 /// The window's own chrome: brand mark on the left, window controls on the
-/// right, everything between draggable.
+/// right, everything between draggable. On a Mac the window controls are the
+/// system's, at the left, and the brand starts past them.
 ///
 /// It paints no background of its own when pinned — the canvas shows through,
 /// so the bar reads as part of the workspace rather than a bar bolted to the
@@ -125,7 +127,9 @@ class _AppTitleBarState extends State<AppTitleBar> {
                   builder: (context, ink, _) => Stack(
                     children: [
                       Positioned(
-                        left: 16,
+                        left: HostPlatform.drawsSystemWindowButtons
+                            ? K.titleBarSystemButtonsInset
+                            : 16,
                         top: 0,
                         bottom: 0,
                         child: _buildBrand(ink!),
@@ -179,30 +183,37 @@ class _AppTitleBarState extends State<AppTitleBar> {
           onTap: () =>
               widget.pinned ? widget.onHide?.call() : widget.onShow?.call(),
         ),
-        WindowButton(
-          icon: Icons.remove_rounded,
-          tooltip: 'Minimize',
-          ink: ink,
-          onTap: AppWindow.minimize,
-        ),
-        WindowButton(
-          icon: _isMaximized
-              ? Icons.filter_none_rounded
-              : Icons.crop_square_rounded,
-          tooltip: _isMaximized ? 'Restore' : 'Maximize',
-          ink: ink,
-          onTap: _isMaximized ? AppWindow.unmaximize : AppWindow.maximize,
-        ),
-        WindowButton(
-          icon: Icons.close_rounded,
-          tooltip: 'Minimize to tray',
-          ink: ink,
-          onTap: AppWindow.hide,
-
-          isClose: true,
-        ),
+        if (!HostPlatform.drawsSystemWindowButtons) ..._windowButtons(ink),
       ],
     );
+  }
+
+  /// Minimise, maximise and close, where the system draws none of its own.
+  List<Widget> _windowButtons(Color ink) {
+    return [
+      WindowButton(
+        icon: Icons.remove_rounded,
+        tooltip: 'Minimize',
+        ink: ink,
+        onTap: AppWindow.minimize,
+      ),
+      WindowButton(
+        icon: _isMaximized
+            ? Icons.filter_none_rounded
+            : Icons.crop_square_rounded,
+        tooltip: _isMaximized ? 'Restore' : 'Maximize',
+        ink: ink,
+        onTap: _isMaximized ? AppWindow.unmaximize : AppWindow.maximize,
+      ),
+      WindowButton(
+        icon: Icons.close_rounded,
+        tooltip: 'Minimize to tray',
+        ink: ink,
+        onTap: AppWindow.hide,
+
+        isClose: true,
+      ),
+    ];
   }
 }
 

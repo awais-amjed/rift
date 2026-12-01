@@ -45,14 +45,15 @@ futures-util = "0.3"
 # desktop builds, the Mac included.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The log's stderr half (src/logging.rs). flutter_rust_bridge installs a logger
+# on Android, iOS and macOS, but none on Linux or Windows, and on macOS one
+# that reaches only the unified log, never the app's log file.
+env_logger = { version = "0.11", default-features = false }
 # nanomp3 decodes Rift's own sounds for the cue player (src/cue), which opens
 # the output device chosen in settings. Pure Rust, no unsafe code; it matched
 # ffmpeg's decode of every cue to within one step of 32768.
 nanomp3 = "0.2.0"
 
-# flutter_rust_bridge installs a logger on Android, iOS and macOS; these two
-# get env_logger from src/logging.rs.
-#
 # deep_filter is DeepFilterNet's libDF, for the spectrum DPDFNet works on
 # (DFState in src/dpdfnet): no model and no tract, which Rift dropped with
 # DeepFilterNet itself. Pinned to the commit it was used at.
@@ -63,7 +64,6 @@ nanomp3 = "0.2.0"
 libloading = "0.9"
 # The share dialog's JPEG thumbnails (src/screenshare/thumbnail.rs): Windows, X11.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-env_logger = { version = "0.11", default-features = false }
 # A call clip added to the soundboard is MP3 (src/call_clip): LAME, LGPL, built
 # from source by its -sys crate.
 mp3lame-encoder = "0.3.0"
@@ -93,7 +93,7 @@ semver = "1"
 ring = "0.17"
 base64 = "0.23"
 
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))'.dependencies]
 # The crash handler (src/diagnostics/crash_signal.rs): sigaction, dladdr and a
 # raw write, from inside a signal handler. Already in the build through std's
 # neighbours.
