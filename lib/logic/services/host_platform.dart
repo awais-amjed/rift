@@ -84,7 +84,9 @@ class HostPlatform {
   ///
   /// On Windows it does whenever echo cancellation is on, and that canceller
   /// gives no microphone audio while nothing is played out — which WebRTC
-  /// does not allow for. See `_CaptureReviveMixin` in the LiveKit cubit.
+  /// does not allow for. See `_CaptureReviveMixin` in the LiveKit cubit. The
+  /// Mac's (Apple's voice processing) is turned off for WebRTC's own
+  /// (`third_party/flutter_webrtc`, patch 7).
   static bool get recordsThroughOsEchoCanceller =>
       !kIsWeb && Platform.isWindows;
 

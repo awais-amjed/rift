@@ -2387,6 +2387,22 @@ the DMO's class in its own process with a factory that refuses
 (`windows/runner/echo_canceller.h`), and libwebrtc cancels echo itself at 48 kHz,
 as on Linux. If registering fails, the DMO is used as before.
 
+**On the Mac, Apple's voice processing is off.** flutter_webrtc builds the
+Mac's calls on WebRTC's AVAudioEngine device module, which records through
+Apple's Voice Processing I/O (VPIO) by default: Apple's echo canceller, noise
+suppressor and gain control, and VPIO turning other apps' sound down. Fed
+speech through a virtual mic (BlackHole, Dec 1 2026), it took the voice away
+within 30 s, and bypassing it does not last: the module sets the bypass again
+from every track's options, at each join and unmute. So right after it makes
+the factory, flutter_webrtc tells the module Apple's processing is not allowed
+(`setPlatformVoiceProcessingAllowed:NO`, patch 7 in
+`third_party/flutter_webrtc/RIFT_PATCHES.md`): the module runs WebRTC's own
+canceller, suppressor and gain control in software, as on Linux and Windows,
+and Rift's noise filter runs after them in the same place. A muted mic is
+then silenced by the module's input mixer, since its default mute works only
+through VPIO. Not yet driven on a Mac: whether WebRTC's canceller does as well
+as Apple's on a MacBook's own speakers and mics is the open question.
+
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
 18 dB on joining muted, with nothing recording, and the warm-up build did the
@@ -2431,9 +2447,12 @@ That was done and measured on Oct 12 2026 (the same stereo test sound, Linux:
 left out: the gain is above most people's hearing, and it means building and
 hosting WebRTC for every desktop platform. The copy keeps both channels: a
 stereo share reached a Linux listener with each ear's tone 94 dB below the
-other (earlier notes calling it mono had measured a mono sender). Web,
-Android and macOS use other WebRTC builds and are not affected (not
-measured).
+other (earlier notes calling it mono had measured a mono sender). Web and
+Android use other WebRTC builds and are not affected (not measured). The
+Mac's, WebRTC-SDK, also has a render pre-processor in place (flutter_webrtc's
+`AudioManager`, which the clip tap uses), so it may play the module's copy
+too; not measured, and the warm-up is off there until it is
+(`HostPlatform.playoutFollowsMicRate`).
 
 ## Clipping a call — [Built November 2026, Windows and Linux]
 
