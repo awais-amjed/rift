@@ -670,12 +670,15 @@ message content. The one copy outside memory is a chat sound playing on Linux,
 where the system player takes only a file: it is written under
 `$XDG_RUNTIME_DIR` (memory-backed, the user's alone) and deleted when the card
 lets go (`ChatAudioSource`). A chat video never leaves memory: the system's own player
-(GStreamer on Linux, the Media Engine on Windows, with whatever decoders the
-system has: Rift ships none) asks Rust for it a block at a time, Rust asks the
+(GStreamer on Linux, the Media Engine on Windows, AVFoundation on the Mac, with whatever
+decoders the system has: Rift ships none) asks Rust for it a block at a time, Rust asks the
 app, which fetches it as it plays (above, *Played as it downloads*), and Rust
 draws its pictures into a runner texture, as a
 watched share's are (on Windows on the runner's own GPU device, where it decodes video)
-(`ChatClip`, `rust/src/clips`). On Android ExoPlayer plays it with the phone's own
+(`ChatClip`, `rust/src/clips`). AVFoundation reads it through a resource loader that
+answers from those blocks (`rust/src/clips/macos`), told the file's type from its first
+bytes, having no name to go by; its pictures stay on the GPU as IOSurface pixel buffers
+(not yet driven on a Mac). On Android ExoPlayer plays it with the phone's own
 decoders into a Flutter texture, asking the app for each 512 KB block over a channel and
 keeping the last few (`ChatClips.kt`, `AndroidChatClip`). While a playing video waits for the file — most often a seek past what has been fetched — the card shows the loading dots: ExoPlayer says so as it starts waiting (`ChatClip.waiting`), and elsewhere the card takes a clock that stands still for half a second as the sign. On a phone a playing video pauses when Rift goes out of sight (Home, another app, the screen off), as other chat apps' do; on a desktop or the web it plays on. Starting one never pauses other apps' sound. On the web the browser's own `<video>` plays it from a
 URL the page itself answers, through Rift's service worker (`web/clip-sw.js`,
@@ -695,7 +698,7 @@ the video as a small JPEG attachment of its own (`Attachment.poster`, `WIRE.md` 
 preview's picture is. So a reader's card fetches that picture and not a byte of the video
 until play is pressed; before Nov 11 each reader read the video's index and first picture
 for one, about 3 MB of a 58 MB file. A video sent before posters, or from a device whose
-build cannot play video (macOS and iOS for now), has none and stays dark until played, and a
+build cannot play video (iOS for now), has none and stays dark until played, and a
 forward carries the poster it came with. In the app's cache folder, which the OS may empty and Android
 and iOS leave out of backups; not on the web.
 

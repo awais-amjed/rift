@@ -32,6 +32,16 @@ impl PixelBuffer {
         Some(PixelBuffer(buffer))
     }
 
+    /// Takes over the reference the caller holds, as a `…copy…` call hands
+    /// one out; None for null.
+    ///
+    /// # Safety
+    /// `buffer` is null or a live `CVPixelBufferRef` whose reference is the
+    /// caller's to give.
+    pub(crate) unsafe fn adopt(buffer: *mut c_void) -> Option<PixelBuffer> {
+        NonNull::new(buffer).map(PixelBuffer)
+    }
+
     /// Its width and height, in pixels.
     pub(crate) fn size(&self) -> (u32, u32) {
         // SAFETY: held, so alive.

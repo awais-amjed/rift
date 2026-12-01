@@ -10,7 +10,8 @@
 //!
 //! Linux could read these through GStreamer, but takes this path too, so a
 //! clip sounds the same on both and does not depend on the distribution's
-//! plugins.
+//! plugins. The Mac's AVFoundation and Audio File Services read no Ogg
+//! either, so it takes this path too.
 
 use super::Pcm;
 use std::io::Cursor;

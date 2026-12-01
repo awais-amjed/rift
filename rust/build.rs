@@ -29,5 +29,37 @@ fn main() {
             println!("cargo:rustc-link-lib=dylib={lib}");
         }
     }
+    // The Mac's chat video and sound player is Objective-C, since
+    // AVFoundation's delegates and blocks are (src/clips/macos). The
+    // frameworks are the app's to link (rust_builder/macos's Package.swift),
+    // and named here for the list rustc prints with the library.
+    if os == "macos" {
+        const SOURCES: [&str; 4] = [
+            "src/clips/macos/av_loader.m",
+            "src/clips/macos/av_player.m",
+            "src/clips/macos/av_poster.m",
+            "src/clips/macos/av_sound.c",
+        ];
+        const HEADERS: [&str; 2] = ["src/clips/macos/av_clip.h", "src/clips/macos/av_loader.h"];
+        cc::Build::new()
+            .files(SOURCES)
+            .flag("-fobjc-arc")
+            .flag("-Wall")
+            .compile("rift_av");
+        for file in SOURCES.iter().chain(&HEADERS) {
+            println!("cargo:rerun-if-changed={file}");
+        }
+        for framework in [
+            "AppKit",
+            "AudioToolbox",
+            "AVFoundation",
+            "CoreMedia",
+            "CoreVideo",
+            "Foundation",
+            "QuartzCore",
+        ] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+    }
     println!("cargo:rerun-if-changed=build.rs");
 }

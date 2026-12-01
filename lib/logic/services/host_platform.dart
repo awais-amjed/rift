@@ -125,8 +125,11 @@ class HostPlatform {
   /// Whether a soundboard clip in Ogg plays only through the Rust library,
   /// even on the default device. Windows has no Ogg reader for a desktop app,
   /// and the audio player goes through the same Media Foundation, so it played
-  /// such a clip as silence (`rust/src/clips/sound_ogg.rs`).
-  static bool get playsOggOnlyThroughRust => !kIsWeb && Platform.isWindows;
+  /// such a clip as silence (`rust/src/clips/sound_ogg.rs`). The Mac's
+  /// AVFoundation, the audio player's there, reads no Ogg either (not yet
+  /// driven on a Mac).
+  static bool get playsOggOnlyThroughRust =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
 
   /// Whether a call heard before the microphone has run plays at 16 kHz.
   ///

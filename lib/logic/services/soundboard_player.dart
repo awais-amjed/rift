@@ -29,11 +29,12 @@ import 'soundboard_play.dart';
 ///     [SoundboardPlay.maxPlayback], whatever the clip claims its length is.
 ///
 /// Clips play with the call, on its device (`AppState.callOutputId`). The
-/// player cannot pick a device on the desktop, so with one chosen, Windows and
-/// Linux decode the clip with the system's decoders and play it through the
-/// Rust library's cue player ([playSound]), and keep the player for when that
-/// fails — the same split as [SoundService]'s cues. A clip in Ogg goes that
-/// way on Windows with no device chosen too: there the player cannot read it.
+/// player cannot pick a device on the desktop, so with one chosen, Windows,
+/// Linux and the Mac decode the clip with the system's decoders and play it
+/// through the Rust library's cue player ([playSound]), and keep the player for
+/// when that fails — the same split as [SoundService]'s cues. A clip in Ogg
+/// goes that way on Windows and the Mac with no device chosen too: there the
+/// player cannot read it.
 class SoundboardPlayer {
   SoundboardPlayer._();
   static final SoundboardPlayer instance = SoundboardPlayer._();
@@ -139,7 +140,7 @@ class SoundboardPlayer {
   }
 
   /// [source] played through the Rust library on [output], or null where
-  /// that is not done — no device named, or not Windows or Linux — or it
+  /// that is not done — no device named, or not a desktop — or it
   /// failed, and the player should play it on the system's default instead.
   /// A clip on the wrong device is better than none.
   Future<CueStarted?> _playOnOutput(
