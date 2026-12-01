@@ -53,11 +53,9 @@ class HostPlatform {
   /// the call's: where Rift plays both itself, on a device it opens (the watch
   /// connection's sound player, the cue player). Elsewhere a share's sound
   /// comes through the call, and the sounds play on the system's default.
-  /// The Mac has both players, but its watch connection is not on yet
-  /// (`RustWatch.available`), so a share's sound still comes through the
-  /// call there and a Streams choice would do nothing.
+  /// The Mac plays both through CoreAudio (not yet driven on a Mac).
   static bool get splitsSoundOutputs =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the call shortcuts work with Rift in the background: the
   /// Windows hook and the Linux desktop's portal. macOS has neither yet, so

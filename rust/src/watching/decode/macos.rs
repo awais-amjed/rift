@@ -1,11 +1,37 @@
-//! No GPU decoder here yet: the watch connection decodes with libwebrtc's own.
+//! The Mac: Rift has no GPU decoder of its own here, because libwebrtc's is
+//! the GPU's. LiveKit's libwebrtc decodes H264 and H265 with VideoToolbox
+//! (its default decoder factory, which the Mac build carries both into), into
+//! pixel buffers the runner hands Flutter as they are (`watching::decoded`).
+//! So nothing goes the pass-through way, and the GPU types below have no
+//! values.
 
 use super::super::frames::{Picture, WatchPlanes};
 use super::Codec;
 use std::convert::Infallible;
 
 pub(super) fn device() -> Result<Gpu, String> {
-    Err("not built for this system yet".to_string())
+    Err("libwebrtc decodes with VideoToolbox".to_string())
+}
+
+/// `CMVideoCodecType`s, as `CMFormatDescription.h` spells them.
+const AVC1: u32 = u32::from_be_bytes(*b"avc1");
+const HVC1: u32 = u32::from_be_bytes(*b"hvc1");
+
+#[link(name = "VideoToolbox", kind = "framework")]
+unsafe extern "C" {
+    fn VTIsHardwareDecodeSupported(codec: u32) -> u8;
+}
+
+/// Whether VideoToolbox decodes `codec` on this Mac's hardware: H264 and H265
+/// on every Apple Silicon Mac, asked rather than assumed.
+pub(super) fn libwebrtc_plays_on_gpu(codec: Codec) -> bool {
+    let codec = match codec {
+        Codec::H264 => AVC1,
+        Codec::H265 => HVC1,
+        Codec::Vp8 | Codec::Vp9 => return false,
+    };
+    // SAFETY: a plain query with no pointers.
+    unsafe { VTIsHardwareDecodeSupported(codec) != 0 }
 }
 
 #[derive(Debug)]

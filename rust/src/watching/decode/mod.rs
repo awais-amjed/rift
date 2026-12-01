@@ -12,7 +12,8 @@
 //! runtime cannot change while a room holds it, so the choice is the
 //! process's: the share connections only send, and never notice.
 //!
-//! Where there is none, libwebrtc decodes as before (`session::show`). A
+//! Where there is none, libwebrtc decodes as before (`session::show`): on the
+//! Mac always, where its decoder is VideoToolbox, on the GPU already. A
 //! share the GPU cannot decode ends the watch connection for the call, and
 //! the app watches through the call's own connection, as for any other
 //! failure.
@@ -30,21 +31,21 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
-#[cfg(not(any(target_os = "linux", windows)))]
-mod elsewhere;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(not(any(target_os = "linux", windows)))]
-pub(crate) use elsewhere::Gpu;
-#[cfg(not(any(target_os = "linux", windows)))]
-use elsewhere::{device, DecodeError, Decoder};
 #[cfg(target_os = "linux")]
 pub(crate) use linux::Gpu;
 #[cfg(target_os = "linux")]
-use linux::{device, DecodeError, Decoder};
+use linux::{device, libwebrtc_plays_on_gpu, DecodeError, Decoder};
+#[cfg(target_os = "macos")]
+pub(crate) use macos::Gpu;
+#[cfg(target_os = "macos")]
+use macos::{device, libwebrtc_plays_on_gpu, DecodeError, Decoder};
 #[cfg(windows)]
 pub(crate) use windows::runner_device;
 #[cfg(all(test, windows))]
@@ -52,7 +53,7 @@ pub(crate) use windows::tests::{slice_holds, RunnerDeviceInPlace};
 #[cfg(windows)]
 pub(crate) use windows::Gpu;
 #[cfg(windows)]
-use windows::{device, DecodeError, Decoder};
+use windows::{device, libwebrtc_plays_on_gpu, DecodeError, Decoder};
 
 /// How far the decoder may fall behind before the stream flushes what waits
 /// and asks for a keyframe: half a second at 60 pictures a second. Only a
@@ -137,9 +138,11 @@ pub(crate) fn gpu() -> Option<&'static Gpu> {
 /// that GPU's pictures. For H265 nothing else here could play it: the call's own
 /// connection has no decoder for it, nor has libwebrtc's on this connection. For
 /// H264 libwebrtc's could, on the CPU, which Rift does not use (`CALLS.md`,
-/// "Stepping a share down").
+/// "Stepping a share down"). On the Mac libwebrtc's own decoder is the GPU's:
+/// VideoToolbox, for both.
 pub(crate) fn plays_on_gpu(codec: Codec) -> bool {
     gpu().is_some_and(|gpu| gpu.drawn_by_runner() && gpu.decodes(codec) == Some(true))
+        || libwebrtc_plays_on_gpu(codec)
 }
 
 /// A share's picture being decoded. Dropped, it stops: the thread ends at

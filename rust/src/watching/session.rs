@@ -10,7 +10,8 @@
 //! *Receiving a call's audio*). This SDK hands the decryptor the receiver
 //! itself, so here it is safe.
 use super::decode;
-use super::frames::{self, MarkFn};
+use super::decoded;
+use super::frames::{self, MarkFn, Picture};
 use super::receive_report::{self, Report, Totals};
 use super::sound::{self, Gain, Playing};
 use crate::api::watching::{emit_watch_event, WatchEvent, WatchEventKind, WatchRoom, WatchStats};
@@ -18,7 +19,6 @@ use crate::screenshare::send_report::REPORT_EVERY;
 use crate::sharing::room;
 use futures_util::StreamExt;
 use livekit::prelude::*;
-use livekit::webrtc::prelude::VideoBuffer;
 use livekit::webrtc::video_stream::native::NativeVideoStream;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -496,10 +496,10 @@ fn show(shares: &Shares, identity: &str, sid: TrackSid, track: RemoteVideoTrack)
         let mut stream = NativeVideoStream::new(track.rtc_track());
         let mut size = (0, 0);
         while let Some(frame) = stream.next().await {
-            // The decoder's own I420 buffer, not a copy: libwebrtc's ToI420 on
-            // an I420 buffer answers the buffer itself.
-            let picture = frame.buffer.to_i420();
-            picture_size(&identity, &mut size, (picture.width(), picture.height()));
+            // The decoder's own buffer, not a copy (`decoded`).
+            let picture = decoded::picture(frame.buffer);
+            let planes = picture.planes();
+            picture_size(&identity, &mut size, (planes.width, planes.height));
             if !frames::deliver(texture, picture) {
                 break;
             }

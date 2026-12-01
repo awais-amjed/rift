@@ -132,14 +132,36 @@ void main() {
     };
 
     test('the watch connection working changes nothing', () {
-      expect(ViewerCodecs.withoutGpu(plays, rustWatchGaveOut: false), plays);
+      expect(
+        ViewerCodecs.withoutGpu(
+          plays,
+          rustWatchGaveOut: false,
+          callPlaysH264: false,
+        ),
+        plays,
+      );
     });
 
     test('the call\'s own connection takes neither H264 nor H265', () {
-      expect(ViewerCodecs.withoutGpu(plays, rustWatchGaveOut: true), {
-        VideoCodec.vp8,
-        VideoCodec.vp9,
-      });
+      expect(
+        ViewerCodecs.withoutGpu(
+          plays,
+          rustWatchGaveOut: true,
+          callPlaysH264: false,
+        ),
+        {VideoCodec.vp8, VideoCodec.vp9},
+      );
+    });
+
+    test('a Mac\'s call still decodes H264 on the GPU, but not H265', () {
+      expect(
+        ViewerCodecs.withoutGpu(
+          plays,
+          rustWatchGaveOut: true,
+          callPlaysH264: true,
+        ),
+        {VideoCodec.vp8, VideoCodec.vp9, VideoCodec.h264},
+      );
     });
   });
 
