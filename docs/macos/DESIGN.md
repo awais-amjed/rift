@@ -315,6 +315,17 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
 - ScreenCaptureKit's system picker is on by default in LiveKit's capturer, and
   `get_source_list` then returns only its placeholder (seen Dec 1 2026), so Rift
   uses the picker (Workstream E).
+- The mic goes through Apple's voice processing (VPIO), which flutter_webrtc's
+  Mac audio engine turns on by default. Fed speech through a BlackHole virtual
+  mic (Dec 1 2026, Mac mini, no real mic), it removed the voice: the mic read
+  −28 dB while what VPIO passed to the call fell from −63 to −118 dB within
+  about 30 s, and the laptop heard nothing. With VPIO bypassed
+  (`setIsVoiceProcessingBypassed`) the laptop heard −28 dBFS, and mute still
+  silenced it. The bypass resets whenever the engine restarts, on joining and
+  on every unmute, so it has to be set again after each. Not yet tried with a
+  real mic. Workstream B decides between VPIO and WebRTC's own processing with
+  Rift's noise models, since the noise filter and mic volume sit in WebRTC's
+  capture processing either way.
 - flutter_webrtc's Mac code lacks Rift's patches 4 (`getStats` on a closed
   connection) and 6 (frame cryptor with no track); each workstream that touches
   that code checks whether the crash exists there and ports the patch if so.
