@@ -16,11 +16,15 @@ use std::time::Duration;
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
 #[cfg(target_os = "linux")]
 use linux::run;
+#[cfg(target_os = "macos")]
+use macos::run;
 #[cfg(target_os = "windows")]
 use windows::run;
 
@@ -204,7 +208,8 @@ fn forget(id: u32) {
     }
 }
 
-/// Interleaved samples as little-endian bytes, which both platforms take.
+/// Interleaved samples as little-endian bytes, which Linux and Windows take.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub(crate) fn le_bytes(samples: &[i16]) -> Vec<u8> {
     samples.iter().flat_map(|s| s.to_le_bytes()).collect()
 }

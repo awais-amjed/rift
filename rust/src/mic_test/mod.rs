@@ -16,11 +16,15 @@ mod boost;
 mod clean;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
 #[cfg(target_os = "linux")]
 use linux::run;
+#[cfg(target_os = "macos")]
+use macos::run;
 #[cfg(target_os = "windows")]
 use windows::run;
 
@@ -31,8 +35,8 @@ use clean::{Cleaner, SAMPLE_RATE};
 
 /// How far behind the voice its playback may fall on Linux, in samples: 60 ms.
 /// Enough for a late wake not to run the output dry; short enough to hear
-/// yourself as you speak rather than as an echo. Windows keeps its own count
-/// (`windows::MAX_QUEUED_SAMPLES`).
+/// yourself as you speak rather than as an echo. Windows and the Mac keep
+/// their own counts (`windows::MAX_QUEUED_SAMPLES`, `macos::MAX_QUEUED_FRAMES`).
 #[cfg(target_os = "linux")]
 const PLAYBACK_SAMPLES: usize = SAMPLE_RATE as usize * 60 / 1000;
 
@@ -89,6 +93,7 @@ fn for_playback(samples: &[i16], room: usize, volume: f32) -> Vec<i16> {
 }
 
 /// Little-endian 16-bit PCM as samples. A trailing odd byte is dropped.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 fn samples_from_le_bytes(bytes: &[u8]) -> Vec<i16> {
     bytes
         .chunks_exact(2)

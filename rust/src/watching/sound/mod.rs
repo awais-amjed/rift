@@ -12,8 +12,9 @@
 //! Each share plays on a thread of its own, fed by a task reading the track;
 //! the thread ends when the task does. Each platform supplies `run`, which
 //! opens the output and plays what it is fed until the feed ends, keeping level
-//! with the output's clock (`drift`). Where there is none yet ([`PLAYS`] false),
-//! the share's sound stays with the call.
+//! with the output's clock (`drift`): PulseAudio on Linux, WASAPI on Windows,
+//! CoreAudio on the Mac. Where there is none yet ([`PLAYS`] false), the
+//! share's sound stays with the call.
 
 use futures_util::StreamExt;
 use livekit::prelude::RemoteAudioTrack;
@@ -24,23 +25,34 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use tokio::task::JoinHandle;
 
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", windows, target_os = "macos")),
+    allow(dead_code)
+)]
 mod drift;
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 mod elsewhere;
+#[cfg(any(windows, target_os = "macos", test))]
+mod hold;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(windows)]
 mod windows;
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 use elsewhere::run;
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 pub(crate) use elsewhere::PLAYS;
 #[cfg(target_os = "linux")]
 use linux::run;
 #[cfg(target_os = "linux")]
 pub(crate) use linux::PLAYS;
+#[cfg(target_os = "macos")]
+use macos::run;
+#[cfg(target_os = "macos")]
+pub(crate) use macos::PLAYS;
 #[cfg(windows)]
 use windows::run;
 #[cfg(windows)]
@@ -149,14 +161,20 @@ pub(crate) fn set_output(device_id: Option<String>) {
 
 /// The output to play on, and the change it is: read the change first, so a
 /// move made in between is seen on the next look rather than lost.
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", windows, target_os = "macos")),
+    allow(dead_code)
+)]
 fn output() -> (u64, Option<String>) {
     let changes = OUTPUT_CHANGES.load(Ordering::SeqCst);
     let device = OUTPUT.lock().unwrap_or_else(|e| e.into_inner()).clone();
     (changes, device)
 }
 
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", windows, target_os = "macos")),
+    allow(dead_code)
+)]
 fn output_changes() -> u64 {
     OUTPUT_CHANGES.load(Ordering::SeqCst)
 }
@@ -165,7 +183,10 @@ fn output_changes() -> u64 {
 /// `room` samples free, at `gain`. The rest is dropped rather than held: held,
 /// it would put the sound behind its picture for good. Whole frames only, so
 /// left stays left.
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
+#[cfg_attr(
+    not(any(target_os = "linux", windows, target_os = "macos")),
+    allow(dead_code)
+)]
 fn playable(samples: &[i16], room: usize, gain: f32) -> Vec<i16> {
     let take = samples.len().min(room) / CHANNELS as usize * CHANNELS as usize;
     samples[..take]
