@@ -25,6 +25,21 @@ void main() {
     });
   });
 
+  group('ScreenShareSettings.listedSourceIndex', () {
+    const picked = ScreenShareSettings(selectedVideoSourceIndex: 0);
+
+    test('names the source picked from Rift\'s list', () {
+      expect(picked.listedSourceIndex(picksInApp: true), 0);
+    });
+
+    // A Mac, or Linux under Wayland, asks the system's picker: an index kept
+    // from a list shown earlier (an X11 session, an older build) names nothing
+    // there, and Rust refused the share for it (Dec 1 2026).
+    test('is none where the system\'s picker chooses', () {
+      expect(picked.listedSourceIndex(picksInApp: false), isNull);
+    });
+  });
+
   test('the default settings round-trip through JSON with a usable codec', () {
     const settings = ScreenShareSettings();
     final restored = ScreenShareSettings.fromJson(settings.toJson());

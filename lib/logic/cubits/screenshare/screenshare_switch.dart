@@ -42,7 +42,9 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
       final soundOn = await switchScreenshare(
         source: ShareSource(
           captureFullScreen: settings.captureFullScreen,
-          selectedVideoSourceIndex: settings.selectedVideoSourceIndex,
+          selectedVideoSourceIndex: settings.listedSourceIndex(
+            picksInApp: HostPlatform.picksShareSourceInApp,
+          ),
           portalChoice: portalChoice,
           selectedAudioSource: settings.selectedAudioSource,
           selectedAudioSourcePid: settings.selectedVideoSourcePid,

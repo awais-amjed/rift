@@ -430,7 +430,9 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       // decides here rather than in the settings.
       shareAudio: settings.shareAudio && HostPlatform.capturesSystemAudio,
       captureFullScreen: settings.captureFullScreen,
-      selectedVideoSourceIndex: settings.selectedVideoSourceIndex,
+      selectedVideoSourceIndex: settings.listedSourceIndex(
+        picksInApp: HostPlatform.picksShareSourceInApp,
+      ),
       portalChoice: portalChoice,
       gpuCapture: gpuCapture,
       codec: codec,
