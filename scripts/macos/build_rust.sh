@@ -27,6 +27,18 @@ if [ ! -f "$RIFT_MACOS_SDK/SDKSettings.json" ]; then
   exit 1
 fi
 
+# LiveKit's libwebrtc with its Objective-C classes renamed LKRTC…, built by
+# the LiveKit fork's branch rift-webrtc-mac-lk (its RIFT.md): the app also
+# loads flutter_webrtc's WebRTC.framework, and the Objective-C runtime holds
+# one class of each name for the whole process. LiveKit's own download would
+# bring back the same RTC… classes, so it is never used here.
+if [ ! -f "${RIFT_MACOS_WEBRTC:-}/webrtc.ninja" ]; then
+  echo "RIFT_MACOS_WEBRTC must name the unzipped mac-arm64-release folder of" >&2
+  echo "the LiveKit fork's rift-webrtc-mac-lk build (README.md)" >&2
+  exit 1
+fi
+export LK_CUSTOM_WEBRTC="$RIFT_MACOS_WEBRTC"
+
 HERE=$(cd "$(dirname "$0")" && pwd)
 RUST=$(cd "$HERE/../../rust" && pwd)
 MIN=13.0 # the app's minimum macOS (docs/macos/DESIGN.md)
@@ -74,6 +86,13 @@ for member in $(llvm-nm -A --defined-only "$LIB" 2>/dev/null |
   llvm-ar d "$LIB" "$member"
   echo "took out $member (a build tool's main)"
 done
+# Proof the prefixed WebRTC is the one inside: no class of the plain name.
+CLASHING=$(llvm-nm --defined-only "$LIB" 2>/dev/null | grep -c 'OBJC_CLASS_\$_RTC' || true)
+if [ "$CLASHING" != 0 ]; then
+  echo "$CLASHING Objective-C classes named RTC… are in $LIB: they would clash" >&2
+  echo "with flutter_webrtc's WebRTC.framework (is RIFT_MACOS_WEBRTC the LK build?)" >&2
+  exit 1
+fi
 # rustc prints the line only when it links the library again; with nothing to
 # rebuild, the list from the last build still holds.
 LIBS=$(sed -n 's/^note: native-static-libs: //p' "$LOG" | tail -n 1)

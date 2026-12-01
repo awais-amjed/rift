@@ -16,6 +16,12 @@ built by CI's Mac instead.
 
 - `RIFT_MACOS_SDK`: a `MacOSX*.sdk` folder copied from Xcode (`xcrun --show-sdk-path`
   on a Mac). Linux needs rustup's `aarch64-apple-darwin` target, `clang`, `llvm-ar` and `llvm-nm`.
+- `RIFT_MACOS_WEBRTC`: LiveKit's libwebrtc for the Mac with its Objective-C classes
+  prefixed `LK`: the unzipped `mac-arm64-release` folder from the `WebRTC builds`
+  workflow on the LiveKit fork's branch `rift-webrtc-mac-lk` (its `RIFT.md` says
+  why). LiveKit's own build defines the same `RTC…` classes as flutter_webrtc's
+  `WebRTC.framework`, and macOS keeps one class of each name for the whole app,
+  so `build_rust.sh` refuses a library that still has them.
 - `RIFT_MAC_HOST`: the Mac, as an ssh host.
 - `RIFT_MAC_DIR`: the work folder on the Mac. The repository goes to `rift-app/`
   inside it, the Dart package cache to `pub-cache/`, the dev keychain to

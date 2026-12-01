@@ -180,6 +180,11 @@ hidden the way the web build hides it. Contents:
 7. **Link check**: the Rust library carries LiveKit's libwebrtc and the app also
    links Apple's `WebRTC.framework` (flutter_webrtc). Confirm the two link and
    run side by side without clashing Objective-C classes or C++ symbols.
+   They clashed (Dec 1 2026): the first start reported every `RTC…` class as
+   implemented in both. The owner chose LiveKit's libwebrtc rebuilt with
+   `rtc_objc_prefix="LK"`, by the `WebRTC builds` workflow on the LiveKit fork's
+   branch `rift-webrtc-mac-lk`; `build_rust.sh` takes it from `RIFT_MACOS_WEBRTC`
+   and refuses a library that still holds a plain `RTC…` class.
 8. **The contracts below**, so parallel work agrees without talking.
 
 ### Contracts for the parallel work
