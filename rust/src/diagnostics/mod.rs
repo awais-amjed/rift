@@ -33,6 +33,8 @@ mod crash_line;
 mod crash_signal;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -56,7 +58,9 @@ pub(crate) fn log_once() {
         let report: Option<fn()> = Some(windows::log);
         #[cfg(target_os = "linux")]
         let report: Option<fn()> = Some(linux::log);
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(target_os = "macos")]
+        let report: Option<fn()> = Some(macos::log);
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         let report: Option<fn()> = None;
         if let Some(report) = report {
             let _ = std::thread::Builder::new()
@@ -203,6 +207,22 @@ fn nvidia_version(packed: i64) -> String {
     format!("{}.{:02}", number / 100, number % 100)
 }
 
+/// One of Metal's GPUs, as the log says it: `gpu: Apple M2, unified
+/// memory, 5461 MB working set`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn metal_gpu_line(name: &str, unified_memory: bool, working_set: u64) -> String {
+    let name = if name.is_empty() { "unnamed" } else { name };
+    let memory = if unified_memory {
+        "unified memory"
+    } else {
+        "memory of its own"
+    };
+    format!(
+        "gpu: {name}, {memory}, {} MB working set",
+        working_set / (1024 * 1024)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,6 +311,18 @@ mod tests {
     #[test]
     fn unescapes_once() {
         assert_eq!(unescape("a &amp;lt; b &amp; c"), "a &lt; b & c");
+    }
+
+    #[test]
+    fn names_a_metal_gpu() {
+        assert_eq!(
+            metal_gpu_line("Apple M2", true, 5_726_797_824),
+            "gpu: Apple M2, unified memory, 5461 MB working set"
+        );
+        assert_eq!(
+            metal_gpu_line("", false, 0),
+            "gpu: unnamed, memory of its own, 0 MB working set"
+        );
     }
 
     #[test]
