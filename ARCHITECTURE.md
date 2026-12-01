@@ -1231,7 +1231,9 @@ session after it, so the one before has to survive a restart. A file past
 8 MB is moved to `.old.log` and started again, keeping a long session's
 latest lines. The web has no file: its last lines stay in memory for the tab.
 Rust's own lines on Android go to logcat only, because flutter_rust_bridge's
-logger there is not ours to tee.
+logger there is not ours to tee. On macOS its logger reached only the unified
+log, so Rift's own takes its place there, as on Linux and Windows (not yet
+driven on a Mac).
 
 **A native crash writes nothing of its own, so Rift writes it down**
 (`rust/src/diagnostics/`). A crash in a GPU driver, FFmpeg or libwebrtc ends
@@ -1252,14 +1254,18 @@ person to dig it out.
   context with the unwind tables every x64 module carries, MinGW's FFmpeg
   included. Then it hands the crash to the filter before it, and Windows
   records it as before.
-- **Linux and Android** keep nothing every system has, so a signal handler
-  writes the crash into the crashing session's own log: the signal, the
+- **Linux, Android and macOS**: Linux keeps nothing every system has, and
+  macOS keeps its report where the person would have to find it
+  (`~/Library/Logs/DiagnosticReports`), so a signal handler writes the crash
+  into the crashing session's own log, which the next session's bug report
+  carries: the signal, the
   faulting address, and the stack as far as it unwinds, each frame a library
   and an offset. Inside a handler it may take no lock and allocate nothing, so
   each line is made on the stack and written straight to the file's
   descriptor, with an alarm in case the unwinder hangs. Then the signal goes
   on to what had it before: the default action, which ends the process as
-  before, or Android's debuggerd, which still writes its tombstone. ART's own
+  before (macOS then writes its own report), or Android's debuggerd, which
+  still writes its tombstone. Not yet driven on a Mac. ART's own
   faults (its null checks) never reach it. It runs on the thread's own
   stack, not an alternate one: those are a few kilobytes, and formatting a
   line overflowed one. So a stack overflow still ends the process unwritten.
@@ -1277,7 +1283,8 @@ maps and PDB with the run (`RELEASING.md`).
   happened to.
 
 The same start logs each GPU with its driver: from DXGI on Windows (with
-NVIDIA's own version number), from sysfs on Linux.
+NVIDIA's own version number), from sysfs on Linux, from Metal on macOS (the
+chip's name and its working set; not yet driven on a Mac).
 
 **What is in it is what a log line says**, and the log is something people
 send. So a line never carries a secret or anything from a sealed message — a
