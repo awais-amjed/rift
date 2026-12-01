@@ -65,7 +65,8 @@
 | **Linux** · x86-64 | [`rift-<version>-linux-x64.AppImage`](https://github.com/awais-amjed/rift/releases/latest) |
 | **Android** · 7 or newer | [Google Play](https://play.google.com/store/apps/details?id=com.codingfries.rift), or [`rift-<version>-android.apk`](https://github.com/awais-amjed/rift/releases/latest) |
 | **Browser** | [web.joinrift.app](https://web.joinrift.app) |
-| **macOS** and **iOS** | On the way |
+| **macOS** · 14 or newer | In progress: a dev build runs, not released yet |
+| **iOS** | On the way |
 
 **Windows** — run the installer. It isn't signed yet, so Windows may say
 *"Windows protected your PC"*: choose **More info**, then **Run anyway**.
