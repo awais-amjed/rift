@@ -4,11 +4,17 @@
 # itself never builds Rust: CI's Mac does for releases, this is for day-to-day
 # work.
 #
-#   RIFT_MACOS_SDK=/path/to/MacOSX.sdk scripts/macos/build_rust.sh [release|debug]
+#   RIFT_MACOS_SDK=/path/to/MacOSX.sdk scripts/macos/build_rust.sh [release|debug|check]
+#
+# check runs `cargo check` for the Mac instead: it proves the crate compiles
+# there and builds no library, for work that does not need one yet. Cargo's
+# CARGO_TARGET_DIR is honoured, so several working copies can share one build
+# folder; they take turns (the lock below).
 #
 # RIFT_MACOS_SDK is a MacOSX*.sdk copied from Xcode on a Mac
 # (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target,
-# clang, llvm-ar and llvm-nm. Writes rust/target/macos-link-libs.txt, the system
+# clang, llvm-ar and llvm-nm. Writes macos-link-libs.txt in the build folder
+# (rust/target unless CARGO_TARGET_DIR says otherwise), the system
 # frameworks and libraries the static library needs at link time, and prints
 # the library's path last.
 set -eu
@@ -16,7 +22,8 @@ PROFILE=${1:-release}
 case "$PROFILE" in
   release) FLAG=--release ;;
   debug) FLAG= ;;
-  *) echo "usage: $0 [release|debug]" >&2; exit 2 ;;
+  check) FLAG= ;;
+  *) echo "usage: $0 [release|debug|check]" >&2; exit 2 ;;
 esac
 if [ -z "${RIFT_MACOS_SDK:-}" ]; then
   echo "RIFT_MACOS_SDK is not set: point it at a MacOSX*.sdk copied from Xcode" >&2
@@ -57,12 +64,22 @@ export CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos$MIN -isysroot $RI
 export CXXFLAGS_aarch64_apple_darwin="$CFLAGS_aarch64_apple_darwin"
 
 cd "$RUST"
-mkdir -p target
+TARGET=${CARGO_TARGET_DIR:-$RUST/target}
+mkdir -p "$TARGET"
+# Working copies sharing a build folder take turns for the whole build, not
+# only cargo's part: the library is changed in place below.
+if command -v flock >/dev/null; then
+  exec 9>"$TARGET/.macos-build.lock"
+  flock 9
+fi
+if [ "$PROFILE" = check ]; then
+  exec cargo check --lib --target aarch64-apple-darwin
+fi
 # rustc prints the link line as a note on stderr; keep the build's output on
 # the terminal and pick that line out of a copy. A pipe would hide cargo's
 # exit status from sh, so it is written down beside the log.
-LOG=target/macos-build.log
-STATUS=target/macos-build.status
+LOG=$TARGET/macos-build.log
+STATUS=$TARGET/macos-build.status
 rm -f "$STATUS"
 { rc=0
   # shellcheck disable=SC2086 # $FLAG is empty or one word
@@ -70,15 +87,15 @@ rm -f "$STATUS"
     -- --print native-static-libs || rc=$?
   echo $rc > "$STATUS"; } 2>&1 | tee "$LOG"
 if [ "$(cat "$STATUS" 2>/dev/null)" != 0 ]; then
-  echo "the cross-build failed (its output is in $RUST/$LOG)" >&2
+  echo "the cross-build failed (its output is in $LOG)" >&2
   exit 1
 fi
-LIB="$RUST/target/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a"
+LIB="$TARGET/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a"
 
 # The library's symbols, member by member. llvm-nm warns on members with
 # none, so its warnings are dropped, but a failure stops the build: a check
 # that read nothing would pass.
-SYMS=target/macos-symbols.txt
+SYMS=$TARGET/macos-symbols.txt
 symbols() {
   llvm-nm -A "$LIB" 2>/dev/null > "$SYMS" ||
     { echo "llvm-nm could not read $LIB" >&2; exit 1; }
@@ -116,10 +133,10 @@ fi
 # rustc prints the line only when it links the library again; with nothing to
 # rebuild, the list from the last build still holds.
 LIBS=$(sed -n 's/^note: native-static-libs: //p' "$LOG" | tail -n 1)
-[ -n "$LIBS" ] && echo "$LIBS" > target/macos-link-libs.txt
-if [ ! -s target/macos-link-libs.txt ]; then
+[ -n "$LIBS" ] && echo "$LIBS" > "$TARGET/macos-link-libs.txt"
+if [ ! -s "$TARGET/macos-link-libs.txt" ]; then
   echo "no native-static-libs line yet: delete $LIB and build again" >&2
   exit 1
 fi
-echo "link with: $(cat target/macos-link-libs.txt)"
+echo "link with: $(cat "$TARGET/macos-link-libs.txt")"
 echo "$LIB"

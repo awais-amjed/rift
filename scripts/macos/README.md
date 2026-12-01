@@ -6,7 +6,8 @@ built by CI's Mac instead.
 
 | Script | Runs on | What it does |
 |---|---|---|
-| `build_rust.sh [release\|debug]` | Linux | Builds `librust_lib_rift.a` for `aarch64-apple-darwin`, writes the libraries it must be linked with to `rust/target/macos-link-libs.txt`, and prints the library's path last. |
+| `build_rust.sh [release\|debug\|check]` | Linux | Builds `librust_lib_rift.a` for `aarch64-apple-darwin`, writes the libraries it must be linked with to `macos-link-libs.txt` in the build folder (`rust/target`, or `CARGO_TARGET_DIR`), and prints the library's path last. `check` only runs `cargo check` for the Mac. |
+| `check_native.sh [file...]` | Linux | Syntax-checks the runner's Objective-C and C++ against the Mac SDK and the FlutterMacOS and WebRTC headers (`RIFT_MACOS_FRAMEWORKS`). Every file under `macos/Runner` when none is named. |
 | `xcrun` | Linux | Stands in for Apple's `xcrun` during that build: answers the SDK's path and version. |
 | `push.sh [release\|debug]` | Linux | `build_rust.sh`, then mirrors this working tree to the Mac and puts the library in `rust_builder/macos/rust_lib_rift/Frameworks/`. |
 | `run.sh build\|run` | Mac | Writes `macos/Runner/Configs/Local.xcconfig` for a dev build, opens the signing keychain, then `flutter build macos --debug` or `flutter run -d macos`. |
@@ -22,6 +23,11 @@ built by CI's Mac instead.
   why). LiveKit's own build defines the same `RTC…` classes as flutter_webrtc's
   `WebRTC.framework`, and macOS keeps one class of each name for the whole app,
   so `build_rust.sh` refuses a library that still has them.
+- `RIFT_MACOS_FRAMEWORKS` (`check_native.sh`): a folder holding `FlutterMacOS.framework`
+  and `WebRTC.framework` with only their `Headers` and `Modules`, copied from a Mac:
+  the first from Flutter's `bin/cache/artifacts/engine/darwin-x64/FlutterMacOS.xcframework/macos-arm64_x86_64`,
+  the second from a Mac build's `build/macos/Build/Products/Debug/WebRTC.framework/Versions/A`.
+  Copy them again after a Flutter or flutter_webrtc upgrade.
 - `RIFT_MAC_HOST`: the Mac, as an ssh host.
 - `RIFT_MAC_DIR`: the work folder on the Mac. The repository goes to `rift-app/`
   inside it, the Dart package cache to `pub-cache/`, the dev keychain to

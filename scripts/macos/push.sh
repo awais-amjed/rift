@@ -13,6 +13,10 @@
 # output, or this machine's own (a private test log, an Android key file).
 set -eu
 PROFILE=${1:-release}
+case "$PROFILE" in
+  release | debug) ;;
+  *) echo "usage: $0 [release|debug]" >&2; exit 2 ;;
+esac
 : "${RIFT_MAC_HOST:?RIFT_MAC_HOST must name the Mac (an ssh host)}"
 : "${RIFT_MAC_DIR:?RIFT_MAC_DIR must name the work folder on the Mac}"
 
@@ -23,7 +27,7 @@ PKG=rust_builder/macos/rust_lib_rift
 
 # Unpiped, so its output shows as it builds and a failure stops here.
 "$HERE/build_rust.sh" "$PROFILE"
-LIB=$REPO/rust/target/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a
+LIB=${CARGO_TARGET_DIR:-$REPO/rust/target}/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a
 
 echo "copying the repository to $RIFT_MAC_HOST:$DEST"
 ssh "$RIFT_MAC_HOST" "mkdir -p '$DEST/$PKG/Frameworks'"
