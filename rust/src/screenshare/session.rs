@@ -410,7 +410,7 @@ pub(crate) async fn move_to(to: ShareRoom) -> Result<(), String> {
             AudioCapture {
                 selection: session.audio_selection.clone(),
                 track_name: AUDIO_TRACK_NAME.to_string(),
-                on_ended: None,
+                on_ended: share_sound_on_ended(),
             },
         )
         .await;
@@ -489,7 +489,7 @@ pub(crate) async fn update(quality: ShareQuality) -> Result<ShareQuality, String
                 AudioCapture {
                     selection: session.audio_selection.clone(),
                     track_name: AUDIO_TRACK_NAME.to_string(),
-                    on_ended: None,
+                    on_ended: share_sound_on_ended(),
                 },
             )
             .await;
@@ -652,7 +652,7 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
                 AudioCapture {
                     selection: selection.clone(),
                     track_name: AUDIO_TRACK_NAME.to_string(),
-                    on_ended: None,
+                    on_ended: share_sound_on_ended(),
                 },
             )
             .await;
@@ -934,15 +934,13 @@ async fn bring_up(
         }
     };
 
-    // A screen share's sound has no `on_ended`: if the window stops playing,
-    // the picture is still worth watching.
     let audio = if config.share_audio {
         audio::start(
             room,
             AudioCapture {
                 selection: AudioSelection::from(config),
                 track_name: AUDIO_TRACK_NAME.to_string(),
-                on_ended: None,
+                on_ended: share_sound_on_ended(),
             },
         )
         .await
@@ -950,6 +948,26 @@ async fn bring_up(
         None
     };
     Ok((video, audio, publisher))
+}
+
+/// What a screen share's sound does when its capture stops by itself. Where
+/// it is a capture of the sound alone, nothing: the window may only have gone
+/// quiet, and the picture is still worth watching. On the Mac it is a
+/// ScreenCaptureKit stream of its own, which the system's sharing menu lists
+/// beside the picture's and can stop alone (verified Dec 1 2026): that is the
+/// person ending the share, so it ends whole, as stopping the picture there
+/// does. Left running, the share went on silent while Rift still showed its
+/// sound on.
+fn share_sound_on_ended() -> Option<audio::OnEnded> {
+    #[cfg(target_os = "macos")]
+    return Some(Box::new(|| {
+        log::info!("screenshare: the sound was stopped outside Rift, ending the share");
+        crate::api::screenshare::emit_screenshare_event(
+            crate::api::screenshare::types::ScreenshareEvent::SourceClosed,
+        );
+    }));
+    #[cfg(not(target_os = "macos"))]
+    None
 }
 
 /// What a capture of `source` is asked for, at the share's codec, rate and

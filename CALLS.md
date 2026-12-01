@@ -1031,7 +1031,7 @@ nothing could stop the share, and it went on sending past Leave. If Rust still
 refuses a start as already sharing, the app shows that share as running, so
 Stop reaches it.
 
-## A Mac share's sound — [Built December 2026, not yet driven on a Mac]
+## A Mac share's sound — [Driven on a Mac Dec 1 2026, libwebrtc's VP9 capture]
 
 A Mac picks what to share in Apple's picker, so Rift never knows the window's
 process the way Windows does, and lists nothing to pick a sound from. It does
@@ -1060,6 +1060,22 @@ new filter); a picker closed without a choice keeps the old one. A pick
 changed under a running share from the menu bar's sharing item is the
 capture's to follow, and the sound stays with the first pick until the next
 switch. With no pick heard there is no sound, and the share says so.
+
+Driven on a Mac mini on Dec 1 2026, watched from Linux, sharing in VP9
+through libwebrtc's capture: a whole screen's sound arrived with no prompt
+beyond the picker; with the Linux client talking, and Rift's cues playing,
+nothing came back through the share; a window carried its own app's sound and
+not another's; a switch moved the sound to the new app, and a picker closed
+on a switch kept the old one; turning the sound off and on mid-share took the
+track away and brought it back.
+
+The second stream shows. macOS lists each stream an app runs in its menu
+bar sharing item, so a share there is two entries: the picture, and a blank
+one for the sound. Either can be stopped from there alone. Stopping the
+picture's ends the share; the sound's ends it too (`share_sound_on_ended` in
+`session.rs`), since that is the person ending the share and not a window
+gone quiet. Left running, the share went on silent while Rift still showed
+its sound on.
 
 Not chosen: Core Audio process taps (macOS 14.2+). A tap needs a second
 permission ("System Audio Recording"), a process to tap that the picker's
