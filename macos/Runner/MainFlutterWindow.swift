@@ -13,6 +13,8 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    // The runner's own rift/... channels (Native/RiftNative.m).
+    RiftNativeRegister(flutterViewController)
 
     super.awakeFromNib()
   }

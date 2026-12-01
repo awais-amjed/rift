@@ -201,6 +201,11 @@ hidden the way the web build hides it. Contents:
   `rift/stream_texture` `create` takes `{lock, unlock}` function addresses and
   returns `{textureId, mark, takesGpuPictures}`; Rust's `watching/frames.rs` and
   the chat clip player feed it unchanged.
+- **Runner pieces live in `macos/Runner/Native/`**, a folder Xcode builds whole
+  (a synchronized group), so adding a file never edits the Xcode project, which
+  merges badly. Each piece registers with one line in `RiftNative.m`, and
+  `scripts/macos/check_native.sh` syntax-checks them all on the laptop. Proven on
+  the Mac Dec 1 2026 (a file there built and ran).
 - **Rust: one module per OS**, gated at the `mod` line (`audio/macos.rs` beside
   `linux.rs` and `windows.rs`), and a macOS dependency table in `Cargo.toml`.
   Shared CoreAudio code (device ids, output streams) lives in one Rust module

@@ -20,6 +20,10 @@ PRODUCT_COPYRIGHT = Copyright © 2026 Coding Fries
 CODE_SIGN_STYLE = Manual
 ENABLE_HARDENED_RUNTIME = NO
 
+// The runner's own native pieces (Runner/Native) are Objective-C; Swift
+// reaches them through this header.
+SWIFT_OBJC_BRIDGING_HEADER = Runner/Native/RiftNative.h
+
 // A dev build's bundle id, name and signing identity, written by
 // scripts/macos/run.sh and never committed.
 #include? "Local.xcconfig"
