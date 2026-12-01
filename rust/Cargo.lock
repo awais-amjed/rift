@@ -3180,6 +3180,7 @@ dependencies = [
  "aes-gcm",
  "ashpd",
  "base64 0.23.1",
+ "cc",
  "deep_filter",
  "ed25519-dalek",
  "env_logger",

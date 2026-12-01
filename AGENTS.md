@@ -49,7 +49,9 @@ rust/src/api/     # Rust API surface exposed to Flutter — bridge functions and
 rust/src/screenshare/  # What those functions call: session, capture, audio/ per platform
 third_party/      # Code kept here: packages to patch, and RNNoise — each says why in its RIFT_PATCHES.md
                   # (LiveKit's Rust SDKs are patched in a fork instead, pinned in rust/Cargo.toml)
-native/noise_filter/  # C++ the Linux and Windows runners link in: a noise model inside
+native/noise_filter/  # C++ the Linux and Windows runners link in (on the Mac the Rust
+                      # library builds it in, on flutter_webrtc's AudioManager:
+                      # rust/build.rs, *_mac.mm): a noise model inside
                       # libwebrtc's processing of the mic — RNNoise (its weights
                       # downloaded the first time it is put on), or DPDFNet
                       # (rust/src/dpdfnet, on Ceva's own runtime for it, which

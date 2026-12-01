@@ -29,5 +29,81 @@ fn main() {
             println!("cargo:rustc-link-lib=dylib={lib}");
         }
     }
+    // The noise filter, mic volume and call clips' tap (native/noise_filter,
+    // native/call_clip): built into the runner on Linux and Windows, and into
+    // this library on the Mac, which the app links whole, since Xcode cannot
+    // be given RNNoise's sources and flags without editing its project. The
+    // runner puts them on (rift_audio_processing_install).
+    if os == "macos" {
+        build_mac_audio_processing();
+    }
     println!("cargo:rerun-if-changed=build.rs");
+}
+
+/// RNNoise, then the filter's and the clip ring's shared cores with their
+/// Mac glue to flutter_webrtc's AudioManager (`*_mac.mm`). The same sources
+/// and RNNoise flags as `native/noise_filter/CMakeLists.txt`.
+fn build_mac_audio_processing() {
+    use std::path::PathBuf;
+
+    let crate_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let repo = crate_dir.parent().expect("rust/ sits in the repository");
+    let rnnoise = repo.join("third_party/rnnoise");
+    let native = repo.join("native");
+
+    let rnnoise_sources = [
+        "celt_lpc",
+        "denoise",
+        "kiss_fft",
+        "nnet",
+        "nnet_default",
+        "parse_lpcnet_weights",
+        "pitch",
+        "rnn",
+        "rnnoise_data",
+        "rnnoise_tables",
+    ];
+    let mut c = cc::Build::new();
+    c.include(rnnoise.join("include"))
+        .include(rnnoise.join("src"))
+        // The weights are downloaded, not built in, and the model's float
+        // copies of them are for debugging (third_party/rnnoise/RIFT_PATCHES.md).
+        .define("DISABLE_DEBUG_FLOAT", None)
+        .define("USE_WEIGHTS_FILE", None)
+        .opt_level(2)
+        .warnings(false);
+    for source in rnnoise_sources {
+        c.file(rnnoise.join("src").join(format!("{source}.c")));
+    }
+    c.compile("rift_rnnoise");
+
+    let sources = [
+        "noise_filter/noise_core.cc",
+        "noise_filter/limiter.cc",
+        "noise_filter/rate_converter.cc",
+        "noise_filter/noise_filter_mac.mm",
+        "call_clip/call_clip_core.cc",
+        "call_clip/clip_store.cc",
+        "call_clip/call_clip_mac.mm",
+    ];
+    let mut cpp = cc::Build::new();
+    cpp.cpp(true)
+        .std("c++17")
+        .include(rnnoise.join("include"))
+        // The Objective-C++ glue holds Objective-C objects under ARC.
+        .flag("-fobjc-arc")
+        .opt_level(2);
+    for source in sources {
+        cpp.file(native.join(source));
+    }
+    cpp.compile("rift_audio_processing");
+
+    for dir in [
+        rnnoise.join("include"),
+        rnnoise.join("src"),
+        native.join("noise_filter"),
+        native.join("call_clip"),
+    ] {
+        println!("cargo:rerun-if-changed={}", dir.display());
+    }
 }

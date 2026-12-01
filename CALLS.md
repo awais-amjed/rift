@@ -2494,7 +2494,13 @@ desktop*). It sees the call mixed, in both channels, at the processing rate,
 and keeps it in a ring at 48 kHz stereo 16-bit (`ClipStore`): about 23 MB for
 2 minutes. The audio threads only try-lock it; a block that finds it busy is
 dropped, which costs a clip 10 ms rather than the call a glitch. While
-clipping is off nothing is kept and the tap returns at once.
+clipping is off nothing is kept and the tap returns at once. On the Mac the
+same ring and noise filter are built into the Rust library and put on
+flutter_webrtc's `AudioManager`, whose module hands its render pre-processing
+and capture post-processing to objects added to it
+(`native/call_clip/call_clip_mac.mm`, `native/noise_filter/noise_filter_mac.mm`,
+put on by the runner's `rift_audio_processing_install`); not yet driven on a
+Mac.
 
 **What a clip holds:** voices, a sound share, bots, and a stream watched
 through the call. Not:

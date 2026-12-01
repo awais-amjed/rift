@@ -6,6 +6,11 @@ edition = "2021"
 [lib]
 crate-type = ["cdylib", "staticlib"]
 
+# build.rs compiles the noise filter and call clips' tap into the Mac's
+# library (native/noise_filter); the version every -sys crate here builds with.
+[build-dependencies]
+cc = "1"
+
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 tokio = { version = "1.49.0", features = ["full"] }
