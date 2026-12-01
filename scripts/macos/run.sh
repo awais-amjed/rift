@@ -36,8 +36,10 @@ OTHER_CODE_SIGN_FLAGS = --keychain $KEYCHAIN
 XC
 
 # codesign needs the keychain open. The password is read from its file
-# (mode 600) and never printed; it only guards the dev certificate.
-security unlock-keychain -p "$(cat "$SIGNING/keychain-password")" "$KEYCHAIN"
+# (mode 600) and never printed; it only guards the dev certificate. It goes
+# to security on stdin, not its command line, where any process can read it.
+printf 'unlock-keychain -p "%s" "%s"\n' \
+  "$(cat "$SIGNING/keychain-password")" "$KEYCHAIN" | security -i
 
 cd "$REPO"
 # Flutter's incremental Dart build fails here after files arrive by rsync

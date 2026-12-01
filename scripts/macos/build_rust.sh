@@ -22,6 +22,9 @@ if [ -z "${RIFT_MACOS_SDK:-}" ]; then
   echo "RIFT_MACOS_SDK is not set: point it at a MacOSX*.sdk copied from Xcode" >&2
   exit 1
 fi
+for tool in cargo clang llvm-ar llvm-nm; do
+  command -v "$tool" >/dev/null || { echo "$tool is not on PATH" >&2; exit 1; }
+done
 if [ ! -f "$RIFT_MACOS_SDK/SDKSettings.json" ]; then
   echo "RIFT_MACOS_SDK=$RIFT_MACOS_SDK is not a macOS SDK (no SDKSettings.json)" >&2
   exit 1
@@ -60,9 +63,9 @@ mkdir -p target
 # exit status from sh, so it is written down beside the log.
 LOG=target/macos-build.log
 STATUS=target/macos-build.status
-# shellcheck disable=SC2086 # $FLAG is empty or one word
 rm -f "$STATUS"
 { rc=0
+  # shellcheck disable=SC2086 # $FLAG is empty or one word
   cargo rustc $FLAG --lib --target aarch64-apple-darwin --crate-type staticlib \
     -- --print native-static-libs || rc=$?
   echo $rc > "$STATUS"; } 2>&1 | tee "$LOG"
@@ -72,13 +75,22 @@ if [ "$(cat "$STATUS" 2>/dev/null)" != 0 ]; then
 fi
 LIB="$RUST/target/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a"
 
+# The library's symbols, member by member. llvm-nm warns on members with
+# none, so its warnings are dropped, but a failure stops the build: a check
+# that read nothing would pass.
+SYMS=target/macos-symbols.txt
+symbols() {
+  llvm-nm -A "$LIB" 2>/dev/null > "$SYMS" ||
+    { echo "llvm-nm could not read $LIB" >&2; exit 1; }
+}
+
 # The prebuilt libwebrtc inside carries objects of its build tools, each with
 # a main() of its own (protoc plugins, Nov 2026: cppgen_plugin.o,
 # protozero_plugin.o, main.o). The app's link force-loads every object, so
 # they clash with the app's main; nothing calls them, so they go. A name
 # found twice could not be taken out alone, so that stops the build.
-for member in $(llvm-nm -A --defined-only "$LIB" 2>/dev/null |
-    sed -n 's/^[^:]*:\([^:]*\): [0-9a-f]* T _main$/\1/p'); do
+symbols
+for member in $(sed -n 's/^[^:]*:\([^:]*\): [0-9a-f]* T _main$/\1/p' "$SYMS"); do
   if [ "$(llvm-ar t "$LIB" | grep -cxF "$member")" != 1 ]; then
     echo "$member defines main() and appears more than once in $LIB" >&2
     exit 1
@@ -86,11 +98,19 @@ for member in $(llvm-nm -A --defined-only "$LIB" 2>/dev/null |
   llvm-ar d "$LIB" "$member"
   echo "took out $member (a build tool's main)"
 done
-# Proof the prefixed WebRTC is the one inside: no class of the plain name.
-CLASHING=$(llvm-nm --defined-only "$LIB" 2>/dev/null | grep -c 'OBJC_CLASS_\$_RTC' || true)
+# Proof the prefixed WebRTC is the one inside: no class of the plain name,
+# defined or only used (a use would bind to flutter_webrtc's at link time),
+# and the prefixed ones present.
+symbols
+CLASHING=$(grep -c ' _OBJC_CLASS_\$_RTC' "$SYMS" || true)
 if [ "$CLASHING" != 0 ]; then
-  echo "$CLASHING Objective-C classes named RTC… are in $LIB: they would clash" >&2
-  echo "with flutter_webrtc's WebRTC.framework (is RIFT_MACOS_WEBRTC the LK build?)" >&2
+  echo "$CLASHING uses or definitions of Objective-C classes named RTC… are in" >&2
+  echo "$LIB: they would clash with flutter_webrtc's WebRTC.framework" >&2
+  echo "(is RIFT_MACOS_WEBRTC the LK build?)" >&2
+  exit 1
+fi
+if ! grep -q ' [DS] _OBJC_CLASS_\$_LKRTC' "$SYMS"; then
+  echo "no LKRTC… classes in $LIB: is RIFT_MACOS_WEBRTC the LK build?" >&2
   exit 1
 fi
 # rustc prints the line only when it links the library again; with nothing to
