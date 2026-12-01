@@ -68,8 +68,12 @@ class StorageNamespace {
   static Future<void> useProfileSecureStorage(String suffix) async {
     if (kIsWeb) return;
     final place = secretsPlaceFor(
-      defaultTargetPlatform,
-      macDevFile: const bool.fromEnvironment('RIFT_MAC_SECRETS_IN_FILE'),
+      _host,
+      // A debug build only: Rift Dev's. A release build never keeps its
+      // secrets unsealed, whatever it was built with.
+      macDevFile:
+          !kReleaseMode &&
+          const bool.fromEnvironment('RIFT_MAC_SECRETS_IN_FILE'),
     );
     final file = switch (place) {
       SecretsPlace.plugin => null,
@@ -140,12 +144,23 @@ class StorageNamespace {
     _ => AppFolder.documents,
   };
 
-  static Future<Directory> _baseDirectory() =>
-      switch (baseFolderFor(defaultTargetPlatform)) {
-        AppFolder.cache => getApplicationCacheDirectory(),
-        AppFolder.support => getApplicationSupportDirectory(),
-        AppFolder.documents => getApplicationDocumentsDirectory(),
-      };
+  static Future<Directory> _baseDirectory() => switch (baseFolderFor(_host)) {
+    AppFolder.cache => getApplicationCacheDirectory(),
+    AppFolder.support => getApplicationSupportDirectory(),
+    AppFolder.documents => getApplicationDocumentsDirectory(),
+  };
+}
+
+/// The platform this runs on, from `dart:io`. Not [defaultTargetPlatform],
+/// which a debug build's platform override changes while it runs: a Linux
+/// client pretending to be a phone would move its files into Documents.
+TargetPlatform get _host {
+  if (Platform.isWindows) return TargetPlatform.windows;
+  if (Platform.isMacOS) return TargetPlatform.macOS;
+  if (Platform.isLinux) return TargetPlatform.linux;
+  if (Platform.isIOS) return TargetPlatform.iOS;
+  if (Platform.isFuchsia) return TargetPlatform.fuchsia;
+  return TargetPlatform.android;
 }
 
 /// The path_provider folder a platform keeps Rift's files in
