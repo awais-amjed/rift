@@ -8,6 +8,7 @@
 #   scripts/sign_release.sh --android DIR  # the APKs and bundles in a folder
 #   scripts/sign_release.sh --announce v1.5.0   # only post the announcement
 #   scripts/sign_release.sh --announce v1.5.0 discord   # ...to one place only
+#                                       (rift, lobby or discord)
 #
 # The release workflow publishes each feed (releases.win.json and
 # releases.linux.json) without a signature, and Rift skips a feed it cannot
@@ -24,8 +25,9 @@
 # it. The webhook's URL holds its secret, so it lives in the keyring
 # (`secret-tool store --label='Rift release webhook' service
 # rift-release-webhook`), and without one nothing is posted. The same notes go
-# to a Discord channel through its webhook, kept the same way under
-# `service rift-discord-webhook`.
+# to the Rift Lobby's #announcements (`service rift-lobby-webhook`) and to a
+# Discord channel through its webhook (`service rift-discord-webhook`), kept
+# the same way.
 #
 # The workflow keeps the Android APK and app bundle with its run instead of
 # publishing them, signed only with the debug key. This downloads them, signs
@@ -185,13 +187,17 @@ for a in json.load(open(sys.argv[1]))["Assets"]:
 ' "$1"
 }
 
-# Posts a release's notes to each webhook in the keyring: `rift`, `discord`, or
-# both when `where` is left out.
+# Posts a release's notes to each webhook in the keyring: `rift`, `lobby`,
+# `discord`, or all three when `where` is left out.
 announce() {
   local tag=$1 where=${2:-all}
+  case $where in all | rift | lobby | discord) ;; *)
+    echo "announce: where is rift, lobby or discord, not $where" >&2; exit 1 ;;
+  esac
   gh release view "$tag" -R "$repo" --json name,isPrerelease,body,url,assets >"$work/release.json"
-  [[ $where == discord ]] || announce_rift
-  [[ $where == rift ]] || announce_discord
+  [[ $where != all && $where != rift ]] || announce_rift rift-release-webhook announce
+  [[ $where != all && $where != lobby ]] || announce_rift rift-lobby-webhook lobby
+  [[ $where != all && $where != discord ]] || announce_discord
 }
 
 # Hands curl the webhook URL on stdin, not its command line, where ps shows it.
@@ -202,12 +208,14 @@ post_to() {
 }
 
 # The notes as plain text, since a chat message draws no markdown, then the
-# Windows installer, which most people want, and the release's page.
+# Windows installer, which most people want, and the release's page. To a Rift
+# channel's webhook, kept in the keyring under `service`; `label` starts the
+# lines it prints.
 announce_rift() {
-  local url
-  url=$(secret-tool lookup service rift-release-webhook || true)
+  local service=$1 label=$2 url
+  url=$(secret-tool lookup service "$service" || true)
   if [[ -z $url ]]; then
-    echo "announce: no rift-release-webhook in the keyring, nothing posted"
+    echo "$label: no $service in the keyring, nothing posted"
     return
   fi
   python3 -c '
@@ -226,12 +234,12 @@ if len(text) > 16000:
 json.dump({"text": text}, open(sys.argv[2], "w"))
 ' "$work/release.json" "$work/announce.json"
   post_to "$url" "$work/announce.json" "$work/reply.json" >/dev/null ||
-    { echo "announce: could not reach the webhook"; return; }
+    { echo "$label: could not reach the webhook"; return; }
   if python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("success") else 1)' \
     "$work/reply.json" 2>/dev/null; then
-    echo "announce: posted"
+    echo "$label: posted"
   else
-    echo "announce: the webhook refused it: $(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("error"))' "$work/reply.json" 2>/dev/null)"
+    echo "$label: the webhook refused it: $(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("error"))' "$work/reply.json" 2>/dev/null)"
   fi
 }
 
@@ -272,7 +280,7 @@ json.dump({"content": text, "allowed_mentions": {"parse": []}, "flags": 4},
 }
 
 if [[ ${1:-} == --announce ]]; then
-  announce "${2:?usage: scripts/sign_release.sh --announce <tag> [rift|discord]}" "${3:-}"
+  announce "${2:?usage: scripts/sign_release.sh --announce <tag> [rift|lobby|discord]}" "${3:-}"
   exit 0
 fi
 
