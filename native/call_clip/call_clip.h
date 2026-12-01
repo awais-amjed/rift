@@ -15,6 +15,8 @@ namespace rift {
 // which keeps the last stretch of it for clips while Dart has clipping on
 // (CALLS.md, "Clipping a call"). Call once, beside InstallNoiseFilter.
 // Returns false, and clipping stays unavailable, when there is no factory.
+// The glue to libwebrtc: call_clip.cc on Linux and Windows, call_clip_mac.mm
+// on the Mac, each around the ring in call_clip_core.cc.
 bool InstallCallClip();
 
 // The microphone as the call hears it, from the noise filter after its
@@ -22,9 +24,25 @@ bool InstallCallClip();
 // the mic to be in clips.
 void CallClipMic(const float* mono, int frames, int rate);
 
+// For the glue. A 10 ms block of what the call plays, channel-planar
+// (channels 1 or 2, the right after the left), in libwebrtc's S16 float
+// range, at `rate`. Called on libwebrtc's playout thread, which it never
+// blocks.
+void CallClipPlayed(const float* planar, int frames, int rate, int channels);
+
+// For the glue: the rate and channels libwebrtc plays the call at, for the
+// log (rift_call_clip_format).
+void CallClipFormat(int rate, int channels);
+
+// For the glue, once its tap is on: rift_call_clip_available says so.
+void CallClipInstalled();
+bool CallClipIsInstalled();
+
 }  // namespace rift
 
-// Looked up by Dart through dart:ffi in the executable (CallClipNative).
+// Looked up by Dart through dart:ffi in the executable (CallClipNative), or
+// on the Mac in the process: the Rust library carries them there
+// (rust/build.rs).
 
 // 1 when InstallCallClip succeeded.
 RIFT_CALL_CLIP_EXPORT int32_t rift_call_clip_available(void);

@@ -16,15 +16,21 @@ namespace rift {
 // after its own echo cancellation, noise suppression and gain control. Off
 // until Dart picks one. Call once, after the plugins are registered:
 // flutter_webrtc makes its one peer connection factory, and with it the audio
-// processing every capture track goes through, as it registers.
+// processing every capture track goes through, as it registers. The work
+// itself is the core's (noise_core.h); this is the glue to libwebrtc, in
+// noise_filter.cc on Linux and Windows and noise_filter_mac.mm on the Mac,
+// where flutter_webrtc's AudioManager holds the processing instead.
 //
-// Returns false, and the filter stays unavailable, when there is no factory.
+// Returns false, and the filter stays unavailable, when there is no factory
+// (on the Mac, no AudioManager).
 bool InstallNoiseFilter();
 
 }  // namespace rift
 
 // Looked up by Dart through dart:ffi in the executable (NoiseFilter), which is
-// why these are exported from it.
+// why these are exported from it. On the Mac they are built into the Rust
+// library (rust/build.rs), which the app links whole, and found in the
+// process.
 
 // 1 when InstallNoiseFilter succeeded.
 RIFT_NOISE_FILTER_EXPORT int32_t rift_noise_filter_available(void);
