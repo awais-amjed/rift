@@ -3,7 +3,8 @@ import 'noise_filter.dart';
 
 /// How loud this device's microphone is sent: the Mic volume in Voice &
 /// Audio. It is applied in the runner's filter, after the noise model, so it
-/// exists where the filter does — Windows and Linux (see [NoiseFilter]).
+/// exists where the filter does — Windows, Linux and the Mac (see
+/// [NoiseFilter]).
 abstract final class MicVolume {
   /// The top of the slider, as it reads: 200%.
   static const double max = 2.0;

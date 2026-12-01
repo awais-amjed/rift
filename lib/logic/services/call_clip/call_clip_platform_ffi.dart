@@ -6,9 +6,11 @@ import 'package:ffi/ffi.dart';
 import '../../../data/classes/call_clip_audio.dart';
 import '../../helper_methods.dart';
 import '../host_platform.dart';
+import '../runner_symbols.dart';
 import 'call_clip_native.dart';
 
-/// On Windows and Linux, the runner's ring; elsewhere none.
+/// On Windows, Linux and the Mac, the runner's ring (on the Mac, in the Rust
+/// library); elsewhere none.
 CallClipNative platformCallClip() => HostPlatform.clipsCalls
     ? (_FfiCallClip.load() ?? const CallClipNative.none())
     : const CallClipNative.none();
@@ -38,7 +40,7 @@ class _FfiCallClip implements CallClipNative {
 
   static _FfiCallClip? load() {
     try {
-      final exe = DynamicLibrary.executable();
+      final exe = runnerSymbols();
       return _FfiCallClip._(
         exe.lookupFunction<Int32 Function(), int Function()>(
           'rift_call_clip_available',

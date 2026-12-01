@@ -2454,7 +2454,7 @@ Mac's, WebRTC-SDK, also has a render pre-processor in place (flutter_webrtc's
 too; not measured, and the warm-up is off there until it is
 (`HostPlatform.playoutFollowsMicRate`).
 
-## Clipping a call — [Built November 2026, Windows and Linux]
+## Clipping a call — [Built November 2026, Windows and Linux; the Mac December 2026]
 
 With clipping on (Settings, Clips), Rift keeps the last 30 seconds,
 1 minute or 2 minutes of the call as you heard it. The clip shortcut (a fourth
@@ -2611,7 +2611,7 @@ attribute is set, the clipper's own included. And two notices:
   clipper's own packet (version 1) is no longer believed.
 
 Every client that joins a call shows the mark and both notices, phones and the
-web included, though only Windows and Linux can clip. **Rift versions from
+web included, though only Windows, Linux and the Mac can clip. **Rift versions from
 before clipping show nothing**, neither the mark nor the notices, and nothing
 on the clipper's side can change that. There is no permission to forbid it,
 by the owner's choice: a call could always be recorded with other software.

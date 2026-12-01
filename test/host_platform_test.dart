@@ -32,4 +32,12 @@ void main() {
     expect(HostPlatform.listsDefaultAudioDevice, isTrue);
     expect(HostPlatform.followsDefaultAudioDeviceByHand, isFalse);
   }, skip: !Platform.isMacOS);
+
+  // The noise filter and the clip tap are on flutter_webrtc's audio
+  // processing there (native/noise_filter, workstream B, Dec 1 2026).
+  test(
+    'a Mac clips calls',
+    () => expect(HostPlatform.clipsCalls, isTrue),
+    skip: !Platform.isMacOS,
+  );
 }

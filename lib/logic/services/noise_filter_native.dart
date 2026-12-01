@@ -84,9 +84,11 @@ class _NativeFilter {
   }
 
   static _NativeFilter? load() {
-    if (!Platform.isLinux && !Platform.isWindows) return null;
+    if (!Platform.isLinux && !Platform.isWindows && !Platform.isMacOS) {
+      return null;
+    }
     try {
-      final exe = DynamicLibrary.executable();
+      final exe = runnerSymbols();
       if (!exe.providesSymbol('rift_noise_filter_available')) return null;
       final available = exe.lookupFunction<Int32 Function(), int Function()>(
         'rift_noise_filter_available',

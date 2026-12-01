@@ -21,7 +21,8 @@ class AppState extends Equatable {
   final CallShortcuts callShortcuts;
 
   /// Keeping the last stretch of every call for the clip shortcut, on
-  /// Windows and Linux. The call is told (CALLS.md, *Clipping a call*).
+  /// Windows, Linux and the Mac. The call is told (CALLS.md, *Clipping a
+  /// call*).
   final bool clippingEnabled;
 
   /// How much a clip holds: 30, 60 or 120 seconds.
