@@ -126,7 +126,9 @@ class AppBootstrap {
       _restoreWindow(appCubit);
       await TrayService.instance.init();
       // The runner left the window hidden for a start at sign-in. With no
-      // tray to come back from, it waits on the taskbar instead.
+      // tray to come back from, it waits on the taskbar instead. Only the
+      // Mac's runner knows a start at login from its arguments.
+      if (Platform.isMacOS) await LoginLaunch.askRunnerOnMac();
       if (LoginLaunch.startedMinimized) {
         // Out of sight either way, and nothing says so until it is shown,
         // when its focus sets this back: left at focused, a call rang with

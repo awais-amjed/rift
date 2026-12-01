@@ -8,6 +8,9 @@ class MainFlutterWindow: NSWindow {
     if !RiftClaimSingleInstance() {
       exit(0)
     }
+    // Not shown by the nib: Native/RiftLoginItem.m shows it once launching is
+    // done, unless the start is to stay out of sight.
+
     // The command line reaches Dart's main as it does on Linux and Windows
     // (--minimized, --rift-profile=…); Dart ignores what it does not know.
     let project = FlutterDartProject()

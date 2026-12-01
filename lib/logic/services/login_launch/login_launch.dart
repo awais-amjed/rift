@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../helper_methods.dart';
@@ -8,8 +9,8 @@ import '../linux_desktop_entry.dart';
 import '../storage_namespace.dart';
 import 'run_key.dart';
 
-/// Starting Rift when the person signs in to their computer, on Windows and
-/// Linux.
+/// Starting Rift when the person signs in to their computer, on Windows,
+/// Linux and macOS.
 ///
 /// Windows starts what its `Run` key names (`HKCU\…\CurrentVersion\Run`);
 /// Linux desktops start what `~/.config/autostart` holds. Either is rewritten
@@ -22,6 +23,13 @@ import 'run_key.dart';
 /// Each identity keeps its own entry, and only the person's own one starts
 /// on by default: a `RIFT_PROFILE` copy is a second identity for testing,
 /// which must not take the login over until someone asks it to.
+///
+/// macOS starts the app itself, registered with `SMAppService` by the runner
+/// (`RiftLoginItem.m`, over [macChannel]) and listed in System Settings >
+/// General > Login Items. That item is one per app and carries no arguments,
+/// so a profile copy cannot have one, and the runner keeps "start minimized"
+/// itself and says whether a start stayed hidden ([askRunnerOnMac]). Not yet
+/// driven on a Mac.
 class LoginLaunch {
   const LoginLaunch._();
 
@@ -39,12 +47,70 @@ class LoginLaunch {
     _startedMinimized = args.contains(minimizedFlag);
   }
 
-  /// Not for a debug build run as the default identity: its entry would have
-  /// the installed copy's name, and replace or remove that one.
-  static bool get supported =>
-      !kIsWeb &&
-      (Platform.isWindows || Platform.isLinux) &&
-      (kReleaseMode || StorageNamespace.explicitProfile != null);
+  /// The Mac runner's login item (`RiftLoginItem.m`): `set` with whether it
+  /// is on and whether its start stays hidden, and `startedHidden`.
+  static const MethodChannel macChannel = MethodChannel('rift/login_item');
+
+  /// Whether this copy may have an entry ([supportedOn]).
+  static bool get supported {
+    if (kIsWeb) return false;
+    final TargetPlatform platform;
+    if (Platform.isWindows) {
+      platform = TargetPlatform.windows;
+    } else if (Platform.isLinux) {
+      platform = TargetPlatform.linux;
+    } else if (Platform.isMacOS) {
+      platform = TargetPlatform.macOS;
+    } else {
+      return false;
+    }
+    return supportedOn(
+      platform,
+      release: kReleaseMode,
+      profile: StorageNamespace.explicitProfile,
+    );
+  }
+
+  /// On Windows and Linux, not for a debug build run as the default
+  /// identity: its entry would have the installed copy's name, and replace or
+  /// remove that one. On macOS the entry is the app bundle's, and a debug
+  /// build is Rift Dev, a bundle of its own; but a profile copy shares its
+  /// bundle, and with it the one entry.
+  @visibleForTesting
+  static bool supportedOn(
+    TargetPlatform platform, {
+    required bool release,
+    String? profile,
+  }) => switch (platform) {
+    TargetPlatform.windows ||
+    TargetPlatform.linux => release || profile != null,
+    TargetPlatform.macOS => profile == null,
+    _ => false,
+  };
+
+  /// Asks the Mac runner whether this start stayed out of sight, which only
+  /// it knows for a start at login. Call before reading [startedMinimized].
+  static Future<void> askRunnerOnMac() async {
+    try {
+      final hidden = await macChannel.invokeMethod<bool>('startedHidden');
+      if (hidden != null) _startedMinimized = hidden;
+    } on MissingPluginException {
+      // A runner without it: the command line has said.
+    } on PlatformException catch (e) {
+      HelperMethods.printDebug('LoginLaunch: $e');
+    }
+  }
+
+  /// Puts the Mac's login item in line with the settings. Throws what the
+  /// runner refused with.
+  @visibleForTesting
+  static Future<void> setOnMac({
+    required bool enabled,
+    required bool minimized,
+  }) => macChannel.invokeMethod<void>('set', {
+    'enabled': enabled,
+    'minimized': minimized,
+  });
 
   /// Whether starting at sign-in is on before anyone chooses: for the
   /// person's own installed copy, not a test profile or a debug build.
@@ -64,7 +130,9 @@ class LoginLaunch {
       if (minimized) minimizedFlag,
     ];
     try {
-      if (Platform.isWindows) {
+      if (Platform.isMacOS) {
+        await setOnMac(enabled: enabled, minimized: minimized);
+      } else if (Platform.isWindows) {
         final name = profile == null ? 'Rift' : 'Rift.$profile';
         if (enabled) {
           setRunValue(name, runCommand(Platform.resolvedExecutable, args));
