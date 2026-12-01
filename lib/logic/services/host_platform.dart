@@ -73,11 +73,21 @@ class HostPlatform {
 
   /// Whether a screen share can carry the computer's audio.
   ///
-  /// Windows has WASAPI loopback and Linux has PulseAudio monitors; both are
-  /// wired up in the Rust crate. macOS would need ScreenCaptureKit, which is
-  /// not, so there the toggle is hidden and the share is video only rather
-  /// than a toggle that does nothing.
+  /// Windows has WASAPI loopback and Linux has PulseAudio monitors. A Mac has
+  /// ScreenCaptureKit's audio of whatever Apple's picker chose: every app's
+  /// for a screen, the window's app's for a window, Rift's own left out
+  /// (`rust/src/sharing/audio/macos.rs`; not yet driven on a Mac). Elsewhere
+  /// the toggle is hidden and the share is video only rather than a toggle
+  /// that does nothing.
   static bool get capturesSystemAudio =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// Whether an application's sound can be shared on its own, picked from a
+  /// list of what is playing (the sound share). Windows lists processes and
+  /// Linux PulseAudio streams. A Mac's would have no picture for its sound
+  /// to follow: it would pick the app in Apple's picker, which is not built,
+  /// so there the button is left out.
+  static bool get sharesSoundAlone =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   /// Whether WebRTC records the mic through the OS's own echo canceller.
@@ -228,7 +238,8 @@ class HostPlatform {
 
   /// Whether a window share's sound is picked after the window, from a guess
   /// at its app (`ShareSoundMatch`), and can be remembered per app: Linux,
-  /// where the window's app is known — X11, or [picksShareWindowItself].
+  /// where the window's app is known — X11, or [picksShareWindowItself]. A
+  /// Mac needs no guess: ScreenCaptureKit records the picked window's app.
   static bool get matchesWindowSound =>
       !kIsWeb && Platform.isLinux && (!_underWayland || _savesPickedApp);
 
@@ -260,11 +271,13 @@ class HostPlatform {
   /// Whether a screen share's sound is picked by hand: every app but Rift,
   /// or one PulseAudio stream. Linux cannot tell which app a window's sound
   /// comes from; Windows finds it by the window's process, and takes every
-  /// app's but Rift's for a whole screen.
+  /// app's but Rift's for a whole screen. A Mac takes the sound of what
+  /// Apple's picker chose, the same way round, so it lists nothing.
   static bool get picksShareAudioSource => !kIsWeb && Platform.isLinux;
 
   /// Whether an audio source's `index` is a process id rather than a
   /// PulseAudio sink input. Windows lists what is playing by process and
-  /// captures one by its id; Linux lists sink inputs.
+  /// captures one by its id; Linux lists sink inputs; a Mac lists nothing
+  /// ([picksShareAudioSource]).
   static bool get listsAudioSourcesByProcess => !kIsWeb && Platform.isWindows;
 }
