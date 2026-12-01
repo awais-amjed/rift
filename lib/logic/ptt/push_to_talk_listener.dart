@@ -10,15 +10,15 @@ import 'package:material_ui/material_ui.dart';
 import '../cubits/app/app_cubit.dart';
 import '../cubits/livekit/livekit_cubit.dart';
 import '../helper_methods.dart';
+import 'key_hook.dart';
 import 'linux_global_shortcuts.dart';
 import 'mouse_button_bind.dart';
 import 'win32_key_codes.dart';
-import 'windows_key_hook.dart';
 
 /// Global keyboard listener that maps the configured keybind to PTT pressed state.
 ///
 /// On Windows a WH_KEYBOARD_LL hook installed in the native runner sends every
-/// key event through [WindowsKeyHook] so PTT continues to work while the app is
+/// key event through [KeyHook] so PTT continues to work while the app is
 /// running in the background. It is in only while a key is bound, and the
 /// mouse's hook only while push-to-talk is on a button ([hooksWantedFor]).  Flutter's [HardwareKeyboard] reports the key
 /// too while Rift has focus; the two agree, and the cubit takes a press it
@@ -56,7 +56,7 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
     _buttonKeyId = context.read<AppCubit>().state.pushToTalkKeyId;
 
     if (!kIsWeb && Platform.isWindows) {
-      _bgSub = WindowsKeyHook.keys.listen(_handleBgKeyEvent);
+      _bgSub = KeyHook.keys.listen(_handleBgKeyEvent);
       final app = context.read<AppCubit>();
       ({bool keyboard, bool mouse}) wanted(AppState state) => hooksWantedFor(
         pushToTalk: state.pushToTalkEnabled,
@@ -214,7 +214,7 @@ class _PushToTalkListenerState extends State<PushToTalkListener>
 
   static Future<void> _want(({bool keyboard, bool mouse}) hooks) async {
     try {
-      await WindowsKeyHook.want(keyboard: hooks.keyboard, mouse: hooks.mouse);
+      await KeyHook.want(keyboard: hooks.keyboard, mouse: hooks.mouse);
     } catch (e) {
       HelperMethods.printDebug('PushToTalkListener: hooks not set – $e');
     }

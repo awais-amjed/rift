@@ -5,14 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/call_shortcuts.dart';
 import 'package:rift/data/classes/key_shortcut.dart';
+import 'package:rift/logic/ptt/key_hook.dart';
 import 'package:rift/logic/ptt/mouse_button_bind.dart';
-import 'package:rift/logic/ptt/windows_key_hook.dart';
 
 /// The runner keeps one sink for `rift/ptt_keys`. A second
 /// `receiveBroadcastStream` on it would take the sink over, and push-to-talk
 /// or the call shortcuts would quietly stop hearing keys in the background.
 void main() {
-  test('only WindowsKeyHook opens the ptt channel', () {
+  test('only KeyHook opens the ptt channel', () {
     final opening = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
@@ -20,7 +20,7 @@ void main() {
         .where((f) => f.readAsStringSync().contains("'rift/ptt_keys'"))
         .map((f) => f.path.replaceAll(r'\', '/'))
         .toList();
-    expect(opening, ['lib/logic/ptt/windows_key_hook.dart']);
+    expect(opening, ['lib/logic/ptt/key_hook.dart']);
   });
 
   group('the hooks the runner keeps in', () {

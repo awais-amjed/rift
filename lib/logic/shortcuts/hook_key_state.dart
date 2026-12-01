@@ -1,7 +1,7 @@
 import '../../data/classes/call_shortcuts.dart';
 import '../../data/classes/key_shortcut.dart';
+import '../ptt/key_hook.dart';
 import '../ptt/win32_key_codes.dart';
-import '../ptt/windows_key_hook.dart';
 
 /// Which call shortcut a key from the Windows hook presses, if any.
 ///

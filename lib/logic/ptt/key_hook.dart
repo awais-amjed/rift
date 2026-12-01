@@ -14,9 +14,9 @@ typedef HookKey = ({int vk, bool down, bool byCheck});
 /// for it, so a second `receiveBroadcastStream` takes the sink over, and the
 /// first listener hears nothing more; cancelling either stops the hook for
 /// both. Push-to-talk and the call shortcuts both listen here instead.
-/// `test/windows_key_hook_test.dart` fails on anything else naming the
+/// `test/key_hook_test.dart` fails on anything else naming the
 /// channel.
-abstract final class WindowsKeyHook {
+abstract final class KeyHook {
   static const EventChannel _channel = EventChannel('rift/ptt_keys');
 
   /// Opened on first listen. Broadcast: one native subscription, shared.

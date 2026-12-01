@@ -9,8 +9,8 @@ import '../cubits/app/app_cubit.dart';
 import '../cubits/livekit/livekit_cubit.dart';
 import '../services/host_platform.dart';
 import 'call_shortcut_actions.dart';
+import 'hook_call_shortcuts.dart';
 import 'hook_key_state.dart';
-import 'windows_call_shortcuts.dart';
 
 /// Hears the call shortcuts picked in Settings and presses the
 /// matching button, from anywhere.
@@ -20,7 +20,7 @@ import 'windows_call_shortcuts.dart';
 /// bound shortcut would stop working the first time the person clicked
 /// anything. Flutter only gets keys while the window is in front, so the
 /// background comes from elsewhere: on Windows the runner's hook
-/// ([WindowsCallShortcuts]), which hears the window's presses as well, so the
+/// ([HookCallShortcuts]), which hears the window's presses as well, so the
 /// handler here stands down there; on Linux the desktop
 /// (`LinuxGlobalShortcuts`, started by `PushToTalkListener` with
 /// push-to-talk's key, as the desktop wants them in one list), which takes a
@@ -51,14 +51,14 @@ class CallShortcutListener extends StatefulWidget {
 }
 
 class _CallShortcutListenerState extends State<CallShortcutListener> {
-  WindowsCallShortcuts? _windows;
+  HookCallShortcuts? _windows;
 
   @override
   void initState() {
     super.initState();
     if (HostPlatform.isDesktop) HardwareKeyboard.instance.addHandler(_onKey);
     if (!kIsWeb && Platform.isWindows) {
-      _windows = WindowsCallShortcuts(
+      _windows = HookCallShortcuts(
         context.read<AppCubit>(),
         context.read<LiveKitCubit>(),
       )..start();
