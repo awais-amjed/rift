@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/classes/sound_outputs.dart';
 import '../../../../logic/services/audio_devices.dart';
+import '../../../../logic/services/host_platform.dart';
 import '../../../common/app_dropdown.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
@@ -34,6 +35,14 @@ class AudioDevicePicker extends StatelessWidget {
   /// names a device.
   final String? followLabel;
 
+  /// Whether the platform's default is an entry of its own, taken out of
+  /// [devices] ([HostPlatform.listsDefaultAudioDevice]); null asks the
+  /// platform. There an empty list still offers "System default": WebRTC's
+  /// Mac module lists no virtual device, so a Mac whose only mic was
+  /// BlackHole read "No devices found" while its calls recorded from
+  /// BlackHole as the system default.
+  final bool? defaultListedApart;
+
   const AudioDevicePicker({
     super.key,
     required this.label,
@@ -44,6 +53,7 @@ class AudioDevicePicker extends StatelessWidget {
     required this.loading,
     required this.onChanged,
     this.followLabel,
+    this.defaultListedApart,
   });
 
   String? get _defaultValue =>
@@ -91,7 +101,8 @@ class AudioDevicePicker extends StatelessWidget {
             onChanged: null,
             hint: 'Loading devices…',
           )
-        else if (devices.isEmpty)
+        else if (devices.isEmpty &&
+            !(defaultListedApart ?? HostPlatform.listsDefaultAudioDevice))
           Text(
             'No devices found',
             style: AppText.secondary.copyWith(color: themeState.textTertiary),
