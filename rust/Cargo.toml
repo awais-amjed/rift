@@ -125,6 +125,11 @@ windows-core = "0.62.2"
 livekit-api = { version = "0.10.1", default-features = false, features = ["access-token"] }
 futures-util = "0.3"
 
+# The Mac's native pieces in C and Objective-C (build.rs). Already in the
+# build through webrtc-sys; a build tool, never shipped.
+[build-dependencies]
+cc = "1"
+
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 

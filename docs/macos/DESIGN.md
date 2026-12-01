@@ -247,6 +247,11 @@ audio for a whole screen and for one app (`SCContentFilter`), Core Audio process
 taps on 14.2+ where they give a cleaner per-app capture; the app list for the
 share dialog (`list_sources`), or the sound of what Apple's picker chose (Workstream E).
 Flips `capturesSystemAudio`.
+*Built Dec 1 2026:* the sound of what Apple's picker chose, on the picker's
+own `SCContentFilter`, and no process taps (they need a second permission,
+"System Audio Recording", and a process the picker does not name before macOS
+15.2) and no app list; the sound share (an app's sound alone) stays off on the
+Mac (`sharesSoundAlone`). `CALLS.md`, *A Mac share's sound*.
 
 **D. Watching and media in a runner texture (runner + Rust).** The Mac
 `rift/stream_texture` plugin (CVPixelBuffer / Metal from Rust's I420 or NV12

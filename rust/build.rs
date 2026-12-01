@@ -29,5 +29,17 @@ fn main() {
             println!("cargo:rustc-link-lib=dylib={lib}");
         }
     }
+    // A Mac share's sound: Apple's picker heard and ScreenCaptureKit's audio
+    // (src/sharing/audio/macos.m). Its frameworks are linked with the rest of
+    // the system's (the Swift package).
+    if os == "macos" {
+        const SHARE_SOUND: &str = "src/sharing/audio/macos.m";
+        cc::Build::new()
+            .file(SHARE_SOUND)
+            .flag("-fobjc-arc")
+            .warnings(true)
+            .compile("rift_share_sound_mac");
+        println!("cargo:rerun-if-changed={SHARE_SOUND}");
+    }
     println!("cargo:rerun-if-changed=build.rs");
 }
