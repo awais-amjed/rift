@@ -122,6 +122,13 @@ class HostPlatform {
   static bool get playsCuesOnChosenOutput =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+  /// Whether a chat sound plays through the chat video player rather than
+  /// the audio player: the Mac, where the audio player writes the bytes it is
+  /// handed to the temporary folder, and an attachment is decrypted message
+  /// content that never goes to disk (`ChatSoundPlayer`; not yet driven on a
+  /// Mac).
+  static bool get playsChatSoundAsClip => !kIsWeb && Platform.isMacOS;
+
   /// Whether a soundboard clip in Ogg plays only through the Rust library,
   /// even on the default device. Windows has no Ogg reader for a desktop app,
   /// and the audio player goes through the same Media Foundation, so it played

@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart';
 
 import '../helper_methods.dart';
 
-/// Where a decrypted chat sound is played from.
+/// Where a decrypted chat sound is played from, by the audio player
+/// (`AudioplayersChatSound`; the Mac plays it another way, `ChatSoundPlayer`).
 ///
 /// Attachments are decrypted message content and never go to disk. Android,
 /// Windows and the web play the bytes from memory, but `audioplayers` on

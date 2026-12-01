@@ -669,7 +669,9 @@ was drawn with the first one's "safe" verdict (Nov 22 review). Attachments never
 message content. The one copy outside memory is a chat sound playing on Linux,
 where the system player takes only a file: it is written under
 `$XDG_RUNTIME_DIR` (memory-backed, the user's alone) and deleted when the card
-lets go (`ChatAudioSource`). A chat video never leaves memory: the system's own player
+lets go (`ChatAudioSource`). On the Mac that player would write it to the
+temporary folder, so a chat sound plays through the chat video player instead,
+from memory (`ChatSoundPlayer`; not yet driven on a Mac). A chat video never leaves memory: the system's own player
 (GStreamer on Linux, the Media Engine on Windows, AVFoundation on the Mac, with whatever
 decoders the system has: Rift ships none) asks Rust for it a block at a time, Rust asks the
 app, which fetches it as it plays (above, *Played as it downloads*), and Rust
