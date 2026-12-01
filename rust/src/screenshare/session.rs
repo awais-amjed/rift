@@ -33,12 +33,13 @@ use tokio::task::JoinHandle;
 
 /// How long the selected source gets to deliver its first frame, or to say
 /// it is waiting for a minimised window. A Wayland portal the user dismissed
-/// never does either, under libwebrtc's capturer. On Rift's own stream the
-/// time starts once the picker has its answer.
+/// never does either, under libwebrtc's capturer. On Rift's own stream, and
+/// under Apple's picker on a Mac, the time starts once the picker has its
+/// answer.
 pub(super) const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long the desktop's picker is left up on Rift's own stream, as long
-/// as Dart leaves its window picker (`WindowSharePortal`).
+/// as Dart leaves its window picker (`WindowSharePortal`), and Apple's.
 const PICKER_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// How long a share still reconnecting on its own is given to finish before

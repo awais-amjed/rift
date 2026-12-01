@@ -7,8 +7,9 @@ edition = "2021"
 crate-type = ["cdylib", "staticlib"]
 
 # build.rs compiles the noise filter and call clips' tap (native/noise_filter),
-# the AVFoundation player for chat videos and sounds (src/clips/macos) and a
-# share's sound (src/sharing/audio/macos.m) into the Mac's library; the
+# the AVFoundation player for chat videos and sounds (src/clips/macos), a
+# share's sound (src/sharing/audio/macos.m) and the ear on Apple's share
+# picker (src/screenshare/picker_mac.m) into the Mac's library; the
 # version every -sys crate here builds with.
 [build-dependencies]
 cc = "1"

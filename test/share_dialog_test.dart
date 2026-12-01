@@ -61,6 +61,7 @@ void main() {
     Size size = const Size(1180, 780),
     String? font,
     double textScale = 1,
+    List<bool>? listings,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -93,8 +94,10 @@ void main() {
                         maxShareMbps: maxShareMbps,
                         picksSourceInApp: picksSourceInApp,
                         switching: switching,
-                        listSources: ({required captureFullScreen}) async =>
-                            captureFullScreen ? screens : windows,
+                        listSources: ({required captureFullScreen}) async {
+                          listings?.add(captureFullScreen);
+                          return captureFullScreen ? screens : windows;
+                        },
                       ),
                     ),
                   ),
@@ -121,6 +124,30 @@ void main() {
       expect(answers.single?.captureFullScreen, isFalse);
       expect(find.text('Share your screen'), findsNothing);
     });
+
+    // A Mac's share is picked in Apple's picker, which shows its own
+    // previews and grants the capture: the dialog must not wait on a list,
+    // its thumbnails or anything else before closing for it.
+    for (final switching in [false, true]) {
+      for (final card in ['Entire screen', 'A window']) {
+        testWidgets('where the desktop asks, lists nothing: $card'
+            '${switching ? ', switching' : ''}', (tester) async {
+          final listings = <bool>[];
+          final answers = await open(
+            tester,
+            picksSourceInApp: false,
+            switching: switching,
+            listings: listings,
+          );
+          await tester.tap(find.text(card));
+          await tester.pumpAndSettle();
+          expect(listings, isEmpty);
+          final answer = answers.single!;
+          expect(answer.captureFullScreen, card == 'Entire screen');
+          expect(answer.selectedVideoSourceIndex, isNull);
+        });
+      }
+    }
 
     testWidgets('Entire screen on one screen starts straight away', (
       tester,

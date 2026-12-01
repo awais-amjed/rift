@@ -279,7 +279,8 @@ new one's first picture. Under Wayland the desktop's picker comes up only
 after the switch is asked, and viewers keep the old picture while it is
 open. A Stop pressed while that picker waits ends the share at once
 (`screenshare::stops`), and a picker closed without a choice says nothing
-and leaves the share as it was.
+and leaves the share as it was. A Mac's switch goes the same way, through
+Apple's picker (*A Mac's share is picked in Apple's picker*, below).
 
 **What the viewer sees.** A GPU share re-encodes on the same track at the
 new size. A VP9 switch between sources of one size keeps everything, and
@@ -293,8 +294,8 @@ process's, and a screen's is everything but Rift. On Linux a switch to a
 window with sound on asks for its sound the way a new share does (the
 sound step); a switch to a screen keeps the sound already chosen.
 
-**If the new source fails**, Linux still has the old capture running, so
-the share carries on and the sharer is told. On Windows the share ends with
+**If the new source fails**, Linux and the Mac still have the old capture
+running, so the share carries on and the sharer is told. On Windows the share ends with
 the reason, as a failed quality change does.
 
 **Windows 10 lists screens with libwebrtc's DXGI capturer,** which
@@ -319,6 +320,45 @@ VP9 switch of one size; in the Windows 10 VM on its NVIDIA GPU with two
 screens, the shared screen marked in its place while Rift's duplication held
 it, then screen to screen, screen to window and back. Not proven: a real X11 screen (Xwayland films a black
 one), and a Linux window closing after its new capture has started.
+
+## A Mac's share is picked in Apple's picker — [Built December 2026, not yet driven on a Mac]
+
+ScreenCaptureKit lists only its picker's placeholder, never the screens, and
+capturing without the picker brings back macOS's prompt to allow it, so a
+Mac share is picked in Apple's own picker (`HostPlatform.picksShareSourceInApp`
+is false, as under Wayland). The dialog's Entire screen and A window close it,
+with no list, thumbnail or permission check, and libwebrtc's ScreenCaptureKit
+capturer puts the picker up as it starts: a screen through its screen capturer,
+whose picker offers displays only, and a window through its generic one, which
+offers windows beside displays and opens on displays. The picker grants the
+capture itself, per share, so Rift never asks for Screen Recording.
+
+The picker waits on a person, so the capture says so as it starts
+(`Progress::Picking`) and the share waits up to 10 minutes for a choice, as
+for the Wayland portal; the pick starts the first picture's usual 10 s. libwebrtc
+reports a picker closed without a choice, one that could not open and a
+stream macOS would not start all as the same permanent failure, so Rift
+listens to the picker beside it (`screenshare::picker_mac`, an Objective-C
+observer on the app's `SCContentSharingPicker`) and words the failure by its
+answer (`picker::why_no_picture`): closed without a choice is the portal's
+words exactly, which the app takes as nothing to say, and anything else is a
+failed start with its reason. Only a new capture's picker counts, the one with
+no stream yet; one asked from the menu bar for the running stream is
+libwebrtc's to follow.
+
+A switch starts its new capture beside the old one, as on Linux, so Apple's
+picker comes up while viewers keep the old picture, and a cancel leaves the
+share as it was. libwebrtc's capturers each take only their own picker's
+answer, by stream, so the running one is not moved by the new pick.
+
+The share's capture and processing threads run at user-interactive quality
+of service (`priority::raise_this_thread`), as Windows raises their priority.
+
+Opening the picker on windows for A window needs libwebrtc's window capturer
+to be ScreenCaptureKit's with only the single-window mode, a patch to the
+Mac's libwebrtc build (the LiveKit fork's `rift-mac-picker` branch, not yet
+built); Rift then asks for a window capturer instead of the generic one
+(`sources::window_type`).
 
 ## A phone's share — [Implemented November 2026]
 

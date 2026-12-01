@@ -38,6 +38,7 @@ fn main() {
         build_mac_audio_processing();
         build_mac_av();
         build_mac_share_sound();
+        build_mac_picker();
     }
     println!("cargo:rerun-if-changed=build.rs");
 }
@@ -121,6 +122,16 @@ fn build_mac_share_sound() {
         .warnings(true)
         .compile("rift_share_sound_mac");
     println!("cargo:rerun-if-changed={SHARE_SOUND}");
+}
+
+/// Apple's share picker, heard beside libwebrtc's capturer
+/// (src/screenshare/picker_mac.rs). Its framework is linked with the rest of
+/// the system's (macos-link-libs.txt, the Swift package) as well.
+fn build_mac_picker() {
+    const PICKER: &str = "src/screenshare/picker_mac.m";
+    cc::Build::new().file(PICKER).flag("-fobjc-arc").warnings(true).compile("rift_picker_mac");
+    println!("cargo:rustc-link-lib=framework=ScreenCaptureKit");
+    println!("cargo:rerun-if-changed={PICKER}");
 }
 
 /// The Mac's chat video and sound player is Objective-C, since

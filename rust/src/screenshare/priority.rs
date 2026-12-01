@@ -1,4 +1,5 @@
-//! A share's threads and GPU work ahead of a game's, on Windows.
+//! A share's threads and GPU work ahead of a game's, on Windows, and its
+//! threads at the Mac's top quality of service.
 //!
 //! Windows runs a game's GPU work and threads ahead of a background process's
 //! at the same priority, and Rift is a background process while the game it
@@ -8,12 +9,19 @@
 //! a heavier game took the share to a fraction of its rate (Nov 18 2026
 //! review, A4). OBS and Sunshine raise the same things for the same reason.
 //!
+//! macOS schedules a thread by its quality-of-service class, and a thread
+//! Rift starts runs at the default class, behind the user-initiated and
+//! user-interactive work of whatever app is in front. A share is work the
+//! viewers are waiting on while it is not in front, so its threads ask for
+//! user-interactive (not yet driven on a Mac).
+//!
 //! Each step is asked for and its refusal logged, never acted on: raising the
 //! GPU's priority past normal needs a privilege an ordinary user may not
 //! hold, and a share runs just as before without it.
 
 /// Raise the calling thread above normal: the share's capture, conversion
 /// and encoder threads, which a game's own threads otherwise crowd out.
+/// On a Mac, the thread's quality of service.
 pub(crate) fn raise_this_thread() {
     #[cfg(target_os = "windows")]
     {
@@ -28,6 +36,35 @@ pub(crate) fn raise_this_thread() {
                 "share: thread {:?} left at normal priority: {e}",
                 std::thread::current().name()
             );
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Err(errno) = qos::set_user_interactive() {
+        log::info!(
+            "share: thread {:?} left at its quality of service (errno {errno})",
+            std::thread::current().name()
+        );
+    }
+}
+
+/// `pthread_set_qos_class_self_np`, declared here rather than taking a crate
+/// of bindings for one call.
+#[cfg(target_os = "macos")]
+mod qos {
+    /// `QOS_CLASS_USER_INTERACTIVE` (`sys/qos.h`).
+    const USER_INTERACTIVE: u32 = 0x21;
+
+    extern "C" {
+        // In libSystem from macOS 10.10.
+        fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+    }
+
+    /// Class the calling thread user-interactive, or say why not as an errno.
+    pub(super) fn set_user_interactive() -> Result<(), i32> {
+        // SAFETY: a valid class and relative priority, for the calling thread.
+        match unsafe { pthread_set_qos_class_self_np(USER_INTERACTIVE, 0) } {
+            0 => Ok(()),
+            errno => Err(errno),
         }
     }
 }
