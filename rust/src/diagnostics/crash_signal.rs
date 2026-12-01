@@ -118,7 +118,7 @@ unsafe fn pass_on(signal: c_int, info: *mut libc::siginfo_t, context: *mut c_voi
         let mut default: libc::sigaction = std::mem::zeroed();
         default.sa_sigaction = libc::SIG_DFL;
         libc::sigaction(signal, &default, std::ptr::null_mut());
-        if info.is_null() || (*info).si_code <= 0 {
+        if info.is_null() || os::raise_again(info) {
             libc::raise(signal);
         }
         return;

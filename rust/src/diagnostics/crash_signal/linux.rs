@@ -43,3 +43,13 @@ pub(super) unsafe fn program_counter(context: *mut c_void) -> usize {
         0
     }
 }
+
+/// Whether the signal must be raised again once the default action is back:
+/// one a process sent (kill, abort) does not come again by itself, while a
+/// fault does, as the handler returns to the faulting instruction.
+///
+/// # Safety
+/// `info` is the handler's second argument, not null.
+pub(super) unsafe fn raise_again(info: *const libc::siginfo_t) -> bool {
+    (*info).si_code <= 0
+}

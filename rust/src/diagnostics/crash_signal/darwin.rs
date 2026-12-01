@@ -64,3 +64,17 @@ pub(super) unsafe fn program_counter(context: *mut c_void) -> usize {
         0
     }
 }
+
+/// Whether the signal must be raised again once the default action is back.
+/// Always here: XNU fills a SIGSEGV's, SIGBUS's, SIGILL's and SIGFPE's code
+/// from the thread's last fault however the signal came, so a `kill -SEGV`
+/// read as a fault, was never sent again, and the app ran on after writing
+/// its crash (Dec 1 2026). Raised inside the handler, the signal waits until
+/// the handler returns, so a fault still ends the process at the faulting
+/// instruction.
+///
+/// # Safety
+/// `info` is the handler's second argument, not null.
+pub(super) unsafe fn raise_again(_info: *const libc::siginfo_t) -> bool {
+    true
+}
