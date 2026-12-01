@@ -151,10 +151,18 @@ class HostPlatform {
   /// even on the default device. Windows has no Ogg reader for a desktop app,
   /// and the audio player goes through the same Media Foundation, so it played
   /// such a clip as silence (`rust/src/clips/sound_ogg.rs`). The Mac's
-  /// AVFoundation, the audio player's there, reads no Ogg either (not yet
-  /// driven on a Mac).
+  /// AVFoundation, the audio player's there, reads no Ogg either.
   static bool get playsOggOnlyThroughRust =>
       !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+
+  /// Whether every soundboard clip plays through the Rust library, on the
+  /// default device too, whatever its format. The Mac's audio player is
+  /// AVFoundation's, which tells a file's format by its name, and the
+  /// soundboard's cache names its files by a hash: every clip played on the
+  /// default device failed to load there (Dec 1 2026). The Rust library
+  /// decodes them all on the Mac (Extended Audio File Services, and Ogg
+  /// itself).
+  static bool get playsSoundboardOnlyThroughRust => !kIsWeb && Platform.isMacOS;
 
   /// Whether a call heard before the microphone has run plays at 16 kHz.
   ///

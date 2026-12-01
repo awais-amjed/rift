@@ -33,6 +33,14 @@ void main() {
     expect(HostPlatform.followsDefaultAudioDeviceByHand, isFalse);
   }, skip: !Platform.isMacOS);
 
+  // AVFoundation tells a file's format by its name, and the soundboard's
+  // cache names its files by a hash, so the Mac plays every clip through the
+  // Rust library (Dec 1 2026).
+  test(
+    'only a Mac plays every soundboard clip through Rust',
+    () => expect(HostPlatform.playsSoundboardOnlyThroughRust, Platform.isMacOS),
+  );
+
   // A Mac app runs on with its window closed, so Rift's own quit ends the
   // app there; elsewhere closing the window is what ends it.
   test(

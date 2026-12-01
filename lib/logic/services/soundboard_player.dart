@@ -140,8 +140,9 @@ class SoundboardPlayer {
   }
 
   /// [source] played through the Rust library on [output], or null where
-  /// that is not done — no device named, or not a desktop — or it
-  /// failed, and the player should play it on the system's default instead.
+  /// that is not done — no device named and a clip the player reads there,
+  /// or not a desktop — or it failed, and the player should play it on the
+  /// system's default instead.
   /// A clip on the wrong device is better than none.
   Future<CueStarted?> _playOnOutput(
     Source source,
@@ -153,9 +154,16 @@ class SoundboardPlayer {
     // player already follows.
     final onDefault =
         output == null || output.isEmpty || output.startsWith('default: ');
-    if (onDefault && !HostPlatform.playsOggOnlyThroughRust) return null;
+    // Where the player cannot read the clip, Rust plays it on the default
+    // device too: every clip on the Mac, an Ogg one on Windows.
+    final everything = HostPlatform.playsSoundboardOnlyThroughRust;
+    if (onDefault && !everything && !HostPlatform.playsOggOnlyThroughRust) {
+      return null;
+    }
     try {
-      if (onDefault && !_isOgg(await _headOf(source))) return null;
+      if (onDefault && !everything && !_isOgg(await _headOf(source))) {
+        return null;
+      }
       final bytes = await _bytesOf(source);
       if (bytes == null) return null;
       return await playSound(
