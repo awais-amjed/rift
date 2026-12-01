@@ -6,8 +6,9 @@ edition = "2021"
 [lib]
 crate-type = ["cdylib", "staticlib"]
 
-# build.rs compiles the noise filter and call clips' tap into the Mac's
-# library (native/noise_filter); the version every -sys crate here builds with.
+# build.rs compiles the noise filter and call clips' tap (native/noise_filter)
+# and the AVFoundation player for chat videos and sounds (src/clips/macos) into
+# the Mac's library; the version every -sys crate here builds with.
 [build-dependencies]
 cc = "1"
 
@@ -61,6 +62,12 @@ nanomp3 = "0.2.0"
 # A call clip added to the soundboard is MP3 (src/call_clip): LAME, LGPL, built
 # from source by its -sys crate.
 mp3lame-encoder = "0.3.0"
+# A soundboard clip in Ogg (src/clips/sound_ogg.rs), which neither Windows nor
+# the Mac has a reader for: lewton decodes Vorbis, in pure Rust, and ogg reads
+# the pages an Opus clip comes in, for the libopus libwebrtc already has. 0.8,
+# as lewton's.
+lewton = "0.10"
+ogg = "0.8"
 # deep_filter is DeepFilterNet's libDF, for the spectrum DPDFNet works on
 # (DFState in src/dpdfnet): no model and no tract, which Rift dropped with
 # DeepFilterNet itself. Pinned to the commit it was used at.
@@ -80,11 +87,6 @@ ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "
 libloading = "0.9"
 # The share dialog's JPEG thumbnails (src/screenshare/thumbnail.rs): Windows, X11.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-# A soundboard clip in Ogg (src/clips/sound_ogg.rs), which Windows has no
-# reader for: lewton decodes Vorbis, in pure Rust, and ogg reads the pages an
-# Opus clip comes in, for the libopus libwebrtc already has. 0.8, as lewton's.
-lewton = "0.10"
-ogg = "0.8"
 # Velopack installs Rift and replaces it with a newer release (src/updater);
 # `public-utils` opens its modules, `bundle`'s manifest among them, to the
 # update source there. ring checks the release key's signature on each release

@@ -13,7 +13,7 @@ import 'rust_chat_clip.dart';
 import 'web_chat_clip.dart';
 
 /// A video from the chat, played from memory with the system's own
-/// decoders: by Rust into a runner texture on Linux and Windows
+/// decoders: by Rust into a runner texture on Linux, Windows and the Mac
 /// ([RustChatClip], `rust/src/clips`), by ExoPlayer into a texture on Android
 /// ([AndroidChatClip], `ChatClips.kt`), by the browser's own `<video>` on the
 /// web ([WebChatClip]).
@@ -29,7 +29,7 @@ abstract class ChatClip {
   static final bool available = kIsWeb
       ? WebChatClip.available
       : Platform.isAndroid ||
-            (Platform.isLinux || Platform.isWindows) &&
+            (Platform.isLinux || Platform.isWindows || Platform.isMacOS) &&
                 RustChatClip.available();
 
   /// Gets ready to play, at start: on the web, installs the worker a big

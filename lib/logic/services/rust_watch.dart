@@ -21,12 +21,14 @@ import 'runner_textures.dart';
 class RustWatch {
   const RustWatch._();
 
-  /// Whether this build can watch this way: a runner with stream textures.
+  /// Whether this build can watch this way: a runner with stream textures,
+  /// on Linux, Windows and the Mac (`RiftStreamTexture.mm`, which hands
+  /// Flutter VideoToolbox's pictures as they are; not yet driven on a Mac).
   /// `RIFT_WATCH_PATH=call` keeps the call's own connection, to measure the
   /// two against each other in one build.
   static final bool available =
       !kIsWeb &&
-      (Platform.isLinux || Platform.isWindows) &&
+      (Platform.isLinux || Platform.isWindows || Platform.isMacOS) &&
       Platform.environment['RIFT_WATCH_PATH'] != 'call';
 
   /// Whether Rust plays a watched share's sound, and the call's own copy is

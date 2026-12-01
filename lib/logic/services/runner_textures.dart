@@ -23,9 +23,9 @@ class RunnerTexture {
 }
 
 /// The runner's side of those textures, the `rift/stream_texture` channel
-/// (`linux/runner/stream_texture.cc`, `windows/runner/stream_texture.cpp`).
-/// The runner reads each picture from Rust's slot through the entry points
-/// it is handed here.
+/// (`linux/runner/stream_texture.cc`, `windows/runner/stream_texture.cpp`,
+/// `macos/Runner/Native/RiftStreamTexture.mm`). The runner reads each picture
+/// from Rust's slot through the entry points it is handed here.
 class RunnerTextures {
   const RunnerTextures._();
 

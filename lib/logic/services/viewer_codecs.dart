@@ -19,9 +19,11 @@ import 'voice_attributes.dart';
 /// only said where the GPU decodes it: libwebrtc lists it there too, but would decode
 /// it on the CPU, which Rift does not use, so such a viewer brings the share down to
 /// VP9. On Linux and Windows H265 is said only by the Rust watch connection on a GPU
-/// that decodes it, whatever WebRTC lists. An Android phone says it when its WebRTC
-/// lists it, which it does where the phone has a hardware H265 decoder; a browser
-/// does not, since none has been tried.
+/// that decodes it, whatever WebRTC lists; on a Mac only by the watch connection
+/// too, whose libwebrtc decodes it with VideoToolbox where the hardware does (not
+/// yet driven on a Mac). An Android phone says it when its WebRTC lists it, which
+/// it does where the phone has a hardware H265 decoder; a browser does not, since
+/// none has been tried.
 class ViewerCodecs {
   const ViewerCodecs._();
 
@@ -29,10 +31,15 @@ class ViewerCodecs {
 
   /// What to publish for this call. [rustWatchGaveOut]: the call's own
   /// connection is showing shares instead, which has no H265 and decodes H264 on
-  /// the CPU.
+  /// the CPU, except on a Mac, where Apple's own WebRTC decodes it with
+  /// VideoToolbox.
   static Future<Set<VideoCodec>> forCall({
     required bool rustWatchGaveOut,
-  }) async => withoutGpu(await _plays, rustWatchGaveOut: rustWatchGaveOut);
+  }) async => withoutGpu(
+    await _plays,
+    rustWatchGaveOut: rustWatchGaveOut,
+    callPlaysH264: !_gpuDecodesOnly,
+  );
 
   /// Starts asking, at the start of a join, so the answer is in before the
   /// call opens its audio.
@@ -44,15 +51,23 @@ class ViewerCodecs {
   /// run and kept, so a later call does not ask again.
   static void askEarly() => unawaited(_plays);
 
-  /// [plays] once the watch connection may have given out. Only Linux and Windows
-  /// have one to give out.
+  /// [plays] once the watch connection may have given out: the desktops, which
+  /// have one to give out. [callPlaysH264]: the call's own connection decodes
+  /// H264 on the GPU too (the Mac's).
   @visibleForTesting
   static Set<VideoCodec> withoutGpu(
     Set<VideoCodec> plays, {
     required bool rustWatchGaveOut,
+    required bool callPlaysH264,
   }) => rustWatchGaveOut
-      ? plays.difference(const {VideoCodec.h264, VideoCodec.h265})
+      ? plays.difference({VideoCodec.h265, if (!callPlaysH264) VideoCodec.h264})
       : plays;
+
+  /// Where H264 counts only from the GPU, since libwebrtc would decode it on
+  /// the CPU: Linux and Windows. A Mac's libwebrtc decodes it with
+  /// VideoToolbox, on the call's connection and the watch connection alike.
+  static bool get _gpuDecodesOnly =>
+      !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
   static Future<Set<VideoCodec>> get _plays => _asked ??= _ask();
 
@@ -71,7 +86,7 @@ class ViewerCodecs {
     }
     plays = onDevice(
       plays,
-      gpuDecodesOnly: !kIsWeb && (Platform.isLinux || Platform.isWindows),
+      gpuDecodesOnly: _gpuDecodesOnly,
       gpuPlaysH264: await _rustPlays(watchPlaysH264),
       gpuPlaysH265: await _rustPlays(watchPlaysH265),
       webrtcPlaysH265: !kIsWeb && Platform.isAndroid,

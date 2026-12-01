@@ -4,6 +4,7 @@
 #import "RiftLoginItem.h"
 #import "RiftMicBadge.h"
 #import "RiftSingleInstance.h"
+#import "RiftStreamTexture.h"
 #import "RiftWindowSeen.h"
 
 void RiftNativeRegister(FlutterViewController *controller) {
@@ -18,4 +19,6 @@ void RiftNativeRegister(FlutterViewController *controller) {
       [controller registrarForPlugin:@"RiftSingleInstance"]];
   [RiftLoginItem registerWithRegistrar:
       [controller registrarForPlugin:@"RiftLoginItem"]];
+  [RiftStreamTexture registerWithRegistrar:
+      [controller registrarForPlugin:@"RiftStreamTexture"]];
 }

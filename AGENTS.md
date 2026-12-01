@@ -153,7 +153,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   `StoredPicture` the same host (without one, nothing is drawn or saved).
   Attachments never go to disk: they are decrypted message content. A chat
   sound on Linux plays from a memory-backed copy that is deleted after
-  (`ChatAudioSource`); nothing else may write one out. A chat video plays from memory
+  (`ChatAudioSource`); nothing else may write one out. On the Mac the audio
+  player would write one to the temporary folder, so a chat sound plays
+  through the chat video player there, from memory (`ChatSoundPlayer`). A chat video plays from memory
   (`ChatClip`).
 - **A conversation's saved copy is fed by the code that fetches its rows.** Each
   chat cubit holds a `SavedConversation`. A new path that brings rows in at the

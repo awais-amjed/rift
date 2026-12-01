@@ -6,7 +6,8 @@
 //! ([`source`]), since a big one is fetched as it is watched. Each
 //! platform's own player decodes it, with the system's decoders: Rift ships
 //! none for a chat video (the owner's rule on H264, `CALLS.md`). On Linux
-//! that is GStreamer ([`linux`]), on Windows the Media Engine ([`windows`]);
+//! that is GStreamer ([`linux`]), on Windows the Media Engine ([`windows`]),
+//! on the Mac AVFoundation ([`macos`], which plays a chat sound too);
 //! elsewhere there is none yet ([`available`] false), and the card offers
 //! the file to save.
 //!
@@ -18,6 +19,9 @@ use source::Source;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+// What AVFoundation is told a file is; pure, so tested anywhere.
+#[cfg(any(target_os = "macos", test))]
+mod content_type;
 pub(crate) mod source;
 
 #[cfg(target_os = "linux")]
@@ -28,7 +32,7 @@ use linux::Clip;
 mod poster_linux;
 #[cfg(target_os = "linux")]
 mod sound_linux;
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "linux", windows, target_os = "macos"))]
 mod sound_ogg;
 
 #[cfg(windows)]
@@ -44,10 +48,10 @@ mod windows;
 #[cfg(windows)]
 use windows::Clip;
 
-#[cfg(not(any(target_os = "linux", windows)))]
-mod elsewhere;
-#[cfg(not(any(target_os = "linux", windows)))]
-use elsewhere::Clip;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use macos::Clip;
 
 /// A sound decoded whole: 16-bit samples, interleaved.
 pub(crate) struct Pcm {
@@ -60,10 +64,8 @@ pub(crate) struct Pcm {
 /// here, `sound_ogg`), at most
 /// [max_ms] of it: a soundboard clip, for the cue player to play on the
 /// call's device. Fails where the system has no decoder for it.
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 pub(crate) fn decode_sound(bytes: Vec<u8>, max_ms: u32) -> Result<Pcm, String> {
-    // Windows has no Ogg reader (`sound_ogg`).
-    #[cfg(any(target_os = "linux", windows))]
+    // Windows and the Mac have no Ogg reader (`sound_ogg`).
     if sound_ogg::is_ogg(&bytes) {
         return sound_ogg::decode(&bytes, max_ms);
     }
@@ -75,27 +77,22 @@ pub(crate) fn decode_sound(bytes: Vec<u8>, max_ms: u32) -> Result<Pcm, String> {
     {
         sound_windows::decode(Source::memory(bytes), max_ms)
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(target_os = "macos")]
     {
-        let _ = (bytes, max_ms);
-        Err("No sound decoder here".to_string())
+        macos::decode_sound(&bytes, max_ms)
     }
 }
 
 /// Whether this computer plays a chat video here: on Windows, one without
 /// Media Foundation (an N edition) does not.
 pub(crate) fn available() -> bool {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         true
     }
     #[cfg(windows)]
     {
         media_engine::usable()
-    }
-    #[cfg(not(any(target_os = "linux", windows)))]
-    {
-        false
     }
 }
 
@@ -160,17 +157,13 @@ pub(crate) fn poster(source: Arc<Source>, name: u64, longest: u32) -> Result<Vec
     let made = poster_linux::poster(source, longest);
     #[cfg(windows)]
     let made = poster_windows::poster(source, longest);
-    #[cfg(not(any(target_os = "linux", windows)))]
-    let made = {
-        let _ = (source, longest);
-        Err("No poster here yet".to_string())
-    };
+    #[cfg(target_os = "macos")]
+    let made = macos::poster(source, longest);
     source::unregister(name);
     made
 }
 
 /// What a player tells the app about [texture]'s clip.
-#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 fn emit(texture: u64, kind: ClipEventKind, width: u32, height: u32, reason: String) {
     crate::api::clips::emit_clip_event(ClipEvent {
         texture,

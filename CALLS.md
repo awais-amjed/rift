@@ -1437,14 +1437,17 @@ what was driven are in `TESTING.md`).
   decodes it: libwebrtc lists it everywhere, but there it would decode on the CPU,
   which Rift does not use, so a viewer under X11 or without a GPU decoder brings the
   share down to VP9. On Linux and Windows only the Rust watch connection on a GPU that
-  decodes H265 adds that (`ViewerCodecs`); an Android phone says H265 when its WebRTC
+  decodes H265 adds that (`ViewerCodecs`), and on a Mac the watch connection where
+  VideoToolbox decodes it in hardware (`VTIsHardwareDecodeSupported`; not yet driven
+  on a Mac); an Android phone says H265 when its WebRTC
   lists it, which it does where the phone has a hardware H265 decoder. On Windows this is asked at the first join, before any watch
   has made the runner's device, so the adapter Flutter draws with answers for it
   (`rift_stream_adapter_luid`); until Nov 8 the missing device made every Windows
   viewer say VP9 and VP8 alone. Browsers and iPhones do not say H265, none having been
   tried, and neither does an old Rift, which says nothing and counts as everything but H265. A watch connection
   that gives out in a call takes H264 and H265 off the list until the next room, since
-  the call's own connection has no H265 and decodes H264 on the CPU. Two cases still
+  the call's own connection has no H265 and decodes H264 on the CPU; on a Mac it
+  takes only H265, since Apple's WebRTC decodes the call's H264 with VideoToolbox. Two cases still
   decode H264 on the CPU: a phone's or a browser's share, which does not step down, and an old
   sharer, which does not read `plays`. Only those watching
   count, connection by connection: somebody in the call who has not opened the
@@ -1874,7 +1877,7 @@ never on the timeout; the owner saw it come almost at once. In the fifth no
 keyframe had gone by yet, and the picture came at 0.25 s. Not yet tried on
 the web, a phone or Windows, which run the same code.
 
-## Watching a share through Rust — [Built November 2026, Linux and Windows]
+## Watching a share through Rust — [Built November 2026, Linux and Windows; the Mac December 2026, not yet driven there]
 
 On a desktop, flutter_webrtc turned every decoded picture of a watched share
 into RGBA on the CPU and uploaded that, which is most of what watching cost a
@@ -1891,7 +1894,16 @@ on a device of its own on the adapter Flutter draws with, waits for the GPU,
 and hands Flutter the texture's shared handle, which ANGLE opens
 (`docs/gpu-codecs/STEP3_WINDOWS.md`). Driven in the app Nov 4 (below), when
 libwebrtc still decoded there on the CPU; it now decodes on the GPU through
-D3D11 as well, VP8 aside (below).
+D3D11 as well, VP8 aside (below). On the Mac (December 2026, not yet driven
+on a Mac) libwebrtc's own decoder is the GPU's for H264 and H265: LiveKit's
+Mac build decodes both with VideoToolbox into IOSurface-backed NV12 pixel
+buffers, and the runner (`macos/Runner/Native/RiftStreamTexture.mm`) hands each
+to Flutter as it is, which samples it on the GPU (`watching/decoded/macos.rs`).
+VP8, VP9 and AV1 decode on the CPU into I420, which the runner copies into a
+pooled NV12 buffer of its own. The last three pictures handed over stay held,
+so no pool writes a buffer Flutter may still be drawing. Flutter's Mac engine
+draws NV12 as BT.601, which is how libwebrtc's pictures are drawn on Linux too.
+Rift has no GPU decoder of its own there, so nothing goes the pass-through way.
 
 - **One connection per call,** `<user>~<device>_watch`, opened with the first
   share watched this way and closed with the last. The server mints it only
@@ -1903,8 +1915,8 @@ D3D11 as well, VP8 aside (below).
   call's copy (found by review Nov 5; `live_watch_takes_only_a_phones_share`).
 - **Which way a share goes** is `LiveKitCubit`'s (`_RustWatchMixin`). A share
   goes through Rust when it can; otherwise it is received in the call's room,
-  as before: on a build without stream textures (every platform but Linux
-  and Windows, for now), with `RIFT_WATCH_PATH=call`, on a server whose answer to `watch`
+  as before: on a build without stream textures (the phones and the
+  browser), with `RIFT_WATCH_PATH=call`, on a server whose answer to `watch`
   names the voice identity (one from before it, where joining with that would
   push this device's own voice connection out of the call, so it is not asked
   again that call), and after anything on the Rust path fails. Then the shares

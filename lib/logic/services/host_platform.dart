@@ -66,11 +66,9 @@ class HostPlatform {
   /// the call's: where Rift plays both itself, on a device it opens (the watch
   /// connection's sound player, the cue player). Elsewhere a share's sound
   /// comes through the call, and the sounds play on the system's default.
-  /// The Mac has both players, but its watch connection is not on yet
-  /// (`RustWatch.available`), so a share's sound still comes through the
-  /// call there and a Streams choice would do nothing.
+  /// The Mac plays both through CoreAudio (not yet driven on a Mac).
   static bool get splitsSoundOutputs =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the call shortcuts work with Rift in the background: the
   /// Windows hook and the Linux desktop's portal. macOS has neither yet, so
@@ -142,11 +140,21 @@ class HostPlatform {
   static bool get playsCuesOnChosenOutput =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+  /// Whether a chat sound plays through the chat video player rather than
+  /// the audio player: the Mac, where the audio player writes the bytes it is
+  /// handed to the temporary folder, and an attachment is decrypted message
+  /// content that never goes to disk (`ChatSoundPlayer`; not yet driven on a
+  /// Mac).
+  static bool get playsChatSoundAsClip => !kIsWeb && Platform.isMacOS;
+
   /// Whether a soundboard clip in Ogg plays only through the Rust library,
   /// even on the default device. Windows has no Ogg reader for a desktop app,
   /// and the audio player goes through the same Media Foundation, so it played
-  /// such a clip as silence (`rust/src/clips/sound_ogg.rs`).
-  static bool get playsOggOnlyThroughRust => !kIsWeb && Platform.isWindows;
+  /// such a clip as silence (`rust/src/clips/sound_ogg.rs`). The Mac's
+  /// AVFoundation, the audio player's there, reads no Ogg either (not yet
+  /// driven on a Mac).
+  static bool get playsOggOnlyThroughRust =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
 
   /// Whether a call heard before the microphone has run plays at 16 kHz.
   ///

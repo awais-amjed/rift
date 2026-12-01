@@ -2,7 +2,7 @@
 //!
 //! Rust receives a share's pictures on its own thread. The runner draws them on
 //! Flutter's raster thread, when Flutter asks (`FlTextureGL::populate` on
-//! Linux). Between the two sits one slot per texture holding only the newest
+//! Linux, `copyPixelBuffer` on the Mac). Between the two sits one slot per texture holding only the newest
 //! picture: one the runner has not drawn yet is replaced, never queued, so a
 //! slow draw shows the latest picture rather than falling behind.
 //!
@@ -14,13 +14,16 @@
 //! planes in memory, or one decoded on the GPU ([`super::decode`]): two
 //! DMA-BUF layers the runner imports, or CUDA's memory, which the runner has
 //! the decoder's library copy into its GL textures, or on Windows a slice of
-//! the D3D11 decoder's texture array, on the runner's own device.
+//! the D3D11 decoder's texture array, on the runner's own device. On the Mac
+//! a picture VideoToolbox decoded stays in its pixel buffer, which the runner
+//! hands Flutter as it is ([`super::pixel_buffer`]).
 //!
 //! A picture the runner cannot draw is handed back saying so, and the app
 //! then watches through the call instead ([`super::session::lost`]):
 //! otherwise the share would stay black for as long as it is watched. On
 //! Linux that is a GPU picture that would not import; on Windows any picture,
-//! once the runner's device is lost.
+//! once the runner's device is lost; on the Mac a pixel buffer in a format
+//! Flutter does not draw.
 use super::pace::Pace;
 use livekit::webrtc::prelude::{I420Buffer, VideoBuffer};
 use std::collections::HashMap;
@@ -48,6 +51,12 @@ pub(crate) const IN_CUDA: u32 = 2;
 /// device, coded at the decoder's aligned size: the picture is its top left.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) const IN_D3D11: u32 = 3;
+/// [`WatchPlanes::kind`] for a Core Video pixel buffer on the Mac
+/// ([`WatchPlanes::picture`], a `CVPixelBufferRef` valid while lent): NV12,
+/// as VideoToolbox decodes a share, or BGRA, as AVFoundation hands a chat
+/// video over. IOSurface-backed, so Flutter draws it where it lies.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) const IN_PIXEL_BUFFER: u32 = 4;
 
 /// `rift_ffdec_copy_to_gl` (`native/ffenc/ffdec.h`): the picture, the
 /// runner's two textures, and its registration of them, kept between calls.
@@ -59,8 +68,10 @@ pub(crate) type CopyToGl = unsafe extern "C" fn(
 /// `rift_ffdec_gl_close`: lets the registration go before the textures do.
 pub(crate) type GlClose = unsafe extern "C" fn(link: *mut c_void);
 
-/// One picture as the runner draws it. `linux/runner/stream_texture.cc` and
-/// `windows/runner/stream_draw.h` have the same fields in the same order.
+/// One picture as the runner draws it. `linux/runner/stream_texture.cc`,
+/// `windows/runner/stream_draw.h` and `macos/Runner/Native/RiftStreamTexture.mm`
+/// have the same fields in the same order; the Mac's checks the offsets the
+/// test below pins.
 #[repr(C)]
 pub struct WatchPlanes {
     pub width: u32,
@@ -86,7 +97,7 @@ pub struct WatchPlanes {
     pub full_range: u32,
     /// [`IN_CUDA`]: the decoder's picture, valid while lent, and the
     /// library's functions the runner calls on it with its GL context
-    /// current.
+    /// current. [`IN_PIXEL_BUFFER`]: the `CVPixelBufferRef`, valid while lent.
     pub picture: *const c_void,
     pub copy_to_gl: Option<CopyToGl>,
     pub gl_close: Option<GlClose>,
@@ -516,6 +527,21 @@ mod tests {
         // A texture already closed has nothing to give up.
         table.close(7);
         assert!(!table.unlock(7, false));
+    }
+
+    /// The Mac runner reads these offsets (`RiftStreamTexture.mm` checks
+    /// the same numbers at compile time): moving a field moves them there too.
+    #[test]
+    fn the_runner_finds_each_field_where_rust_put_it() {
+        use std::mem::{offset_of, size_of};
+        assert_eq!(offset_of!(WatchPlanes, y), 8);
+        assert_eq!(offset_of!(WatchPlanes, stride_y), 32);
+        assert_eq!(offset_of!(WatchPlanes, kind), 44);
+        assert_eq!(offset_of!(WatchPlanes, matrix), 96);
+        assert_eq!(offset_of!(WatchPlanes, full_range), 100);
+        assert_eq!(offset_of!(WatchPlanes, picture), 104);
+        assert_eq!(offset_of!(WatchPlanes, slice), 136);
+        assert_eq!(size_of::<WatchPlanes>(), 144);
     }
 
     #[test]
