@@ -23,6 +23,10 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     // The runner's own rift/... channels (Native/RiftNative.m).
     RiftNativeRegister(flutterViewController)
+    // Flutter starts its engine when the window first appears, so a start
+    // that stays hidden (--minimized, a hidden login start) ran no Dart: no
+    // menu bar icon, no log, nothing to show the window again (Dec 1 2026).
+    flutterViewController.engine.run(withEntrypoint: nil)
 
     super.awakeFromNib()
   }
