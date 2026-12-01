@@ -1,0 +1,6 @@
+# The SHA-256 of the certificate Mac releases are signed with, one a line,
+# from `scripts/mac_release_cert.sh fingerprint`. scripts/sign_release.sh signs
+# a release's Mac app only with a certificate its tag lists here: signed with
+# another, an update would be, to macOS, a new app without Rift's keychain
+# items or permissions. Empty until the certificate is made
+# (RELEASING.md, "The Mac app").

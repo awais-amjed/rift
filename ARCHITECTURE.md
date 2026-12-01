@@ -934,7 +934,11 @@ turning other apps down, and the speaking indicator.
 
 An update is code that runs with everything above, so it has its own guard
 (§8): the GitHub releases it comes from are not trusted, only the release
-key's signature. A downloaded model is pinned by its SHA-256 in
+key's signature. On the Mac the release certificate is a second key of the
+same weight: whoever holds it can sign an app macOS lets read Rift's
+keychain items, so it is kept like the release key, and a release signed with
+any other is refused (§8, *The Mac app's signature is its identity*). A
+downloaded model is pinned by its SHA-256 in
 the app instead (§8, *Downloaded models*), so it is exactly as trusted as the
 app that asked for it.
 
@@ -1146,6 +1150,23 @@ packages are Velopack's own `~/Library/Caches/velopack/<id>/packages`, the
 person's own. On Windows the first start of a
 Velopack copy offers to remove that old copy, behind one administrator
 prompt (`windows/runner/velopack_hooks.cpp`).
+
+**The Mac app's signature is its identity.** macOS ties Rift's keychain items
+and its microphone, camera and screen-recording permissions to the app's
+designated requirement, so every Mac release is signed with the same
+certificate of Rift's own (`scripts/mac_release_cert.sh`), kept in the release
+manager's keyring beside the release key, never in CI, and its requirement
+names that certificate: `identifier "com.codingfries.rift" and certificate
+leaf = H"<its SHA-1>"`. Signed with another, an update would be a new app to
+macOS, without the permissions and unable to read the seed. So the
+certificate's SHA-256 is pinned in the repository
+(`macos/release_certificate.sha256`), and `scripts/sign_release.sh` refuses
+to sign a release's Mac app with any other, as it does for the release key.
+Whoever holds the certificate can make an app macOS treats as Rift, so it is
+a secret like the release key. CI packs the app unsigned and the release
+manager's machine signs it, then makes its package, delta and feed
+(`RELEASING.md`, *The Mac app*). The certificate is not Apple's: Gatekeeper
+warns on first open, and joinrift.app says how to open it anyway.
 
 ### Downloaded models — [Implemented November 2026]
 

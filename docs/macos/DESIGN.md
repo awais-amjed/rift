@@ -118,8 +118,11 @@ decides and the owner can overrule.
     Whoever holds it can make an app macOS treats as Rift, able to read Rift's
     keychain items. CI builds the unsigned app; `sign_release.sh` signs it on the
     laptop with `rcodesign` (Rust, runs on Linux) before the Mac package and its
-    feed are made and signed. Workstream H works out the order: Velopack packs a
-    signed app, so packing for the Mac moves after signing.
+    feed are made and signed. Workstream H worked out the order (Dec 1 2026):
+    `vpk` cannot pack for the Mac on Linux, so CI's Mac packs the app unsigned
+    and without a delta, and the laptop signs the app inside that package, packs
+    it again around the signed app and makes the delta, the download zip and
+    the feed's digests (`RELEASING.md`, *The Mac app*).
   - *(proposed)* **Dev certificate with its own bundle id**
     (`com.codingfries.rift.dev`, display name "Rift Dev"), on the Mac mini for
     everyday builds. A work-in-progress build can then never read a real Rift's
