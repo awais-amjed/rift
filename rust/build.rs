@@ -12,10 +12,16 @@ fn main() {
         println!("cargo:rustc-cfg=desktop");
     }
     // Where Rift encodes a share's H264 on the GPU itself and hands LiveKit
-    // the frames (`src/screenshare/encoder/`), through FFmpeg. macOS has the
-    // OS's own encoder inside LiveKit.
-    if matches!(os.as_str(), "windows" | "linux") {
+    // the frames (`src/screenshare/encoder/`): through FFmpeg on Windows and
+    // Linux, through VideoToolbox on the Mac.
+    if matches!(os.as_str(), "windows" | "linux" | "macos") {
         println!("cargo:rustc-cfg=gpu_encoder");
+    }
+    // The Mac's VideoToolbox encoder and ScreenCaptureKit stream are C and
+    // Objective-C (`native/mac_share`), built in here so the system's own
+    // headers check them; the logic around them is Rust.
+    if os == "macos" {
+        build_mac_share();
     }
 
     // libwebrtc m150 reaches the XDG desktop portal over GDBus, so the
@@ -30,4 +36,31 @@ fn main() {
         }
     }
     println!("cargo:rerun-if-changed=build.rs");
+}
+
+/// `native/mac_share` into a static library of this crate's, with the
+/// frameworks it calls. The app's Swift package links the same frameworks
+/// (`rust_builder/macos/rust_lib_rift/Package.swift`).
+fn build_mac_share() {
+    const DIR: &str = "native/mac_share";
+    for file in ["mac_share.h", "vt_encoder.c", "sck_capture.m"] {
+        println!("cargo:rerun-if-changed={DIR}/{file}");
+    }
+    cc::Build::new()
+        .file(format!("{DIR}/vt_encoder.c"))
+        .file(format!("{DIR}/sck_capture.m"))
+        .include(DIR)
+        .flag("-fobjc-arc")
+        .warnings(true)
+        .compile("rift_mac_share");
+    for framework in [
+        "CoreFoundation",
+        "CoreMedia",
+        "CoreVideo",
+        "Foundation",
+        "ScreenCaptureKit",
+        "VideoToolbox",
+    ] {
+        println!("cargo:rustc-link-lib=framework={framework}");
+    }
 }

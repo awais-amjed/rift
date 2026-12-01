@@ -141,8 +141,9 @@ class ScreenShareConfig {
   /// without asking again. None asks.
   final String? portalChoice;
 
-  /// Linux under Wayland: capture on Rift's own stream, the picture staying
-  /// on the GPU where the encoder can take it. Off, libwebrtc's capturer runs.
+  /// Linux under Wayland, Windows and the Mac: capture on Rift's own stream,
+  /// the picture staying on the GPU where the encoder can take it. Off,
+  /// libwebrtc's capturer runs.
   final bool gpuCapture;
   final VideoCodec codec;
   final SharePriority priority;

@@ -1,8 +1,12 @@
 //! The capture thread: asks libwebrtc for a frame on every tick and hands
 //! each one to the processing thread in `frames.rs`. A Wayland share runs
-//! on Rift's own PipeWire stream instead where it can (`capture_pw.rs`).
+//! on Rift's own PipeWire stream instead where it can (`capture_pw.rs`), a
+//! Windows one on Rift's Windows Graphics Capture (`capture_wgc.rs`), and a
+//! Mac one on Rift's ScreenCaptureKit stream (`capture_sck.rs`).
 #[cfg(target_os = "linux")]
 use super::capture_pw;
+#[cfg(target_os = "macos")]
+use super::capture_sck;
 #[cfg(target_os = "windows")]
 use super::capture_wgc;
 use super::frames::{self, SendableFrame};
@@ -53,11 +57,9 @@ pub(crate) struct CaptureRequest {
     /// [`ScreenShareConfig::portal_choice`](crate::api::screenshare::types::ScreenShareConfig).
     pub portal_choice: Option<String>,
     /// [`ScreenShareConfig::gpu_capture`](crate::api::screenshare::types::ScreenShareConfig).
-    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
     pub gpu_capture: bool,
     /// The share's codec, which decides whether Rift's stream takes it
-    /// (`capture_pw.rs`, `capture_wgc.rs`).
-    #[cfg_attr(not(any(target_os = "linux", target_os = "windows")), allow(dead_code))]
+    /// (`capture_pw.rs`, `capture_wgc.rs`, `capture_sck.rs`).
     pub codec: VideoCodec,
     pub fps: u32,
     pub capture_cursor: bool,
@@ -86,12 +88,13 @@ pub(crate) enum Progress {
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Waiting,
     /// The desktop's picker is up, which waits on a person: the first frame
-    /// is not due until [`Picked`](Self::Picked). Wayland on Rift's own
-    /// stream only, where Rift runs the picker (`capture_pw.rs`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// is not due until [`Picked`](Self::Picked). Wayland and the Mac on
+    /// Rift's own stream only, where Rift runs the picker (`capture_pw.rs`,
+    /// `capture_sck.rs`).
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     Picking,
     /// The picker has its answer, and the first frame is due.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     Picked,
     /// The first frame arrived, at this native size.
     FirstFrame(Size),
@@ -294,6 +297,17 @@ pub(crate) fn spawn(request: CaptureRequest) -> (Capture, Started) {
                     }
                 }
             }
+            // A Mac share in a codec VideoToolbox makes runs on Rift's own
+            // ScreenCaptureKit stream, with Apple's picker put up for it.
+            #[cfg(target_os = "macos")]
+            let request = match capture_sck::run(request, &clock, &progress_tx, &feeds, &command_rx)
+            {
+                capture_sck::Handoff::Done => {
+                    let _ = done_tx.send(());
+                    return;
+                }
+                capture_sck::Handoff::Fallback(request) => request,
+            };
             #[cfg(not(target_os = "windows"))]
             run(request, &clock, &progress_tx, &feeds, &command_rx, false);
             let _ = done_tx.send(());

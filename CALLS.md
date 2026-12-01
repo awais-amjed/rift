@@ -1756,6 +1756,46 @@ what was driven are in `TESTING.md`).
   keyframes of 36 to 78 KB, while the default one stayed under 2 KB.
   `max_frame_size` and `qmax` changed nothing there. So nothing was changed.
 
+### On the Mac — [Built December 2026, not yet driven on a Mac]
+
+A Mac shares H264 and H265 through **VideoToolbox's hardware encoder**
+(`encoder/videotoolbox.rs`, its C in `rust/native/mac_share/vt_encoder.c`),
+the third backend behind the same encoder thread, rate gate, step-down and
+codec ladder as FFmpeg's. LiveKit's own Mac encoder is VideoToolbox too, but
+it takes raw pictures through libwebrtc's frame dropper, so a share there
+could not be held to WebRTC's target the way the other platforms' are, nor
+step itself down. The session is opened on the hardware encoder only (a Mac
+without one shares in VP9), in real time, with nothing reordered or held back
+(`MaxFrameDelayCount` 0), H264 in Constrained High (plain High where that is
+refused) or H265 Main, and VideoToolbox's low-latency rate control where it
+takes it (it opens again without). Every move of WebRTC's target moves its
+average rate and its cap (`DataRateLimits`): a second's worth of the target
+and the rate gate's allowance, as NVENC's buffer is. A keyframe a viewer asks
+for is forced; one comes unasked once a minute. Pictures are tagged BT.601 in
+limited range, as FFmpeg's are. VideoToolbox hands each picture back as
+length-prefixed NAL units with the parameter sets kept apart; they go out in
+Annex B with four-byte start codes and the sets in front of every keyframe
+(`vt_stream.rs`, tested on Linux), which is what encryption and a late viewer
+need. H265 does not wait for a GPU decoder here: the Mac's libwebrtc decodes
+H265 itself, so the share connection lists it.
+
+**A Mac share in H264 or H265 runs on Rift's own ScreenCaptureKit stream**
+(`capture_sck.rs`, `sck_capture.m`) with GPU capture on, the default. It puts
+Apple's picker (`SCContentSharingPicker`) up itself, since libwebrtc's
+capturer hands out no `SCContentFilter`, then captures what was picked at its
+own pixel size, at twice the share's rate paced down (`pacer.rs`). Each picture
+reaches VideoToolbox as its IOSurface, scaled, put between bars and converted to
+NV12 on the GPU by VideoToolbox's pixel transfer, and never comes to the CPU.
+A still screen sends nothing, so the encoder repeats its last picture
+(`worker.rs`), and a raw feed (VP9 after a fall back or a step down) reads the
+same pictures from memory and is sent the last one again on `still.rs`'s clock.
+A closed picker is no failure, as under Wayland. VP8 and VP9 shares, and every
+share with the switch off, stay on libwebrtc's capturer and its own picker,
+whose pictures reach VideoToolbox from memory. Not done yet: telling viewers a
+shared window is minimised. What to drive on a Mac first: an H265 share
+watched from Linux (the share connection must list H265), a throttled upload
+stepping down, and a late viewer's keyframe.
+
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
 A GPU share's H264 goes out in High profile instead of constrained baseline:

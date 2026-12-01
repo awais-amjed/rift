@@ -831,7 +831,10 @@ finished frames (`rust/src/screenshare/encoder/`): through FFmpeg's GPU
 encoders — NVENC, AMF and Quick Sync on Windows, NVENC and VAAPI on Linux —
 built into a library of its own (`native/ffenc`), since libwebrtc carries
 Chromium's FFmpeg under the same symbol names. Media Foundation, which ran past
-WebRTC's target whenever the picture cost more, was dropped on Oct 28 2026.
+WebRTC's target whenever the picture cost more, was dropped on Oct 28 2026. On
+the Mac the same path runs on VideoToolbox's hardware encoder, its pictures
+taken on the GPU from ScreenCaptureKit (`encoder/videotoolbox.rs`,
+`capture_sck.rs`); built, not yet driven on a Mac (`CALLS.md`, *On the Mac*).
 
 - **H264 is only ever encoded by the GPU, never by Rift.**
   The reason is patents: H264 is licensed through a pool the GPU makers belong
