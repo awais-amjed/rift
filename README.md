@@ -371,7 +371,7 @@ released yet; there is no iPhone app yet.
 |:--|:--|:--|:--|:--|:--|
 | What you can share | A window or a screen | A window or a screen | The whole screen | A tab, window or screen | Coming: a window or a screen |
 | Encoded on | The GPU: NVENC, AMF or Quick Sync | The GPU: NVENC or VAAPI | The phone's hardware encoder | The browser | Coming: VideoToolbox |
-| Codecs sent | H264, H265 | H264, H265 | H264 | VP9 (H264 where the browser has a hardware encoder) | Coming: H264, H265 |
+| Codecs sent | H264, H265 | H264, H265 | H264, VP9, VP8 | VP9 (H264 where the browser has a hardware encoder) | Coming: H264, H265 |
 | With no GPU encoder | VP9 on the CPU | VP9 on the CPU | VP8 | — | Coming: VP9 on the CPU |
 | Highest quality¹ | 4K at 60 fps, or 1440p at 120 fps | 4K at 60 fps, or 1440p at 120 fps | The screen's resolution, up to 60 fps (120 on a 120 Hz screen) | 4K at 60 fps | Coming: as on Windows, up to the display's refresh rate |
 | Watching decodes on² | The GPU (D3D11): H264, H265, VP9 | Wayland: the GPU (VAAPI or NVDEC): H264, H265, VP9. X11: the CPU | The phone's hardware: H264, and H265 where it has a decoder | The browser: H264, VP9, VP8 | Coming: VideoToolbox for H264 and H265 |
