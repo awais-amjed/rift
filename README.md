@@ -267,7 +267,8 @@ chats. Nothing here sits behind a subscription.
     <td width="50%" valign="top">
       <b>Screen sharing made for games</b><br>
       Up to 4K, or 1440p at 120 fps, free, encoded on your graphics card
-      (NVIDIA, AMD or Intel) in H264 or H265 and decoded on your viewers'.
+      (NVIDIA, AMD or Intel) in H264 or H265, and decoded on your viewers' on
+      Windows and Linux.
       Share a game window or your whole screen with just its sound, on Windows
       and Linux.
     </td>
@@ -347,6 +348,64 @@ chats. Nothing here sits behind a subscription.
 <p align="center">
   <img src=".github/assets/app-voice.png" width="880" alt="A Rift voice channel with three people in the call">
 </p>
+
+## Feature support by platform
+
+What each version of Rift can do today. macOS is built and being tested, not
+released yet; there is no iPhone app yet.
+
+**Chat and calls**
+
+| | Windows | Linux | Android | Web | macOS |
+|:--|:--|:--|:--|:--|:--|
+| Text, DMs, files, voice messages | Yes | Yes | Yes | Yes | Coming |
+| End-to-end encryption | Yes | Yes | Yes | Yes | Coming |
+| Voice calls and camera | Yes | Yes | Yes | Yes | Coming |
+| Turn each person up or down | Up to 200% | Up to 200% | Up to 200% | Up to 100% | Coming |
+| Hide your voice from someone | Yes | Yes | Yes | Yes | Coming |
+| Soundboard | Yes | Yes | Yes | Yes | Coming |
+| Notifications | Yes | Yes | Yes, also when Rift is closed | While the tab is open | Coming |
+
+**Screen sharing**
+
+| | Windows | Linux | Android | Web | macOS |
+|:--|:--|:--|:--|:--|:--|
+| What you can share | A window or a screen | A window or a screen | The whole screen | A tab, window or screen | Coming: a window or a screen |
+| Encoded on | The GPU: NVENC, AMF or Quick Sync | The GPU: NVENC or VAAPI | The phone's hardware encoder | The browser | Coming: VideoToolbox |
+| Codecs sent | H264, H265 | H264, H265 | H264 | VP9 (H264 where the browser has a hardware encoder) | Coming: H264, H265 |
+| With no GPU encoder | VP9 on the CPU | VP9 on the CPU | VP8 | — | Coming: VP9 on the CPU |
+| Highest quality¹ | 4K at 60 fps, or 1440p at 120 fps | 4K at 60 fps, or 1440p at 120 fps | The screen's resolution, up to 60 fps (120 on a 120 Hz screen) | 4K at 60 fps | Coming: as on Windows, up to the display's refresh rate |
+| Watching decodes on² | The GPU (D3D11): H264, H265, VP9 | Wayland: the GPU (VAAPI or NVDEC): H264, H265, VP9. X11: the CPU | The phone's hardware: H264, and H265 where it has a decoder | The browser: H264, VP9, VP8 | Coming: VideoToolbox for H264 and H265 |
+| The share's sound | The window's app, or everything but Rift | The window's app (Rift matches it, you confirm), or everything but Rift | None yet | Chrome: a tab's sound (mono) | Coming: the window's app, or everything but Rift |
+| Share an app's sound with no picture | Yes | Yes | No | No | No |
+| Switch what you're sharing without stopping | Yes | Yes | No | No | Coming |
+
+**Voice tools**
+
+| | Windows | Linux | Android | Web | macOS |
+|:--|:--|:--|:--|:--|:--|
+| Noise suppression | Standard, RNNoise, DPDFNet | Standard, RNNoise, DPDFNet | Standard | Standard (the browser's) | Coming: Standard, RNNoise, DPDFNet |
+| Mic volume, up to 200% | Yes | Yes | No | No | Coming |
+| Push-to-talk in any app | Yes: keys and mouse buttons | Yes, through the desktop's shortcut portal (GNOME 48+, KDE Plasma, Hyprland)³ | No | No | Coming (needs Input Monitoring) |
+| Mute, deafen, leave and clip keys in any app | Yes | Yes, as push-to-talk³ | No | No | Coming |
+| Call clips (save the last minutes of a call) | Yes | Yes | No | No | Coming |
+| Calls, streams and Rift's sounds on separate outputs | Yes | Yes | No | No | Coming |
+
+**The app**
+
+| | Windows | Linux | Android | Web | macOS |
+|:--|:--|:--|:--|:--|:--|
+| Install | Installer (`.exe`) | AppImage, or `.tar.gz` | Google Play, or APK | [web.joinrift.app](https://web.joinrift.app) | Coming: Apple Silicon, macOS 14+ |
+| Updates itself | Yes | The AppImage does | Through Google Play | Always current | Coming |
+| Tray, start minimized, start at login | Yes | Yes (GNOME needs the AppIndicator extension for the tray) | — | — | Coming |
+| Blurs sensitive pictures and videos on your device | Yes | Yes | Yes | Pictures; videos not yet verified | Coming |
+
+<sub>
+¹ The highest the share dialog offers. The largest shares measured so far are 3840×1080 at 120 fps and 4096×1152 at 60.<br>
+² A share goes out once, in the best codec everyone watching can play (H265, then H264, VP9, VP8). It steps down while someone who can't play it watches, and climbs back 30 seconds after they stop. Linux under X11 decodes on the CPU, so H264 and H265 shares step down to VP9 for it. On a laptop with two GPUs, watching decodes on the one drawing the screen.<br>
+³ Without a portal (XFCE, for example), the keys work only while Rift is focused. A mouse button works only over Rift's window.<br>
+Checked against <a href="TESTING.md">TESTING.md</a> and <a href="CALLS.md">CALLS.md</a>, Dec 2 2026. Not yet tested: Safari, and Quick Sync's H265 on Windows.
+</sub>
 
 ## How it fits together
 
