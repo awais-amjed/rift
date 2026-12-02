@@ -71,10 +71,22 @@ class HostPlatform {
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the call shortcuts work with Rift in the background: the
-  /// Windows hook and the Linux desktop's portal. macOS has neither yet, so
-  /// there they are only heard while Rift is in front.
+  /// Windows hook, the Linux desktop's portal, and the Mac runner's event tap
+  /// once Input Monitoring is allowed ([hookNeedsPermission]). Not yet driven
+  /// on a Mac.
   static bool get hearsShortcutsAnywhere =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// Whether the runner hooks keys and mouse buttons itself, from any app, and
+  /// reports them on `rift/ptt_keys` (`KeyHook`): the Windows hook and the Mac
+  /// event tap. On Linux the desktop delivers the keys instead.
+  static bool get hooksKeys =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+
+  /// Whether that hook hears nothing until the user allows it in the system's
+  /// settings: macOS's Input Monitoring. Until then the keys work only in
+  /// Rift's window, and Settings says so, with a way to the pane.
+  static bool get hookNeedsPermission => !kIsWeb && Platform.isMacOS;
 
   /// Whether the last stretch of a call can be kept for clips: where Rift
   /// taps libwebrtc's playout (`native/call_clip`), in the runner on Windows
@@ -233,9 +245,11 @@ class HostPlatform {
   /// Windows has a keyboard hook that sees the key in any app. Linux has the
   /// desktop's GlobalShortcuts portal for that, and falls back to the key
   /// working only while Rift is focused where the portal is missing. macOS
-  /// would need an accessibility-permission event tap, which is not built.
+  /// has the runner's event tap, which hears other apps once Input Monitoring
+  /// is allowed, and the key works in Rift's window until then. Not yet
+  /// driven on a Mac.
   static bool get hasPushToTalk =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether push-to-talk asks the desktop for the key, through the
   /// GlobalShortcuts portal, rather than taking it with a hook — so there is a

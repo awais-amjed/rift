@@ -1,9 +1,10 @@
 import '../../data/classes/call_shortcuts.dart';
 import '../../data/classes/key_shortcut.dart';
+import '../ptt/key_hook.dart';
 import '../ptt/win32_key_codes.dart';
-import '../ptt/windows_key_hook.dart';
 
-/// Which call shortcut a key from the Windows hook presses, if any.
+/// Which call shortcut a key from the runner's hook presses, if any: the
+/// Windows hook's, or the Mac tap's in the same codes ([KeyHook.read]).
 ///
 /// The hook reports keys, not shortcuts, so this keeps the keys that are down
 /// and works the modifiers out from them. A shortcut fires on its key going
@@ -12,8 +13,9 @@ import '../ptt/windows_key_hook.dart';
 /// over and over.
 ///
 /// A key-up the hook never saw (let go over an elevated window, which Windows
-/// keeps from the hook) comes as a release from its held-key check, so a
-/// modifier cannot stay held here after the finger has left it.
+/// keeps from the hook, or under macOS's secure input) comes as a release
+/// from its held-key check, so a modifier cannot stay held here after the
+/// finger has left it.
 class HookKeyState {
   final Set<int> _down = {};
 

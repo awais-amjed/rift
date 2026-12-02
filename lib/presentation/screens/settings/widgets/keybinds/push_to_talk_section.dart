@@ -1,8 +1,12 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../data/classes/key_shortcut.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/ptt/mouse_button_bind.dart';
 import '../../../../../logic/ptt/win32_key_codes.dart';
@@ -15,6 +19,7 @@ import '../../../../theme/theme_context.dart';
 import '../section_title.dart';
 import '../setting_toggle_row.dart';
 import 'desktop_key_notice.dart';
+import 'key_access_notice.dart';
 
 /// Over the widget budget and one job: push-to-talk's switch and keybind, and
 /// the capture that listens for one.
@@ -32,12 +37,14 @@ import 'desktop_key_notice.dart';
 /// a key picked while it was off would be quietly replaced — and holding
 /// every platform to the same rule keeps the screen predictable.
 ///
-/// Windows and Linux only ([HostPlatform.hasPushToTalk]); the Keybinds
+/// Windows, Linux and macOS ([HostPlatform.hasPushToTalk]); the Keybinds
 /// tab omits the whole section elsewhere rather than showing controls that do
 /// nothing. On Linux the key chosen here is only a suggestion to the desktop,
 /// which asks the user to confirm it and owns it from then on — so the
 /// section says so, or a key changed in the desktop's settings would look
-/// like Rift ignoring this one.
+/// like Rift ignoring this one. On a Mac the key works in other apps only
+/// once Input Monitoring is allowed, and until then the section says so,
+/// with the way to it ([KeyAccessNotice]).
 class PushToTalkSection extends StatefulWidget {
   final AppState appState;
 
@@ -112,6 +119,10 @@ class _PushToTalkSectionState extends State<PushToTalkSection> {
 
   /// Something readable for any key, including ones with no printable label.
   String _labelForKey(LogicalKeyboardKey key) {
+    if (!kIsWeb && Platform.isMacOS) {
+      final mac = KeyShortcut.macKeyName(key);
+      if (mac != null) return mac;
+    }
     final label = key.keyLabel.trim();
     if (label.isNotEmpty) return label;
     final debugName = key.debugName?.trim();
@@ -142,16 +153,23 @@ class _PushToTalkSectionState extends State<PushToTalkSection> {
     '',
   );
 
-  /// A key the Windows hook cannot name (an ü, AZERTY's top row) is heard
-  /// only in the window.
-  bool get _onlyInWindowOnWindows {
+  /// A key the runner's hook cannot name (an ü) is heard only in the
+  /// window. Said only while the hook may hear at all: on a Mac without
+  /// Input Monitoring [_hookNotAllowed] says it for every key.
+  bool get _hookCannotNameKey {
     final keyId = widget.appState.pushToTalkKeyId;
-    return HostPlatform.hearsShortcutsAnywhere &&
-        !HostPlatform.pushToTalkAsksDesktop &&
+    return HostPlatform.hooksKeys &&
+        widget.appState.keyHookAllowed &&
         widget.appState.pushToTalkEnabled &&
         keyId != null &&
         win32VkForLogicalKey(keyId) == null;
   }
+
+  /// A Mac where Input Monitoring is off: the key works only in Rift.
+  bool get _hookNotAllowed =>
+      HostPlatform.hookNeedsPermission &&
+      widget.appState.pushToTalkEnabled &&
+      !widget.appState.keyHookAllowed;
 
   bool get _boundToMouse {
     final keyId = widget.appState.pushToTalkKeyId;
@@ -247,7 +265,15 @@ class _PushToTalkSectionState extends State<PushToTalkSection> {
             ),
           ],
         ],
-        if (_onlyInWindowOnWindows) ...[
+        if (_hookNotAllowed) ...[
+          const SizedBox(height: 8),
+          const KeyAccessNotice(
+            message:
+                'Push-to-talk works only while Rift is in front. To use it '
+                'in other apps, allow Rift under Input Monitoring.',
+          ),
+        ],
+        if (_hookCannotNameKey) ...[
           const SizedBox(height: 8),
           Text(
             'This key works only while Rift is in front. Pick another to '

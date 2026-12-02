@@ -75,22 +75,74 @@ class KeyShortcut {
     meta: keys.isMetaPressed,
   );
 
-  /// "Ctrl+Shift+M", in the order the desktops write it.
-  String get label => [
-    if (ctrl) 'Ctrl',
-    if (alt) 'Alt',
-    if (shift) 'Shift',
-    if (meta) _metaName,
-    _keyName,
-  ].join('+');
+  /// "Ctrl+Shift+M", in the order the desktops write it; on a Mac "⌃⇧M",
+  /// as its menus do.
+  String get label => labelOn(mac: !kIsWeb && Platform.isMacOS);
 
-  String get _keyName {
+  @visibleForTesting
+  String labelOn({required bool mac}) {
+    if (mac) {
+      return [
+        if (ctrl) '⌃',
+        if (alt) '⌥',
+        if (shift) '⇧',
+        if (meta) '⌘',
+        _keyName(mac: true),
+      ].join();
+    }
+    return [
+      if (ctrl) 'Ctrl',
+      if (alt) 'Alt',
+      if (shift) 'Shift',
+      if (meta) _metaName,
+      _keyName(mac: false),
+    ].join('+');
+  }
+
+  String _keyName({required bool mac}) {
     final key = LogicalKeyboardKey.findKeyByKeyId(keyId);
     if (key == null) return 'Unknown key';
+    if (mac) {
+      final name = macKeyName(key);
+      if (name != null) return name;
+    }
     final label = key.keyLabel.trim();
     if (label.isNotEmpty) return label;
     return key.debugName?.trim() ?? 'Unknown key';
   }
+
+  /// A key's name as a Mac keyboard prints it, where it differs from
+  /// Flutter's: the modifiers with their symbols, Return, Delete. Null for
+  /// the rest, whose own label serves.
+  static String? macKeyName(LogicalKeyboardKey key) => _macNames[key];
+
+  static final _macNames = {
+    LogicalKeyboardKey.metaLeft: '⌘ Command',
+    LogicalKeyboardKey.metaRight: '⌘ Right Command',
+    LogicalKeyboardKey.altLeft: '⌥ Option',
+    LogicalKeyboardKey.altRight: '⌥ Right Option',
+    LogicalKeyboardKey.controlLeft: '⌃ Control',
+    LogicalKeyboardKey.controlRight: '⌃ Right Control',
+    LogicalKeyboardKey.shiftLeft: '⇧ Shift',
+    LogicalKeyboardKey.shiftRight: '⇧ Right Shift',
+    LogicalKeyboardKey.capsLock: '⇪ Caps Lock',
+    LogicalKeyboardKey.fn: 'fn',
+    LogicalKeyboardKey.enter: 'Return',
+    LogicalKeyboardKey.numpadEnter: 'Enter',
+    LogicalKeyboardKey.backspace: 'Delete',
+    LogicalKeyboardKey.delete: 'Forward Delete',
+    LogicalKeyboardKey.escape: 'Esc',
+    LogicalKeyboardKey.tab: 'Tab',
+    LogicalKeyboardKey.space: 'Space',
+    LogicalKeyboardKey.arrowLeft: '←',
+    LogicalKeyboardKey.arrowRight: '→',
+    LogicalKeyboardKey.arrowUp: '↑',
+    LogicalKeyboardKey.arrowDown: '↓',
+    LogicalKeyboardKey.pageUp: 'Page Up',
+    LogicalKeyboardKey.pageDown: 'Page Down',
+    LogicalKeyboardKey.home: 'Home',
+    LogicalKeyboardKey.end: 'End',
+  };
 
   static String get _metaName {
     if (kIsWeb) return 'Meta';
