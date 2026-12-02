@@ -1891,7 +1891,7 @@ what was driven are in `TESTING.md`).
   keyframes of 36 to 78 KB, while the default one stayed under 2 KB.
   `max_frame_size` and `qmax` changed nothing there. So nothing was changed.
 
-### On the Mac — [Built December 2026, not yet driven on a Mac]
+### On the Mac — [Driven on a Mac Dec 2 2026, VideoToolbox on Rift's ScreenCaptureKit stream]
 
 A Mac shares H264 and H265 through **VideoToolbox's hardware encoder**
 (`encoder/videotoolbox.rs`, its C in `rust/native/mac_share/vt_encoder.c`),
@@ -1927,9 +1927,29 @@ same pictures from memory and is sent the last one again on `still.rs`'s clock.
 A closed picker is no failure, as under Wayland. VP8 and VP9 shares, and every
 share with the switch off, stay on libwebrtc's capturer and its own picker,
 whose pictures reach VideoToolbox from memory. Not done yet: telling viewers a
-shared window is minimised. What to drive on a Mac first: an H265 share
-watched from Linux (the share connection must list H265), a throttled upload
-stepping down, and a late viewer's keyframe.
+shared window is minimised.
+
+Driven Dec 2 2026 on an M-series Mac mini (macOS 27.2, a 75 Hz display),
+watched from Linux on Intel VAAPI. An H265 screen and an H264 screen (High)
+went out on Rift's stream and decoded on the viewer's GPU in the right
+colours, so the share connection does list H265. VideoToolbox refuses two
+properties there, no picture held back and speed over quality (-12900), and
+encodes anyway, about 9 ms a picture. At 120 fps the stream gave the display's
+75; a still screen sends a few pictures a second. A viewer decoding on the CPU
+(Linux under X11) took the share to VP9 on the same stream, picture unbroken. A
+late viewer had its picture 1 s after pressing Watch. With LiveKit's ingress
+policed to 3 Mbit (tc in a container on its network) a noise window stepped
+from 1000x682 to 666x454 within 4 s and the gate held it near 2.2 Mbps, the
+chain never broken. A cancelled picker said nothing; a closed window ended the
+share; the switch off put the share on libwebrtc's capturer and E's picker
+watch, still encoded by VideoToolbox; the share's sound came with both.
+Found, not fixed: **a shared window that changes size keeps the stream's first
+size and sits in its top-left corner**, scaled down to fit when it grows and
+with black to the right or below when it shrinks. Nothing is cut off, but it
+is not centred as libwebrtc's letterbox is. ScreenCaptureKit draws the
+content into the configured size from its corner; reading each picture's
+content rect and moving the destination rectangle, or the configured size,
+would centre it.
 
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
