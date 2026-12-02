@@ -1,4 +1,5 @@
-//! The thread a GPU encoder runs on: FFmpeg's, on Linux and Windows.
+//! The thread a GPU encoder runs on: FFmpeg's, on Linux and Windows, and
+//! VideoToolbox's on the Mac.
 //!
 //! One picture waits for the encoder, and a newer one replaces it, since a
 //! picture that waited behind a newer one is only delay. WebRTC's keyframe and
@@ -73,7 +74,9 @@ pub(super) enum EncodeError {
     /// and the one before went out in its place, so a keyframe asked for still
     /// went. The picture is tried again on the next tick unless a newer one
     /// comes first: on a still screen it is the last change, and viewers kept
-    /// the one before it until the screen changed again.
+    /// the one before it until the screen changed again. Only FFmpeg's
+    /// library says so.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Instead,
 }
 
@@ -90,8 +93,9 @@ pub(super) trait Session {
     /// false with none it can repeat (one from memory is not kept). An error
     /// ends the share's use of the encoder.
     fn repeat(&mut self, timestamp_us: i64, keyframe: bool) -> Result<bool, String>;
-    /// Whether it takes a picture on the GPU, [`EncoderInput::DmaBuf`] or
-    /// [`EncoderInput::Wgc`]; one that does not fails on it.
+    /// Whether it takes a picture on the GPU, [`EncoderInput::DmaBuf`],
+    /// [`EncoderInput::Wgc`] or [`EncoderInput::Surface`]; one that does not
+    /// fails on it.
     fn takes_gpu_picture(&self) -> bool;
     /// Whether each picture stays in the encoder until the next goes in.
     fn holds_one_back(&self) -> bool;
@@ -127,6 +131,8 @@ pub(crate) struct GpuEncoder {
     // Read by the Wayland capture, which only Linux has.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     import_failed: Arc<Mutex<Option<ImportFailed>>>,
+    // Asked by Linux's and Windows' captures: VideoToolbox always takes one.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     takes_gpu_picture: bool,
     /// Pictures a newer one replaced while they waited for the encoder,
     /// since the feed last asked: the encoder falling behind, for the log.
@@ -229,6 +235,7 @@ impl GpuEncoder {
 
     /// Whether the encoder takes a picture on the GPU: VAAPI's does, and NVENC's
     /// where its GL side opened on Linux or its D3D11 side on Windows.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn takes_gpu_picture(&self) -> bool {
         self.takes_gpu_picture
     }
@@ -309,6 +316,8 @@ fn recycle(spare: &Mutex<Vec<Vec<u8>>>, input: EncoderInput) {
         EncoderInput::DmaBuf(frame) => drop(frame),
         #[cfg(target_os = "windows")]
         EncoderInput::Wgc(frame) => drop(frame),
+        #[cfg(target_os = "macos")]
+        EncoderInput::Surface(frame) => drop(frame),
     }
 }
 
@@ -505,6 +514,8 @@ fn run<S, F>(
                         EncoderInput::DmaBuf(_) => None,
                         #[cfg(target_os = "windows")]
                         EncoderInput::Wgc(_) => None,
+                        #[cfg(target_os = "macos")]
+                        EncoderInput::Surface(_) => None,
                     };
                     match result {
                         // Only a picture on the GPU goes out as another.

@@ -1,9 +1,9 @@
-//! The GPU path of a share: pictures in NV12 to the hardware encoder, its
-//! H264 out to a pre-encoded LiveKit source, and WebRTC's keyframe and
-//! bitrate requests back the other way. Pictures the encoder would make too
-//! much of are left out on the way in ([`RateGate`]), and a share that keeps
-//! leaving them out steps down to a smaller picture or fewer of them
-//! ([`StepDown`]).
+//! The GPU path of a share: pictures in NV12, or still on the GPU, to the
+//! hardware encoder, its H264 or H265 out to a pre-encoded LiveKit source,
+//! and WebRTC's keyframe and bitrate requests back the other way. Pictures the
+//! encoder would make too much of are left out on the way in ([`RateGate`]),
+//! and a share that keeps leaving them out steps down to a smaller picture or
+//! fewer of them ([`StepDown`]).
 #[cfg(target_os = "windows")]
 use super::capture_wgc::WgcPicture;
 use super::encoder::{
@@ -11,8 +11,12 @@ use super::encoder::{
 };
 #[cfg(target_os = "linux")]
 use super::encoder::{DmaBufFrame, EncoderInput};
+#[cfg(target_os = "macos")]
+use super::encoder::{EncoderInput, SurfaceFrame};
 #[cfg(target_os = "windows")]
 use super::encoder::{EncoderInput, WgcFrame};
+#[cfg(target_os = "macos")]
+use super::mac_share::SckPicture;
 use super::pixels::ByteOrder;
 #[cfg(target_os = "linux")]
 use super::pw_stream::PwPicture;
@@ -154,6 +158,15 @@ impl GpuFeed {
                 }));
                 return true;
             }
+            #[cfg(target_os = "macos")]
+            Picture::Surface(picture) => {
+                self.encoder
+                    .submit_input(EncoderInput::Surface(SurfaceFrame {
+                        picture,
+                        timestamp_us,
+                    }));
+                return true;
+            }
             picture => picture,
         };
         let width = target.width as usize;
@@ -205,6 +218,8 @@ impl GpuFeed {
             Picture::DmaBuf(_) => unreachable!("sent whole above"),
             #[cfg(target_os = "windows")]
             Picture::Wgc(_) => unreachable!("sent whole above"),
+            #[cfg(target_os = "macos")]
+            Picture::Surface(_) => unreachable!("sent whole above"),
         }
         self.encoder.submit(Nv12Frame { data, timestamp_us });
         true
@@ -280,6 +295,10 @@ pub(crate) enum Picture<'a> {
     /// Shared the same way, the picture still in the frame pool's texture.
     #[cfg(target_os = "windows")]
     Wgc(Arc<WgcPicture>),
+    /// A Mac share's picture on ScreenCaptureKit's IOSurface, which
+    /// VideoToolbox scales and converts on the GPU (`capture_sck.rs`).
+    #[cfg(target_os = "macos")]
+    Surface(Arc<SckPicture>),
 }
 
 /// The pre-encoded source, as the encoder sees it.

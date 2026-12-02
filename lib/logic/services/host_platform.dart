@@ -115,12 +115,12 @@ class HostPlatform {
 
   /// Whether H264 is only ever encoded on the GPU here, never on the CPU
   /// (`ARCHITECTURE.md`, "Encoding a share on the GPU"), so the codec is
-  /// offered only where a GPU encoder works. On Windows Rift encodes it
-  /// itself through Media Foundation; on Linux through NVENC on an NVIDIA GPU,
-  /// or else FFmpeg's VAAPI encoder on Intel's and AMD's. macOS has the OS's
-  /// own encoder.
+  /// offered only where a GPU encoder works. Rift encodes it itself: through
+  /// FFmpeg's NVENC, AMF or Quick Sync on Windows, its NVENC or VAAPI on
+  /// Linux, and VideoToolbox's hardware encoder on the Mac (not yet driven on
+  /// a Mac).
   static bool get encodesH264OnGpuOnly =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether a release of Rift can replace itself here (`rust/src/updater`):
   /// Velopack's installer on Windows and its AppImage on Linux. Whether this
@@ -258,9 +258,15 @@ class HostPlatform {
   ///
   /// Every Windows build, whatever its GPU: the share takes Rift's own
   /// capture there by default, and turning it off is always safe. Linux
-  /// only under Wayland, where Rift has its own capture.
+  /// only under Wayland, where Rift has its own capture. Every Mac: a share
+  /// in H264 or H265 takes Rift's own ScreenCaptureKit stream, its pictures
+  /// staying on the GPU for VideoToolbox; off, libwebrtc's capturer reads them
+  /// from memory (not yet driven on a Mac).
   static bool get capturesShareOnGpu =>
-      !kIsWeb && (Platform.isWindows || (Platform.isLinux && _underWayland));
+      !kIsWeb &&
+      (Platform.isWindows ||
+          (Platform.isLinux && _underWayland) ||
+          Platform.isMacOS);
 
   /// Whether Rift runs the desktop's window picker itself, before the share,
   /// to learn which app the window belongs to (`WindowSharePortal`). Only

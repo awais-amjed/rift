@@ -7,6 +7,8 @@
 pub(crate) mod capture;
 #[cfg(target_os = "linux")]
 mod capture_pw;
+#[cfg(target_os = "macos")]
+mod capture_sck;
 #[cfg(target_os = "windows")]
 mod capture_wgc;
 #[cfg(desktop)]
@@ -25,6 +27,8 @@ mod game_mouse;
 mod gpu_feed;
 #[cfg_attr(not(desktop), allow(dead_code))]
 mod latest;
+#[cfg(target_os = "macos")]
+mod mac_share;
 #[cfg_attr(not(desktop), allow(dead_code))]
 mod pacer;
 #[cfg(desktop)]

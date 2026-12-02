@@ -54,8 +54,9 @@ pub struct ScreenShareConfig {
     /// the user pick in the desktop's own picker, so the capture opens it
     /// without asking again. None asks.
     pub portal_choice: Option<String>,
-    /// Linux under Wayland: capture on Rift's own stream, the picture staying
-    /// on the GPU where the encoder can take it. Off, libwebrtc's capturer runs.
+    /// Linux under Wayland, Windows and the Mac: capture on Rift's own stream,
+    /// the picture staying on the GPU where the encoder can take it. Off,
+    /// libwebrtc's capturer runs.
     pub gpu_capture: bool,
     pub codec: VideoCodec,
     pub priority: SharePriority,

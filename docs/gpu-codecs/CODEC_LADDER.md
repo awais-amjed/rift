@@ -86,6 +86,10 @@ Nov 7 2026, in the app on Linux (Intel VAAPI, a 720p window, local stack; `TESTI
 
 ## To prove, in the app
 
+- The ladder on a Mac, whose H264 and H265 come from VideoToolbox (`CALLS.md`, *On
+  the Mac*): built Dec 2026, not yet driven. Its share connection is expected to list
+  H265 without a GPU decoder, since the Mac's libwebrtc decodes it.
+
 - H265's start hint on NVIDIA, and the picture a viewer sees on a slow upload, in the
   app and on a real slow link (CALLS.md, "H265 from a still screen", "A share that
   stopped on a slow upload").

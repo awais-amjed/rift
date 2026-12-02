@@ -62,8 +62,9 @@ fn run(frame_rx: Taker<SendableFrame>, source_slot: VideoSlot) {
     }
 }
 
-/// A picture in memory on its way to its feed: libwebrtc's capture, or a
-/// Wayland share's memory buffer (`capture_pw.rs`).
+/// A picture in memory on its way to its feed: libwebrtc's capture, a
+/// Wayland share's memory buffer (`capture_pw.rs`), or a Mac share's
+/// IOSurface read for a raw feed (`capture_sck.rs`).
 pub(crate) struct Converter {
     /// Reused across frames; reallocated when the capture size changes, or
     /// once libwebrtc was handed it ([`lent`](Self::lent)).
@@ -153,22 +154,25 @@ impl Converter {
     }
 
     /// The size of the picture kept to send again, if there is one.
-    // Only a Wayland share repeats a picture (`capture_pw.rs`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    // Only a share on Rift's Wayland or Mac stream repeats a picture
+    // (`capture_pw.rs`, `capture_sck.rs`).
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     pub(crate) fn kept(&self) -> Option<Size> {
         self.kept
     }
 
     /// No picture is kept: a newer one went to the feed another way.
-    // Only a Wayland share repeats a picture (`capture_pw.rs`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    // Only a share on Rift's Wayland or Mac stream repeats a picture
+    // (`capture_pw.rs`, `capture_sck.rs`).
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     pub(crate) fn forget(&mut self) {
         self.kept = None;
     }
 
     /// Sends the last picture converted again; false with none kept.
-    // Only a Wayland share repeats a picture (`capture_pw.rs`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    // Only a share on Rift's Wayland or Mac stream repeats a picture
+    // (`capture_pw.rs`, `capture_sck.rs`).
+    #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
     pub(crate) fn send_kept(&mut self, feed: Feed, target: Size) -> bool {
         let Some(size) = self.kept else {
             return false;
