@@ -5,8 +5,9 @@
 <h1 align="center">Rift</h1>
 
 <p align="center">
-  <b>Your own place to talk. Nobody else's.</b><br>
-  Chat, voice, video and screen sharing — end-to-end encrypted, on servers you run.
+  <b>Your own server. One account. Every community.</b><br>
+  Chat, voice and game streaming on a server you own, end-to-end encrypted —<br>
+  with one Rift account that still takes you to every other server.
 </p>
 
 <p align="center">
@@ -38,22 +39,44 @@
 <table>
   <tr>
     <td width="33%" valign="top">
+      <h3>Your server, still connected</h3>
+      Run it on a spare PC or a small VPS: it's yours, and nobody can shut it
+      down. One Rift account still joins every server, DMs friends on any of
+      them, and finds communities and bots in a shared directory.
+    </td>
+    <td width="33%" valign="top">
+      <h3>Game streaming, free</h3>
+      Up to 4K, or 1440p at 120 fps, for everyone, encoded and decoded on the
+      graphics card, with just the game's sound. Discord's free tier stops at
+      720p and 30 fps (Dec 2026).
+    </td>
+    <td width="33%" valign="top">
       <h3>Encrypted on your device</h3>
-      Messages, files, voice notes and calls are sealed and signed before they
-      leave. The server stores ciphertext and never holds a key that opens it.
-    </td>
-    <td width="33%" valign="top">
-      <h3>On a server you run</h3>
-      A spare PC or a small VPS. From a group of friends to a community of
-      thousands — the same server scales with the machine you give it.
-    </td>
-    <td width="33%" valign="top">
-      <h3>Open, all the way down</h3>
-      The app, the server, the shared service and the bot SDKs. Read it, run
-      it, change it — and check the encryption for yourself.
+      Messages, files, voice notes, calls and streams are sealed before they
+      leave. The server stores ciphertext; neither its host nor Rift can read it.
+      Open source, all the way down, so you can check.
     </td>
   </tr>
 </table>
+
+## Why Rift
+
+Until now you picked one. A hosted app has everyone, but your community lives
+on someone else's computer, under their rules. A self-hosted one is yours, but
+it's an island: a new account for every server, and nobody can find you.
+
+| | Hosted apps | Self-hosted apps | **Rift** |
+|:--|:--:|:--:|:--:|
+| Your server, your data, your rules | — | ✓ | **✓** |
+| Nobody can shut it down but you | — | ✓ | **✓** |
+| One account on every server | ✓ | — | **✓** |
+| DMs with friends on other servers | ✓ | — | **✓** |
+| A directory of servers and bots | ✓ | — | **✓** |
+
+Your messages stay on your server, sealed. The shared part, central, keeps
+only your account, its encrypted backup and the directory, and it's optional:
+privacy mode keeps your identity on your device alone.
+[How the pieces fit](ARCHITECTURE.md).
 
 ## Get started
 
@@ -126,7 +149,8 @@ encrypted, and friends can find you by name.
 - **Got an invite link?** Press **+** in the server list, then **Join server**,
   and paste it.
 - **Looking for a community?** Press **+**, then **Browse servers**, to see
-  the public ones.
+  the public ones, or say hello in the
+  [public Lobby](https://joinrift.app/join#https://lobby.joinrift.app#cY2KkGZvAS).
 
 ### 4. Or run your own
 
@@ -153,14 +177,16 @@ chats. Nothing here sits behind a subscription.
   <tr>
     <td width="50%" valign="top">
       <b>Yours, and private</b><br>
-      End-to-end encrypted messages, files and calls, on a server you run or a
-      friend's, and open source in every part.
+      Your own server, or a friend's, and one account for all of Rift.
+      End-to-end encrypted messages, files, calls and streams, open source in
+      every part.
     </td>
     <td width="50%" valign="top">
       <b>Screen sharing made for games</b><br>
-      Up to 4K, or 120 fps at 1440p, encoded on your graphics card (NVIDIA, AMD
-      or Intel) in H264 or H265. Share a game window or your whole screen, with
-      its sound.
+      Up to 4K, or 1440p at 120 fps, free, encoded on your graphics card
+      (NVIDIA, AMD or Intel) in H264 or H265 and decoded on your viewers'.
+      Share a game window or your whole screen with just its sound, on Windows
+      and Linux.
     </td>
   </tr>
   <tr>
@@ -168,7 +194,7 @@ chats. Nothing here sits behind a subscription.
       <b>A clear voice, hands on the game</b><br>
       Noise suppression runs on your own computer, up to DPDFNet's neural model.
       Push-to-talk and the mute, deafen and leave keys work while a game is in
-      front.
+      front, Linux under Wayland too.
     </td>
     <td valign="top">
       <b>Bots and webhooks</b><br>
