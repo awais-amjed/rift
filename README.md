@@ -75,42 +75,51 @@ Rift has three parts.
 - **The app**, on your computer or phone. It holds your identity: one secret,
   made on your device, that never leaves it unencrypted.
 - **Servers.** Anyone can run one, on a spare PC or a small VPS. A server holds
-  a community: its channels, roles, messages, files and calls. Messages and
-  files are encrypted before they leave your device, so the server stores what
-  it can't read; only the people in a channel can, and that includes an admin
-  who is in it. Whoever runs the server sets its rules.
-- **Central**, run by the Rift project. It's the shared part, and it's optional.
+  a community: its channels, roles, messages, files and calls. Whoever runs it
+  sets the rules.
+- **Central**, run by the Rift project. It's the shared part that connects
+  everything, and it's optional.
+
+**Private or public, your call.** A new server is private. Only people you send
+an invite link can join, and it isn't listed anywhere. If you want people to
+find it, list it in the server browser. Listing is your choice, and you have to
+prove you run the server, so nobody can list one that isn't theirs.
 
 **One identity, every server.** You never sign up on a server. When you join
-one, the app works out a key for that server alone from your one secret, and
-signs in with it. No password is ever sent to a server. Each server sees a
-different key, so two servers can't compare notes to match you up.
+one, the app makes a key for that server alone from your one secret and signs in
+with it, so no password is ever sent to a server. Each server sees a different
+key, so two servers can't compare notes to match you up.
 
-**What central adds:**
+**Who can read what.** Messages and files are encrypted on your device before
+they leave it. The server stores them but can't read them; the people in a
+channel can, and that includes an admin who is in it. A DM, and a call in one,
+is between the two of you alone: not even the server's owner can read or hear
+it.
 
-- An account that backs up your identity, encrypted so central can't open it,
-  and lets friends find you by name.
-- DMs with anyone, before you share a server. They're for first contact: kept
-  for 30 days, with a daily limit. Longer conversations belong on a server you
-  share, where DMs are encrypted too.
-- A directory of public servers and bots. Listing a server is opt-in, and its
-  admin has to prove they run it, so nobody can list a server that isn't
-  theirs.
-- Waking your phone when a message arrives.
+**What central does:**
 
-**What central never gets:** a server's messages, files or calls. Those go
-between you and that server only.
+- Keeps an encrypted backup of your identity, which it can't open, and lets
+  friends find you by name.
+- Lets you message anyone before you share a server. These DMs are for first
+  contact: kept 30 days, with a daily limit. Longer conversations belong on a
+  server you share.
+- Runs the server browser and the bot directory.
+- Wakes your phone when a message arrives.
+
+It never gets a server's messages, files or calls. Those go between you and
+that server only.
 
 **Without central:** privacy mode keeps your identity on your device alone and
-talks to nothing but the servers you join. You still join any server from an
-invite, chat, call and stream there. You give up the backup, being found by
-name, and DMs outside a server you share. Servers don't depend on central: if it
-went away, every server would keep working.
+talks to nothing but the servers you join. You can still join any server from an
+invite link, and chat, call and stream there. You give up the backup, being found
+by name, and DMs outside a server you share. Servers don't depend on central: if
+it went away, every server would keep working.
 
-**An example:** you run a server for your friends on an old PC. A friend runs
-one for their raid group on a cheap VPS. You join theirs with the same app, no
-new account. You find a bot in the directory and add it to your server, and you
-message a friend by name before you share a server.
+**An example:** you run a private server for your friends on an old PC, and
+nobody else knows it exists. One evening you open the server browser, find a big
+community for a game you play, and join it with the same app, no new account.
+While you're there, you find a bot in the directory and add it to your own
+server.
 
 **Basically, it's Discord, but every server is self-hosted.**
 
