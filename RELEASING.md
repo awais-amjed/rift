@@ -229,8 +229,9 @@ certificate.
 
 Applications means the one on the startup disk: Velopack moves the new
 version in from its cache in the home folder, and a rename cannot cross
-drives, so a Rift kept on another drive fails to update and opens the old
-version again (seen Dec 2 2026).
+drives. A Rift kept on another drive failed to update and opened the old
+version again (seen Dec 2 2026), so it no longer tries: Settings says to move
+it into Applications, as for the read-only copy.
 
 ### Once, before the first Mac release
 

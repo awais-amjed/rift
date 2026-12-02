@@ -9,7 +9,7 @@
 //! when Rift quits for it. A copy that was not installed by Velopack — a build
 //! run from its folder, the old installer's, the `.tar.gz`, a Mac dev build —
 //! has nothing to replace and reports that, as does a Mac copy macOS runs
-//! from a read-only place of its own (`mac`).
+//! from a read-only place of its own, or one on another drive (`mac`).
 //!
 //! Windows' install, update and uninstall hooks run in the runner, before
 //! Flutter starts (`windows/runner/velopack_hooks.cpp`): Velopack gives each
@@ -79,10 +79,20 @@ fn installed_manager(
     transfer: Arc<Transfer>,
 ) -> Result<UpdateManager, String> {
     #[cfg(target_os = "macos")]
-    if std::env::current_exe().is_ok_and(|exe| mac::translocated(&exe)) {
-        return Err("Rift runs from a read-only copy macOS made: move it into \
-                    Applications and open it from there"
-            .to_string());
+    if let Ok(exe) = std::env::current_exe() {
+        if mac::translocated(&exe) {
+            return Err("Rift runs from a read-only copy macOS made: move it \
+                        into Applications and open it from there"
+                .to_string());
+        }
+        let caches = std::env::var_os("HOME")
+            .map(|home| std::path::PathBuf::from(home).join("Library/Caches"));
+        if caches.is_some_and(|caches| mac::on_another_drive(&exe, &caches)) {
+            return Err("Rift is on another drive than the home folder, where \
+                        updates are unpacked: move it into Applications and \
+                        open it from there"
+                .to_string());
+        }
     }
     let source = SignedSource::new(include_prereleases, transfer);
     UpdateManager::new(source, None, locator()).map_err(|e| e.to_string())

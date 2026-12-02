@@ -310,7 +310,9 @@ the joinrift.app download card and the first-open Gatekeeper steps;
 2026 (`TESTING.md`): a release build installed in Applications updated itself
 from a local feed, full then delta. Release builds are arm64 only, and the
 Rust library is linked with `-export_dynamic`, since a release link otherwise
-strips every symbol Dart looks up and the app opens black. Not yet run: the
+strips every symbol Dart looks up and the app opens black. A copy on another
+drive than the home folder does not try to update (Velopack's move into place
+is a rename) and Settings says to move it into Applications. Not yet run: the
 CI jobs, the real certificate, Gatekeeper's first open.
 
 **I. Rift's own share encoding on the Mac (Rust).** What `gpu_encoder` gives
