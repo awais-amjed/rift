@@ -371,10 +371,10 @@ released yet; there is no iPhone app yet.
 |:--|:--|:--|:--|:--|:--|
 | What you can share | A window or a screen | A window or a screen | The whole screen | A tab, window or screen | Coming: a window or a screen |
 | Encoded on | The GPU: NVENC, AMF or Quick Sync | The GPU: NVENC or VAAPI | The phone's hardware encoder | The browser | Coming: VideoToolbox |
-| Codecs sent | H264, H265 | H264, H265 | H264, VP9, VP8 | VP9 (H264 where the browser has a hardware encoder) | Coming: H264, H265 |
-| With no GPU encoder | VP9 on the CPU | VP9 on the CPU | VP8 | — | Coming: VP9 on the CPU |
+| Codecs sent | GPU: H264, H265. CPU: VP9, VP8 | GPU: H264, H265 (no H265 under X11). CPU: VP9, VP8 | Hardware: H264. Also VP9, VP8 | VP9, VP8, and H264 where the browser has a hardware encoder | Coming: GPU: H264, H265. CPU: VP9, VP8 |
+| With no GPU encoder | VP9 | VP9 | VP8 | — | Coming: VP9 |
 | Highest quality¹ | 4K at 60 fps, or 1440p at 120 fps | 4K at 60 fps, or 1440p at 120 fps | The screen's resolution, up to 60 fps (120 on a 120 Hz screen) | 4K at 60 fps | Coming: as on Windows, up to the display's refresh rate |
-| Watching decodes on² | The GPU (D3D11): H264, H265, VP9 | Wayland: the GPU (VAAPI or NVDEC): H264, H265, VP9. X11: the CPU | The phone's hardware: H264, and H265 where it has a decoder | The browser: H264, VP9, VP8 | Coming: VideoToolbox for H264 and H265 |
+| Watching decodes on² | GPU (D3D11): H264, H265, VP9. CPU: VP8 | Wayland, GPU (VAAPI or NVDEC): H264, H265, VP9, and VP8 except on AMD. X11, CPU: VP9, VP8 | Hardware: H264, and H265 where the phone has a decoder. Also VP9, VP8 | The browser: H264, VP9, VP8 | Coming: GPU (VideoToolbox): H264, H265. CPU: VP9, VP8 |
 | The share's sound | The window's app, or everything but Rift | The window's app (Rift matches it, you confirm), or everything but Rift | None yet | Chrome: a tab's sound (mono) | Coming: the window's app, or everything but Rift |
 | Share an app's sound with no picture | Yes | Yes | No | No | No |
 | Switch what you're sharing without stopping | Yes | Yes | No | No | Coming |
@@ -400,7 +400,7 @@ released yet; there is no iPhone app yet.
 
 <sub>
 ¹ The highest the share dialog offers. The largest shares measured so far are 3840×1080 at 120 fps and 4096×1152 at 60.<br>
-² A share goes out once, in the best codec everyone watching can play (H265, then H264, VP9, VP8). It steps down while someone who can't play it watches, and climbs back 30 seconds after they stop. Linux under X11 decodes on the CPU, so H264 and H265 shares step down to VP9 for it. On a laptop with two GPUs, watching decodes on the one drawing the screen.<br>
+² A share goes out once, in the best codec everyone watching can play (H265, then H264, VP9, VP8). It steps down while someone who can't play it watches, and climbs back 30 seconds after they stop. Linux under X11, and Windows without a GPU decoder, decode on the CPU and play VP9 and VP8 only, so H264 and H265 shares step down to VP9 for them, and they share in H264 at most. On a laptop with two GPUs, watching decodes on the one drawing the screen.<br>
 ³ Without a portal (XFCE, for example), the keys work only while Rift is focused. A mouse button works only over Rift's window.<br>
 Checked against <a href="TESTING.md">TESTING.md</a> and <a href="CALLS.md">CALLS.md</a>, Dec 2 2026. Not yet tested: Safari, and Quick Sync's H265 on Windows.
 </sub>
