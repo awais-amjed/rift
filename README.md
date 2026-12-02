@@ -372,7 +372,7 @@ released yet; there is no iPhone app yet.
 | What you can share | A window or a screen | A window or a screen | The whole screen | A tab, window or screen | Coming: a window or a screen |
 | Encoded on | The GPU: NVENC, AMF or Quick Sync | The GPU: NVENC or VAAPI | The phone's hardware encoder | The browser | Coming: VideoToolbox |
 | Codecs sent | GPU: H264, H265. CPU: VP9, VP8 | GPU: H264, H265 (no H265 under X11). CPU: VP9, VP8 | Hardware: H264. Also VP9, VP8 | VP9, VP8, and H264 where the browser has a hardware encoder | Coming: GPU: H264, H265. CPU: VP9, VP8 |
-| With no GPU encoder | VP9 | VP9 | VP8 | — | Coming: VP9 |
+| With no GPU encoder | VP9, VP8 | VP9, VP8 | VP8, VP9 | — | Coming: VP9, VP8 |
 | Highest quality¹ | 4K at 60 fps, or 1440p at 120 fps | 4K at 60 fps, or 1440p at 120 fps | The screen's resolution, up to 60 fps (120 on a 120 Hz screen) | 4K at 60 fps | Coming: as on Windows, up to the display's refresh rate |
 | Watching decodes on² | GPU (D3D11): H264, H265, VP9. CPU: VP8 | Wayland, GPU (VAAPI or NVDEC): H264, H265, VP9, and VP8 except on AMD. X11, CPU: VP9, VP8 | Hardware: H264, and H265 where the phone has a decoder. Also VP9, VP8 | The browser: H264, VP9, VP8 | Coming: GPU (VideoToolbox): H264, H265. CPU: VP9, VP8 |
 | The share's sound | The window's app, or everything but Rift | The window's app (Rift matches it, you confirm), or everything but Rift | None yet | Chrome: a tab's sound (mono) | Coming: the window's app, or everything but Rift |
