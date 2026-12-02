@@ -61,10 +61,63 @@
 
 ## Why Rift
 
-Until now you picked one. A hosted app has everyone, but your community lives
-on someone else's computer, under their rules. A self-hosted one is yours, but
-usually an island: a new account for every server, and nobody can find you.
-Rift is both:
+Run your own server and it's yours: your data, your rules, nobody can shut it
+down. But most self-hosted chat is an island, with a separate account for every
+server and no way for anyone to find you. With Rift, one account joins every
+server, DMs reach friends on any of them, and a shared directory lists servers
+and bots.
+
+<details>
+<summary><b>What the hell is this?</b></summary>
+<br>
+
+Rift has three parts.
+
+- **The app**, on your computer or phone. It holds your identity: one secret,
+  made on your device, that never leaves it unencrypted.
+- **Servers.** Anyone can run one, on a spare PC or a small VPS. A server holds
+  a community: its channels, roles, messages, files and calls. Messages and
+  files are encrypted before they leave your device, so the server stores what
+  it can't read; only the people in a channel can, and that includes an admin
+  who is in it. Whoever runs the server sets its rules.
+- **Central**, run by the Rift project. It's the shared part, and it's optional.
+
+**One identity, every server.** You never sign up on a server. When you join
+one, the app works out a key for that server alone from your one secret, and
+signs in with it. No password is ever sent to a server. Each server sees a
+different key, so two servers can't compare notes to match you up.
+
+**What central adds:**
+
+- An account that backs up your identity, encrypted so central can't open it,
+  and lets friends find you by name.
+- DMs with anyone, before you share a server. They're for first contact: kept
+  for 30 days, with a daily limit. Longer conversations belong on a server you
+  share, where DMs are encrypted too.
+- A directory of public servers and bots. Listing a server is opt-in, and its
+  admin has to prove they run it, so nobody can list a server that isn't
+  theirs.
+- Waking your phone when a message arrives.
+
+**What central never gets:** a server's messages, files or calls. Those go
+between you and that server only.
+
+**Without central:** privacy mode keeps your identity on your device alone and
+talks to nothing but the servers you join. You still join any server from an
+invite, chat, call and stream there. You give up the backup, being found by
+name, and DMs outside a server you share. Servers don't depend on central: if it
+went away, every server would keep working.
+
+**An example:** you run a server for your friends on an old PC. A friend runs
+one for their raid group on a cheap VPS. You join theirs with the same app, no
+new account. You find a bot in the directory and add it to your server, and you
+message a friend by name before you share a server.
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the full design.
+
+</details>
+
+How Rift compares:
 
 | | **Rift** | Discord | Fluxer | Stoat | Matrix (Element) | TeamSpeak 6 | Sharkord |
 |:--|:--|:--|:--|:--|:--|:--|:--|
