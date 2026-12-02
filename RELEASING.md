@@ -5,7 +5,8 @@ A release is a version tag pushed to Forgejo. In short:
 ```bash
 scripts/release.sh 1.0.3          # sets the version, commits, tags; opens an editor for the notes
 git push origin HEAD v1.0.3       # the tag starts the build
-scripts/sign_release.sh v1.0.3    # once it is published: lets installed copies update to it
+scripts/sign_release.sh v1.0.3    # once it is published: lets installed copies update to it,
+                                  # and signs and publishes the Android and Mac apps
 ```
 
 The version lives in one place, `pubspec.yaml`: in `1.0.3+4`, `1.0.3` is the
@@ -52,6 +53,16 @@ each platform (`scripts/vpk_pack.sh`):
   `android/app/google-services.json` from the `GOOGLE_SERVICES_JSON` secret
   (the file, base64), since the file is gitignored and the Google services
   plugin will not build without it.
+
+- `rift-<version>-macos-arm64.zip`, `Rift.app` for Apple Silicon Macs on
+  macOS 14 or newer, and its update packages and feed
+  (`CodingFries.Rift-<version>-osx-full.nupkg`, `-osx-delta.nupkg`,
+  `releases.osx.json`). Not published by the workflow either: CI's Mac
+  builds and packs the app (`scripts/build_macos.sh`, `scripts/vpk_pack.sh
+  osx`) but holds no certificate, so the app waits with the run, unsigned,
+  until `scripts/sign_release.sh` signs it and publishes all four (*The Mac
+  app*, below). Before that the workflow starts the packed app on macOS 14
+  and 15 (`macos-smoke`) and fails if it quits within 20 seconds.
 
 Not published, and kept with the run for as long as GitHub keeps a run's
 artifacts: `windows-symbols`, the FFmpeg library's linker map
@@ -115,6 +126,9 @@ secret-tool store --label='Rift Play upload' service rift-play-upload < key.json
 changing nothing (first run Oct 24 2026; no bundle uploaded through it yet).
 Without `--play-notes` the bundle is left for a manual upload.
 
+It signs the Mac app in the same pass, before Android (*The Mac app*,
+below).
+
 Then it posts the release notes, betas too, to a Rift channel through a
 webhook, since signing is when people can have the release. The webhook's URL
 is kept in the keyring, as it holds the webhook's secret:
@@ -141,6 +155,98 @@ public half is in `RELEASE_KEYS` in `rust/src/updater/signature.rs`. If the
 key is lost, no installed copy can be updated again without a reinstall, so
 keep an offline backup: `scripts/release_key.sh export <file>` seals it with a
 passphrase, and `import` puts it back in a keyring.
+
+## The Mac app
+
+A Mac release is signed with Rift's own certificate, never Apple's (there is
+no Apple account) and never ad hoc. macOS ties the keychain items holding a
+person's seed, and Rift's microphone, camera and screen-recording
+permissions, to the certificate an app is signed with, so every release must
+be signed with the same one, or an update would come up without either. The
+certificate is the release manager's alone, kept in the keyring beside the
+release key (`scripts/mac_release_cert.sh`); CI never sees it. So:
+
+1. The workflow's `macos` job builds the Rust library natively on CI's Mac
+   (through `scripts/macos/build_rust.sh`, which checks the library as it
+   does on Linux), builds `Rift.app` (bundle id `com.codingfries.rift`,
+   signed ad hoc), and packs it with `vpk` unsigned: Velopack's `UpdateMac`
+   and `sq.version` go into the app, and out come a full package and the
+   feed. No delta, since one made here would rebuild the unsigned app.
+2. `macos-smoke` opens that app on macOS 14 and 15. It cannot sign in; it
+   catches an app that will not start on the oldest macOS Rift supports.
+3. `scripts/sign_release.sh` downloads the package and feed from the run,
+   checks that the certificate in the keyring is one the release pins in
+   `macos/release_certificate.sha256`, and stops before signing anything if
+   not. Then it unpacks the app, signs it with `rcodesign` (which runs on
+   Linux) with a designated requirement naming that certificate, packs the
+   package again around the signed app (keeping vpk's own files byte for
+   byte, `scripts/mac_package.py`), makes the download zip, and makes the
+   delta with `vpk delta generate` from the newest earlier release of the
+   same kind that has a Mac feed. It uploads the packages, the zip and the
+   feed, signs the feed like the others, and uploads the signature last.
+
+Velopack packs a signed app, and signing changes every binary and the seal
+over the bundle, so on the Mac signing comes before the package is final:
+vpk adds its files, the laptop signs, and only then are the package, the
+delta, the zip and the feed's digests made. `vpk` cannot pack for the Mac on
+Linux (with `[osx]` it offers only `bundle`, `download`, `upload` and
+`delta`), which is why the first half runs on CI's Mac.
+
+A dev build never reaches a feed: it is Rift Dev (`com.codingfries.rift.dev`,
+`scripts/macos/README.md`), signed with the dev certificate on the Mac. CI's
+build stops unless it built `com.codingfries.rift`, `scripts/mac_package.py`
+refuses a package whose app is anything else or lacks vpk's files, and
+`scripts/mac_release_cert.sh` signs nothing else.
+
+It needs, besides `gh`: `rcodesign` (`cargo install --locked apple-codesign`,
+0.29; `RCODESIGN` names it when it is not on the `PATH`), and `vpk` with .NET,
+as for packing (`dotnet tool install -g vpk --version <VPK_VERSION in
+release.yml>`). `rcodesign` stamps each signature with Apple's public
+timestamp server.
+
+The download is a zip, not a `.pkg` or `.dmg`: a `.pkg` would have to be
+rebuilt after signing, which needs Apple's own tools. joinrift.app says how to
+open it the first time: macOS warns about any app Apple has not notarized,
+and **Open Anyway** in System Settings → Privacy & Security lets it in once.
+Rift must be moved into Applications before it is opened, or macOS runs it
+from a read-only copy that cannot update itself (Settings says so). An update
+is downloaded by Rift, not a browser, so Gatekeeper does not ask again; with
+no Apple team the keychain asks for the login password once after each
+update, before Rift reads the seed (`docs/macos/DESIGN.md`).
+
+None of this has run on a Mac yet. Tried on Linux (Dec 1 2026): the signing,
+repacking, zip, delta and feed, on a throwaway app holding a framework with
+its symlinks and a throwaway certificate (`--mac`, below); `rcodesign verify`
+passed for every binary after unpacking both the package (as Velopack does)
+and the zip (as `ditto` does), and `vpk delta patch` rebuilt the signed
+package exactly.
+
+### Once, before the first Mac release
+
+- **The certificate.** `scripts/mac_release_cert.sh generate` makes it
+  (RSA 3072, twenty years, self-signed) into the keyring and prints its
+  SHA-256. Put that line in `macos/release_certificate.sha256` and commit it,
+  then back it up: `scripts/mac_release_cert.sh export <file>` seals the key
+  with a passphrase (`import` puts it back). Lost, it means every Mac copy
+  must be reinstalled and asks for its permissions again; leaked, it lets
+  anyone make an app macOS treats as Rift, able to read Rift's keychain items.
+- **LiveKit's WebRTC for the Mac.** CI builds the Rust library on LiveKit's
+  WebRTC with its Objective-C classes prefixed `LK` (`scripts/macos/README.md`).
+  Push a `webrtc-*` tag on the LiveKit fork's branch `rift-webrtc-mac-lk`; its
+  `WebRTC builds` workflow attaches `webrtc-mac-arm64-release.zip` to a draft
+  release there. Publish that release, then set `MACOS_WEBRTC_URL` (the zip's
+  download URL) and `MACOS_WEBRTC_SHA256` (`sha256sum` of it) at the top of
+  `release.yml`. A workflow artifact would expire; a release's file does not.
+
+### Trying a Mac build before publishing it
+
+`scripts/sign_release.sh --mac DIR [BASE]` signs a Mac build the way a release
+is, in a folder holding the workflow's `macos` artifact (download it from a
+run started by hand), with a delta from the full package `BASE` if given,
+publishing nothing. `RIFT_MAC_SIGNING_FILE` names a test certificate's PEM
+(key and certificate) instead of the keyring's. Then `--dir DIR` signs its
+feed, and an installed copy started with `RIFT_UPDATE_FEED` set to that
+folder, served over HTTP, updates from it as on Linux (below).
 
 ## Trying an update before publishing it
 

@@ -58,6 +58,19 @@ serde_json = "1"
 # on Android, iOS and macOS, but none on Linux or Windows, and on macOS one
 # that reaches only the unified log, never the app's log file.
 env_logger = { version = "0.11", default-features = false }
+# Velopack installs Rift and replaces it with a newer release (src/updater),
+# on every desktop, the Mac's `Rift.app` included; `public-utils` opens its
+# modules, `bundle`'s manifest among them, to the update source there. ring
+# checks the release key's signature on each release feed (Ed25519), and is
+# already in the build through rustls. ureq is Velopack's own HTTP client,
+# which the update source reads the releases with and the update's pausable
+# download (src/updater/transfer.rs) its packages; semver is Velopack's
+# version type, for leaving out releases not newer.
+velopack = { version = "=1.2.161", features = ["public-utils"] }
+ureq = "3.4"
+semver = "1"
+ring = "0.17"
+base64 = "0.23"
 # nanomp3 decodes Rift's own sounds for the cue player (src/cue), which opens
 # the output device chosen in settings. Pure Rust, no unsafe code; it matched
 # ffmpeg's decode of every cue to within one step of 32768.
@@ -90,18 +103,6 @@ ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "
 libloading = "0.9"
 # The share dialog's JPEG thumbnails (src/screenshare/thumbnail.rs): Windows, X11.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-# Velopack installs Rift and replaces it with a newer release (src/updater);
-# `public-utils` opens its modules, `bundle`'s manifest among them, to the
-# update source there. ring checks the release key's signature on each release
-# feed (Ed25519), and is already in the build through rustls. ureq is
-# Velopack's own HTTP client, which the update source reads the releases with
-# and the update's pausable download (src/updater/transfer.rs) its packages;
-# semver is Velopack's version type, for leaving out releases not newer.
-velopack = { version = "=1.2.161", features = ["public-utils"] }
-ureq = "3.4"
-semver = "1"
-ring = "0.17"
-base64 = "0.23"
 
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))'.dependencies]
 # The crash handler (src/diagnostics/crash_signal.rs): sigaction, dladdr and a

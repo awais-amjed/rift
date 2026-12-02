@@ -30,7 +30,7 @@ mod signatures;
 mod sharing;
 #[cfg(target_os = "windows")]
 mod toast;
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(desktop)]
 mod updater;
 #[cfg(desktop)]
 mod watching;

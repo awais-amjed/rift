@@ -14,8 +14,8 @@ import '../section_title.dart';
 import '../setting_toggle_row.dart';
 
 /// Settings' Updates: which version this is, what the updater is doing, and
-/// whether betas come too. Windows and Linux only, where Rift can replace
-/// itself. A download shows its size and speed, and can be paused, resumed
+/// whether betas come too. Windows, Linux and macOS only, where Rift can
+/// replace itself. A download shows its size and speed, and can be paused, resumed
 /// and cancelled.
 class UpdatesSection extends StatelessWidget {
   const UpdatesSection({super.key});
@@ -34,6 +34,9 @@ class UpdatesSection extends StatelessWidget {
             description: Platform.isLinux
                 ? 'The AppImage from joinrift.app updates itself as each new '
                       'version comes out.'
+                : Platform.isMacOS
+                ? 'Move Rift into Applications and open it from there to get '
+                      'each new version as it comes out.'
                 : 'Install Rift from joinrift.app to get each new version as '
                       'it comes out.',
             control: const SizedBox.shrink(),

@@ -1,5 +1,5 @@
-//! Rift updating itself (see `crate::updater`). Windows and Linux only;
-//! elsewhere every call reports that there is nothing to update.
+//! Rift updating itself (see `crate::updater`). Windows, Linux and macOS
+//! only; elsewhere every call reports that there is nothing to update.
 
 use crate::frb_generated::StreamSink;
 
@@ -26,13 +26,13 @@ pub struct UpdateDownloadProgress {
 /// Run once at start, as early as possible. May apply an update downloaded
 /// before and restart into it, in which case it does not return. Returns the
 /// installed version, or `None` when this copy cannot update itself — it was
-/// not installed by Rift's installer or AppImage.
+/// not installed by Rift's installer, AppImage or Mac package.
 pub fn updater_startup() -> Option<String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::updater::startup()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         None
     }
@@ -40,11 +40,11 @@ pub fn updater_startup() -> Option<String> {
 
 /// Looks for a newer release; pre-releases count when `include_prereleases`.
 pub fn updater_check(include_prereleases: bool) -> Result<Option<AvailableUpdate>, String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::updater::check(include_prereleases)
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         let _ = include_prereleases;
         Ok(None)
@@ -55,42 +55,42 @@ pub fn updater_check(include_prereleases: bool) -> Result<Option<AvailableUpdate
 /// several times a second, and ends once the update is ready, or with an
 /// error — also when [updater_cancel] ended it.
 pub fn updater_download(sink: StreamSink<UpdateDownloadProgress>) {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::updater::download(sink);
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
-        let _ = sink.add_error("Rift updates itself only on Windows and Linux".to_string());
+        let _ = sink.add_error("Rift updates itself only on Windows, Linux and macOS".to_string());
     }
 }
 
 /// Holds the download where it is, letting the connection go.
 pub fn updater_pause() {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::updater::pause();
 }
 
 /// Carries a paused download on from where it stopped.
 pub fn updater_resume() {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::updater::resume();
 }
 
 /// Ends the download and throws away what it brought.
 pub fn updater_cancel() {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     crate::updater::cancel();
 }
 
 /// Throws away a downloaded update waiting for a restart, so the next start
 /// does not put it in place.
 pub fn updater_discard_pending() -> Result<(), String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::updater::discard_pending()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         Ok(())
     }
@@ -98,11 +98,11 @@ pub fn updater_discard_pending() -> Result<(), String> {
 
 /// The version already downloaded and waiting for a restart, if any.
 pub fn updater_pending_version() -> Option<String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::updater::pending_version()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         None
     }
@@ -111,12 +111,12 @@ pub fn updater_pending_version() -> Option<String> {
 /// Sets the downloaded update to be put in place once this process exits;
 /// Rift then starts again by itself. Quit straight after this succeeds.
 pub fn updater_apply_on_exit() -> Result<(), String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::updater::apply_on_exit()
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
-        Err("Rift updates itself only on Windows and Linux".to_string())
+        Err("Rift updates itself only on Windows, Linux and macOS".to_string())
     }
 }
