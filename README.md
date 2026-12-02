@@ -63,15 +63,34 @@
 
 Until now you picked one. A hosted app has everyone, but your community lives
 on someone else's computer, under their rules. A self-hosted one is yours, but
-it's an island: a new account for every server, and nobody can find you.
+usually an island: a new account for every server, and nobody can find you.
+Rift is both:
 
-| | Hosted apps | Self-hosted apps | **Rift** |
-|:--|:--:|:--:|:--:|
-| Your server, your data, your rules | — | ✓ | **✓** |
-| Nobody can shut it down but you | — | ✓ | **✓** |
-| One account on every server | ✓ | — | **✓** |
-| DMs with friends on other servers | ✓ | — | **✓** |
-| A directory of servers and bots | ✓ | — | **✓** |
+| | **Rift** | Discord | Fluxer | Stoat | Matrix (Element) | TeamSpeak 6 |
+|:--|:--|:--|:--|:--|:--|:--|
+| **Run your own server** | **Yes** | No | Yes | Yes; only its web app connects | Yes | Yes (beta, 32 slots free) |
+| **One account across self-hosted servers** | **Yes** | — | No (planned 2027) | No | Yes, through federation | Yes, a portable identity |
+| **A directory of servers and bots** | **Servers and bots, from every Rift server** | Servers and apps, on Discord only | Curated communities; bots planned | Servers and bots, on stoat.chat only | Room lists per server; no bots | Server discovery; no bots |
+| **Messages end-to-end encrypted** | **Yes, by default** | No | No (DMs planned 2027) | No | DMs and private rooms, by default | Opt-in, private chats only |
+| **Calls end-to-end encrypted** | **Yes: voice, video and streams** | Yes (not Stage channels) | Not yet (planned) | No | Yes (Element Call) | Not documented |
+| **Free screen share** | **4K 60 fps, or 1440p 120 fps** | 720p 30 fps; 4K 60 with Nitro¹ | 720p 30 fps; 4K 120 with Plutonium² | 720p 30 fps³ | Yes; no published limit | Up to 4K 60 fps (claimed) |
+| **Open source** | **Yes (GPL / AGPL)** | No | Yes (AGPL) | Yes (AGPL) | Yes (AGPL) | No |
+| **Price** | **Free, no subscription** | Free; Nitro $9.99/mo | Free; Plutonium $4.99/mo | Free (donations) | Free; paid plans for organisations | Free to self-host; hosted from $4.99/mo |
+| **Apps** | **Windows, Linux, Android, web** (macOS, iOS coming) | Windows, macOS, Linux, Android, iOS, web | Windows, macOS, Linux, Android, iOS, web | Windows, macOS, Linux, Android (beta), web | Windows, macOS, Linux, Android, iOS, web | Windows, macOS, Linux (beta); no TS6 mobile app |
+
+<sub>Checked Dec 2 2026 against each project's own site, docs and blog. ¹ Server boosts raise streams to 1080p 60 fps on that server. ² Free for everyone on a self-hosted Fluxer server. ³ A self-hosted Stoat server can allow 1080p 30 fps.</sub>
+
+<details>
+<summary><sub>Sources</sub></summary>
+
+- **Discord:** [Go Live](https://support.discord.com/hc/en-us/articles/360040816151-Go-Live-and-Screen-Share), [Server Boosting](https://support.discord.com/hc/en-us/articles/360028038352-Server-Boosting-FAQ), [Nitro](https://discord.com/nitro), [call encryption](https://support.discord.com/hc/en-us/articles/25968222946071-End-to-End-Encryption-for-Audio-and-Video), [text not encrypted](https://discord.com/blog/every-voice-and-video-call-on-discord-is-now-end-to-end-encrypted), [discovery](https://support.discord.com/hc/en-us/articles/25323248535319-Discover-Tab)
+- **Fluxer:** [Plutonium](https://fluxer.com/plutonium), [roadmap](https://fluxer.com/blog/roadmap-2026), [Explore](https://fluxer.com/help/verification-and-explore), [source](https://github.com/fluxerapp/fluxer)
+- **Stoat:** [FAQ](https://developers.stoat.chat/faq/), [self-hosting](https://github.com/stoatchat/self-hosted), [screen share release](https://stoat.chat/release-notes/93eb1f4ec77444ca9fb13617e0e6c0b1), [Discover](https://stt.gg/discover)
+- **Matrix (Element):** [encryption by default](https://matrix.org/blog/2020/05/06/cross-signing-and-end-to-end-encryption-by-default-is-here/), [Element Call](https://element.io/blog/we-have-lift-off-element-x-call-and-server-suite-are-ready/), [room directory](https://spec.matrix.org/v1.19/client-server-api/#published-room-directory), [pricing](https://element.io/en/pricing), [apps](https://element.io/download)
+- **TeamSpeak 6:** [homepage](https://www.teamspeak.com/en/), [server](https://github.com/teamspeak/teamspeak6-server), [discovery](https://support.teamspeak.com/hc/en-us/articles/33189037504029-How-do-I-make-my-community-discoverable), [group chats](https://support.teamspeak.com/hc/en-us/articles/4523999467933), [chat encryption](https://community.teamspeak.com/t/what-does-the-encrypt-chat-do/63362), [hosted plans](https://support.teamspeak.com/hc/en-us/articles/26033099878045-Current-Community-Options), [downloads](https://www.teamspeak.com/en/downloads)
+- **Rift:** [ARCHITECTURE.md](ARCHITECTURE.md), [CALLS.md](CALLS.md)
+
+</details>
 
 Your messages stay on your server, sealed. The shared part, central, keeps
 only your account, its encrypted backup and the directory, and it's optional:
