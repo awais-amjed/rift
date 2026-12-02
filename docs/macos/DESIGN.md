@@ -133,7 +133,8 @@ decides and the owner can overrule.
 - *(owner, Dec 1 2026)* **A password prompt once per update is accepted.** With
   no Team ID the keychain ties an item to the exact build, so after an update
   macOS asks for the login password before Rift reads its seed (seen in Phase 0,
-  stop-check 5); "Always Allow" quiets it until the next update. Rift Dev
+  stop-check 5); "Always Allow" quiets it until the next update (seen again
+  Dec 2 2026, on two updates in a row). Rift Dev
   instead keeps its secrets in a file in its own folder
   (`RIFT_MAC_SECRETS_IN_FILE`, set by `scripts/macos/run.sh`), since it is
   rebuilt all day. The Apple account would end the prompt; that stays a later
@@ -305,7 +306,12 @@ unsigned app; signing with the release certificate on the laptop
 `sign_release.sh`, which also links the Mac download in announcements; the dev
 certificate and bundle id for local builds; CI smoke starts on macOS 14 and 15;
 the joinrift.app download card and the first-open Gatekeeper steps;
-`RELEASING.md`. Flips `selfUpdates`.
+`RELEASING.md`. Flips `selfUpdates`. Merged and driven on the Mac mini Dec 2
+2026 (`TESTING.md`): a release build installed in Applications updated itself
+from a local feed, full then delta. Release builds are arm64 only, and the
+Rust library is linked with `-export_dynamic`, since a release link otherwise
+strips every symbol Dart looks up and the app opens black. Not yet run: the
+CI jobs, the real certificate, Gatekeeper's first open.
 
 **I. Rift's own share encoding on the Mac (Rust).** What `gpu_encoder` gives
 Linux and Windows: H264 High and H265 through VideoToolbox

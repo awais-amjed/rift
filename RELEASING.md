@@ -215,12 +215,22 @@ is downloaded by Rift, not a browser, so Gatekeeper does not ask again; with
 no Apple team the keychain asks for the login password once after each
 update, before Rift reads the seed (`docs/macos/DESIGN.md`).
 
-None of this has run on a Mac yet. Tried on Linux (Dec 1 2026): the signing,
-repacking, zip, delta and feed, on a throwaway app holding a framework with
-its symlinks and a throwaway certificate (`--mac`, below); `rcodesign verify`
-passed for every binary after unpacking both the package (as Velopack does)
-and the zip (as `ditto` does), and `vpk delta patch` rebuilt the signed
-package exactly.
+Tried on Linux (Dec 1 2026): the signing, repacking, zip, delta and feed, on
+a throwaway app holding a framework with its symlinks and a throwaway
+certificate (`--mac`, below); `rcodesign verify` passed for every binary after
+unpacking both the package (as Velopack does) and the zip (as `ditto` does),
+and `vpk delta patch` rebuilt the signed package exactly. Driven on a Mac
+(Dec 2 2026, `TESTING.md`): release builds packed by `vpk` there and signed
+the same way with a throwaway certificate passed `codesign --verify --deep
+--strict`, and an installed copy updated itself through a full package and
+then a delta, keeping its microphone permission. Not yet run: the workflow's
+`macos` and `macos-smoke` jobs, and a release signed with the real
+certificate.
+
+Applications means the one on the startup disk: Velopack moves the new
+version in from its cache in the home folder, and a rename cannot cross
+drives, so a Rift kept on another drive fails to update and opens the old
+version again (seen Dec 2 2026).
 
 ### Once, before the first Mac release
 
