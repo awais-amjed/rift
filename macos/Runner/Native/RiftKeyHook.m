@@ -48,6 +48,8 @@ static CFRunLoopSourceRef gMouseSource = NULL;
 static int gAllowed = -1;
 // While a hook is wanted, the permission is looked at every few seconds: it
 // can be given in System Settings with Rift in the background, or taken away.
+// On macOS 27.2 the answer a running Rift reads did not change either way
+// until Rift restarted (Dec 2 2026); the look stays for a macOS that tells.
 static CFRunLoopTimerRef gAccessTimer = NULL;
 static const CFTimeInterval kAccessCheckSeconds = 3;
 

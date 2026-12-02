@@ -37,6 +37,8 @@ abstract final class KeyHook {
   /// Input Monitoring given or taken away, as the Mac runner finds it: it
   /// looks every few seconds while a hook is wanted, since the switch is in
   /// System Settings, with Rift in the background.
+  /// On macOS 27.2 a running Rift's answer did not change until it
+  /// restarted (Dec 2 2026), so in practice this reports the start.
   static final Stream<bool> accessChanges = _events
       .where((event) => event is Map && event['access'] is bool)
       .map((event) => (event as Map)['access'] as bool);
