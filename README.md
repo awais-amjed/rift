@@ -61,11 +61,10 @@
 
 ## Why Rift
 
-Run your own server and it's yours: your data, your rules, nobody can shut it
-down. But most self-hosted chat is an island, with a separate account for every
-server and no way for anyone to find you. With Rift, one account joins every
-server, DMs reach friends on any of them, and a shared directory lists servers
-and bots.
+Want a private place for just your friends? Run your own server, invite who
+you like, and nobody else ever sees it. Want more? Open the server browser and
+join bigger public communities, or find bots to add to yours. It's all in the
+same app, with the same account.
 
 <details>
 <summary><b>What the hell is this?</b></summary>
