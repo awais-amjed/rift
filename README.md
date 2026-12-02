@@ -361,7 +361,6 @@ released yet; there is no iPhone app yet.
 | Text, DMs, files, voice messages | Yes | Yes | Yes | Yes | Coming |
 | End-to-end encryption | Yes | Yes | Yes | Yes | Coming |
 | Voice calls and camera | Yes | Yes | Yes | Yes | Coming |
-| Turn each person up or down | Up to 200% | Up to 200% | Up to 200% | Up to 100% | Coming |
 | Hide your voice from someone | Yes | Yes | Yes | Yes | Coming |
 | Soundboard | Yes | Yes | Yes | Yes | Coming |
 | Notifications | Yes | Yes | Yes, also when Rift is closed | While the tab is open | Coming |
@@ -385,7 +384,6 @@ released yet; there is no iPhone app yet.
 | | Windows | Linux | Android | Web | macOS |
 |:--|:--|:--|:--|:--|:--|
 | Noise suppression | Standard, RNNoise, DPDFNet | Standard, RNNoise, DPDFNet | Standard | Standard (the browser's) | Coming: Standard, RNNoise, DPDFNet |
-| Mic volume, up to 200% | Yes | Yes | No | No | Coming |
 | Push-to-talk in any app | Yes: keys and mouse buttons | Yes, through the desktop's shortcut portal (GNOME 48+, KDE Plasma, Hyprland)³ | No | No | Coming (needs Input Monitoring) |
 | Mute, deafen, leave and clip keys in any app | Yes | Yes, as push-to-talk³ | No | No | Coming |
 | Call clips (save the last minutes of a call) | Yes | Yes | No | No | Coming |
