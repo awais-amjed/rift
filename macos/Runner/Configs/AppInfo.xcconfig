@@ -28,6 +28,11 @@ PRODUCT_COPYRIGHT = Copyright © 2026 Coding Fries
 CODE_SIGN_STYLE = Manual
 ENABLE_HARDENED_RUNTIME = NO
 
+// Apple Silicon only: the Rust library and LiveKit's WebRTC under it are
+// built for arm64 alone (scripts/macos/README.md). A release build is
+// otherwise universal, and its Intel half has no Rust library to link.
+ARCHS = arm64
+
 // The runner's own native pieces (Runner/Native) are Objective-C; Swift
 // reaches them through this header.
 SWIFT_OBJC_BRIDGING_HEADER = Runner/Native/RiftNative.h

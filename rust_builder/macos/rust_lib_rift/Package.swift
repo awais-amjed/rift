@@ -7,9 +7,14 @@
 // nothing here runs cargo. rust_lib_rift.podspec beside this folder is the
 // CocoaPods path, left for anyone building with Swift Package Manager off.
 //
-// -force_load keeps every symbol, since Dart looks them up at run time from
-// the process (lib/logic/services/rust_library.dart) and the linker sees
-// nothing calling them. The libraries below are the ones rustc lists for the
+// -force_load links every object, since Dart looks the bridge's symbols, and
+// the noise filter's and clip tap's C functions, up at run time from the
+// process (lib/logic/services/rust_library.dart, runner_symbols.dart) and the
+// linker sees nothing calling them. -export_dynamic keeps them through a
+// release build's dead stripping, which in an executable otherwise keeps only
+// what the entry point reaches: without it the release app had lost every one
+// and stopped at RustLib.init, a black window (Dec 2 2026). It keeps every
+// other global too: RiftChat went from 25 MB to 61 MB. The libraries below are the ones rustc lists for the
 // static library (rust/target/macos-link-libs.txt, from
 // `--print native-static-libs`): LiveKit's WebRTC needs most of them, and the
 // podspec never declared them. libSystem, libc and libm come with every link;
@@ -39,7 +44,7 @@ let package = Package(
     .target(
       name: "rust_lib_rift",
       linkerSettings: [
-        .unsafeFlags(["-Xlinker", "-force_load", "-Xlinker", library]),
+        .unsafeFlags(["-Xlinker", "-force_load", "-Xlinker", library, "-Xlinker", "-export_dynamic"]),
         .linkedLibrary("c++"),
         .linkedLibrary("iconv"),
         .linkedLibrary("objc"),

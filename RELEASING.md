@@ -62,7 +62,8 @@ each platform (`scripts/vpk_pack.sh`):
   osx`) but holds no certificate, so the app waits with the run, unsigned,
   until `scripts/sign_release.sh` signs it and publishes all four (*The Mac
   app*, below). Before that the workflow starts the packed app on macOS 14
-  and 15 (`macos-smoke`) and fails if it quits within 20 seconds.
+  and 15 (`macos-smoke`) and fails if it quits within 20 seconds or has not
+  opened its log by then.
 
 Not published, and kept with the run for as long as GitHub keeps a run's
 artifacts: `windows-symbols`, the FFmpeg library's linker map

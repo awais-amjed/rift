@@ -34,6 +34,9 @@ import zipfile
 PACKAGE_ID = "CodingFries.Rift"
 BUNDLE_ID = "com.codingfries.rift"
 EXECUTABLE = "RiftChat"
+# What vpk names as the package's program: the executable's path in the app
+# (Velopack 1.2.161 on macOS 27.2, Dec 2 2026).
+MAIN_EXE = "Contents/MacOS/" + EXECUTABLE
 CHANNEL = "osx"
 LIB = "lib/app/"
 SYMLINK = ".__symlink"
@@ -103,10 +106,16 @@ def check_manifest(text, version, where):
         m = re.search(rf"<{tag}>([^<]*)</{tag}>", text)
         return m.group(1) if m else None
 
-    want = {"id": PACKAGE_ID, "version": version, "channel": CHANNEL, "mainExe": EXECUTABLE}
+    want = {"id": PACKAGE_ID, "version": version, "channel": CHANNEL, "mainExe": MAIN_EXE}
     for tag, value in want.items():
         if field(tag) != value:
             fail(f"{where}: <{tag}> is {field(tag)!r}, not {value!r}")
+
+
+def bundle_version(version):
+    """The version as Flutter writes it into a Mac app's Info.plist, which
+    takes only digits and dots: 2.2.0-beta.14 is 2.2.0.14 there."""
+    return re.sub(r"[^\d.]", "", version)
 
 
 def check_app(app, version):
@@ -116,7 +125,7 @@ def check_app(app, version):
         fail(f"the app is {info.get('CFBundleIdentifier')!r}, not {BUNDLE_ID}: a dev build?")
     if info.get("CFBundleExecutable") != EXECUTABLE:
         fail(f"the app's executable is {info.get('CFBundleExecutable')!r}, not {EXECUTABLE}")
-    if info.get("CFBundleShortVersionString") != version:
+    if info.get("CFBundleShortVersionString") != bundle_version(version):
         fail(f"the app is version {info.get('CFBundleShortVersionString')!r}, not {version}")
     macos = os.path.join(app, "Contents", "MacOS")
     if not is_macho(os.path.join(macos, "UpdateMac")):
