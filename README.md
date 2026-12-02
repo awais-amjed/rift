@@ -113,6 +113,8 @@ one for their raid group on a cheap VPS. You join theirs with the same app, no
 new account. You find a bot in the directory and add it to your server, and you
 message a friend by name before you share a server.
 
+**Basically, it's Discord, but every server is self-hosted.**
+
 [ARCHITECTURE.md](ARCHITECTURE.md) has the full design.
 
 </details>
