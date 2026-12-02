@@ -19,6 +19,7 @@ import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/cubits/voice_listeners/voice_listeners_cubit.dart';
 import 'package:rift/presentation/common/server_scope.dart';
+import 'package:rift/presentation/screens/home/channels/channel_list/widgets/voice_channel_tile/widgets/member_card/member_card.dart';
 import 'package:rift/presentation/screens/home/channels/channel_list/widgets/voice_channel_tile/widgets/member_card/member_card_anchor.dart';
 import 'package:rift/presentation/screens/home/channels/channel_list/widgets/voice_channel_tile/widgets/member_card/member_card_layout.dart';
 import 'package:toastification/toastification.dart';
@@ -121,8 +122,29 @@ void main() {
     ServerMembersState? members,
     AppCubit? app,
     bool moderator = false,
+    Widget Function(Widget Function() row)? place,
   }) async {
     final watched = <String>[];
+    Widget row() => SizedBox(
+      width: 240,
+      child: MemberCardAnchor(
+        sharing: sharing,
+        userId: 'alice',
+        name: 'Alice',
+        channelId: channelId,
+        onWatch: (channel) => watched.add('alice in $channel'),
+        builder: inkWell
+            ? (open) => InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                onTap: open,
+                child: const SizedBox(height: 32, child: Text('Alice')),
+              )
+            : null,
+        child: inkWell
+            ? null
+            : const SizedBox(height: 32, child: Text('Alice')),
+      ),
+    );
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -150,34 +172,14 @@ void main() {
               // the overlay with that scope carried along.
               body: ServerScope(
                 server: SessionRepository().on('s1'),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: 240,
-                      child: MemberCardAnchor(
-                        sharing: sharing,
-                        userId: 'alice',
-                        name: 'Alice',
-                        channelId: channelId,
-                        onWatch: (channel) => watched.add('alice in $channel'),
-                        builder: inkWell
-                            ? (open) => InkWell(
-                                mouseCursor: WidgetStateMouseCursor.clickable,
-                                onTap: open,
-                                child: const SizedBox(
-                                  height: 32,
-                                  child: Text('Alice'),
-                                ),
-                              )
-                            : null,
-                        child: inkWell
-                            ? null
-                            : const SizedBox(height: 32, child: Text('Alice')),
-                      ),
+                child:
+                    place?.call(row) ??
+                    Column(
+                      children: [
+                        row(),
+                        const SizedBox(height: 400, child: Text('elsewhere')),
+                      ],
                     ),
-                    const SizedBox(height: 400, child: Text('elsewhere')),
-                  ],
-                ),
               ),
             ),
           ),
@@ -221,6 +223,59 @@ void main() {
     await tester.tap(find.text('Alice').first);
     await tester.pumpAndSettle();
     expect(find.text('Sharing their screen'), findsNothing);
+  });
+
+  // Report f0af183e (Dec 2): with a card open, somebody stuck joining a call
+  // moved the row's item in the channel list, and the card measured its row
+  // in the middle of that build, before the list had placed the item again.
+  // The throw drew Flutter's grey error box in the overlay, over the whole
+  // window, until a restart.
+  testWidgets('a list rebuilt under an open card leaves it standing', (
+    tester,
+  ) async {
+    final above = ValueNotifier(false);
+    await pump(
+      tester,
+      sharing: true,
+      place: (row) => ValueListenableBuilder<bool>(
+        valueListenable: above,
+        builder: (context, showAbove, _) => ListView(
+          children: [
+            // Room above, so the card is not held against the window's top.
+            const SizedBox(key: ValueKey('top'), height: 200),
+            // A row turning up above theirs moves it down the list, and a
+            // moved item has no place in it until the list lays out again.
+            if (showAbove)
+              const SizedBox(
+                key: ValueKey('above'),
+                height: 32,
+                child: Text('a channel'),
+              ),
+            KeyedSubtree(key: const ValueKey('alice'), child: row()),
+            const SizedBox(
+              key: ValueKey('rest'),
+              height: 400,
+              child: Text('elsewhere'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.tap(find.text('Alice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sharing their screen'), findsOneWidget);
+    final before = tester.getTopLeft(find.byType(MemberCard));
+
+    above.value = true;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ErrorWidget), findsNothing);
+    expect(find.text('Sharing their screen'), findsOneWidget);
+    // And it moved down with the row.
+    expect(
+      tester.getTopLeft(find.byType(MemberCard)),
+      before + const Offset(0, 32),
+    );
   });
 
   testWidgets('somebody not sharing opens the card, without Watch', (
