@@ -4,6 +4,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/lane_scroll_view.dart';
+import 'package:rift/presentation/common/scroll_lane.dart';
 
 import 'helpers/memory_storage.dart';
 
@@ -41,7 +42,7 @@ void main() {
 
   testWidgets('scrolling content leaves the lane clear', (tester) async {
     final rect = await contentIn(tester, 300);
-    expect(rect.right, 200 - LaneScrollView.gutter);
+    expect(rect.right, 200 - ScrollLane.gutter);
     expect(find.byType(RawScrollbar), findsOneWidget);
     expect(
       find.byType(Scrollbar),

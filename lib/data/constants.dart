@@ -83,6 +83,11 @@ class K {
   /// A list row's leading icon, and a menu row's.
   static const double iconRow = 16;
 
+  /// A scrollbar's thumb, and the lane a list leaves clear for it on its
+  /// right (`ScrollLane`): the thumb sits in the middle, 3px from the edge.
+  static const double scrollThumb = 6;
+  static const double scrollLane = 12;
+
   /// Inside a button.
   static const double iconButton = 18;
 
