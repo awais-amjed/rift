@@ -42,7 +42,7 @@ class SoundboardListenerControls extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Mute everyone else',
+                "Mute others' clips",
                 style: (compact ? AppText.input : AppText.row).copyWith(
                   color: theme.textSecondary,
                 ),
@@ -57,10 +57,7 @@ class SoundboardListenerControls extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          compact
-              ? 'Their clips stop playing here. Yours still do.'
-              : 'Their clips stop playing here. Yours still do, and the '
-                    'room still hears them.',
+          'Only for you. Your own clips still play.',
           style: AppText.rowQuiet.copyWith(color: theme.textQuaternary),
         ),
         const SizedBox(height: 6),
@@ -88,7 +85,7 @@ class SoundboardListenerControls extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      'Mute everyone else',
+                      "Mute others' clips",
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.row.copyWith(color: theme.textSecondary),
@@ -106,7 +103,7 @@ class SoundboardListenerControls extends StatelessWidget {
               color: theme.textTertiary,
             ),
             SizedBox(
-              width: 140,
+              width: 120,
               child: VolumeSlider(
                 value: volume,
                 onChanged: app.setSoundboardVolume,
@@ -125,8 +122,7 @@ class SoundboardListenerControls extends StatelessWidget {
         Text(
           muted
               ? 'Only your own clips play now, at this volume.'
-              : 'Their clips stop playing here. Yours still do, and the '
-                    'room still hears them.',
+              : 'Only for you. Your own clips still play.',
           style: AppText.rowQuiet.copyWith(color: theme.textQuaternary),
         ),
       ],
