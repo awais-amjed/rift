@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -134,13 +132,12 @@ class _CallSoundboardButtonState extends State<_CallSoundboardButton> {
 
     final origin = box.localToGlobal(Offset.zero);
     final screen = MediaQuery.of(context).size;
-    // Centred over the button, so the button is in the middle of what it
-    // opened rather than at one corner. Clamped to the window: on a narrow
-    // one the button is close enough to an edge for a card this wide to
-    // hang off it.
-    final left = (origin.dx + box.size.width / 2 - SoundboardPopover.width / 2)
-        .clamp(8.0, math.max(8.0, screen.width - SoundboardPopover.width - 8))
-        .toDouble();
+    // Clamped to the window rather than anchored blindly: the bar is centred,
+    // so on a narrow window this button is close enough to the edge for a
+    // 260px card to hang off it.
+    final left = (origin.dx + SoundboardPopover.width > screen.width)
+        ? screen.width - SoundboardPopover.width - 8
+        : origin.dx;
 
     final providers = _providers();
 
