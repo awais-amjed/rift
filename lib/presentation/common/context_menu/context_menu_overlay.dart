@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../logic/services/open_popover.dart';
 import '../../responsive/shell_scope.dart';
 import '../server_scope.dart';
 import 'context_menu_layout.dart';
@@ -96,6 +97,8 @@ class ContextMenuOverlay {
       ),
     );
     Overlay.of(context).insert(_entry!);
+    // The title bar is above the barrier, so it closes the menu this way.
+    OpenPopover.menuOpened(dismiss);
     focus.requestFocus();
     final watcher = ContextMenuWatcher.maybeOf(context);
     watcher?.onOpened();
@@ -114,6 +117,7 @@ class ContextMenuOverlay {
 
   void dismiss() {
     final wasOpen = _entry != null;
+    if (wasOpen) OpenPopover.menuClosed(dismiss);
     _entry?.remove();
     _entry = null;
     _menu = null;

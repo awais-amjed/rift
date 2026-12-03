@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/logic/services/open_popover.dart';
+import 'package:rift/presentation/common/context_menu/context_menu_overlay.dart';
 
 /// A press on the title bar closes an open menu or popover, as a press on its
 /// barrier does, and leaves a dialog open.
@@ -8,6 +9,9 @@ void main() {
   late BuildContext root;
 
   Future<void> pumpApp(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         navigatorObservers: [OpenPopoverObserver()],
@@ -84,6 +88,39 @@ void main() {
     OpenPopover.close();
     await tester.pumpAndSettle();
     expect(find.text('menu item'), findsNothing);
+    expect(find.text('dialog'), findsOneWidget);
+  });
+
+  testWidgets('closes a right-click menu', (tester) async {
+    await pumpApp(tester);
+    final menu = ContextMenuOverlay();
+    menu.show(root, const Text('right-click menu'), const Offset(40, 40));
+    await tester.pump();
+    expect(find.text('right-click menu'), findsOneWidget);
+
+    OpenPopover.close();
+    await tester.pump();
+    expect(find.text('right-click menu'), findsNothing);
+    expect(menu.isOpen, isFalse);
+  });
+
+  testWidgets('closes a right-click menu before the dialog under it', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    openDialog();
+    await tester.pumpAndSettle();
+    final menu = ContextMenuOverlay();
+    menu.show(
+      tester.element(find.text('dialog')),
+      const Text('right-click menu'),
+      const Offset(40, 40),
+    );
+    await tester.pump();
+
+    OpenPopover.close();
+    await tester.pumpAndSettle();
+    expect(find.text('right-click menu'), findsNothing);
     expect(find.text('dialog'), findsOneWidget);
   });
 }
