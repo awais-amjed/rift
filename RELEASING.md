@@ -76,6 +76,10 @@ a valid signature, so nobody is offered a release until it is signed (see
 scripts/sign_release.sh v1.0.3
 ```
 
+Run it from a checkout of that tag (`git fetch --tags && git checkout v1.0.3`)
+or newer: it refuses an older one, whose copy of the script may not know a
+step or a place to post added since.
+
 It shows what each feed offers, asks, signs with the release key from the
 system keyring, checks the signature and uploads `releases.<channel>.json.sig`
 beside the feed. It needs `gh` signed in to the GitHub account.

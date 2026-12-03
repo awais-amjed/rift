@@ -279,8 +279,26 @@ json.dump({"content": text, "allowed_mentions": {"parse": []}, "flags": 4},
   fi
 }
 
+# Refuses a checkout older than the release. This script is part of what it
+# signs from, and an old copy does an old job: signed from 2.2.0-beta.5's
+# checkout, 2.2.1-beta.1's notes never reached the Lobby, a target added after.
+# A newer checkout is fine, so a missed post can be sent again from dev.
+check_checkout() {
+  local tag=$1 at
+  at=$(git rev-parse -q --verify "refs/tags/$tag^{commit}") || {
+    echo "No tag $tag in this checkout. Run: git fetch --tags && git checkout $tag" >&2
+    exit 1
+  }
+  git merge-base --is-ancestor "$at" HEAD || {
+    echo "This checkout is older than $tag, so this script may be out of date." >&2
+    echo "Run: git checkout $tag" >&2
+    exit 1
+  }
+}
+
 if [[ ${1:-} == --announce ]]; then
-  announce "${2:?usage: scripts/sign_release.sh --announce <tag> [rift|lobby|discord]}" "${3:-}"
+  check_checkout "${2:?usage: scripts/sign_release.sh --announce <tag> [rift|lobby|discord]}"
+  announce "$2" "${3:-}"
   exit 0
 fi
 
@@ -311,6 +329,7 @@ if [[ ${2:-} == --play-notes ]]; then
   (( $(python3 -c 'import sys; print(len(open(sys.argv[1]).read().strip()))' "$play_notes") <= 500 )) ||
     { echo "$play_notes is over Play's 500 characters" >&2; exit 1; }
 fi
+check_checkout "$tag"
 check_release_key "$tag"
 gh release view "$tag" -R "$repo" --json name,isPrerelease \
   --jq '"\(.name)\(if .isPrerelease then " (pre-release)" else "" end)"'
