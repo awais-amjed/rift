@@ -19,7 +19,9 @@ import 'participant_roles_menu.dart';
 ///
 /// * **Moderation** (mute, deafen) is for moderators, and only for someone in
 ///   a call with us — its current state arrives through LiveKit participant
-///   metadata, so for anyone else the menu would be showing a guess.
+///   metadata, so for anyone else the menu would be showing a guess. Each is
+///   red only while it is on, like the items above it: the heading already
+///   says what they are, and only moderators see them.
 /// * **Move to** is for moderators as well, and reaches further: it needs the
 ///   target to be in *a* call, not in ours, because pulling someone out of
 ///   another channel is most of the point.
@@ -124,18 +126,18 @@ class ParticipantAdminSection extends StatelessWidget {
         ),
         if (_canModerate) ...[
           ContextMenuItem(
-            icon: isServerMuted ? Icons.mic : Icons.mic_off,
-            label: isServerMuted ? 'Server unmute' : 'Server mute',
-            isDangerous: !isServerMuted,
+            icon: isServerMuted ? Icons.mic_off : Icons.mic,
+            label: 'Server mute',
+            isOn: isServerMuted,
             onTap: () => context.read<LiveKitCubit>().moderateParticipant(
               participantIdentity: target,
               muted: !isServerMuted,
             ),
           ),
           ContextMenuItem(
-            icon: isServerDeafened ? Icons.headset : Icons.headset_off,
-            label: isServerDeafened ? 'Server undeafen' : 'Server deafen',
-            isDangerous: !isServerDeafened,
+            icon: isServerDeafened ? Icons.headset_off : Icons.headset,
+            label: 'Server deafen',
+            isOn: isServerDeafened,
             onTap: () => context.read<LiveKitCubit>().moderateParticipant(
               participantIdentity: target,
               deafened: !isServerDeafened,
