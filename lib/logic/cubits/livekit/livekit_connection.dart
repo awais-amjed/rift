@@ -405,6 +405,7 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
           arrivals: state.arrivals + 1,
         ),
       );
+      HelperMethods.printDebug('[LiveKit] in the call');
       // Saved mutes and volumes on whoever is here, now there is a room to
       // find them in: their tracks arrived while there was none.
       _applyStoredSettings();

@@ -28,6 +28,7 @@ import 'logic/services/host_platform.dart';
 import 'logic/services/hydrated_store.dart';
 import 'logic/services/invite_scheme.dart';
 import 'logic/services/linux_desktop_entry.dart';
+import 'logic/services/livekit_log.dart';
 import 'logic/services/login_launch/login_launch.dart';
 import 'logic/services/model_downloads.dart';
 import 'logic/services/notification_service.dart';
@@ -61,6 +62,7 @@ class AppBootstrap {
     _claimInviteLinks(storageSuffix);
     AppLog.catchErrors();
     APIResponse.log = HelperMethods.printDebug;
+    LiveKitLog.forward();
     // The first line of every log, held until the file opens below.
     await AppLog.writeHeader();
 

@@ -315,6 +315,12 @@ class K {
   /// several changes in a row, and each move restarts the call's sound.
   static const Duration deviceChangeSettle = Duration(milliseconds: 500);
 
+  /// How long a call's reconnect may go without a next try before Rift
+  /// gives up on it and joins the call again ([LiveKitCubit]'s reconnect
+  /// watch). LiveKit's longest legitimate wait, for the network to come
+  /// back, is a hundred seconds.
+  static const Duration callReconnectStall = Duration(minutes: 2);
+
   /// How long the mic stays silent after a full reconnect has sent who may
   /// hear it, with anybody's ears shut to you. The server does not answer
   /// the list, so this stands in for its round trip, with room to spare.

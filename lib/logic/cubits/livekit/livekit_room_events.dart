@@ -57,11 +57,28 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
       // A full reconnect starts a server session that lets everyone hear you
       // and publishes the mic again before this hears it is back.
       ..on<RoomReconnectingEvent>((e) {
+        HelperMethods.printDebug('[LiveKit] connection lost, reconnecting');
+        _watchReconnect(room);
         _holdMicThroughRestart();
         // Nothing is kept while the room may not have the clipping flag.
         _clipRecorder.pause();
       })
+      // What a report needs to tell a call that came back from one that sat
+      // half-connected: a drop, each try, and how it ended.
+      ..on<RoomResumingEvent>((e) {
+        HelperMethods.printDebug('[LiveKit] connection lost, resuming');
+        _watchReconnect(room);
+      })
+      ..on<RoomAttemptReconnectEvent>((e) {
+        HelperMethods.printDebug(
+          '[LiveKit] reconnect try ${e.attempt} of ${e.maxAttemptsRetry} '
+          'in ${e.nextRetryDelaysInMs} ms',
+        );
+        _watchReconnect(room);
+      })
       ..on<RoomReconnectedEvent>((e) {
+        HelperMethods.printDebug('[LiveKit] reconnected');
+        _stopWatchingReconnect();
         _releaseMicAfterRestart();
         _syncClipping();
         emit(state.copyWith(arrivals: state.arrivals + 1));
@@ -338,6 +355,9 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
         if (clipped != null) _hearClip(clipped.identity, clipped.seconds);
       })
       ..on<RoomDisconnectedEvent>((e) {
+        HelperMethods.printDebug('[LiveKit] disconnected: ${e.reason?.name}');
+        final reconnecting = _reconnectStall != null;
+        _stopWatchingReconnect();
         // Only handle unexpected disconnects; intentional disconnects set state beforehand.
         if (state.connectionState != LiveKitConnectionState.connected) return;
 
@@ -346,19 +366,8 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
         // the user outside it without a word. The token the SDK spent its
         // retries on is the likeliest reason those retries failed, and every
         // join mints its own.
-        final channelId = state.currentChannelId;
-        final serverId = state.currentServerId;
-        if (channelId != null &&
-            serverId != null &&
-            VoiceRejoin.rejoinsAfter(e.reason)) {
-          unawaited(connectToChannel(channelId: channelId, serverId: serverId));
-          return;
-        }
-        // A DM call's room is the call's for as long as the row says so, and
-        // the call cubit hangs up when it stops; a connection that gave out is
-        // not the call ending.
-        if (state.dmCall != null && VoiceRejoin.rejoinsAfter(e.reason)) {
-          unawaited(rejoinDmCall());
+        if (VoiceRejoin.rejoinsAfter(e.reason, reconnecting: reconnecting) &&
+            _joinAgain()) {
           return;
         }
 
@@ -368,6 +377,58 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
         unawaited(disconnect());
       });
     return listener;
+  }
+
+  /// Joins the call again from the start, for a connection that gave out:
+  /// a channel's with a fresh token, a DM call's as its row says. False when
+  /// there is no call to join.
+  ///
+  /// A DM call's room is the call's for as long as the row says so, and the
+  /// call cubit hangs up when it stops; a connection that gave out is not
+  /// the call ending.
+  bool _joinAgain() {
+    final channelId = state.currentChannelId;
+    final serverId = state.currentServerId;
+    if (channelId != null && serverId != null) {
+      unawaited(connectToChannel(channelId: channelId, serverId: serverId));
+      return true;
+    }
+    if (state.dmCall != null) {
+      unawaited(rejoinDmCall());
+      return true;
+    }
+    return false;
+  }
+
+  /// Runs while LiveKit reconnects the call, restarted at each of its tries;
+  /// see [_watchReconnect].
+  Timer? _reconnectStall;
+
+  /// Gives a reconnect of [room] [K.callReconnectStall] to make its next
+  /// move, and joins the call again from the start if it makes none.
+  ///
+  /// LiveKit's reconnect is a chain of tries, each ending in the next, a
+  /// call that is back, or one given up on, which Rift joins again. One try
+  /// that never ended stopped the chain: a friend's call sat half-connected
+  /// for an hour, unable to publish their mic, while the room went on saying
+  /// it was reconnecting (report 7b46f54f, Dec 3 2026; the hang itself is
+  /// `third_party/livekit_client` patch 17). This catches any other wait
+  /// with no end. A try waits at most a few timeouts of ten seconds, or up
+  /// to a hundred for the network to come back, so the watch allows more.
+  void _watchReconnect(Room room) {
+    _reconnectStall?.cancel();
+    _reconnectStall = Timer(K.callReconnectStall, () {
+      _reconnectStall = null;
+      if (isClosed || !identical(state.room, room)) return;
+      if (state.connectionState != LiveKitConnectionState.connected) return;
+      HelperMethods.printDebug('[LiveKit] reconnect stalled; joining again');
+      _joinAgain();
+    });
+  }
+
+  void _stopWatchingReconnect() {
+    _reconnectStall?.cancel();
+    _reconnectStall = null;
   }
 
   /// Joins [channelId] because a moderator said so.
