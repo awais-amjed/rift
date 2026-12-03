@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../../data/constants.dart';
 import '../../../../../../common/chat/composer/emoji_picker_popup.dart';
-import '../../../../../../common/emoji_text.dart';
 import '../../../../../../theme/app_text.dart';
 import '../../../../../../theme/theme_context.dart';
+import '../../../../soundboard/widgets/clip_glyph.dart';
 
 /// A clip's glyph, chosen from the emoji picker rather than typed.
 ///
@@ -70,8 +70,8 @@ class ClipEmojiButton extends StatelessWidget {
                       mouseCursor: WidgetStateMouseCursor.clickable,
                       onTap: enabled ? () => _choose(box) : null,
                       child: Center(
-                        child: EmojiText(
-                          chosen ?? '♪',
+                        child: ClipGlyph(
+                          chosen,
                           style: AppText.input.copyWith(
                             color: chosen == null
                                 ? theme.textTertiary

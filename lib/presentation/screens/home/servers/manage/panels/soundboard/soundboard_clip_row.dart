@@ -9,13 +9,13 @@ import '../../../../../../../logic/services/byte_format.dart';
 import '../../../../../../../logic/services/soundboard_staging.dart';
 import '../../../../../../common/app_button.dart';
 import '../../../../../../common/app_text_field.dart';
-import '../../../../../../common/emoji_text.dart';
 import '../../../../../../common/item_card.dart';
 import '../../../../../../common/loading_dots.dart';
 import '../../../../../../common/row_delete_button.dart';
 import '../../../../../../theme/app_text.dart';
 import '../../../../../../theme/custom_colors.dart';
 import '../../../../../../theme/theme_context.dart';
+import '../../../../soundboard/widgets/clip_glyph.dart';
 import 'clip_emoji_button.dart';
 import 'soundboard_download_button.dart';
 
@@ -154,8 +154,8 @@ class _SoundboardClipRowState extends State<SoundboardClipRow> {
       children: [
         SizedBox(
           width: 24,
-          child: EmojiText(
-            sound.emoji ?? '♪',
+          child: ClipGlyph(
+            sound.emoji,
             style: AppText.row.copyWith(
               color: sound.emoji == null
                   ? theme.textQuaternary
