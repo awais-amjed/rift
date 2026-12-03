@@ -15,13 +15,19 @@ class LaneScrollView extends StatefulWidget {
   final Widget child;
 
   /// Round the content, as [SingleChildScrollView.padding]; the lane is
-  /// added to its right while the view scrolls.
+  /// added to its right while the view scrolls. Inside the scroll rather
+  /// than round it, so the thumb runs at the very edge of the card it is in.
   final EdgeInsets padding;
+
+  /// How far the thumb stays from the view's top and bottom: clear of a
+  /// card's rounded corner when the view reaches one.
+  final double endMargin;
 
   const LaneScrollView({
     super.key,
     required this.child,
     this.padding = EdgeInsets.zero,
+    this.endMargin = 0,
   });
 
   /// The lane: the thumb and a little air either side of it.
@@ -67,6 +73,7 @@ class _LaneScrollViewState extends State<LaneScrollView> {
           // the list goes on past the edge.
           thumbVisibility: _scrolls,
           crossAxisMargin: (LaneScrollView.gutter - LaneScrollView.thumb) / 2,
+          mainAxisMargin: widget.endMargin,
           child: SingleChildScrollView(
             controller: _scroll,
             padding: widget.padding.add(

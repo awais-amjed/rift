@@ -40,6 +40,14 @@ class ContextMenuPanel extends StatelessWidget {
     this.maxWidth = 232,
   });
 
+  /// Between the card's edge and its rows.
+  static const double _inset = 6;
+
+  /// The thumb's distance from the card's top and bottom when the rows run
+  /// to them: clear of the rounded corner, which at 3 px in from the side
+  /// still curves for about 6 px.
+  static const double _thumbEnds = 8;
+
   @override
   Widget build(BuildContext context) {
     final sheet = ContextMenuPresentation.of(context);
@@ -76,15 +84,26 @@ class ContextMenuPanel extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: PopoverSurface(
-        padding: const EdgeInsets.all(6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (heading != null) _buildHeading(themeState),
+            if (heading != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(_inset, _inset, _inset, 0),
+                child: _buildHeading(themeState),
+              ),
             Flexible(
-              // The scrollbar in a lane of its own, not over the rows.
+              // The scrollbar in a lane of its own, not over the rows, and
+              // at the card's edge: the inset is inside the scroll.
               child: LaneScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  _inset,
+                  heading == null ? _inset : 0,
+                  _inset,
+                  _inset,
+                ),
+                endMargin: _thumbEnds,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
