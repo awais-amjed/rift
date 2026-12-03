@@ -2461,7 +2461,10 @@ the trim view opens, and the eleventh drops the oldest. The Clips card and
 Settings' Clips tab list them (`ClipHistoryCubit`); a row opens
 the clip in the trim view again, in the scope of the server it was taken on
 while that is still on the list, so Add goes to that soundboard and nowhere
-else. Each can be deleted, or all at once after a question. A clip is the
+else. The list is grouped by day, newest first; each row can be deleted (its
+bin takes the length's place under the pointer), or all at once after a
+question. The card also shows the clip shortcut on its button once one is set.
+A clip is the
 decrypted sound of an encrypted call, other people's voices, so it is kept as
 the saved conversations are: sealed with AES-256-GCM under a key derived from
 the seed (`deriveClipKey`, `local-cache/clips:v1`), in two files under the

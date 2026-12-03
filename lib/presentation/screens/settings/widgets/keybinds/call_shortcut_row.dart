@@ -121,17 +121,6 @@ class _CallShortcutRowState extends State<CallShortcutRow> {
 
   bool get _desktopHolds => widget.desktopKey != null;
 
-  /// The keys as Rift writes them, unless the desktop holds a key Rift cannot
-  /// read: then the desktop's own words, since the stored keys are not the
-  /// ones that work.
-  String _shownKeys(KeyShortcut keys) {
-    final desktop = widget.desktopKey;
-    if (desktop == null || shortcutForTriggerDescription(desktop) != null) {
-      return keys.label;
-    }
-    return desktop.replaceFirst(RegExp('^Press ', caseSensitive: false), '');
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -163,7 +152,7 @@ class _CallShortcutRowState extends State<CallShortcutRow> {
                   )
                 else if (keys != null) ...[
                   Text(
-                    _shownKeys(keys),
+                    shownShortcutKeys(keys, widget.desktopKey),
                     style: AppText.kbd.copyWith(color: theme.textSecondary),
                   ),
                   if (!_heardAnywhere(keys))

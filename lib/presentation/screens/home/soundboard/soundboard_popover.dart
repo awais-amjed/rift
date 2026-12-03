@@ -7,6 +7,7 @@ import '../../../../data/enums/server_permission.dart';
 import '../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../logic/cubits/soundboard/soundboard_cubit.dart';
+import '../../../common/count_pill.dart';
 import '../../../common/popover_surface.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
@@ -169,7 +170,7 @@ class _SoundboardPopoverState extends State<SoundboardPopover> {
                       color: theme.textTertiary,
                     ),
                   ),
-                  if (ready) _count(context, state.sounds.length),
+                  if (ready) CountPill(state.sounds.length),
                 ],
               ),
             ),
@@ -241,22 +242,6 @@ class _SoundboardPopoverState extends State<SoundboardPopover> {
           ],
         );
       },
-    );
-  }
-
-  /// How many clips the board holds, beside its name.
-  Widget _count(BuildContext context, int count) {
-    final theme = context.theme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(
-        color: theme.bgHover,
-        borderRadius: BorderRadius.circular(K.radiusPill),
-      ),
-      child: Text(
-        '$count',
-        style: AppText.figure.copyWith(color: theme.textTertiary),
-      ),
     );
   }
 

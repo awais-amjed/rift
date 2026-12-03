@@ -1,12 +1,15 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/call_clip_audio.dart';
+import 'package:rift/data/classes/call_shortcuts.dart';
+import 'package:rift/data/classes/key_shortcut.dart';
 import 'package:rift/data/classes/stored_clip.dart';
 import 'package:rift/data/enums/auth_status.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
@@ -14,6 +17,8 @@ import 'package:rift/logic/cubits/clip_history/clip_history_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/cubits/vault/vault_cubit.dart';
 import 'package:rift/logic/services/call_clip/clip_library.dart';
+import 'package:rift/presentation/common/app_button.dart';
+import 'package:rift/presentation/common/app_switch.dart';
 import 'package:rift/presentation/common/context_menu/context_menu_watcher.dart';
 import 'package:rift/presentation/screens/home/call_clip/clips_card.dart';
 import 'package:rift/presentation/screens/home/controls/widgets/clips_button.dart';
@@ -113,16 +118,46 @@ void main() {
     tester,
   ) async {
     final (:app, :did) = await pump(tester);
-    expect(find.text('Clipping is off.'), findsOneWidget);
+    expect(find.text('Clipping'), findsOneWidget);
     expect(
-      find.text('People in the call see that you have clipping on.'),
+      find.text(
+        'Keeps the last minute of the call so you can save it. '
+        'People in the call see that it is on.',
+      ),
       findsOneWidget,
     );
-    await tester.tap(find.text('Turn on clipping'));
+    await tester.tap(find.byType(AppSwitch));
     await tester.pumpAndSettle();
     expect(app.state.clippingEnabled, isTrue);
     expect(find.text('Clip the last minute'), findsOneWidget);
+    expect(
+      find.text('Keeping the last minute. The call can see that.'),
+      findsOneWidget,
+    );
     expect(did, isEmpty);
+  });
+
+  testWidgets('the Clip button carries the clip shortcut, once one is set', (
+    tester,
+  ) async {
+    final (:app, did: _) = await pump(tester);
+    app.setClippingEnabled(true);
+    await tester.pumpAndSettle();
+    final keys = KeyShortcut(
+      keyId: LogicalKeyboardKey.keyC.keyId,
+      ctrl: true,
+      shift: true,
+    );
+    expect(find.text(keys.label), findsNothing);
+    app.setCallShortcut(CallShortcut.clip, keys);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AppButton),
+        matching: find.text(keys.label),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Clip closes the card and clips', (tester) async {
@@ -141,7 +176,11 @@ void main() {
     await keep(tester, 5, 'General · Rift Test');
     await keep(tester, 1, 'Fuck San · Garcie’s Server');
     final (app: _, :did) = await pump(tester);
-    expect(find.textContaining('· 0:02'), findsNWidgets(2));
+    // The clip's length, at the end of its row, under today's heading,
+    // and the count beside the card's name.
+    expect(find.text('0:02'), findsNWidgets(2));
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Fuck San · Garcie’s Server')).dy,
       lessThan(tester.getTopLeft(find.text('General · Rift Test')).dy),
@@ -156,6 +195,11 @@ void main() {
     await keep(tester, 2, 'One');
     await keep(tester, 1, 'Two');
     await pump(tester);
+    // The bin shows under the pointer, in place of the length.
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(find.text('Two')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete clip').first);
     await settle(tester);
     expect(find.text('Two'), findsNothing);

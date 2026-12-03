@@ -36,3 +36,17 @@ String formatMessageMoment(DateTime sentAt, DateTime now) {
   if (local.year == now.year) return DateFormat('MMM d').format(local);
   return DateFormat('MMM d, y').format(local);
 }
+
+/// The day a run of rows falls on, as a heading above them: the clips this
+/// device keeps. Today and yesterday by name, then the date, with a year only
+/// once it is a different one.
+String formatDayHeading(DateTime at, DateTime now) {
+  final local = at.toLocal();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(local.year, local.month, local.day);
+  final days = today.difference(day).inDays;
+  if (days <= 0) return 'Today';
+  if (days == 1) return 'Yesterday';
+  if (local.year == now.year) return DateFormat('MMM d').format(local);
+  return DateFormat('MMM d, y').format(local);
+}

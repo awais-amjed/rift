@@ -150,3 +150,14 @@ final _named = <int, String>{
   LogicalKeyboardKey.contextMenu.keyId: 'Menu',
   LogicalKeyboardKey.tab.keyId: 'Tab',
 };
+
+/// [keys] as a person reads them: Rift's own words for them, unless the
+/// desktop holds a key ([desktop], its description) that Rift cannot read,
+/// since then the stored keys are not the ones that work, and the desktop's
+/// words are.
+String shownShortcutKeys(KeyShortcut keys, String? desktop) {
+  if (desktop == null || shortcutForTriggerDescription(desktop) != null) {
+    return keys.label;
+  }
+  return desktop.replaceFirst(RegExp('^Press ', caseSensitive: false), '');
+}
