@@ -52,10 +52,10 @@ class ServerDmsContextMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ContextMenuPanel(
-      heading: 'Direct messages',
-      subheading: 'This server',
+      heading: 'Inbox',
+      subheading: 'Direct messages on this server',
       leading: Icon(
-        Icons.forum_outlined,
+        Icons.inbox_outlined,
         size: K.iconRow,
         color: context.theme.textTertiary,
       ),

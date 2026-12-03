@@ -9,8 +9,8 @@ import 'package:rift/presentation/screens/home/sidebar/widgets/server_nav_column
 
 import 'shell_scope_harness.dart';
 
-/// With no server at all, the sidebar drew a server's column anyway: a
-/// "Server DMs" row, and the empty channel list saying "An admin has to
+/// With no server at all, the sidebar drew a server's column anyway: an
+/// Inbox button, and the empty channel list saying "An admin has to
 /// create the first one" about a server that did not exist.
 
 class _MemoryStorage implements Storage {
@@ -64,7 +64,7 @@ void main() {
 
     expect(find.text('No server yet'), findsOneWidget);
     expect(find.text('Add a server'), findsOneWidget);
-    expect(find.text('Server DMs'), findsNothing);
+    expect(find.text('Inbox'), findsNothing);
     expect(find.text('No channels yet'), findsNothing);
   });
 }

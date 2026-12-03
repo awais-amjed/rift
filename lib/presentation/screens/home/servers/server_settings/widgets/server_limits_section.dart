@@ -48,7 +48,7 @@ class ServerLimitsSection extends StatelessWidget {
   /// know it.
   String get _storageHelper {
     const base =
-        'Across every channel and the server DMs together. Uploads are '
+        'Across every channel and the Inbox together. Uploads are '
         'refused once it is full; the sweeps below are how it empties again.';
     final used = storageUsed;
     return used == null ? base : 'Holding ${humanSize(used)} now. $base';
@@ -128,7 +128,7 @@ class ServerLimitsSection extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Both sweeps reach the direct messages on this server as well. '
-              'To give those their own numbers, open the Server DMs menu in '
+              'To give those their own numbers, right-click Inbox in '
               'the sidebar and choose Settings.',
               style: AppText.secondary.copyWith(color: themeState.textTertiary),
             ),
