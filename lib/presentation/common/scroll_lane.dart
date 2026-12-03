@@ -95,9 +95,10 @@ class _ScrollLaneState extends State<ScrollLane> {
           thickness: ScrollLane.thumb,
           radius: const Radius.circular(K.radiusPill),
           thumbColor: thumbColor,
-          // Shown whenever there is more than fits: it is how a reader
-          // learns the list goes on past the edge.
-          thumbVisibility: _scrolls,
+          // Only while scrolling, fading out after (owner, Dec 3). The lane
+          // stays taken while the list overflows, so nothing moves when the
+          // thumb comes and goes.
+          thumbVisibility: false,
           crossAxisMargin: ScrollLane.edge,
           mainAxisMargin: widget.endMargin,
           notificationPredicate: (note) => note.depth == 0,
