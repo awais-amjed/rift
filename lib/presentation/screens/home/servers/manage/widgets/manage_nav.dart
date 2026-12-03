@@ -42,32 +42,45 @@ class ManageNav<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeState = context.theme;
-    return Container(
-      width: expand ? null : width,
-      color: themeState.bgSecondary,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final tab in tabs)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 1),
-              child: NavRow(
-                icon: iconOf(tab),
-                label: labelOf(tab),
-                isUnread: (countOf?.call(tab) ?? 0) > 0,
-                trailing: (countOf?.call(tab) ?? 0) > 0
-                    ? UnreadBadge(count: countOf!(tab))
-                    : null,
-                // Nothing is selected in a phone's list — it is the way in,
-                // and the page opened is on its own screen.
-                isSelected: !expand && tab == active,
-                pushes: expand,
-                onTap: () => onSelected(tab),
-              ),
+    const padding = EdgeInsets.symmetric(horizontal: 10, vertical: 12);
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final tab in tabs)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1),
+            child: NavRow(
+              icon: iconOf(tab),
+              label: labelOf(tab),
+              isUnread: (countOf?.call(tab) ?? 0) > 0,
+              trailing: (countOf?.call(tab) ?? 0) > 0
+                  ? UnreadBadge(count: countOf!(tab))
+                  : null,
+              // Nothing is selected in a phone's list — it is the way in,
+              // and the page opened is on its own screen.
+              isSelected: !expand && tab == active,
+              pushes: expand,
+              onTap: () => onSelected(tab),
             ),
-        ],
-      ),
+          ),
+      ],
+    );
+    // A phone's list sits in its page's scroll view already.
+    if (expand) {
+      return Container(
+        color: themeState.bgSecondary,
+        padding: padding,
+        child: rows,
+      );
+    }
+    // Beside a page, the column scrolls on its own: in a short window the
+    // rows ran past the dialog's foot and Flutter drew its overflow stripes
+    // over the last of them. The padding is inside the scroll, so the
+    // scrollbar sits in the inset at the edge rather than over the rows.
+    return Container(
+      width: width,
+      color: themeState.bgSecondary,
+      child: SingleChildScrollView(padding: padding, child: rows),
     );
   }
 }
