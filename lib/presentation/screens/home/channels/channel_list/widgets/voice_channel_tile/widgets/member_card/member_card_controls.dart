@@ -100,8 +100,8 @@ class _TheirControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppCubit>().state;
     final setting = app.participantSettings[userId];
-    // Held by "Mute everyone else for me" counts, as in the menu, and so
-    // does being kept from by "Hide my voice from others".
+    // Held by "Mute all except {name}" counts, as in the menu, and so
+    // does being kept from by "Talk only to {name}".
     final held = context.select<LiveKitCubit, bool>(
       (cubit) => cubit.state.holdsVoiceOf(userId),
     );

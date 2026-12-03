@@ -206,17 +206,17 @@ which comes from the server's active-speaker reports (*Speaking indicator*).
 They also hold the room key, so it rests on whoever runs the server's LiveKit
 forwarding as told.
 
-**Everyone but one, for one call.** A participant's menu also offers "Hide my
-voice from others", which is the same allow-list with everybody hidden but
+**Everyone but one, for one call.** A participant's menu also offers "Talk
+only to {name}", which is the same allow-list with everybody hidden but
 that person (`LiveKitState.voiceOnlyFor`, `VoicePrivacy`'s `onlyTo`), bots
 included; somebody hidden in every call stays hidden even if they are the one.
-Its counterpart for listening is "Mute everyone else for me"
+Its counterpart for listening is "Mute all except {name}"
 (`LiveKitState.listeningOnlyTo`): everyone else's voice, shares and soundboard
 clips are held here the way a deafen holds them (`hearsRemoteAudio`), leaving
 each person's own mute and volume as they were, and the one person's own mute
 comes off. A held person shows as muted, in the sidebar, their menu and their
 card, and unmuting them lets them through beside the first
-(`LiveKitState.holdsVoiceOf`). "Hide my voice from others" works the same
+(`LiveKitState.holdsVoiceOf`). "Talk only to {name}" works the same
 way round: somebody it hides from shows as hidden from, and "Stop hiding my
 voice" lets them hear you beside the first (`withholdsVoiceFrom`). Before Nov
 10 2026 each menu offered the opposite, and "Hide my voice from them" on a

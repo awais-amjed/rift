@@ -33,8 +33,8 @@ class ProfileLocalAudio extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppCubit>().state;
     final settings = app.participantSettings;
-    // What this call holds counts as well ("Mute everyone else for me",
-    // "Hide my voice from others"), so a switch never reads off while it is
+    // What this call holds counts as well ("Mute all except {name}",
+    // "Talk only to {name}"), so a switch never reads off while it is
     // not, and turning it off lets them through.
     final call = context.watch<LiveKitCubit>().state;
     final voiceHidden =

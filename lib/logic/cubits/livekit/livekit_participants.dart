@@ -112,7 +112,7 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
   /// no device segment), so this works for a member who isn't in a voice
   /// channel right now.
   ///
-  /// Unmuting somebody "Mute everyone else for me" holds lets them through
+  /// Unmuting somebody "Mute all except {name}" holds lets them through
   /// as well, so they are heard beside the ones already let through.
   Future<void> setParticipantMute(String target, bool muted) async {
     final userId = ParticipantIdentity.userIdOf(target);
@@ -122,15 +122,16 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
 
   /// Sets the local volume of a remote participant's voice — see
   /// [setParticipantMute] for why [target] may be a bare user id. Unmutes
-  /// them as [setVolumeFor] does, and lets them through "Mute everyone else
-  /// for me" as Unmute does, since menus show a held person as muted.
+  /// them as [setVolumeFor] does, and lets them through "Mute all except
+  /// {name}" as turning Mute off does, since menus show a held person as
+  /// muted.
   Future<void> setParticipantVolume(String target, double volume) {
     final userId = ParticipantIdentity.userIdOf(target);
     _letThrough(userId);
     return setVolumeFor(userId, volume);
   }
 
-  /// Lets [userId] through "Mute everyone else for me", beside the ones
+  /// Lets [userId] through "Mute all except {name}", beside the ones
   /// already let through, when it holds them.
   void _letThrough(String userId) {
     if (!state.holdsVoiceOf(userId)) return;
@@ -144,7 +145,7 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
   /// [target] may be an identity or a bare user id, as for
   /// [setParticipantMute].
   ///
-  /// Showing it to somebody "Hide my voice from others" keeps it from lets
+  /// Showing it to somebody "Talk only to {name}" keeps it from lets
   /// them hear you as well, beside the ones already shown it.
   void setVoiceHiddenFrom(String target, bool hidden) {
     final userId = ParticipantIdentity.userIdOf(target);

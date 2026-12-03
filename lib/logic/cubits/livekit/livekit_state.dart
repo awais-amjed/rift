@@ -110,7 +110,7 @@ class LiveKitState extends Equatable {
   /// moves, even though the channel has not.
   final int arrivals;
 
-  /// "Mute everyone else for me": the people, by user id, this device still
+  /// "Mute all except {name}": the people, by user id, this device still
   /// hears in the call — the one it was chosen on, and each one unmuted since
   /// ([holdsVoiceOf]). Everyone else's voice and shares are held
   /// ([hearsRemoteAudio]), and so are their soundboard clips. Their own
@@ -121,7 +121,7 @@ class LiveKitState extends Equatable {
   /// moves to another channel, and kept through a rejoin of the same one.
   final Set<String>? listeningOnlyTo;
 
-  /// "Hide my voice from others": the people, by user id, who still receive
+  /// "Talk only to {name}": the people, by user id, who still receive
   /// your microphone — the one it was chosen on, and each one shown it since
   /// ([withholdsVoiceFrom]). The call server enforces it, as it does
   /// [AppCubit]'s per-person list — see `VoicePrivacy`.
@@ -282,12 +282,12 @@ class LiveKitState extends Equatable {
           ? 'This channel doesn\'t let you speak. You can still listen.'
           : null);
 
-  /// Whether "Mute everyone else for me" holds [userId]'s voice. Menus show
+  /// Whether "Mute all except {name}" holds [userId]'s voice. Menus show
   /// such a person as muted, so their Unmute is there to let them through.
   bool holdsVoiceOf(String userId) =>
       listeningOnlyTo != null && !listeningOnlyTo!.contains(userId);
 
-  /// Whether "Hide my voice from others" keeps your microphone from
+  /// Whether "Talk only to {name}" keeps your microphone from
   /// [userId]. Menus show such a person as hidden from, so "Stop hiding my
   /// voice" is there to let them hear you.
   bool withholdsVoiceFrom(String userId) =>
