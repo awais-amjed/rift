@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../../data/constants.dart';
 import '../../../../../../common/chat/composer/emoji_picker_popup.dart';
+import '../../../../../../common/emoji_text.dart';
 import '../../../../../../theme/app_text.dart';
 import '../../../../../../theme/theme_context.dart';
 
@@ -69,7 +70,7 @@ class ClipEmojiButton extends StatelessWidget {
                       mouseCursor: WidgetStateMouseCursor.clickable,
                       onTap: enabled ? () => _choose(box) : null,
                       child: Center(
-                        child: Text(
+                        child: EmojiText(
                           chosen ?? '♪',
                           style: AppText.input.copyWith(
                             color: chosen == null

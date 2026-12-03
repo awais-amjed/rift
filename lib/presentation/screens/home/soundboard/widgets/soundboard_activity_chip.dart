@@ -5,6 +5,7 @@ import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/server_members/server_members_cubit.dart';
 import '../../../../../logic/cubits/soundboard/soundboard_cubit.dart';
+import '../../../../common/emoji_text.dart';
 import '../../../../common/user_avatar.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../theme/app_motion.dart';
@@ -162,7 +163,10 @@ class _SoundboardActivityChipState extends State<SoundboardActivityChip> {
   ) {
     final theme = context.theme;
     return [
-      Text(emoji ?? '♪', style: AppText.row.copyWith(color: theme.textPrimary)),
+      EmojiText(
+        emoji ?? '♪',
+        style: AppText.row.copyWith(color: theme.textPrimary),
+      ),
       const SizedBox(width: 9),
       UserAvatar(
         avatarPath: avatarPath,

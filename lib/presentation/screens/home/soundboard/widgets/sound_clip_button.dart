@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/soundboard_sound.dart';
 import '../../../../../data/constants.dart';
+import '../../../../common/emoji_text.dart';
 import '../../../../theme/app_motion.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
@@ -71,7 +72,7 @@ class SoundClipButton extends StatelessWidget {
               children: [
                 SizedBox(
                   width: compact ? 28 : 22,
-                  child: Text(
+                  child: EmojiText(
                     sound.emoji ?? '♪',
                     style: (compact ? AppText.sectionTitle : AppText.row)
                         .copyWith(

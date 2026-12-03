@@ -9,6 +9,7 @@ import '../../../../../../../logic/services/byte_format.dart';
 import '../../../../../../../logic/services/soundboard_staging.dart';
 import '../../../../../../common/app_button.dart';
 import '../../../../../../common/app_text_field.dart';
+import '../../../../../../common/emoji_text.dart';
 import '../../../../../../common/item_card.dart';
 import '../../../../../../common/loading_dots.dart';
 import '../../../../../../common/row_delete_button.dart';
@@ -153,7 +154,7 @@ class _SoundboardClipRowState extends State<SoundboardClipRow> {
       children: [
         SizedBox(
           width: 24,
-          child: Text(
+          child: EmojiText(
             sound.emoji ?? '♪',
             style: AppText.row.copyWith(
               color: sound.emoji == null
