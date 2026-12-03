@@ -38,15 +38,11 @@ class ContextMenuOverlay {
   /// barrier leaves alone: a click there reaches what is under it and the
   /// menu stays open. A dropdown's refresh button, so the list can be
   /// fetched again while it is being read.
-  ///
-  /// [centred] hangs the menu with its middle at [globalPosition], not its
-  /// top ([ContextMenuLayout.centred]).
   void show(
     BuildContext context,
     Widget menu,
     Offset globalPosition, {
     Rect? passThrough,
-    bool centred = false,
   }) {
     dismiss();
     // Built outside the tree it opened from, so about the selected server
@@ -93,7 +89,6 @@ class ContextMenuOverlay {
             ),
             _PositionedMenu(
               position: globalPosition,
-              centred: centred,
               child: ContextMenuScope(dismiss: dismiss, child: _menu ?? menu),
             ),
           ],
@@ -140,14 +135,9 @@ class ContextMenuOverlay {
 
 class _PositionedMenu extends StatelessWidget {
   final Offset position;
-  final bool centred;
   final Widget child;
 
-  const _PositionedMenu({
-    required this.position,
-    required this.centred,
-    required this.child,
-  });
+  const _PositionedMenu({required this.position, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -156,7 +146,7 @@ class _PositionedMenu extends StatelessWidget {
     // dismiss barrier underneath.
     return Positioned.fill(
       child: CustomSingleChildLayout(
-        delegate: ContextMenuLayout.atPoint(position, centred: centred),
+        delegate: ContextMenuLayout.atPoint(position),
         child: child,
       ),
     );

@@ -54,7 +54,6 @@ class PresenceMemberRow extends StatelessWidget {
     final menu = ParticipantContextMenu(identity: user.userId, name: name);
     return ContextMenuRegion(
       contextMenu: menu,
-      centred: true,
       child: HoverBuilder(
         builder: (context, hovered) => _buildRow(context, name, menu, hovered),
       ),
