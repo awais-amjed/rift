@@ -133,45 +133,36 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
 
   Widget _buildMenu(double width) {
     final themeState = context.theme;
+    // The card scrolls its own rows, so the scrollbar runs at its edge
+    // (`ContextMenuPanel`), rather than a list of its own inside the card's
+    // inset.
     return ContextMenuPanel(
       maxWidth: width,
+      maxHeight: AppDropdown.menuMaxHeight,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxHeight: AppDropdown.menuMaxHeight,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final option in widget.options)
-                  Builder(
-                    builder: (row) => ContextMenuItem(
-                      label: option.label,
-                      onTap: () => _pick(row, option.value),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 8,
-                        children: [
-                          ?option.trailing,
-                          // The current choice says so, as a check on the
-                          // right rather than a tint that reads as hover.
-                          Icon(
-                            Icons.check_rounded,
-                            size: K.iconRow,
-                            color: option.value == widget.value
-                                ? themeState.accentBright
-                                : Colors.transparent,
-                          ),
-                        ],
-                      ),
-                    ),
+        for (final option in widget.options)
+          Builder(
+            builder: (row) => ContextMenuItem(
+              label: option.label,
+              onTap: () => _pick(row, option.value),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  ?option.trailing,
+                  // The current choice says so, as a check on the
+                  // right rather than a tint that reads as hover.
+                  Icon(
+                    Icons.check_rounded,
+                    size: K.iconRow,
+                    color: option.value == widget.value
+                        ? themeState.accentBright
+                        : Colors.transparent,
                   ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }

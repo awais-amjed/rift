@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/classes/webhook.dart';
 import '../../../../../common/loading_dots.dart';
+import '../../../../../common/scroll_lane.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import 'webhook_row.dart';
@@ -46,14 +47,18 @@ class WebhookList extends StatelessWidget {
     // Flexible rather than Expanded: the dialog sizes to its content until it
     // runs out of room, and only then does this scroll.
     return Flexible(
-      child: ListView.separated(
-        shrinkWrap: true,
-        itemCount: webhooks.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, i) => WebhookRow(
-          webhook: webhooks[i],
+      child: ScrollLane(
+        builder: (_, scroll, lane) => ListView.separated(
+          controller: scroll,
+          padding: EdgeInsets.only(right: lane),
+          shrinkWrap: true,
+          itemCount: webhooks.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (context, i) => WebhookRow(
+            webhook: webhooks[i],
 
-          onDelete: () => onDelete(webhooks[i]),
+            onDelete: () => onDelete(webhooks[i]),
+          ),
         ),
       ),
     );

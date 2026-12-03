@@ -6,6 +6,7 @@ import '../../../../../logic/services/gpu_codecs.dart';
 import '../../../../../logic/services/host_platform.dart';
 import '../../../../../src/rust/api/screenshare/types.dart';
 import '../../../../common/app_button.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import '../sections/audio_source_section.dart';
@@ -61,38 +62,42 @@ class ShareAdvancedPage extends StatelessWidget {
       children: [
         ShareDialogHeader(title: 'Advanced', onBack: onDone),
         Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [
-                _priority(context),
-                _resolution(),
-                _frameRate(),
-                _codec(),
-                _bitrate(context),
-                ShareCursorChoices(
-                  selected: settings.cursor,
-                  onChanged: (cursor) =>
-                      onChanged(settings.copyWith(cursor: cursor)),
-                ),
-                if (HostPlatform.picksShareAudioSource && settings.shareAudio)
-                  AudioSourceSection(
-                    label: _soundLabel,
-                    audioSources: audioSources,
-                    selectedAudioSource: settings.selectedAudioSource,
-                    // Dots only the first time: a refresh keeps the list
-                    // up, and its button turns instead.
-                    isLoading: loadingAudioSources && audioSources == null,
-                    onChanged: (source) => onChanged(
-                      source == null
-                          ? settings.copyWith(clearAudioSource: true)
-                          : settings.copyWith(selectedAudioSource: source),
-                    ),
-                    onRefresh: onRefreshAudioSources,
+          child: ScrollLane(
+            builder: (_, scroll, lane) => SingleChildScrollView(
+              controller: scroll,
+              padding: EdgeInsets.only(right: lane),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [
+                  _priority(context),
+                  _resolution(),
+                  _frameRate(),
+                  _codec(),
+                  _bitrate(context),
+                  ShareCursorChoices(
+                    selected: settings.cursor,
+                    onChanged: (cursor) =>
+                        onChanged(settings.copyWith(cursor: cursor)),
                   ),
-              ],
+                  if (HostPlatform.picksShareAudioSource && settings.shareAudio)
+                    AudioSourceSection(
+                      label: _soundLabel,
+                      audioSources: audioSources,
+                      selectedAudioSource: settings.selectedAudioSource,
+                      // Dots only the first time: a refresh keeps the list
+                      // up, and its button turns instead.
+                      isLoading: loadingAudioSources && audioSources == null,
+                      onChanged: (source) => onChanged(
+                        source == null
+                            ? settings.copyWith(clearAudioSource: true)
+                            : settings.copyWith(selectedAudioSource: source),
+                      ),
+                      onRefresh: onRefreshAudioSources,
+                    ),
+                ],
+              ),
             ),
           ),
         ),

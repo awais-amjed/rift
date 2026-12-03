@@ -14,6 +14,7 @@ import '../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../../logic/services/channel_search.dart';
 import '../../../../common/context_menu/text_field_context_menu.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../common/server_scope.dart';
 import '../../../../common/tap_to_focus.dart';
 import '../../../../theme/app_shadows.dart';
@@ -212,14 +213,17 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
       );
     }
 
-    return ListView.builder(
-      shrinkWrap: true,
-      padding: const EdgeInsets.all(8),
-      itemCount: results.length,
-      itemBuilder: (context, index) => QuickSwitcherRow(
-        channel: results[index],
-        isHighlighted: index == _highlighted,
-        onTap: () => _open(results[index]),
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.builder(
+        controller: scroll,
+        shrinkWrap: true,
+        padding: ScrollLane.pad(const EdgeInsets.all(8), lane),
+        itemCount: results.length,
+        itemBuilder: (context, index) => QuickSwitcherRow(
+          channel: results[index],
+          isHighlighted: index == _highlighted,
+          onTap: () => _open(results[index]),
+        ),
       ),
     );
   }

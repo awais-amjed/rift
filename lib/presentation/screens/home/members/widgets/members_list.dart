@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/classes/role.dart';
 import '../../../../../data/classes/server_member.dart';
 import '../../../../common/list_loading_footer.dart';
+import '../../../../common/scroll_lane.dart';
 import 'member_row.dart';
 
 /// The roster inside the members dialog: one [MemberRow] per member, and the
@@ -87,43 +88,48 @@ class MembersList extends StatelessWidget {
   }
 
   Widget _buildList(BuildContext context) {
-    return ListView.builder(
-      shrinkWrap: true,
-      padding: const EdgeInsets.all(12),
-      itemCount: members.length + (hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == members.length) return const ListLoadingFooter();
-        final member = members[index];
-        final isSelf = member.id == viewerId;
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.builder(
+        controller: scroll,
+        shrinkWrap: true,
+        padding: ScrollLane.pad(const EdgeInsets.all(12), lane),
+        itemCount: members.length + (hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == members.length) return const ListLoadingFooter();
+          final member = members[index];
+          final isSelf = member.id == viewerId;
 
-        return MemberRow(
-          member: member,
-          isSelf: isSelf,
-          isExpanded: expandedId == member.id,
-          isBusy: busyId == member.id,
-          // Named for what it now gates: the Roles row and the ban button.
-          // On your own row only Roles: the server lets an admin give
-          // themselves a role, or drop one beneath their top, and nowhere
-          // else offered it. Kick and ban refuse a self-edit, so the panel
-          // leaves them off ([MemberManagePanel.isSelf]).
-          canManagePermissions: viewerIsAdmin,
-          // Moderators mute/deafen non-admins.
-          canModerate:
-              viewerIsModerator && !isSelf && !member.permissions.isServerAdmin,
-          // Not yourself, and not an admin: the server refuses both.
-          canRemove:
-              viewerCanRemove && !isSelf && !member.permissions.isServerAdmin,
-          roles: memberRoles[member.id] ?? const [],
-          onTap: () => onTap(member),
-          onModerate: ({muted, deafened, banned, kick = false}) => onModerate(
-            member,
-            muted: muted,
-            deafened: deafened,
-            banned: banned,
-            kick: kick,
-          ),
-        );
-      },
+          return MemberRow(
+            member: member,
+            isSelf: isSelf,
+            isExpanded: expandedId == member.id,
+            isBusy: busyId == member.id,
+            // Named for what it now gates: the Roles row and the ban button.
+            // On your own row only Roles: the server lets an admin give
+            // themselves a role, or drop one beneath their top, and nowhere
+            // else offered it. Kick and ban refuse a self-edit, so the panel
+            // leaves them off ([MemberManagePanel.isSelf]).
+            canManagePermissions: viewerIsAdmin,
+            // Moderators mute/deafen non-admins.
+            canModerate:
+                viewerIsModerator &&
+                !isSelf &&
+                !member.permissions.isServerAdmin,
+            // Not yourself, and not an admin: the server refuses both.
+            canRemove:
+                viewerCanRemove && !isSelf && !member.permissions.isServerAdmin,
+            roles: memberRoles[member.id] ?? const [],
+            onTap: () => onTap(member),
+            onModerate: ({muted, deafened, banned, kick = false}) => onModerate(
+              member,
+              muted: muted,
+              deafened: deafened,
+              banned: banned,
+              kick: kick,
+            ),
+          );
+        },
+      ),
     );
   }
 }

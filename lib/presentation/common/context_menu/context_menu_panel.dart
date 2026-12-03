@@ -30,6 +30,10 @@ class ContextMenuPanel extends StatelessWidget {
   final List<Widget> children;
   final double maxWidth;
 
+  /// The most the card may take, its rows scrolling under it — a dropdown's
+  /// long list. Otherwise only the window bounds it.
+  final double? maxHeight;
+
   const ContextMenuPanel({
     super.key,
     required this.children,
@@ -38,15 +42,11 @@ class ContextMenuPanel extends StatelessWidget {
     this.leading,
     this.caption,
     this.maxWidth = 232,
+    this.maxHeight,
   });
 
   /// Between the card's edge and its rows.
   static const double _inset = 6;
-
-  /// The thumb's distance from the card's top and bottom when the rows run
-  /// to them: clear of the rounded corner, which at 3 px in from the side
-  /// still curves for about 6 px.
-  static const double _thumbEnds = 8;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +82,10 @@ class ContextMenuPanel extends StatelessWidget {
     // menu, which ran to Kick and Ban at the bottom, was cut off in a window
     // 650 px tall.
     return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: BoxConstraints(
+        maxWidth: maxWidth,
+        maxHeight: maxHeight ?? double.infinity,
+      ),
       child: PopoverSurface(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -103,7 +106,7 @@ class ContextMenuPanel extends StatelessWidget {
                   _inset,
                   _inset,
                 ),
-                endMargin: _thumbEnds,
+                endMargin: PopoverSurface.thumbEnds,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

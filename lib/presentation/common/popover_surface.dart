@@ -26,6 +26,11 @@ class PopoverSurface extends StatelessWidget {
   /// which is the register something floating sits in.
   static const double radius = 15;
 
+  /// How far a scrollbar inside stays from the card's top and bottom
+  /// (`ScrollLane.endMargin`): clear of the rounded corner, which 3px in from
+  /// the side still curves for about 6px.
+  static const double thumbEnds = 8;
+
   const PopoverSurface({
     super.key,
     required this.child,

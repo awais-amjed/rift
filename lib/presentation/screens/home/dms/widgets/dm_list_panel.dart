@@ -8,6 +8,7 @@ import '../../../../../data/enums/notification_level.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/app_button.dart';
 import '../../../../common/list_loading_footer.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../theme/theme_context.dart';
 import '../../channels/channel_list/widgets/section_header.dart';
@@ -140,9 +141,12 @@ class DmListPanel extends StatelessWidget {
 
   Widget _buildList(ThemeState themeState, bool compact) {
     if (conversations.isEmpty) {
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
-        child: emptyState ?? const SizedBox.shrink(),
+      return ScrollLane(
+        builder: (_, scroll, lane) => SingleChildScrollView(
+          controller: scroll,
+          padding: ScrollLane.pad(const EdgeInsets.all(12), lane),
+          child: emptyState ?? const SizedBox.shrink(),
+        ),
       );
     }
 
@@ -159,21 +163,27 @@ class DmListPanel extends StatelessWidget {
         // Never swallowed — the scrollbar is still listening.
         return false;
       },
-      child: ListView.builder(
-        // Room at the foot on a phone, so the last row can scroll clear of
-        // the New button over it.
-        padding: EdgeInsets.fromLTRB(8, 4, 8, compact ? 88 : 4),
-        itemCount: conversations.length + (hasMore ? 2 : 1),
-        itemBuilder: (context, index) {
-          // The tabs above already name the list on a phone.
-          if (index == 0) {
-            return compact
-                ? const SizedBox(height: 4)
-                : const SectionHeader(label: 'Conversations');
-          }
-          if (index > conversations.length) return const ListLoadingFooter();
-          return _tile(themeState, conversations[index - 1]);
-        },
+      child: ScrollLane(
+        builder: (_, scroll, lane) => ListView.builder(
+          controller: scroll,
+          // Room at the foot on a phone, so the last row can scroll clear of
+          // the New button over it.
+          padding: ScrollLane.pad(
+            EdgeInsets.fromLTRB(8, 4, 8, compact ? 88 : 4),
+            lane,
+          ),
+          itemCount: conversations.length + (hasMore ? 2 : 1),
+          itemBuilder: (context, index) {
+            // The tabs above already name the list on a phone.
+            if (index == 0) {
+              return compact
+                  ? const SizedBox(height: 4)
+                  : const SectionHeader(label: 'Conversations');
+            }
+            if (index > conversations.length) return const ListLoadingFooter();
+            return _tile(themeState, conversations[index - 1]);
+          },
+        ),
       ),
     );
   }

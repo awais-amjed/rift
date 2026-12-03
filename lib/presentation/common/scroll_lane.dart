@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/constants.dart';
-import '../theme/theme_context.dart';
 
 /// Builds a vertical scroll view whose scrollbar has a lane of its own.
 ///
@@ -10,10 +9,10 @@ import '../theme/theme_context.dart';
 /// and over the right end of every row: a member's menu's figures, the
 /// soundboard's clip names. This turns that one off and draws its own, and
 /// hands [builder] the width of a lane to leave clear on the right. A list
-/// puts its padding inside the scroll ([ListView.padding]) and adds the lane
-/// to its right inset, so the thumb runs at the panel's very edge and the
-/// rows stop short of it. The lane is 0 while everything fits, so a list
-/// that does not scroll keeps its whole width.
+/// puts its padding inside the scroll ([ListView.padding]), its right inset
+/// at least the lane ([pad]), so the thumb runs at the panel's very edge and
+/// the rows stop short of it. The lane is 0 while everything fits, so a list
+/// that does not scroll keeps its own inset.
 ///
 /// Whatever scrolls must use the controller it is handed: the thumb follows
 /// that one, and a nested scroll view (a row of chips that scrolls sideways)
@@ -48,6 +47,11 @@ class ScrollLane extends StatefulWidget {
   /// Between the thumb and the edge it runs along.
   static const double edge = (gutter - thumb) / 2;
 
+  /// [padding] with its right side at least [lane]: a list's own inset
+  /// already clear of the thumb stays as it is.
+  static EdgeInsets pad(EdgeInsets padding, double lane) =>
+      padding.right >= lane ? padding : padding.copyWith(right: lane);
+
   @override
   State<ScrollLane> createState() => _ScrollLaneState();
 }
@@ -78,7 +82,9 @@ class _ScrollLaneState extends State<ScrollLane> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
+    // The theme's thumb colour (`app_theme.dart`), so a lane's thumb and
+    // every other scrollbar are one colour.
+    final thumbColor = ScrollbarTheme.of(context).thumbColor?.resolve({});
     final controller = _controller;
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: _onMetrics,
@@ -88,7 +94,7 @@ class _ScrollLaneState extends State<ScrollLane> {
           controller: controller,
           thickness: ScrollLane.thumb,
           radius: const Radius.circular(K.radiusPill),
-          thumbColor: theme.borderElevated,
+          thumbColor: thumbColor,
           // Shown whenever there is more than fits: it is how a reader
           // learns the list goes on past the edge.
           thumbVisibility: _scrolls,

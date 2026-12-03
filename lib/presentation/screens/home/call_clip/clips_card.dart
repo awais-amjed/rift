@@ -10,6 +10,7 @@ import '../../../common/app_button.dart';
 import '../../../common/confirm_dialog.dart';
 import '../../../common/popover_surface.dart';
 import '../../../common/row_delete_button.dart';
+import '../../../common/scroll_lane.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import 'widgets/clip_history_list.dart';
@@ -97,12 +98,16 @@ class ClipsCard extends StatelessWidget {
           Divider(height: 1, color: theme.borderElevated),
           const SizedBox(height: 8),
           Flexible(
-            child: SingleChildScrollView(
-              child: ClipHistoryList(
-                onOpen: (clip) {
-                  Navigator.of(context).pop();
-                  onOpen(clip);
-                },
+            child: ScrollLane(
+              builder: (_, scroll, lane) => SingleChildScrollView(
+                controller: scroll,
+                padding: EdgeInsets.only(right: lane),
+                child: ClipHistoryList(
+                  onOpen: (clip) {
+                    Navigator.of(context).pop();
+                    onOpen(clip);
+                  },
+                ),
               ),
             ),
           ),

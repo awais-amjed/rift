@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../common/nav_row.dart';
+import '../../../../../common/scroll_lane.dart';
 import '../../../../../common/unread_badge.dart';
 import '../../../../../theme/theme_context.dart';
 
@@ -80,7 +81,13 @@ class ManageNav<T> extends StatelessWidget {
     return Container(
       width: width,
       color: themeState.bgSecondary,
-      child: SingleChildScrollView(padding: padding, child: rows),
+      child: ScrollLane(
+        builder: (_, scroll, lane) => SingleChildScrollView(
+          controller: scroll,
+          padding: ScrollLane.pad(padding, lane),
+          child: rows,
+        ),
+      ),
     );
   }
 }

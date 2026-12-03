@@ -7,6 +7,7 @@ import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/server_members/server_members_cubit.dart';
 import '../../../../../logic/services/member_roster.dart';
 import '../../../../common/list_loading_footer.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../channels/channel_list/widgets/section_header.dart';
 import 'member_row.dart';
 
@@ -161,11 +162,18 @@ class _MembersSidebarListState extends State<MembersSidebarList> {
         // Never swallowed — the scrollbar and any parent are still listening.
         return false;
       },
-      child: ListView.builder(
-        padding: const EdgeInsets.only(left: 8, right: 8, bottom: 12),
-        itemCount: entries.length,
-        findChildIndexCallback: (key) => placeOf[key],
-        itemBuilder: (context, index) => _row(entries[index]),
+      // The scrollbar in its own lane at the panel's edge (`ScrollLane`).
+      child: ScrollLane(
+        builder: (context, controller, lane) => ListView.builder(
+          controller: controller,
+          padding: ScrollLane.pad(
+            const EdgeInsets.only(left: 8, right: 8, bottom: 12),
+            lane,
+          ),
+          itemCount: entries.length,
+          findChildIndexCallback: (key) => placeOf[key],
+          itemBuilder: (context, index) => _row(entries[index]),
+        ),
       ),
     );
   }

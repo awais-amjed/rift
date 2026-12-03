@@ -6,6 +6,7 @@ import '../../../../../data/classes/server_member.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/services/member_selection.dart';
 import '../../../../common/app_text_field.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import 'member_pick_row.dart';
@@ -163,13 +164,16 @@ class _ChannelMemberPickerState extends State<ChannelMemberPicker> {
     );
   }
 
-  Widget _list(List<ServerMember> visible) => ListView.builder(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    itemCount: visible.length,
-    itemBuilder: (context, i) => MemberPickRow(
-      member: visible[i],
-      checked: widget.selection.contains(visible[i].id),
-      onTap: widget.enabled ? () => widget.onToggle(visible[i]) : null,
+  Widget _list(List<ServerMember> visible) => ScrollLane(
+    builder: (_, scroll, lane) => ListView.builder(
+      controller: scroll,
+      padding: ScrollLane.pad(const EdgeInsets.symmetric(vertical: 4), lane),
+      itemCount: visible.length,
+      itemBuilder: (context, i) => MemberPickRow(
+        member: visible[i],
+        checked: widget.selection.contains(visible[i].id),
+        onTap: widget.enabled ? () => widget.onToggle(visible[i]) : null,
+      ),
     ),
   );
 

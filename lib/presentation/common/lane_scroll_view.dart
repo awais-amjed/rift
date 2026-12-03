@@ -7,9 +7,10 @@ import 'scroll_lane.dart';
 class LaneScrollView extends StatelessWidget {
   final Widget child;
 
-  /// Round the content, as [SingleChildScrollView.padding]; the lane is
-  /// added to its right while the view scrolls. Inside the scroll rather
-  /// than round it, so the thumb runs at the very edge of the panel it is in.
+  /// Round the content, as [SingleChildScrollView.padding]; its right side
+  /// widens to the lane while the view scrolls ([ScrollLane.pad]). Inside the
+  /// scroll rather than round it, so the thumb runs at the very edge of the
+  /// panel it is in.
   final EdgeInsets padding;
 
   /// How far the thumb stays from the view's top and bottom: clear of a
@@ -33,7 +34,7 @@ class LaneScrollView extends StatelessWidget {
       endMargin: endMargin,
       builder: (context, controller, lane) => SingleChildScrollView(
         controller: controller,
-        padding: padding.add(EdgeInsets.only(right: lane)),
+        padding: ScrollLane.pad(padding, lane),
         child: child,
       ),
     );
