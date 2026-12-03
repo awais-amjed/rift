@@ -14,8 +14,8 @@ mixin _SoundboardApiMixin {
   ServerDb get _db;
   ServerStartShare get _start;
 
-  /// Every clip on the caller's server, newest last — the order they were
-  /// added in, which is the order a picker reads best in.
+  /// Every clip on the caller's server, in the order they were added. The
+  /// picker shows them the other way round ([SoundboardSound.newestFirst]).
   ///
   /// [first] is the library's first load, which may take its part of
   /// `server_start` ([ServerStartShare]).

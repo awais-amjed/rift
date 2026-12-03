@@ -43,7 +43,7 @@ class SoundboardApi {
         !name.contains('..');
   }
 
-  /// Every clip on the server.
+  /// Every clip on the server, newest first ([SoundboardSound.newestFirst]).
   ///
   /// [first] is a first load on the server, which may share one
   /// `server_start` with the other features opening it (`ServerStartShare`).
@@ -74,12 +74,12 @@ class SoundboardApi {
     final rows =
         (response.data as Map<String, dynamic>)['sounds'] as List? ?? const [];
     return (
-      sounds: [
+      sounds: SoundboardSound.newestFirst([
         for (final r in rows.cast<Map<String, dynamic>>())
           if (SoundboardSound.fromJson(r) case final sound
               when ownsPath(server.id, sound.objectPath))
             sound,
-      ],
+      ]),
       error: null,
     );
   }
