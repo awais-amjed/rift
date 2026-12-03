@@ -18,18 +18,35 @@ Future<void> showEmojiPickerPopup(
   BuildContext anchorContext, {
   required TextEditingController controller,
   required VoidCallback onEmojiSelected,
-}) async {
+}) => _showPanel<void>(anchorContext, (_, emoji) {
+  _insert(controller, emoji);
+  onEmojiSelected();
+});
+
+/// The same picker for choosing **one** emoji, as a soundboard clip's glyph:
+/// it closes on the pick and answers with it, or with null when dismissed.
+/// A text box there took any eight characters, words included.
+Future<String?> pickOneEmoji(BuildContext anchorContext) =>
+    _showPanel<String>(
+      anchorContext,
+      (menu, emoji) => Navigator.of(menu).pop(emoji),
+    );
+
+Future<T?> _showPanel<T>(
+  BuildContext anchorContext,
+  void Function(BuildContext menu, String emoji) onSelected,
+) async {
   final box = anchorContext.findRenderObject() as RenderBox?;
   final overlay =
       Overlay.of(anchorContext).context.findRenderObject() as RenderBox?;
-  if (box == null || overlay == null) return;
+  if (box == null || overlay == null) return null;
 
   final anchor = box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
   // The menu builds under the navigator, outside the app's provider scope.
   final appCubit = anchorContext.read<AppCubit>();
   final themeCubit = anchorContext.read<ThemeCubit>();
 
-  await showMenu<void>(
+  return showMenu<T>(
     context: anchorContext,
     position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
     // Chrome comes from [PopoverSurface], so this looks like the app's other
@@ -46,7 +63,7 @@ Future<void> showEmojiPickerPopup(
     // Opens at once, like the message menu.
     popUpAnimationStyle: AnimationStyle.noAnimation,
     items: [
-      PopupMenuItem<void>(
+      PopupMenuItem<T>(
         // Disabled so tapping an emoji doesn't dismiss the whole menu; the
         // panel's own gesture handlers still receive the tap.
         enabled: false,
@@ -61,11 +78,10 @@ Future<void> showEmojiPickerPopup(
               // One inside the surface's radius, so the panel's rows stop
               // short of the ring instead of painting over its corners.
               borderRadius: BorderRadius.circular(PopoverSurface.radius - 1),
-              child: EmojiPickerPanel(
-                onSelected: (emoji) {
-                  _insert(controller, emoji);
-                  onEmojiSelected();
-                },
+              child: Builder(
+                builder: (menu) => EmojiPickerPanel(
+                  onSelected: (emoji) => onSelected(menu, emoji),
+                ),
               ),
             ),
           ),

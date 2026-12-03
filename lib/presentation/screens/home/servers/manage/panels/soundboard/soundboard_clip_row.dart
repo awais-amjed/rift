@@ -15,6 +15,7 @@ import '../../../../../../common/row_delete_button.dart';
 import '../../../../../../theme/app_text.dart';
 import '../../../../../../theme/custom_colors.dart';
 import '../../../../../../theme/theme_context.dart';
+import 'clip_emoji_button.dart';
 import 'soundboard_download_button.dart';
 
 /// Over the widget budget and one job: one clip and its actions, one of which
@@ -55,7 +56,7 @@ class SoundboardClipRow extends StatefulWidget {
 
 class _SoundboardClipRowState extends State<SoundboardClipRow> {
   final _nameCtrl = TextEditingController();
-  final _emojiCtrl = TextEditingController();
+  String? _emoji;
 
   bool _editing = false;
   bool _saving = false;
@@ -64,13 +65,12 @@ class _SoundboardClipRowState extends State<SoundboardClipRow> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _emojiCtrl.dispose();
     super.dispose();
   }
 
   void _startEditing() {
     _nameCtrl.text = widget.sound.name;
-    _emojiCtrl.text = widget.sound.emoji ?? '';
+    _emoji = widget.sound.emoji;
     setState(() {
       _editing = true;
       _error = null;
@@ -90,13 +90,12 @@ class _SoundboardClipRowState extends State<SoundboardClipRow> {
       _saving = true;
       _error = null;
     });
-    final emoji = _emojiCtrl.text.trim();
-    // An empty field clears it: `rename` passes clearEmoji when the emoji
-    // is null, so there is a way back from a glyph somebody regrets.
+    // No emoji clears it: `rename` passes clearEmoji when the emoji is
+    // null, so there is a way back from a glyph somebody regrets.
     final error = await context.read<SoundboardCubit>().rename(
       sound: widget.sound,
       name: name,
-      emoji: emoji.isEmpty ? null : emoji,
+      emoji: _emoji,
     );
     if (!mounted) return;
     setState(() {
@@ -212,17 +211,15 @@ class _SoundboardClipRowState extends State<SoundboardClipRow> {
   }
 
   Widget _editor(BuildContext context) {
+    // Lined up on the boxes' tops: the name's counter hangs below its box,
+    // and centred on the whole field the buttons sat lower than the box.
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 84,
-          child: AppTextField(
-            controller: _emojiCtrl,
-            hint: '📯',
-            maxLength: 8,
-            enabled: !_saving,
-          ),
+        ClipEmojiButton(
+          emoji: _emoji,
+          enabled: !_saving,
+          onChanged: (emoji) => setState(() => _emoji = emoji),
         ),
         const SizedBox(width: 10),
         Expanded(

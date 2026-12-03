@@ -14,6 +14,7 @@ import '../../../../../../common/app_text_field.dart';
 import '../../../../../../theme/app_text.dart';
 import '../../../../../../theme/custom_colors.dart';
 import '../../../../../../theme/theme_context.dart';
+import 'clip_emoji_button.dart';
 
 /// Over the widget budget and one job: a form: pick a file, name it, add it.
 ///
@@ -55,7 +56,7 @@ class AddClipForm extends StatefulWidget {
 
 class _AddClipFormState extends State<AddClipForm> {
   final _nameCtrl = TextEditingController();
-  final _emojiCtrl = TextEditingController();
+  String? _emoji;
 
   Uint8List? _bytes;
   String? _fileName;
@@ -112,7 +113,6 @@ class _AddClipFormState extends State<AddClipForm> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _emojiCtrl.dispose();
     super.dispose();
   }
 
@@ -179,10 +179,9 @@ class _AddClipFormState extends State<AddClipForm> {
       _busy = true;
       _error = null;
     });
-    final emoji = _emojiCtrl.text.trim();
     final error = await widget.onAdd(
       name: _nameCtrl.text.trim(),
-      emoji: emoji.isEmpty ? null : emoji,
+      emoji: _emoji,
       bytes: bytes,
       contentType: _mime ?? 'application/octet-stream',
       duration: _duration,
@@ -197,7 +196,7 @@ class _AddClipFormState extends State<AddClipForm> {
         _mime = null;
         _duration = Duration.zero;
         _nameCtrl.clear();
-        _emojiCtrl.clear();
+        _emoji = null;
       }
     });
   }
@@ -248,14 +247,11 @@ class _AddClipFormState extends State<AddClipForm> {
                 ),
               ),
               const SizedBox(width: 10),
-              SizedBox(
-                width: 92,
-                child: AppTextField(
-                  label: 'Emoji',
-                  controller: _emojiCtrl,
-                  hint: '📯',
-                  maxLength: 8,
-                ),
+              ClipEmojiButton(
+                label: 'Emoji',
+                emoji: _emoji,
+                enabled: !_busy,
+                onChanged: (emoji) => setState(() => _emoji = emoji),
               ),
             ],
           ),
