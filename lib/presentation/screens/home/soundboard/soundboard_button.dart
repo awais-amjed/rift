@@ -134,7 +134,7 @@ class _CallSoundboardButtonState extends State<_CallSoundboardButton> {
     final screen = MediaQuery.of(context).size;
     // Clamped to the window rather than anchored blindly: the bar is centred,
     // so on a narrow window this button is close enough to the edge for a
-    // 260px card to hang off it.
+    // card this wide to hang off it.
     final left = (origin.dx + SoundboardPopover.width > screen.width)
         ? screen.width - SoundboardPopover.width - 8
         : origin.dx;

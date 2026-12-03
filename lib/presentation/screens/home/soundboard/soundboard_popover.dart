@@ -15,10 +15,13 @@ import 'widgets/soundboard_listener_controls.dart';
 
 /// The clips, while in a call.
 ///
-/// A list rather than a grid of glyphs: what a person is looking for here is
-/// a name, under time pressure, and a wall of emoji is a puzzle. It stays
-/// open after a press — pressing two in a row is the normal case, and a
-/// picker that closed each time would make that four taps.
+/// Named tiles, three to a row (two on a phone), rather than a grid of
+/// glyphs: what a person is looking for here is a name, under time pressure,
+/// and a wall of emoji is a puzzle. One long column grew as tall as the
+/// window on a server with many clips, so the tiles share rows and the grid
+/// scrolls under a fixed height. It stays open after a press — pressing two
+/// in a row is the normal case, and a picker that closed each time would make
+/// that four taps.
 ///
 /// Two shells, one list. On a pointer platform it is a card anchored to the
 /// button, which is the right object there. On a phone it is the body of a
@@ -36,10 +39,15 @@ class SoundboardPopover extends StatelessWidget {
 
   const SoundboardPopover({super.key, this.maxHeight, this.compact = false});
 
-  static const double width = 260;
+  static const double width = 440;
 
-  /// What the clip list takes when there is no ceiling to divide up.
-  static const double _listHeight = 264;
+  /// The most the clips take on a pointer platform: seven rows and half of
+  /// the eighth, so a longer board shows that it scrolls. A short window
+  /// takes it lower ([maxHeight]); a tall one no longer lets it grow.
+  static const double _listHeight = 7.5 * (_tileHeight + _gap);
+
+  static const double _tileHeight = 38;
+  static const double _gap = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -155,28 +163,29 @@ class SoundboardPopover extends StatelessWidget {
               Flexible(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: maxHeight == null && !compact
-                        ? _listHeight
-                        : double.infinity,
+                    maxHeight: compact ? double.infinity : _listHeight,
                   ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final sound in state.sounds) ...[
-                          SoundClipButton(
-                            sound: sound,
-                            compact: compact,
-                            justPressed: state.pressed.contains(sound.id),
-                            onTap: canPlay
-                                ? () => context.read<SoundboardCubit>().press(
-                                    sound,
-                                  )
-                                : null,
-                          ),
-                          SizedBox(height: compact ? 6 : 4),
-                        ],
-                      ],
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    itemCount: state.sounds.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: compact ? 2 : 3,
+                      mainAxisExtent: compact ? 56 : _tileHeight,
+                      mainAxisSpacing: compact ? 6 : _gap,
+                      crossAxisSpacing: compact ? 6 : _gap,
                     ),
+                    itemBuilder: (context, i) {
+                      final sound = state.sounds[i];
+                      return SoundClipButton(
+                        key: ValueKey(sound.id),
+                        sound: sound,
+                        compact: compact,
+                        justPressed: state.pressed.contains(sound.id),
+                        onTap: canPlay
+                            ? () => context.read<SoundboardCubit>().press(sound)
+                            : null,
+                      );
+                    },
                   ),
                 ),
               ),

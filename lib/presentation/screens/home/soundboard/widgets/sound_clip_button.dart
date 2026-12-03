@@ -60,6 +60,8 @@ class SoundClipButton extends StatelessWidget {
           hoverColor: theme.bgHover,
           onTap: onTap,
           child: Container(
+            // Centred in the grid's cell, which is taller than the text.
+            alignment: AlignmentDirectional.centerStart,
             constraints: BoxConstraints(minHeight: compact ? 56 : 0),
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 14 : 10,
