@@ -8,6 +8,7 @@ import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../common/app_modal.dart';
 import '../../../../common/hint_card.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../common/server_scope.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../theme/theme_context.dart';
@@ -185,14 +186,18 @@ class _ChannelSettingsDialogState extends State<ChannelSettingsDialog> {
         title: title,
         subtitle: subtitle,
         pageOnPhone: true,
-        body: SingleChildScrollView(
-          child: ManageNav<ChannelSettingsTab>(
-            tabs: tabs,
-            active: null,
-            expand: true,
-            onSelected: (tab) => setState(() => _active = tab),
-            labelOf: (tab) => tab.label,
-            iconOf: (tab) => tab.icon,
+        body: ScrollLane(
+          builder: (_, scroll, lane) => SingleChildScrollView(
+            controller: scroll,
+            padding: EdgeInsets.only(right: lane),
+            child: ManageNav<ChannelSettingsTab>(
+              tabs: tabs,
+              active: null,
+              expand: true,
+              onSelected: (tab) => setState(() => _active = tab),
+              labelOf: (tab) => tab.label,
+              iconOf: (tab) => tab.icon,
+            ),
           ),
         ),
       );

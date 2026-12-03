@@ -9,6 +9,7 @@ import '../../../../../logic/cubits/reports/reports_cubit.dart';
 import '../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../common/app_modal.dart';
 import '../../../../common/hint_card.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../theme/theme_context.dart';
 import 'panels/bots_panel.dart';
@@ -121,15 +122,19 @@ class _ServerManageDialogState extends State<ServerManageDialog> {
         title: 'Manage server',
         subtitle: server.name,
         pageOnPhone: true,
-        body: SingleChildScrollView(
-          child: ManageNav<ServerManageTab>(
-            tabs: tabs,
-            active: null,
-            expand: true,
-            onSelected: (tab) => setState(() => _active = tab),
-            labelOf: (tab) => tab.label,
-            iconOf: (tab) => tab.icon,
-            countOf: _countOf,
+        body: ScrollLane(
+          builder: (_, scroll, lane) => SingleChildScrollView(
+            controller: scroll,
+            padding: EdgeInsets.only(right: lane),
+            child: ManageNav<ServerManageTab>(
+              tabs: tabs,
+              active: null,
+              expand: true,
+              onSelected: (tab) => setState(() => _active = tab),
+              labelOf: (tab) => tab.label,
+              iconOf: (tab) => tab.icon,
+              countOf: _countOf,
+            ),
           ),
         ),
       );

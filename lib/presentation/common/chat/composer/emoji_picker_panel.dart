@@ -10,6 +10,7 @@ import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../../context_menu/text_field_context_menu.dart';
 import '../../loading_dots.dart';
+import '../../scroll_lane.dart';
 import '../../tap_to_focus.dart';
 import 'emoji_category_button.dart';
 import 'emoji_picker_cell.dart';
@@ -263,45 +264,53 @@ class _EmojiPickerPanelState extends State<EmojiPickerPanel> {
     // are built. A shrink-wrapped grid per category built every emoji in it,
     // all of them as soon as the panel opened.
     final sections = _sections;
-    return CustomScrollView(
+    // The scrollbar at the panel's edge (`ScrollLane`); the 12px inset keeps
+    // the cells clear of it.
+    return ScrollLane(
       controller: _scrollController,
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          sliver: SliverMainAxisGroup(
-            slivers: [
-              for (final section in sections) ...[
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: _headingHeight,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        _label(section.category),
-                        style: AppText.sectionLabel.copyWith(
-                          color: themeState.textTertiary,
+      builder: (_, scroll, _) => CustomScrollView(
+        controller: scroll,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                for (final section in sections) ...[
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: _headingHeight,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _label(section.category),
+                          style: AppText.sectionLabel.copyWith(
+                            color: themeState.textTertiary,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                _sliverGrid(section.emoji),
+                  _sliverGrid(section.emoji),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildGrid(List<Emoji> emoji) {
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          sliver: _sliverGrid(emoji),
-        ),
-      ],
+    return ScrollLane(
+      builder: (_, scroll, _) => CustomScrollView(
+        controller: scroll,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            sliver: _sliverGrid(emoji),
+          ),
+        ],
+      ),
     );
   }
 
