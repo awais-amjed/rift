@@ -47,8 +47,8 @@ class SoundboardPopover extends StatefulWidget {
   /// a full board grew as tall as the window.
   static const double _listHeight = 320;
 
-  /// The card's side inset. The list's is smaller on the right: its
-  /// scrollbar has a lane there of its own (`SoundboardClipList`).
+  /// The card's side inset. The list's scrollbar takes a lane inside it
+  /// while the list scrolls (`LaneScrollView`).
   static const double _inset = 14;
 
   @override
@@ -210,26 +210,24 @@ class _SoundboardPopoverState extends State<SoundboardPopover> {
                 _note(context, 'No clip called “${_query.trim()}”.', inset)
               else
                 Flexible(
-                  child: Padding(
-                    // Less on the right: the list's scrollbar lane is there.
-                    padding: EdgeInsets.only(
-                      left: compact ? 0 : 9,
-                      right: compact ? 0 : 3,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: compact
+                          ? double.infinity
+                          : SoundboardPopover._listHeight,
                     ),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: compact
-                            ? double.infinity
-                            : SoundboardPopover._listHeight,
+                    child: SoundboardClipList(
+                      sounds: shown,
+                      pressed: state.pressed,
+                      compact: compact,
+                      // A row's own inset (its glyph sits 5 in) makes up
+                      // the rest of the card's.
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 0 : SoundboardPopover._inset - 5,
                       ),
-                      child: SoundboardClipList(
-                        sounds: shown,
-                        pressed: state.pressed,
-                        compact: compact,
-                        onPress: canPlay
-                            ? context.read<SoundboardCubit>().press
-                            : null,
-                      ),
+                      onPress: canPlay
+                          ? context.read<SoundboardCubit>().press
+                          : null,
                     ),
                   ),
                 ),

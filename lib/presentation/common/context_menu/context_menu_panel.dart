@@ -4,6 +4,7 @@ import '../../../logic/cubits/theme/theme_cubit.dart';
 import '../../theme/app_text.dart';
 import '../../theme/theme_context.dart';
 import '../back_chevron_button.dart';
+import '../lane_scroll_view.dart';
 import '../popover_surface.dart';
 import 'context_menu_sheet.dart';
 
@@ -82,7 +83,8 @@ class ContextMenuPanel extends StatelessWidget {
           children: [
             if (heading != null) _buildHeading(themeState),
             Flexible(
-              child: SingleChildScrollView(
+              // The scrollbar in a lane of its own, not over the rows.
+              child: LaneScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
