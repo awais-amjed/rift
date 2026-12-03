@@ -7,13 +7,15 @@ import '../../../../../logic/services/host_platform.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 
-/// The "Jump to…" field under the server header — the entry point to the quick
+/// The "Jump to…" line under the server header — the entry point to the quick
 /// switcher.
 ///
-/// It looks like a search field but is a button: the field itself lives in the
-/// switcher, so there is only one place that owns the query. It takes the field
-/// height and outweighs the rows beneath it, because it is the fastest route to
-/// anything in the app and a pill shorter than a channel row said otherwise.
+/// It reads as a search field but is a button: the field itself lives in the
+/// switcher, so there is only one place that owns the query. A quiet line, an
+/// icon and grey words with no box until the pointer is on it: as a filled
+/// field it looked the same as the Inbox button under it, and the Inbox is
+/// the one people missed (owner, Dec 3). Ctrl K reaches it from anywhere, so
+/// the line is mostly a reminder that the switcher is there.
 class JumpField extends StatelessWidget {
   final VoidCallback onTap;
 
@@ -27,52 +29,50 @@ class JumpField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeState = context.theme;
+    final radius = BorderRadius.circular(K.radiusRow);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+      // The Inbox under it takes no top gap of its own: this sets it. The
+      // field's old height and spacing, kept when its box went (owner).
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
       child: Material(
-        color: themeState.bgHover,
-        borderRadius: BorderRadius.circular(K.radiusRow),
+        color: Colors.transparent,
+        borderRadius: radius,
         child: InkWell(
           mouseCursor: WidgetStateMouseCursor.clickable,
-          borderRadius: BorderRadius.circular(K.radiusRow),
-          hoverColor: themeState.bgActive,
+          borderRadius: radius,
+          hoverColor: themeState.bgHover,
           onTap: onTap,
           child: Container(
             height: K.fieldHeight,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(K.radiusRow),
-              border: Border.all(color: themeState.borderElevated),
-            ),
+            // A channel row's inset, so the magnifier lines up with the
+            // channels' glyphs below.
+            padding: const EdgeInsets.symmetric(horizontal: 9),
             child: Row(
               spacing: 8,
               children: [
                 Icon(
                   Icons.search_rounded,
-                  size: K.iconRow,
-                  color: themeState.textTertiary,
+                  size: K.iconInline,
+                  color: themeState.textQuaternary,
                 ),
                 Expanded(
                   child: Text(
                     // What the switcher it opens finds, which is channels —
                     // its own box says the same. "Jump to anything…" promised
                     // people too, and typing a name found nothing. Keep it
-                    // short: the sidebar is a fixed width and the Ctrl K chip
+                    // short: the sidebar is a fixed width and the Ctrl K hint
                     // takes a bite out of it.
                     HostPlatform.isMobile ? 'Jump to…' : 'Jump to a channel…',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    // Tertiary, not quaternary: quaternary is placeholder
-                    // ink, and this is a control rather than an empty
-                    // field.
                     style: AppText.secondary.copyWith(
-                      color: themeState.textTertiary,
+                      color: themeState.textQuaternary,
                     ),
                   ),
                 ),
-                // A phone has no Ctrl key to press, so the chip is
+                // A phone has no Ctrl key to press, so the hint is
                 // instructions for a keyboard that isn't there — and the
-                // width it takes is width the field wanted.
+                // width it takes is width the line wanted.
                 if (!HostPlatform.isMobile) _buildKbdChip(themeState),
               ],
             ),
@@ -83,16 +83,9 @@ class JumpField extends StatelessWidget {
   }
 
   Widget _buildKbdChip(ThemeState themeState) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: themeState.bgActive,
-        borderRadius: BorderRadius.circular(K.radiusRow),
-      ),
-      child: Text(
-        shortcutLabel,
-        style: AppText.kbd.copyWith(color: themeState.textTertiary),
-      ),
+    return Text(
+      shortcutLabel,
+      style: AppText.kbd.copyWith(color: themeState.textQuaternary),
     );
   }
 }
