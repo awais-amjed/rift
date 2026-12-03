@@ -26,11 +26,10 @@ Future<void> showEmojiPickerPopup(
 /// The same picker for choosing **one** emoji, as a soundboard clip's glyph:
 /// it closes on the pick and answers with it, or with null when dismissed.
 /// A text box there took any eight characters, words included.
-Future<String?> pickOneEmoji(BuildContext anchorContext) =>
-    _showPanel<String>(
-      anchorContext,
-      (menu, emoji) => Navigator.of(menu).pop(emoji),
-    );
+Future<String?> pickOneEmoji(BuildContext anchorContext) => _showPanel<String>(
+  anchorContext,
+  (menu, emoji) => Navigator.of(menu).pop(emoji),
+);
 
 Future<T?> _showPanel<T>(
   BuildContext anchorContext,
