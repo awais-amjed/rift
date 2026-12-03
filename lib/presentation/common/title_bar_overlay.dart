@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/constants.dart';
 import '../../logic/cubits/app/app_cubit.dart';
 import '../../logic/services/host_platform.dart';
+import '../../logic/services/open_popover.dart';
 import '../../logic/services/window_fullscreen.dart';
 import '../theme/app_motion.dart';
 import 'title_bar/app_title_bar.dart';
@@ -91,17 +92,23 @@ class _TitleBarOverlayState extends State<TitleBarOverlay> {
       left: 0,
       right: 0,
       height: _height,
-      child: AppTitleBar(
-        height: _height,
-        pinned: visible,
-        onHide: () {
-          context.read<AppCubit>().setTitleBarVisible(false);
-          _hovering.value = false;
-        },
-        onShow: () {
-          context.read<AppCubit>().setTitleBarVisible(true);
-          _hovering.value = false;
-        },
+      // A press on the bar closes an open menu, as one anywhere else does:
+      // the menu's barrier is under the bar ([OpenPopover]).
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => OpenPopover.close(),
+        child: AppTitleBar(
+          height: _height,
+          pinned: visible,
+          onHide: () {
+            context.read<AppCubit>().setTitleBarVisible(false);
+            _hovering.value = false;
+          },
+          onShow: () {
+            context.read<AppCubit>().setTitleBarVisible(true);
+            _hovering.value = false;
+          },
+        ),
       ),
     );
   }
