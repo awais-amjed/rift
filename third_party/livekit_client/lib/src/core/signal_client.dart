@@ -199,13 +199,17 @@ class SignalClient extends Disposable with EventsEmittable<SignalEvent> {
           forceSecure: rtcUri.isSecureScheme,
         );
 
+        // RIFT PATCH: the check is bounded like the socket before it. It had
+        // no timeout, and on a connection that stopped answering it never
+        // returned, so a full reconnect waited on it for good, with no
+        // publisher, and the room never heard the call was gone.
         final validateResponse = await sdkHttpGet(
           validateUri,
           headers: {
             'Authorization': 'Bearer $token',
           },
           networkOptions: roomOptions.networkOptions,
-        );
+        ).timeout(connectOptions.timeouts.connection);
         if (validateResponse.statusCode != 200) {
           finalError = ConnectException(
             validateResponse.body,
