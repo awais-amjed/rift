@@ -26,12 +26,25 @@ class ContextMenuLayout extends SingleChildLayoutDelegate {
   /// as floating above the app rather than welded to the side of it.
   final double margin;
 
-  const ContextMenuLayout({required this.anchor, this.margin = 8});
+  /// Hangs the menu with its middle level with the anchor, rather than its
+  /// top: a person's menu is most of a window tall, and opened from a row
+  /// it ran down from the row or, flipped, up from it. Centred, the row is
+  /// in the middle of what it opened.
+  final bool centred;
+
+  const ContextMenuLayout({
+    required this.anchor,
+    this.margin = 8,
+    this.centred = false,
+  });
 
   /// Anchors to a single point — a cursor. Flipping pivots about it, so the
   /// menu hugs the cursor whichever way it opens.
-  ContextMenuLayout.atPoint(Offset target, {this.margin = 8})
-    : anchor = Rect.fromLTWH(target.dx, target.dy, 0, 0);
+  ContextMenuLayout.atPoint(
+    Offset target, {
+    this.margin = 8,
+    this.centred = false,
+  }) : anchor = Rect.fromLTWH(target.dx, target.dy, 0, 0);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
@@ -56,7 +69,11 @@ class ContextMenuLayout extends SingleChildLayoutDelegate {
         size.width - childSize.width - margin,
       ),
       _clamp(
-        flipUp ? anchor.bottom - childSize.height : anchor.top,
+        centred
+            ? anchor.center.dy - childSize.height / 2
+            : flipUp
+            ? anchor.bottom - childSize.height
+            : anchor.top,
         size.height - childSize.height - margin,
       ),
     );
@@ -72,5 +89,7 @@ class ContextMenuLayout extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(ContextMenuLayout oldDelegate) =>
-      anchor != oldDelegate.anchor || margin != oldDelegate.margin;
+      anchor != oldDelegate.anchor ||
+      margin != oldDelegate.margin ||
+      centred != oldDelegate.centred;
 }

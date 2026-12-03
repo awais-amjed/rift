@@ -67,6 +67,7 @@ class MemberRow extends StatelessWidget {
     );
     return ContextMenuRegion(
       contextMenu: menu,
+      centred: true,
       // The card a voice channel's rows open, from the other side: it looks
       // up which call they are in, and opens to the left, over the page.
       child: MemberCardAnchor(

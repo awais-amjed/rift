@@ -342,6 +342,8 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
           onOpened: _heldOpen,
           onClosed: _heldClosed,
           child: ContextMenuRegion(
+            // A person's menu is most of a window tall; a stream's is short.
+            centred: !(_isScreenshare && !isPhoneOwnStream),
             contextMenu: _isScreenshare && !isPhoneOwnStream
                 ? StreamContextMenu(
                     identity: widget.participant.identity,

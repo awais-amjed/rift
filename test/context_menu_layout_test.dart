@@ -142,6 +142,29 @@ void main() {
     });
   });
 
+  group('centred on the point (a person\'s menu)', () {
+    const menu = Size(240, 600);
+    Offset place(Offset at) => ContextMenuLayout.atPoint(
+      at,
+      centred: true,
+    ).getPositionForChild(screen, menu);
+
+    test('the point is level with the menu\'s middle', () {
+      final at = Offset(300, screen.height / 2);
+      final position = place(at);
+      expect(position.dy + menu.height / 2, at.dy);
+      expect(position.dx, at.dx, reason: 'still opens to the right');
+    });
+
+    test('kept inside the window near the top and the foot', () {
+      expect(place(const Offset(300, 20)).dy, margin);
+      expect(
+        place(Offset(300, screen.height - 20)).dy + menu.height,
+        screen.height - margin,
+      );
+    });
+  });
+
   test('the child is never asked to be bigger than the screen', () {
     final delegate = ContextMenuLayout.atPoint(Offset.zero);
     final constraints = delegate.getConstraintsForChild(

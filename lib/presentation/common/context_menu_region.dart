@@ -11,10 +11,15 @@ class ContextMenuRegion extends StatefulWidget {
   final Widget child;
   final Widget contextMenu;
 
+  /// The menu's middle at the point pressed, not its top: for a menu most of
+  /// a window tall, a person's (`ContextMenuLayout.centred`).
+  final bool centred;
+
   const ContextMenuRegion({
     super.key,
     required this.child,
     required this.contextMenu,
+    this.centred = false,
   });
 
   @override
@@ -37,14 +42,23 @@ class _ContextMenuRegionState extends State<ContextMenuRegion> {
   /// and long-press there is a fallback for a right-click that already worked.
   void _openByTouch(Offset position) {
     if (HostPlatform.isMobile) HapticFeedback.mediumImpact();
-    _overlay.show(context, widget.contextMenu, position);
+    _overlay.show(
+      context,
+      widget.contextMenu,
+      position,
+      centred: widget.centred,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onSecondaryTapDown: (details) =>
-          _overlay.show(context, widget.contextMenu, details.globalPosition),
+      onSecondaryTapDown: (details) => _overlay.show(
+        context,
+        widget.contextMenu,
+        details.globalPosition,
+        centred: widget.centred,
+      ),
       onLongPressStart: (details) => _openByTouch(details.globalPosition),
       child: widget.child,
     );

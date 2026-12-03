@@ -157,7 +157,11 @@ class ParticipantListItem extends StatelessWidget {
     );
 
     if (contextMenu != null) {
-      return ContextMenuRegion(contextMenu: contextMenu!, child: content);
+      return ContextMenuRegion(
+        contextMenu: contextMenu!,
+        centred: true,
+        child: content,
+      );
     }
 
     return content;
