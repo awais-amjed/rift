@@ -1982,13 +1982,17 @@ from 1000x682 to 666x454 within 4 s and the gate held it near 2.2 Mbps, the
 chain never broken. A cancelled picker said nothing; a closed window ended the
 share; the switch off put the share on libwebrtc's capturer and E's picker
 watch, still encoded by VideoToolbox; the share's sound came with both.
-Found, not fixed: **a shared window that changes size keeps the stream's first
-size and sits in its top-left corner**, scaled down to fit when it grows and
-with black to the right or below when it shrinks. Nothing is cut off, but it
-is not centred as libwebrtc's letterbox is. ScreenCaptureKit draws the
-content into the configured size from its corner; reading each picture's
-content rect and moving the destination rectangle, or the configured size,
-would centre it.
+A shared window that changes size is followed. ScreenCaptureKit keeps the
+size the stream was configured with and draws the content into it from its
+corner: scaled down when the window grows, at its own size with black to the
+right and below when it shrinks. So each picture's content rect, its scale to
+fit and the display's pixels per point give the window's own size, and when
+that changes the stream is configured to it (`follow:` in `sck_capture.m`).
+The pictures then come at the window's size and are fitted and centred as on
+every other platform. Driven Dec 4 2026 (Mac mini, Dave watching on Linux):
+1000x732 shrunk to 500x682 went out centred between bars, grown to 1100x792
+filled the picture, and a corner dragged by hand gave six new sizes in 80 ms,
+the last one centred, with VideoToolbox dropping nothing.
 
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 

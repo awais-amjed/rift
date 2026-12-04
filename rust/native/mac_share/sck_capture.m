@@ -166,6 +166,10 @@ void rift_sck_picked_free(RiftSckPicked *picked) {
 // ── The stream ────────────────────────────────────────────────
 
 @interface RiftSckOutput : NSObject <SCStreamOutput, SCStreamDelegate>
+/// The stream and its configuration, to follow the content's size. Weak, since
+/// the stream holds this output.
+@property(nonatomic, weak) SCStream *stream;
+@property(nonatomic, strong) SCStreamConfiguration *config;
 @end
 
 @implementation RiftSckOutput {
@@ -206,11 +210,63 @@ static BOOL rift_sck_has_picture(CMSampleBufferRef sample) {
   return value == SCFrameStatusComplete || value == SCFrameStatusStarted;
 }
 
+/// The content's own size in pixels, from what ScreenCaptureKit says of a
+/// picture: where in it the content was drawn (points), how much it was
+/// scaled to fit, and the display's pixels per point. NO when it says none.
+static BOOL rift_sck_content_size(CMSampleBufferRef sample, uint32_t *width, uint32_t *height) {
+  CFArrayRef attachments = CMSampleBufferGetSampleAttachmentsArray(sample, false);
+  if (!attachments || CFArrayGetCount(attachments) == 0) return NO;
+  NSDictionary *info = (__bridge NSDictionary *)CFArrayGetValueAtIndex(attachments, 0);
+  CFDictionaryRef rect_info = (__bridge CFDictionaryRef)info[SCStreamFrameInfoContentRect];
+  NSNumber *content_scale = info[SCStreamFrameInfoContentScale];
+  NSNumber *scale_factor = info[SCStreamFrameInfoScaleFactor];
+  CGRect rect;
+  if (!rect_info || !content_scale || !scale_factor ||
+      !CGRectMakeWithDictionaryRepresentation(rect_info, &rect)) {
+    return NO;
+  }
+  double fitted = content_scale.doubleValue > 0 ? content_scale.doubleValue : 1.0;
+  double pixels = scale_factor.doubleValue > 0 ? scale_factor.doubleValue : 1.0;
+  *width = (uint32_t)llround(rect.size.width / fitted * pixels);
+  *height = (uint32_t)llround(rect.size.height / fitted * pixels);
+  return YES;
+}
+
+/// Asks for pictures the content's size once it changes. ScreenCaptureKit
+/// keeps the size the stream was started with: a window made bigger came
+/// scaled down, and one made smaller at its own size in the top-left corner,
+/// black right of it and below. At the content's own size, each picture is
+/// fitted and centred as on every other platform (`frames::fit`). Pictures
+/// already drawn come at the old size until the change takes.
+- (void)follow:(CMSampleBufferRef)sample {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  if (!rift_sck_content_size(sample, &width, &height) || width < 2 || height < 2) return;
+  SCStream *stream = self.stream;
+  SCStreamConfiguration *config = self.config;
+  if (!stream || !config) return;
+  @synchronized(config) {
+    if (config.width == width && config.height == height) return;
+    rift_mac_share_log(0, "ScreenCaptureKit: the content is now %ux%u (was %zux%zu)", width,
+                       height, config.width, config.height);
+    config.width = width;
+    config.height = height;
+    [stream updateConfiguration:config
+              completionHandler:^(NSError *error) {
+                if (error) {
+                  rift_mac_share_log(1, "ScreenCaptureKit kept its size: %s",
+                                       error.localizedDescription.UTF8String ?: "no reason");
+                }
+              }];
+  }
+}
+
 - (void)stream:(SCStream *)stream
     didOutputSampleBuffer:(CMSampleBufferRef)sample
                    ofType:(SCStreamOutputType)type {
   if (type != SCStreamOutputTypeScreen || !CMSampleBufferIsValid(sample)) return;
   if (!rift_sck_has_picture(sample)) return;
+  [self follow:sample];
   CVImageBufferRef picture = CMSampleBufferGetImageBuffer(sample);
   if (!picture) return;
   @synchronized(self) {
@@ -272,14 +328,16 @@ RiftSckStream *rift_sck_start(const RiftSckPicked *picked, int32_t max_fps, int3
     config.minimumFrameInterval = rift_sck_interval(max_fps);
     config.showsCursor = cursor != 0;
     config.queueDepth = RiftSckQueueDepth;
-    // A window resized during the share stays inside the picture, between
-    // bars, as on every other platform (`frames::fit`).
+    // A window resized during the share is followed (`follow:`); until the
+    // new size takes, it stays inside the picture.
     config.scalesToFit = YES;
     config.preservesAspectRatio = YES;
     config.capturesAudio = NO;
 
     RiftSckOutput *output = [[RiftSckOutput alloc] initWithFrame:frame stopped:stopped ctx:ctx];
     SCStream *stream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:output];
+    output.stream = stream;
+    output.config = config;
     dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(
         DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0);
     dispatch_queue_t queue = dispatch_queue_create("app.rift.share-capture", attr);
@@ -318,14 +376,17 @@ RiftSckStream *rift_sck_start(const RiftSckPicked *picked, int32_t max_fps, int3
 
 void rift_sck_set_fps(RiftSckStream *handle, int32_t max_fps) {
   RiftSckStreamBox *box = (__bridge RiftSckStreamBox *)(void *)handle;
-  box.config.minimumFrameInterval = rift_sck_interval(max_fps);
-  [box.stream updateConfiguration:box.config
-                completionHandler:^(NSError *error) {
-                  if (error) {
-                    rift_mac_share_log(1, "ScreenCaptureKit kept its rate: %s",
-                                       error.localizedDescription.UTF8String ?: "no reason");
-                  }
-                }];
+  // The capture queue changes the size under the same lock (`follow:`).
+  @synchronized(box.config) {
+    box.config.minimumFrameInterval = rift_sck_interval(max_fps);
+    [box.stream updateConfiguration:box.config
+                  completionHandler:^(NSError *error) {
+                    if (error) {
+                      rift_mac_share_log(1, "ScreenCaptureKit kept its rate: %s",
+                                         error.localizedDescription.UTF8String ?: "no reason");
+                    }
+                  }];
+  }
 }
 
 void rift_sck_stop(RiftSckStream *handle) {
