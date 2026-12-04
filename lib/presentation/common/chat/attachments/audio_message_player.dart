@@ -58,6 +58,9 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
 
   bool _loading = false;
   bool _playing = false;
+
+  /// Whether the player has said why it could not play ([ChatSoundPlayer.problems]).
+  bool _problemShown = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
@@ -71,8 +74,15 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
       if (!mounted) return;
       setState(() => _playing = playing);
     });
+    // The length the file states, read from its MP4 header by the sender,
+    // wins over the player's. AVFoundation takes Apple's 2112 samples of
+    // encoder delay off whatever the file says: 25 ms short of the 5 s of
+    // a file FFmpeg made, so a voice note of 2 s turned 0:01 as it
+    // started on a Mac (Dec 4 2026).
     _sound.durationChanges.listen((d) {
-      if (mounted) setState(() => _duration = d);
+      if (mounted && (widget.attachment.durationMs ?? 0) <= 0) {
+        setState(() => _duration = d);
+      }
     });
     _sound.positionChanges.listen((p) {
       if (mounted) setState(() => _position = p);
@@ -81,6 +91,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
       if (mounted) setState(() => _position = Duration.zero);
     });
     _sound.problems.listen((why) {
+      _problemShown = true;
       if (mounted) HelperMethods.showError(error: why);
     });
   }
@@ -107,7 +118,8 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
     setState(() => _loading = false);
     if (data == null || video) return;
     final played = await _sound.start(data, widget.attachment.mime);
-    if (!played && mounted) {
+    // A player that said why already needs no second toast saying it failed.
+    if (!played && mounted && !_problemShown) {
       HelperMethods.showError(error: 'This sound could not be played.');
     }
   }
