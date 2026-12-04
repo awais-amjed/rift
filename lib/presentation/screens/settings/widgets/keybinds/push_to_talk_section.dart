@@ -270,7 +270,8 @@ class _PushToTalkSectionState extends State<PushToTalkSection> {
           const KeyAccessNotice(
             message:
                 'Push-to-talk works only while Rift is in front. To use it '
-                'in other apps, allow Rift under Input Monitoring.',
+                'in other apps, allow Rift under Input Monitoring, then '
+                'restart Rift.',
           ),
         ],
         if (_hookCannotNameKey) ...[

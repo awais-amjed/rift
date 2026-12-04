@@ -287,7 +287,9 @@ Input Monitoring alone, asked for when a key or shortcut is first set; a Mac
 key is named from the layout as Flutter names it and matched in the Windows
 hook's codes (`mac_key_codes.dart`); in front the window acts on the call
 shortcuts, so a tap macOS has silenced never leaves them dead in Rift. macOS tells a running app nothing when Input Monitoring changes, so a
-grant takes effect, and the notice goes, only once Rift restarts.
+grant takes effect, and the notice goes, only once Rift restarts: the notice
+says so and has a Restart Rift button (`AppRestart`, `RiftRelaunch.m`), which
+rejoins the call as an update does.
 
 **G. App shell (runner + Dart + Rust).** `rift/window_seen` from window
 occlusion; single instance per profile with link handoff (`rift://` and

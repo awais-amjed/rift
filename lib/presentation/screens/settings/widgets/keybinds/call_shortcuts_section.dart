@@ -55,7 +55,8 @@ class CallShortcutsSection extends StatelessWidget {
           const KeyAccessNotice(
             message:
                 'These work only while Rift is in front. To use them in '
-                'other apps, allow Rift under Input Monitoring.',
+                'other apps, allow Rift under Input Monitoring, then '
+                'restart Rift.',
           )
         else
           Text(
