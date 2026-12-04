@@ -72,6 +72,40 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    and Rift's noise filter ran after WebRTC's processing. BlackHole had to be
    the output too, which `CALLS.md` explains.
 
+8. **The call's mic and speakers may be two devices on the Mac**
+   (`RiftCallRoute.m`, new, in all three copies, empty outside macOS; the
+   `selectAudioInput`/`selectAudioOutput` and device-list hunks of
+   `FlutterRTCMediaStream.m`, and the module's observer in
+   `FlutterWebRTCPlugin.m`, marked `RIFT PATCH 8`; CoreAudio and AudioToolbox
+   linked in `Package.swift`). With Apple's voice processing off (patch 7),
+   WebRTC's AVAudioEngine has one device unit for both directions, and the
+   module sets the input device and then the output on it, so a mic on another
+   device than the speakers never opened (-3010, "could not open your
+   microphone"; Dec 4 2026, a USB headset's mic and the Mac's speakers). The
+   module cannot be given a device joining the two either: it lists no
+   aggregate, virtual or unknown device (`IsInputDevice`/`IsOutputDevice` in
+   webrtc-sdk's `audio_device_utils_mac.cc`). So the module stays on the
+   system default for good, the picks go to `RiftCallRoute`, and it becomes the
+   module's observer, passing every event on to the one that was there
+   (LiveKit's). When the picks are one device, or both the default, it uses
+   that; otherwise it makes a private aggregate of the two only Rift sees (the
+   output's clock, the mic's drift corrected, the output's device first so the
+   engine plays there). It puts each new engine's unit on it when the engine
+   is made and again as it is enabled, having made the input node first: the
+   node puts the unit on macOS's aggregate of the defaults when it is made,
+   and the module reads the device's format from it straight after. A change
+   during a call stops the engine and posts AVAudioEngine's configuration
+   change notice, on which the module builds the engine again. Rift's device
+   lists hide the aggregates. Driven on a Mac mini Dec 4 2026 (BlackHole as
+   the mic, the HP monitor or the speakers as the output): the mic opened, the
+   chosen output ran and the other did not, and switching the output mid-call
+   between the monitor, System default and the speakers moved it each time.
+   Not driven: sound through it (BlackHole goes quiet whenever the reader runs
+   on another clock, the defaults' aggregate included), a real mic on another
+   device, a device unplugged or the default changing mid-call, and an output
+   with a mic of its own beside another mic (the aggregate records the
+   output's).
+
 Patches 4 and 6 are not needed on the Mac, read Dec 1 2026 in this copy and in
 webrtc-sdk's m150 source. Disposing a connection there removes it from the
 plugin's map, so a stats poll after it finds nothing, and the closed native
@@ -84,7 +118,7 @@ Nothing else differs. The desktop builds take their libwebrtc from
 `third_party/libwebrtc_version.ini`, upstream's, and build the plugin's C++
 from `common/cpp`. Android and iOS take theirs from their own package managers,
 and the web uses the browser's, so patches 1, 4, 5 and 6 change Linux and Windows
-only, 2 and 3 Android only, and 7 the Mac only.
+only, 2 and 3 Android only, and 7 and 8 the Mac only.
 
 ## libwebrtc and call keys
 

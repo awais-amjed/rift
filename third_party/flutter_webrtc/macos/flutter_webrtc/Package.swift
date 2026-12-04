@@ -36,7 +36,10 @@ let package = Package(
                 // minimum above predates the framework, so clang weak-imports its symbols
                 // and no explicit weak_framework flag is needed. This holds as long as
                 // ScreenCaptureKit APIs are only used behind availability checks.
-                .linkedFramework("ScreenCaptureKit")
+                .linkedFramework("ScreenCaptureKit"),
+                // RIFT PATCH 8: RiftCallRoute's aggregate of the call's mic and speakers.
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("AudioToolbox")
             ]
         )
     ]

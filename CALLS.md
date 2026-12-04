@@ -2662,6 +2662,20 @@ this too, and a person whose mic is a loopback device like BlackHole would
 lose it the same way. The open question is still whether WebRTC's canceller
 does as well as Apple's on a MacBook's own speakers and mics.
 
+**A mic and speakers on two devices.** Without VPIO, AVAudioEngine runs input
+and output through one device unit, and WebRTC's module sets the input device
+on it and then the output, so a mic on another device than the chosen speakers
+never opened (-3010; a USB headset's mic beside the Mac mini's speakers, Dec 4
+2026), and a chosen mic with the default speakers played the call into the
+mic's device. The module will not take a device joining the two either: it
+lists no aggregate. So it stays on the system default, which macOS joins
+itself, and Rift steers each engine it makes onto one device for the picks:
+that device, or a private aggregate of the two on the output's clock
+(`RiftCallRoute`, patch 8 in `third_party/flutter_webrtc/RIFT_PATCHES.md`).
+Driven with BlackHole as the mic: the mic opened and the chosen output ran,
+and switching the output mid-call moved it. A real mic on another device is
+not yet heard through it.
+
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
 18 dB on joining muted, with nothing recording, and the warm-up build did the

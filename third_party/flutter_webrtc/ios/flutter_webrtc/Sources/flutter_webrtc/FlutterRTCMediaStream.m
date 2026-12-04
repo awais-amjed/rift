@@ -7,6 +7,7 @@
 #import "VideoProcessingAdapter.h"
 #import "LocalVideoTrack.h"
 #import "LocalAudioTrack.h"
+#import "RiftCallRoute.h"
 
 @implementation RTCMediaStreamTrack (Flutter)
 
@@ -702,6 +703,7 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 #if TARGET_OS_OSX
     NSArray* inputDevices = [audioDeviceModule inputDevices];
     for (RTCIODevice* device in inputDevices) {
+      if ([RiftCallRoute hides:device.deviceId]) continue;  // RIFT PATCH 8
       [sources addObject:@{
         @"deviceId" : device.deviceId,
         @"label" : device.name,
@@ -711,6 +713,7 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 
     NSArray* outputDevices = [audioDeviceModule outputDevices];
     for (RTCIODevice* device in outputDevices) {
+      if ([RiftCallRoute hides:device.deviceId]) continue;  // RIFT PATCH 8
       [sources addObject:@{
         @"deviceId" : device.deviceId,
         @"label" : device.name,
@@ -756,16 +759,18 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 
 - (void)selectAudioInput:(NSString*)deviceId result:(FlutterResult)result {
 #if TARGET_OS_OSX
-  RTCAudioDeviceModule* audioDeviceModule = [self.peerConnectionFactory audioDeviceModule];
-  NSArray* inputDevices = [audioDeviceModule inputDevices];
-  for (RTCIODevice* device in inputDevices) {
-    if ([deviceId isEqualToString:device.deviceId]) {
-      [audioDeviceModule setInputDevice:device];
-      if (result)
-        result(nil);
-      return;
-    }
-  }
+  // RIFT PATCH 8: the mic and output are one route (RiftCallRoute).
+  [[RiftCallRoute shared] want:deviceId
+                         input:YES
+                          done:^(BOOL found) {
+                            if (!result) return;
+                            result(found ? nil
+                                         : [FlutterError
+                                               errorWithCode:@"selectAudioInputFailed"
+                                                     message:@"Error: deviceId not found!"
+                                                     details:nil]);
+                          }];
+  return;
 #endif
 #if TARGET_OS_IPHONE
   if (!self.audioSessionManagementEnabled) {
@@ -795,15 +800,17 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 
 - (void)selectAudioOutput:(NSString*)deviceId result:(FlutterResult)result {
 #if TARGET_OS_OSX
-  RTCAudioDeviceModule* audioDeviceModule = [self.peerConnectionFactory audioDeviceModule];
-  NSArray* outputDevices = [audioDeviceModule outputDevices];
-  for (RTCIODevice* device in outputDevices) {
-    if ([deviceId isEqualToString:device.deviceId]) {
-      [audioDeviceModule setOutputDevice:device];
-      result(nil);
-      return;
-    }
-  }
+  // RIFT PATCH 8: the mic and output are one route (RiftCallRoute).
+  [[RiftCallRoute shared] want:deviceId
+                         input:NO
+                          done:^(BOOL found) {
+                            result(found ? nil
+                                         : [FlutterError
+                                               errorWithCode:@"selectAudioOutputFailed"
+                                                     message:@"Error: deviceId not found!"
+                                                     details:nil]);
+                          }];
+  return;
 #endif
 #if TARGET_OS_IPHONE
   if (!self.audioSessionManagementEnabled) {

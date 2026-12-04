@@ -1,3 +1,4 @@
+#import "RiftCallRoute.h"
 #import "FlutterWebRTCPlugin.h"
 #import "AudioUtils.h"
 #import "CameraUtils.h"
@@ -330,7 +331,12 @@ static void FlutterWebRTCApplyFieldTrials(void) {
 #endif
 
   // Observe audio device module events.
+#if TARGET_OS_OSX
+  // RIFT PATCH 8: through RiftCallRoute, which puts each engine on the route.
+  [[RiftCallRoute shared] observe:_peerConnectionFactory.audioDeviceModule forwarding:self];
+#else
   _peerConnectionFactory.audioDeviceModule.observer = self;
+#endif
 
   return self;
 }
@@ -481,7 +487,13 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // device module's engine-lifecycle delegate. Only override the observer
         // when one is registered, leaving default behavior unchanged otherwise.
         if (gAudioDeviceModuleObserver != nil) {
+#if TARGET_OS_OSX
+            // RIFT PATCH 8: through RiftCallRoute, which puts each engine on the route.
+            [[RiftCallRoute shared] observe:_peerConnectionFactory.audioDeviceModule
+                                 forwarding:gAudioDeviceModuleObserver];
+#else
             _peerConnectionFactory.audioDeviceModule.observer = gAudioDeviceModuleObserver;
+#endif
         }
 
 #if TARGET_OS_OSX
