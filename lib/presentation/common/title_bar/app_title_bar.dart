@@ -112,7 +112,12 @@ class _AppTitleBarState extends State<AppTitleBar> {
           child: Stack(
             children: [
               // Draggable region covering the full bar, under the controls.
-              const Positioned.fill(
+              // Never const: its nullable `Window` is FFI-`Finalizable`, and
+              // as a constant it broke every incremental compile with "A
+              // const constructor can't have a body" (dart-lang/sdk#64487),
+              // so `flutter test` failed after any edit until its cache went.
+              // ignore: prefer_const_constructors
+              Positioned.fill(
                 child: DragToMoveArea(child: SizedBox.expand()),
               ),
               ListenableBuilder(
