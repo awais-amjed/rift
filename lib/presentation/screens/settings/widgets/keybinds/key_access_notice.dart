@@ -19,6 +19,11 @@ import '../../../../theme/theme_context.dart';
 /// window until it is allowed, and the button opens the pane where it is.
 /// macOS asks once by itself; after a no, this is the only way back.
 ///
+/// The button asks macOS first, since the pane lists only an app that has
+/// asked. Rift asks by itself only when it starts wanting a hook, so a Mac
+/// whose keys were already set when the permission was reset never asked,
+/// and Rift was missing from the pane it opened (Dec 4 2026).
+///
 /// A running Rift never learns the switch was turned on: macOS answers as it
 /// did when Rift started (Dec 2 2026). So Restart Rift is beside it, and
 /// brings Rift back into the call it was in.
@@ -33,6 +38,15 @@ class KeyAccessNotice extends StatefulWidget {
 
 class _KeyAccessNoticeState extends State<KeyAccessNotice> {
   bool _restarting = false;
+
+  Future<void> _openSettings() async {
+    try {
+      await KeyHook.askAccess();
+    } catch (e) {
+      HelperMethods.printDebug('KeyAccessNotice: access not asked – $e');
+    }
+    await KeyHook.openAccessSettings();
+  }
 
   Future<void> _restart() async {
     if (_restarting) return;
@@ -65,9 +79,9 @@ class _KeyAccessNoticeState extends State<KeyAccessNotice> {
         ButtonFooter(
           alignment: MainAxisAlignment.start,
           buttons: [
-            const AppButton(
+            AppButton(
               label: 'Open Settings',
-              onPressed: KeyHook.openAccessSettings,
+              onPressed: () => unawaited(_openSettings()),
               variant: AppButtonVariant.secondary,
             ),
             AppButton(
