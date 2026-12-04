@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 
 import '../chat_audio_source.dart';
 import 'chat_sound_player.dart';
+import 'playable_chat_sound.dart';
 
 /// A chat sound played by the audio player, from memory or the copy
 /// [ChatAudioSource] makes: every platform but the Mac.
@@ -35,7 +36,9 @@ class AudioplayersChatSound implements ChatSoundPlayer {
 
   @override
   Future<bool> start(Uint8List bytes, String mime) async {
-    final source = await ChatAudioSource.of(bytes, mime);
+    final playable = await PlayableChatSound.of(bytes, mime);
+    if (playable == null || _disposed) return false;
+    final source = await ChatAudioSource.of(playable.bytes, playable.mime);
     if (_disposed) {
       await source.release();
       return false;

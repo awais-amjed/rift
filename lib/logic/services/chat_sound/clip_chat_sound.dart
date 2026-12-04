@@ -5,6 +5,7 @@ import '../../../data/repositories/blob/blob_reader.dart';
 import '../../../src/rust/api/clips.dart';
 import '../chat_clip/chat_clip.dart';
 import 'chat_sound_player.dart';
+import 'playable_chat_sound.dart';
 
 /// How a [ClipChatSound] opens its clip: [ChatClip.open] but in tests.
 typedef ChatSoundOpener =
@@ -65,7 +66,9 @@ class ClipChatSound implements ChatSoundPlayer {
 
   @override
   Future<bool> start(Uint8List bytes, String mime) async {
-    final opened = await _open(MemoryBlobReader(bytes), mime);
+    final playable = await PlayableChatSound.of(bytes, mime);
+    if (playable == null) return false;
+    final opened = await _open(MemoryBlobReader(playable.bytes), playable.mime);
     final clip = opened.clip;
     if (clip == null) return false;
     if (_disposed) {

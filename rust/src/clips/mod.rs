@@ -60,6 +60,55 @@ pub(crate) struct Pcm {
     pub(crate) rate: u32,
 }
 
+impl Pcm {
+    /// How long it is, in milliseconds.
+    pub(crate) fn ms(&self) -> u64 {
+        let frames = self.samples.len() as u64 / u64::from(self.channels.max(1));
+        frames * 1000 / u64::from(self.rate.max(1))
+    }
+
+    /// It as a WAV file: 16-bit PCM, which every system's player reads.
+    pub(crate) fn wav(&self) -> Vec<u8> {
+        let data = (self.samples.len() * 2) as u32;
+        let block = self.channels * 2;
+        let mut out = Vec::with_capacity(44 + data as usize);
+        out.extend_from_slice(b"RIFF");
+        out.extend_from_slice(&(36 + data).to_le_bytes());
+        out.extend_from_slice(b"WAVEfmt ");
+        out.extend_from_slice(&16u32.to_le_bytes());
+        out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+        out.extend_from_slice(&self.channels.to_le_bytes());
+        out.extend_from_slice(&self.rate.to_le_bytes());
+        out.extend_from_slice(&(self.rate * u32::from(block)).to_le_bytes());
+        out.extend_from_slice(&block.to_le_bytes());
+        out.extend_from_slice(&16u16.to_le_bytes());
+        out.extend_from_slice(b"data");
+        out.extend_from_slice(&data.to_le_bytes());
+        for sample in &self.samples {
+            out.extend_from_slice(&sample.to_le_bytes());
+        }
+        out
+    }
+}
+
+/// A chat sound in Ogg, [bytes], as a WAV file for the chat's player, where
+/// the system reads no Ogg (Windows and the Mac, `sound_ogg`). Fails on one
+/// longer than [max_ms], which would take too much memory decoded whole,
+/// and on anything not Ogg Vorbis or Opus.
+#[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+pub(crate) fn ogg_as_wav(bytes: &[u8], max_ms: u32) -> Result<Vec<u8>, String> {
+    if !sound_ogg::is_ogg(bytes) {
+        return Err("Not an Ogg file".to_string());
+    }
+    // A second past the most, to tell one that is longer from one that ends
+    // right there.
+    let pcm = sound_ogg::decode(bytes, max_ms.saturating_add(1_000))?;
+    if pcm.ms() > u64::from(max_ms) {
+        return Err(format!("Longer than {} minutes", max_ms / 60_000));
+    }
+    Ok(pcm.wav())
+}
+
 /// [bytes]' sound, decoded by the system as a chat video's is (an Ogg one
 /// here, `sound_ogg`), at most
 /// [max_ms] of it: a soundboard clip, for the cue player to play on the

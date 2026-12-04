@@ -158,6 +158,23 @@ pub async fn clip_open(
     }
 }
 
+/// A chat sound in Ogg, [bytes], as a WAV file the chat's player can read,
+/// for Windows and the Mac, whose systems read no Ogg (`clips::sound_ogg`).
+/// At most [max_ms] long: decoded whole, a longer one fails.
+pub async fn ogg_sound_as_wav(bytes: Vec<u8>, max_ms: u32) -> Result<Vec<u8>, String> {
+    #[cfg(desktop)]
+    {
+        tokio::task::spawn_blocking(move || clips::ogg_as_wav(&bytes, max_ms))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (bytes, max_ms);
+        Err("Ogg is decoded by Rift only on the desktop".to_string())
+    }
+}
+
 /// The first picture of a video file of [length] bytes, its longer side at
 /// most [longest], as a JPEG: what the video's card shows before it plays.
 /// Its player reads the file by asking for it (`clip_read_stream`) under

@@ -360,6 +360,34 @@ mod tests {
     }
 
     #[test]
+    fn makes_a_chat_sound_a_wav_file() {
+        let wav = super::super::ogg_as_wav(OPUS_MONO, 60_000).unwrap();
+        let u16_at = |at: usize| u16::from_le_bytes([wav[at], wav[at + 1]]);
+        let u32_at = |at: usize| u32::from_le_bytes(wav[at..at + 4].try_into().unwrap());
+        assert_eq!(
+            (&wav[..4], &wav[8..16], &wav[36..40]),
+            (&b"RIFF"[..], &b"WAVEfmt "[..], &b"data"[..])
+        );
+        assert_eq!(u32_at(4) as usize, wav.len() - 8);
+        // PCM, one channel at 48 kHz, two bytes a frame.
+        assert_eq!(
+            (u16_at(20), u16_at(22), u32_at(24), u16_at(32), u16_at(34)),
+            (1, 1, 48_000, 2, 16)
+        );
+        assert_eq!(u32_at(40) as usize, 100_311 * 2);
+        assert_eq!(wav.len(), 44 + 100_311 * 2);
+    }
+
+    #[test]
+    fn refuses_a_chat_sound_too_long_or_not_ogg() {
+        // The join sound is 2.09 s.
+        assert!(super::super::ogg_as_wav(VORBIS, 2_000).is_err());
+        assert!(super::super::ogg_as_wav(VORBIS, 3_000).is_ok());
+        let mp3 = include_bytes!("../../../assets/audio/join.mp3");
+        assert!(super::super::ogg_as_wav(mp3, 60_000).is_err());
+    }
+
+    #[test]
     fn applies_the_headers_gain() {
         let louder = with_gain(vec![1_000, -1_000, 30_000], 6 * 256);
         assert!((1_990..=2_000).contains(&louder[0]), "{}", louder[0]);

@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -390652855;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 236035671;
 
 // Section: executor
 
@@ -1316,6 +1316,44 @@ fn wire__crate__api__screenshare__move_screenshare_impl(
                 transform_result_sse::<_, String>(
                     (move || async move {
                         let output_ok = crate::api::screenshare::move_screenshare(api_room).await?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__clips__ogg_sound_as_wav_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "ogg_sound_as_wav",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_bytes = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_max_ms = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, String>(
+                    (move || async move {
+                        let output_ok =
+                            crate::api::clips::ogg_sound_as_wav(api_bytes, api_max_ms).await?;
                         std::result::Result::Ok(output_ok)
                     })()
                     .await,
@@ -4253,108 +4291,109 @@ fn pde_ffi_dispatcher_primary_impl(
         35 => {
             wire__crate__api__screenshare__move_screenshare_impl(port, ptr, rust_vec_len, data_len)
         }
-        36 => wire__crate__api__blob_cipher__open_blob_impl(port, ptr, rust_vec_len, data_len),
-        37 => {
+        36 => wire__crate__api__clips__ogg_sound_as_wav_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__blob_cipher__open_blob_impl(port, ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__blob_cipher__open_blob_chunk_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => wire__crate__api__cue__play_cue_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__cue__play_sound_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__toast__remove_windows_toast_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__screenshare__screenshare_event_stream_impl(
+        39 => wire__crate__api__cue__play_cue_impl(port, ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__cue__play_sound_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__toast__remove_windows_toast_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__screenshare__screenshare_event_stream_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__blob_cipher__seal_blob_impl(port, ptr, rust_vec_len, data_len),
-        44 => {
+        44 => wire__crate__api__blob_cipher__seal_blob_impl(port, ptr, rust_vec_len, data_len),
+        45 => {
             wire__crate__api__blob_cipher__seal_blob_chunk_impl(port, ptr, rust_vec_len, data_len)
         }
-        45 => wire__crate__api__cue__set_cue_volume_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__mic_test__set_mic_test_gain_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__mic_test__set_mic_test_processing_impl(
+        46 => wire__crate__api__cue__set_cue_volume_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__mic_test__set_mic_test_gain_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__mic_test__set_mic_test_processing_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        51 => {
+        52 => {
             wire__crate__api__mic_test__set_mic_test_rnnoise_impl(port, ptr, rust_vec_len, data_len)
         }
-        52 => wire__crate__api__watching__set_watch_key_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__watching__set_watch_pictures_on_impl(
+        53 => wire__crate__api__watching__set_watch_key_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__watching__set_watch_pictures_on_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__watching__set_watch_volume_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__toast__show_windows_toast_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__soundshare__sound_share_event_stream_impl(
+        56 => wire__crate__api__watching__set_watch_volume_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__toast__show_windows_toast_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__soundshare__sound_share_event_stream_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__logs__start_log_file_impl(port, ptr, rust_vec_len, data_len),
-        59 => {
+        59 => wire__crate__api__logs__start_log_file_impl(port, ptr, rust_vec_len, data_len),
+        60 => {
             wire__crate__api__screenshare__start_screenshare_impl(port, ptr, rust_vec_len, data_len)
         }
-        60 => {
+        61 => {
             wire__crate__api__soundshare__start_sound_share_impl(port, ptr, rust_vec_len, data_len)
         }
-        61 => wire__crate__api__watching__start_watching_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__cue__stop_cue_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__mic_test__stop_mic_test_impl(port, ptr, rust_vec_len, data_len),
-        64 => {
+        62 => wire__crate__api__watching__start_watching_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__cue__stop_cue_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__mic_test__stop_mic_test_impl(port, ptr, rust_vec_len, data_len),
+        65 => {
             wire__crate__api__screenshare__stop_screenshare_impl(port, ptr, rust_vec_len, data_len)
         }
-        65 => {
+        66 => {
             wire__crate__api__soundshare__stop_sound_share_impl(port, ptr, rust_vec_len, data_len)
         }
-        66 => wire__crate__api__watching__stop_watching_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__screenshare__switch_screenshare_impl(
+        67 => wire__crate__api__watching__stop_watching_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__screenshare__switch_screenshare_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        70 => wire__crate__api__watching__unwatch_share_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__screenshare__update_screenshare_impl(
+        71 => wire__crate__api__watching__unwatch_share_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__screenshare__update_screenshare_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        72 => {
+        73 => {
             wire__crate__api__updater__updater_apply_on_exit_impl(port, ptr, rust_vec_len, data_len)
         }
-        73 => wire__crate__api__updater__updater_cancel_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__updater__updater_check_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__updater__updater_discard_pending_impl(
+        74 => wire__crate__api__updater__updater_cancel_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__updater__updater_check_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__updater__updater_discard_pending_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        76 => wire__crate__api__updater__updater_download_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__updater__updater_pause_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__updater__updater_pending_version_impl(
+        77 => wire__crate__api__updater__updater_download_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__updater__updater_pause_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__updater__updater_pending_version_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        79 => wire__crate__api__updater__updater_resume_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__updater__updater_startup_impl(port, ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__signatures__verify_ed25519_impl(port, ptr, rust_vec_len, data_len),
-        82 => {
+        80 => wire__crate__api__updater__updater_resume_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__updater__updater_startup_impl(port, ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__signatures__verify_ed25519_impl(port, ptr, rust_vec_len, data_len),
+        83 => {
             wire__crate__api__watching__watch_event_stream_impl(port, ptr, rust_vec_len, data_len)
         }
-        84 => wire__crate__api__watching__watch_plays_h264_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__watching__watch_plays_h265_impl(port, ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__watching__watch_share_impl(port, ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__watching__watch_share_stats_impl(port, ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__watching__watch_plays_h264_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__watching__watch_plays_h265_impl(port, ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__watching__watch_share_impl(port, ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__watching__watch_share_stats_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4371,24 +4410,24 @@ fn pde_ffi_dispatcher_sync_impl(
         18 => wire__crate__api__clips__clip_time_impl(ptr, rust_vec_len, data_len),
         19 => wire__crate__api__clips__clips_available_impl(ptr, rust_vec_len, data_len),
         25 => wire__crate__api__ducking__ducking_preference_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__noise_filter__retry_large_dpdfnet_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__noise_filter__set_dpdfnet_onnx_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__noise_filter__set_dpdfnet_small_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__noise_filter__set_dpdfnet_weights_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__watching__set_watch_output_impl(ptr, rust_vec_len, data_len),
-        68 => {
+        42 => wire__crate__api__noise_filter__retry_large_dpdfnet_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__noise_filter__set_dpdfnet_onnx_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__noise_filter__set_dpdfnet_small_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__noise_filter__set_dpdfnet_weights_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__watching__set_watch_output_impl(ptr, rust_vec_len, data_len),
+        69 => {
             wire__crate__api__noise_filter__take_dpdfnet_fell_back_impl(ptr, rust_vec_len, data_len)
         }
-        69 => wire__crate__api__noise_filter__take_dpdfnet_unfiltered_impl(
+        70 => wire__crate__api__noise_filter__take_dpdfnet_unfiltered_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        83 => {
+        84 => {
             wire__crate__api__watching__watch_frame_entry_points_impl(ptr, rust_vec_len, data_len)
         }
-        86 => wire__crate__api__watching__watch_plays_sound_impl(ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__logs__write_log_line_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__watching__watch_plays_sound_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__logs__write_log_line_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
