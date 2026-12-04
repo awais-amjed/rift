@@ -7,24 +7,28 @@ import '../../../../data/enums/server_permission.dart';
 import '../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../logic/cubits/soundboard/soundboard_cubit.dart';
+import '../../../common/count_pill.dart';
 import '../../../common/popover_surface.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
-import 'widgets/sound_clip_button.dart';
+import 'widgets/soundboard_clip_list.dart';
 import 'widgets/soundboard_listener_controls.dart';
+import 'widgets/soundboard_search_field.dart';
 
 /// The clips, while in a call.
 ///
 /// A list rather than a grid of glyphs: what a person is looking for here is
-/// a name, under time pressure, and a wall of emoji is a puzzle. It stays
-/// open after a press — pressing two in a row is the normal case, and a
-/// picker that closed each time would make that four taps.
+/// a name, under time pressure, and a wall of emoji is a puzzle. A field at
+/// the top finds one by name, and the list stops at a fixed height and
+/// scrolls. It stays open after a press — pressing two in a row is the
+/// normal case, and a picker that closed each time would make that four
+/// taps.
 ///
 /// Two shells, one list. On a pointer platform it is a card anchored to the
 /// button, which is the right object there. On a phone it is the body of a
 /// bottom sheet: a hand-rolled overlay pinned to a control at the bottom of
 /// the screen is a card under the thumb that opened it.
-class SoundboardPopover extends StatelessWidget {
+class SoundboardPopover extends StatefulWidget {
   /// The most the whole card may take — on a short window, what there is
   /// between the button and the top of the screen. The clip list gives up
   /// the space, so a cramped window shortens the list instead of pushing
@@ -36,10 +40,28 @@ class SoundboardPopover extends StatelessWidget {
 
   const SoundboardPopover({super.key, this.maxHeight, this.compact = false});
 
-  static const double width = 260;
+  static const double width = 320;
 
-  /// What the clip list takes when there is no ceiling to divide up.
-  static const double _listHeight = 264;
+  /// The most the clips take on a pointer platform: eight rows and a bit of
+  /// the ninth, so a longer board shows that it scrolls. Before, the card
+  /// always passed down the room above its button, so this never applied and
+  /// a full board grew as tall as the window.
+  static const double _listHeight = 320;
+
+  /// The card's side inset. The list's scrollbar takes a lane inside it
+  /// while the list scrolls (`LaneScrollView`).
+  static const double _inset = 14;
+
+  @override
+  State<SoundboardPopover> createState() => _SoundboardPopoverState();
+}
+
+class _SoundboardPopoverState extends State<SoundboardPopover> {
+  /// What the find field holds: which clips the list shows. The card's own
+  /// business, gone when it closes.
+  String _query = '';
+
+  bool get compact => widget.compact;
 
   @override
   Widget build(BuildContext context) {
@@ -72,13 +94,12 @@ class SoundboardPopover extends StatelessWidget {
     }
 
     return SizedBox(
-      width: width,
+      width: SoundboardPopover.width,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight ?? double.infinity),
-        child: PopoverSurface(
-          padding: const EdgeInsets.all(12),
-          child: _body(context),
+        constraints: BoxConstraints(
+          maxHeight: widget.maxHeight ?? double.infinity,
         ),
+        child: PopoverSurface(child: _body(context)),
       ),
     );
   }
@@ -117,21 +138,46 @@ class SoundboardPopover extends StatelessWidget {
     final channelTookIt =
         !canPlay && permissions != null && SoundboardCubit.mayPlay(permissions);
 
+    // The phone's sheet pads its body already; the card insets each part.
+    final inset = compact ? 0.0 : SoundboardPopover._inset;
+
     return BlocBuilder<SoundboardCubit, SoundboardState>(
       builder: (context, state) {
+        final ready =
+            state.status != SoundboardStatus.loading &&
+            state.status != SoundboardStatus.error &&
+            !state.isEmpty;
+        final query = _query.trim().toLowerCase();
+        final shown = query.isEmpty
+            ? state.sounds
+            : [
+                for (final sound in state.sounds)
+                  if (sound.name.toLowerCase().contains(query)) sound,
+              ];
+
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'SOUNDBOARD',
-              style: AppText.sectionLabel.copyWith(color: theme.textTertiary),
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, inset, inset, 10),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Text(
+                    'SOUNDBOARD',
+                    style: AppText.sectionLabel.copyWith(
+                      color: theme.textTertiary,
+                    ),
+                  ),
+                  if (ready) CountPill(state.sounds.length),
+                ],
+              ),
             ),
-            SizedBox(height: compact ? 10 : 8),
             if (state.status == SoundboardStatus.loading)
-              _note(context, 'Loading…')
+              _note(context, 'Loading…', inset)
             else if (state.status == SoundboardStatus.error)
-              _note(context, state.error ?? 'Could not load the clips.')
+              _note(context, state.error ?? 'Could not load the clips.', inset)
             else if (state.isEmpty)
               // The button is only shown on an empty board to somebody
               // who can fill it, so telling *them* that somebody who can
@@ -144,54 +190,63 @@ class SoundboardPopover extends StatelessWidget {
                           'Soundboard.'
                     : 'No clips yet. Somebody who can manage the server '
                           'adds them under Manage server → Soundboard.',
+                inset,
               )
             else ...[
+              Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, 10),
+                child: SoundboardSearchField(
+                  compact: compact,
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+              ),
               if (!canPlay)
                 _note(
                   context,
                   '${channelTookIt ? 'This channel doesn\'t let you play clips' : 'You cannot play clips on this server'}'
                   ' — everything below is somebody else\'s to press.',
+                  inset,
                 ),
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: maxHeight == null && !compact
-                        ? _listHeight
-                        : double.infinity,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final sound in state.sounds) ...[
-                          SoundClipButton(
-                            sound: sound,
-                            compact: compact,
-                            justPressed: state.pressed.contains(sound.id),
-                            onTap: canPlay
-                                ? () => context.read<SoundboardCubit>().press(
-                                    sound,
-                                  )
-                                : null,
-                          ),
-                          SizedBox(height: compact ? 6 : 4),
-                        ],
-                      ],
+              if (shown.isEmpty)
+                _note(context, 'No clip called “${_query.trim()}”.', inset)
+              else
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: compact
+                          ? double.infinity
+                          : SoundboardPopover._listHeight,
+                    ),
+                    child: SoundboardClipList(
+                      sounds: shown,
+                      pressed: state.pressed,
+                      compact: compact,
+                      // A row's own inset (its glyph sits 5 in) makes up
+                      // the rest of the card's.
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 0 : SoundboardPopover._inset - 5,
+                      ),
+                      onPress: canPlay
+                          ? context.read<SoundboardCubit>().press
+                          : null,
                     ),
                   ),
                 ),
-              ),
             ],
-            SizedBox(height: compact ? 8 : 6),
-            Divider(color: theme.borderPrimary, height: compact ? 15 : 13),
-            SoundboardListenerControls(compact: compact),
+            const SizedBox(height: 8),
+            Divider(color: theme.borderPrimary, height: 1),
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, 10, inset, compact ? 0 : 12),
+              child: SoundboardListenerControls(compact: compact),
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _note(BuildContext context, String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
+  Widget _note(BuildContext context, String text, double inset) => Padding(
+    padding: EdgeInsets.fromLTRB(inset, 0, inset, 6),
     child: Text(
       text,
       style: AppText.rowQuiet.copyWith(color: context.theme.textTertiary),

@@ -12,6 +12,7 @@ import '../../../logic/helper_methods.dart';
 import '../../../logic/services/quote_lookup.dart';
 import '../../theme/app_text.dart';
 import '../../theme/theme_context.dart';
+import '../scroll_lane.dart';
 import 'attachments/attachment_loader.dart';
 import 'call_log_row.dart';
 import 'date_divider.dart';
@@ -418,43 +419,51 @@ class _ChatMessageListState extends State<ChatMessageList>
         if (items[i] case _MsgItem(:final message))
           _jumper.keyFor(message.rowId): items.length - 1 - i,
     };
-    return ListView.builder(
+    // The scrollbar in its own lane at the panel's edge (`ScrollLane`): the
+    // rows, hover wash included, stop short of it.
+    return ScrollLane(
       controller: widget.controller,
-      reverse: true,
-      padding: const EdgeInsets.only(top: 12, bottom: 12),
-      itemCount: items.length,
-      findChildIndexCallback: (key) => placeOf[key],
-      itemBuilder: (context, reversedIndex) {
-        final item = items[items.length - 1 - reversedIndex];
-        if (item is _DateItem) {
-          return DateDivider(label: item.label);
-        }
-        if (item is _CallItem) {
-          return CallLogRow(call: item.call, myId: widget.myId ?? '');
-        }
-        if (item is _KeyChangeItem) {
-          return KeyChangeRow(at: item.at, lines: widget.keyChanges!);
-        }
-        final msg = (item as _MsgItem).message;
-        final origin = _originOf(msg, byId);
-        final inputs = (
-          message: msg,
-          showHeader: item.showHeader,
-          repliedTo: origin.original,
-          originState: origin.state,
-          flashToken: msg.rowId == _flashRowId ? _flashToken : null,
-          animateIn: _animating.contains(msg.id),
-          pollTally: widget.pollTallies[msg.id],
-        );
-        // The GlobalKey goes on a wrapper, not on the row. It exists
-        // only to give [MessageJumper] something to scroll to, and the
-        // row's own key is load-bearing for a different reason — see
-        // [_buildRow]. One widget cannot carry both.
-        return KeyedSubtree(
-          key: _jumper.keyFor(msg.rowId),
-          child: _keptRow(msg.rowId, inputs, () => _buildRow(inputs)),
-        );
-      },
+      builder: (context, controller, lane) => ListView.builder(
+        controller: controller,
+        reverse: true,
+        padding: ScrollLane.pad(
+          const EdgeInsets.only(top: 12, bottom: 12),
+          lane,
+        ),
+        itemCount: items.length,
+        findChildIndexCallback: (key) => placeOf[key],
+        itemBuilder: (context, reversedIndex) {
+          final item = items[items.length - 1 - reversedIndex];
+          if (item is _DateItem) {
+            return DateDivider(label: item.label);
+          }
+          if (item is _CallItem) {
+            return CallLogRow(call: item.call, myId: widget.myId ?? '');
+          }
+          if (item is _KeyChangeItem) {
+            return KeyChangeRow(at: item.at, lines: widget.keyChanges!);
+          }
+          final msg = (item as _MsgItem).message;
+          final origin = _originOf(msg, byId);
+          final inputs = (
+            message: msg,
+            showHeader: item.showHeader,
+            repliedTo: origin.original,
+            originState: origin.state,
+            flashToken: msg.rowId == _flashRowId ? _flashToken : null,
+            animateIn: _animating.contains(msg.id),
+            pollTally: widget.pollTallies[msg.id],
+          );
+          // The GlobalKey goes on a wrapper, not on the row. It exists
+          // only to give [MessageJumper] something to scroll to, and the
+          // row's own key is load-bearing for a different reason — see
+          // [_buildRow]. One widget cannot carry both.
+          return KeyedSubtree(
+            key: _jumper.keyFor(msg.rowId),
+            child: _keptRow(msg.rowId, inputs, () => _buildRow(inputs)),
+          );
+        },
+      ),
     );
   }
 

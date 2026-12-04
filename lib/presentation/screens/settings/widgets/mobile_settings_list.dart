@@ -8,6 +8,7 @@ import '../../../../logic/cubits/supabase_backup/supabase_backup_cubit.dart';
 import '../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../common/app_modal.dart';
 import '../../../common/back_chevron_button.dart';
+import '../../../common/scroll_lane.dart';
 import '../../../common/server_scope.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
@@ -79,107 +80,114 @@ class MobileSettingsList extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-            children: [
-              if (hasServer) ...[
-                SettingsProfileCard(
-                  onEdit: () => showAppModal<bool>(
-                    context: context,
-                    modal: const ProfileEditModal(),
+          child: ScrollLane(
+            builder: (_, scroll, lane) => ListView(
+              controller: scroll,
+              padding: ScrollLane.pad(
+                const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                lane,
+              ),
+              children: [
+                if (hasServer) ...[
+                  SettingsProfileCard(
+                    onEdit: () => showAppModal<bool>(
+                      context: context,
+                      modal: const ProfileEditModal(),
+                    ),
                   ),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: SettingsMediaToggle(
+                        icon: micOn ? Icons.mic_none_rounded : Icons.mic_off,
+                        label: micOn ? 'Mic on' : 'Mic off',
+                        isOff: !micOn,
+                        onTap: () =>
+                            context.read<LiveKitCubit>().toggleMicrophone(),
+                      ),
+                    ),
+                    Expanded(
+                      child: SettingsMediaToggle(
+                        icon: deafened
+                            ? Icons.headset_off_rounded
+                            : Icons.headset_rounded,
+                        label: deafened ? 'Audio off' : 'Audio on',
+                        isOff: deafened,
+                        onTap: () =>
+                            context.read<LiveKitCubit>().toggleDeafen(),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                _Group(
+                  label: 'PREFERENCES',
+                  rows: [
+                    SettingsLinkRow(
+                      icon: Icons.tune_rounded,
+                      label: SettingsTab.general.label,
+                      subtitle:
+                          'Sensitive content, link previews, voice channels',
+                      onTap: () => onTabSelected(SettingsTab.general),
+                    ),
+                    SettingsLinkRow(
+                      icon: Icons.palette_outlined,
+                      label: SettingsTab.appearance.label,
+                      subtitle: 'Theme, color palette',
+                      value: palette,
+                      onTap: () => onTabSelected(SettingsTab.appearance),
+                    ),
+                    SettingsLinkRow(
+                      icon: Icons.graphic_eq_rounded,
+                      label: SettingsTab.voiceAndAudio.label,
+                      subtitle: 'Mic test, noise suppression, sounds',
+                      onTap: () => onTabSelected(SettingsTab.voiceAndAudio),
+                    ),
+                    // A desktop window narrowed to a phone's width lists these
+                    // too; a phone has neither.
+                    if (SettingsTab.available.contains(SettingsTab.clips))
+                      SettingsLinkRow(
+                        icon: SettingsTab.clips.icon,
+                        label: SettingsTab.clips.label,
+                        subtitle: 'Clip length, the shortcut, recent clips',
+                        onTap: () => onTabSelected(SettingsTab.clips),
+                      ),
+                    if (SettingsTab.available.contains(SettingsTab.keybinds))
+                      SettingsLinkRow(
+                        icon: SettingsTab.keybinds.icon,
+                        label: SettingsTab.keybinds.label,
+                        subtitle: 'Push-to-talk, call shortcuts',
+                        onTap: () => onTabSelected(SettingsTab.keybinds),
+                      ),
+                    SettingsLinkRow(
+                      icon: Icons.cloud_outlined,
+                      label: SettingsTab.backup.label,
+                      subtitle: backup ?? 'Sign in, cloud backup, recovery key',
+                      onTap: () => onTabSelected(SettingsTab.backup),
+                    ),
+                  ],
+                ),
+                _Group(
+                  label: 'SUPPORT',
+                  rows: [
+                    SettingsLinkRow(
+                      icon: SettingsTab.help.icon,
+                      label: SettingsTab.help.label,
+                      subtitle: 'Report a bug',
+                      onTap: () => onTabSelected(SettingsTab.help),
+                    ),
+                    SettingsLinkRow(
+                      icon: SettingsTab.about.icon,
+                      label: SettingsTab.about.label,
+                      subtitle: 'Version, website, privacy policy',
+                      onTap: () => onTabSelected(SettingsTab.about),
+                    ),
+                  ],
+                ),
               ],
-              Row(
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: SettingsMediaToggle(
-                      icon: micOn ? Icons.mic_none_rounded : Icons.mic_off,
-                      label: micOn ? 'Mic on' : 'Mic off',
-                      isOff: !micOn,
-                      onTap: () =>
-                          context.read<LiveKitCubit>().toggleMicrophone(),
-                    ),
-                  ),
-                  Expanded(
-                    child: SettingsMediaToggle(
-                      icon: deafened
-                          ? Icons.headset_off_rounded
-                          : Icons.headset_rounded,
-                      label: deafened ? 'Audio off' : 'Audio on',
-                      isOff: deafened,
-                      onTap: () => context.read<LiveKitCubit>().toggleDeafen(),
-                    ),
-                  ),
-                ],
-              ),
-              _Group(
-                label: 'PREFERENCES',
-                rows: [
-                  SettingsLinkRow(
-                    icon: Icons.tune_rounded,
-                    label: SettingsTab.general.label,
-                    subtitle:
-                        'Sensitive content, link previews, voice channels',
-                    onTap: () => onTabSelected(SettingsTab.general),
-                  ),
-                  SettingsLinkRow(
-                    icon: Icons.palette_outlined,
-                    label: SettingsTab.appearance.label,
-                    subtitle: 'Theme, color palette',
-                    value: palette,
-                    onTap: () => onTabSelected(SettingsTab.appearance),
-                  ),
-                  SettingsLinkRow(
-                    icon: Icons.graphic_eq_rounded,
-                    label: SettingsTab.voiceAndAudio.label,
-                    subtitle: 'Mic test, noise suppression, sounds',
-                    onTap: () => onTabSelected(SettingsTab.voiceAndAudio),
-                  ),
-                  // A desktop window narrowed to a phone's width lists these
-                  // too; a phone has neither.
-                  if (SettingsTab.available.contains(SettingsTab.clips))
-                    SettingsLinkRow(
-                      icon: SettingsTab.clips.icon,
-                      label: SettingsTab.clips.label,
-                      subtitle: 'Clip length, the shortcut, recent clips',
-                      onTap: () => onTabSelected(SettingsTab.clips),
-                    ),
-                  if (SettingsTab.available.contains(SettingsTab.keybinds))
-                    SettingsLinkRow(
-                      icon: SettingsTab.keybinds.icon,
-                      label: SettingsTab.keybinds.label,
-                      subtitle: 'Push-to-talk, call shortcuts',
-                      onTap: () => onTabSelected(SettingsTab.keybinds),
-                    ),
-                  SettingsLinkRow(
-                    icon: Icons.cloud_outlined,
-                    label: SettingsTab.backup.label,
-                    subtitle: backup ?? 'Sign in, cloud backup, recovery key',
-                    onTap: () => onTabSelected(SettingsTab.backup),
-                  ),
-                ],
-              ),
-              _Group(
-                label: 'SUPPORT',
-                rows: [
-                  SettingsLinkRow(
-                    icon: SettingsTab.help.icon,
-                    label: SettingsTab.help.label,
-                    subtitle: 'Report a bug',
-                    onTap: () => onTabSelected(SettingsTab.help),
-                  ),
-                  SettingsLinkRow(
-                    icon: SettingsTab.about.icon,
-                    label: SettingsTab.about.label,
-                    subtitle: 'Version, website, privacy policy',
-                    onTap: () => onTabSelected(SettingsTab.about),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ],

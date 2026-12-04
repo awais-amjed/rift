@@ -6,6 +6,7 @@ import '../../app_modal.dart';
 import '../../empty_state.dart';
 import '../../loading_block.dart';
 import '../../popover_surface.dart';
+import '../../scroll_lane.dart';
 import 'pinned_message_tile.dart';
 import 'pinned_messages_header.dart';
 
@@ -137,21 +138,24 @@ class _PinnedMessagesPanelState extends State<PinnedMessagesPanel> {
             'the conversation can find it.',
       );
     }
-    return ListView.separated(
-      shrinkWrap: true,
-      padding: const EdgeInsets.all(6),
-      itemCount: pins.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 2),
-      itemBuilder: (context, i) {
-        final message = pins[i];
-        return PinnedMessageTile(
-          key: ValueKey(message.id),
-          message: message,
-          displayNames: widget.displayNames,
-          onJump: widget.onJump == null ? null : () => _jump(message),
-          onUnpin: widget.onUnpin == null ? null : () => _unpin(message),
-        );
-      },
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.separated(
+        controller: scroll,
+        shrinkWrap: true,
+        padding: ScrollLane.pad(const EdgeInsets.all(6), lane),
+        itemCount: pins.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 2),
+        itemBuilder: (context, i) {
+          final message = pins[i];
+          return PinnedMessageTile(
+            key: ValueKey(message.id),
+            message: message,
+            displayNames: widget.displayNames,
+            onJump: widget.onJump == null ? null : () => _jump(message),
+            onUnpin: widget.onUnpin == null ? null : () => _unpin(message),
+          );
+        },
+      ),
     );
   }
 }

@@ -77,6 +77,14 @@ class _MemberCardAnchorState extends State<MemberCardAnchor> {
   /// click outside.
   final _tapGroup = Object();
 
+  /// Where the row is, in the overlay's coordinates, while the card is open.
+  /// Measured when the card opens and after each frame, never during a build:
+  /// a list moving the row's item rebuilds it before laying it out again, and
+  /// a measure then threw, drawing Flutter's grey error box over the whole
+  /// window (report f0af183e, Dec 2).
+  Rect? _anchor;
+  bool _measureQueued = false;
+
   @override
   void dispose() {
     _scroll?.removeListener(_close);
@@ -86,6 +94,7 @@ class _MemberCardAnchorState extends State<MemberCardAnchor> {
   void _close() {
     _scroll?.removeListener(_close);
     _scroll = null;
+    _anchor = null;
     if (mounted && _portal.isShowing) _portal.hide();
   }
 
@@ -97,16 +106,32 @@ class _MemberCardAnchorState extends State<MemberCardAnchor> {
       // Their roles are read for the rows on screen, which a call's roster
       // is not one of.
       context.read<ServerMembersCubit>().resolve([widget.userId]);
+      _anchor = _rowIn();
       _portal.show();
     }
   }
 
-  /// The row's box in [overlay]'s coordinates, or null before it has one.
-  Rect? _rowIn(BuildContext overlay) {
+  /// The row's box in the overlay's coordinates, or null before it has one.
+  /// Only once layout is done: from an event or after a frame.
+  Rect? _rowIn() {
     final row = context.findRenderObject() as RenderBox?;
-    final ground = overlay.findRenderObject() as RenderBox?;
-    if (row == null || ground == null || !row.hasSize) return null;
+    final ground = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (row == null || ground == null || !row.attached || !row.hasSize) {
+      return null;
+    }
     return row.localToGlobal(Offset.zero, ancestor: ground) & row.size;
+  }
+
+  /// Follows the row once this frame is laid out, if this build moved it.
+  void _measureAfterFrame() {
+    if (_measureQueued) return;
+    _measureQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureQueued = false;
+      if (!mounted || !_portal.isShowing) return;
+      final rect = _rowIn();
+      if (rect != _anchor) setState(() => _anchor = rect);
+    });
   }
 
   /// From the row's context, not the card's: the card is gone by the time
@@ -136,10 +161,11 @@ class _MemberCardAnchorState extends State<MemberCardAnchor> {
             child: widget.child,
           ),
         );
+    if (_portal.isShowing) _measureAfterFrame();
     return OverlayPortal(
       controller: _portal,
       overlayChildBuilder: (overlayContext) {
-        final rect = _rowIn(Overlay.of(overlayContext).context);
+        final rect = _anchor;
         if (rect == null) return const SizedBox.shrink();
         return Positioned.fill(
           child: CustomSingleChildLayout(

@@ -8,6 +8,7 @@ import '../../../../../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../../../../../common/app_button.dart';
 import '../../../../../../../../common/popover_surface.dart';
+import '../../../../../../../../common/scroll_lane.dart';
 import '../../../../../../../../common/server_scope.dart';
 import 'member_card_about.dart';
 import 'member_card_controls.dart';
@@ -92,49 +93,53 @@ class MemberCard extends StatelessWidget {
       child: PopoverSurface(
         // A tall card in a short window scrolls rather than overflowing:
         // the layout keeps it inside the window, not its content.
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              MemberCardHeader(
-                userId: userId,
-                name: name,
-                sharing: sharing,
-                isMe: isMe,
-                onProfile: onProfile,
-              ),
-              MemberCardAbout(userId: userId, channelId: channelId),
-              if (sharing)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    MemberCardStream(
-                      userId: userId,
-                      gapBelow: canWatch ? 12 : 0,
-                    ),
-                    if (canWatch)
-                      AppButton(
-                        label: switch (where) {
-                          _Where.elsewhere => 'Join and watch',
-                          _Where.inCall => 'Watch stream',
-                          _Where.watching => 'Open stream',
-                        },
-                        // Quiet, like the tile's: the stream line and its
-                        // watchers above are what the card is showing.
-                        variant: AppButtonVariant.secondary,
-                        icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                        expanded: true,
-                        onPressed: () => watch(channelId),
-                      ),
-                  ],
+        child: ScrollLane(
+          endMargin: PopoverSurface.thumbEnds,
+          builder: (_, scroll, lane) => SingleChildScrollView(
+            controller: scroll,
+            padding: ScrollLane.pad(const EdgeInsets.all(12), lane),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                MemberCardHeader(
+                  userId: userId,
+                  name: name,
+                  sharing: sharing,
+                  isMe: isMe,
+                  onProfile: onProfile,
                 ),
-              MemberCardControls(userId: userId, name: name, onCall: onClose),
-              MemberCardModeration(userId: userId, channelId: channelId),
-              if (!isMe) MemberCardMessage(userId: userId, name: name),
-            ],
+                MemberCardAbout(userId: userId, channelId: channelId),
+                if (sharing)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      MemberCardStream(
+                        userId: userId,
+                        gapBelow: canWatch ? 12 : 0,
+                      ),
+                      if (canWatch)
+                        AppButton(
+                          label: switch (where) {
+                            _Where.elsewhere => 'Join and watch',
+                            _Where.inCall => 'Watch stream',
+                            _Where.watching => 'Open stream',
+                          },
+                          // Quiet, like the tile's: the stream line and its
+                          // watchers above are what the card is showing.
+                          variant: AppButtonVariant.secondary,
+                          icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                          expanded: true,
+                          onPressed: () => watch(channelId),
+                        ),
+                    ],
+                  ),
+                MemberCardControls(userId: userId, name: name, onCall: onClose),
+                MemberCardModeration(userId: userId, channelId: channelId),
+                if (!isMe) MemberCardMessage(userId: userId, name: name),
+              ],
+            ),
           ),
         ),
       ),

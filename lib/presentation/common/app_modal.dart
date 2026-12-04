@@ -4,6 +4,7 @@ import '../../data/constants.dart';
 import '../responsive/shell_scope.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_context.dart';
+import './scroll_lane.dart';
 import 'app_modal_header.dart';
 import 'back_chevron_button.dart';
 import 'button_footer.dart';
@@ -208,12 +209,18 @@ class AppModal extends StatelessWidget {
             Flexible(
               child:
                   body ??
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 18,
+                  ScrollLane(
+                    builder: (_, scroll, lane) => SingleChildScrollView(
+                      controller: scroll,
+                      padding: ScrollLane.pad(
+                        const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 18,
+                        ),
+                        lane,
+                      ),
+                      child: _form,
                     ),
-                    child: _form,
                   ),
             ),
             if (actions != null) ...[

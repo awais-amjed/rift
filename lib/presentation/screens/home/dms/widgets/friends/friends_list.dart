@@ -11,6 +11,7 @@ import '../../../../../../logic/cubits/central_dm/central_dm_cubit.dart';
 import '../../../../../common/empty_state.dart';
 import '../../../../../common/list_loading_footer.dart';
 import '../../../../../common/loading_block.dart';
+import '../../../../../common/scroll_lane.dart';
 import '../../../channels/channel_list/widgets/section_header.dart';
 import '../../../profile/person/show_person_profile.dart';
 import '../../open_central_conversation.dart';
@@ -85,10 +86,16 @@ class FriendsList extends StatelessWidget {
     }
     if (pages.any((page) => page.hasMore)) rows.add(const ListLoadingFooter());
 
-    return ListView.builder(
-      padding: const EdgeInsets.only(top: 6, bottom: 24),
-      itemCount: rows.length,
-      itemBuilder: (context, index) => rows[index],
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.builder(
+        controller: scroll,
+        padding: ScrollLane.pad(
+          const EdgeInsets.only(top: 6, bottom: 24),
+          lane,
+        ),
+        itemCount: rows.length,
+        itemBuilder: (context, index) => rows[index],
+      ),
     );
   }
 

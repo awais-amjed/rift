@@ -4,6 +4,7 @@ import '../../../logic/cubits/theme/theme_cubit.dart';
 import '../../theme/app_text.dart';
 import '../../theme/theme_context.dart';
 import '../back_chevron_button.dart';
+import '../lane_scroll_view.dart';
 import '../popover_surface.dart';
 import 'context_menu_sheet.dart';
 
@@ -29,6 +30,10 @@ class ContextMenuPanel extends StatelessWidget {
   final List<Widget> children;
   final double maxWidth;
 
+  /// The most the card may take, its rows scrolling under it — a dropdown's
+  /// long list. Otherwise only the window bounds it.
+  final double? maxHeight;
+
   const ContextMenuPanel({
     super.key,
     required this.children,
@@ -37,7 +42,11 @@ class ContextMenuPanel extends StatelessWidget {
     this.leading,
     this.caption,
     this.maxWidth = 232,
+    this.maxHeight,
   });
+
+  /// Between the card's edge and its rows.
+  static const double _inset = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -73,16 +82,31 @@ class ContextMenuPanel extends StatelessWidget {
     // menu, which ran to Kick and Ban at the bottom, was cut off in a window
     // 650 px tall.
     return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
+      constraints: BoxConstraints(
+        maxWidth: maxWidth,
+        maxHeight: maxHeight ?? double.infinity,
+      ),
       child: PopoverSurface(
-        padding: const EdgeInsets.all(6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (heading != null) _buildHeading(themeState),
+            if (heading != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(_inset, _inset, _inset, 0),
+                child: _buildHeading(themeState),
+              ),
             Flexible(
-              child: SingleChildScrollView(
+              // The scrollbar in a lane of its own, not over the rows, and
+              // at the card's edge: the inset is inside the scroll.
+              child: LaneScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  _inset,
+                  heading == null ? _inset : 0,
+                  _inset,
+                  _inset,
+                ),
+                endMargin: PopoverSurface.thumbEnds,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

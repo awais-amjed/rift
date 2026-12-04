@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../logic/services/screen_share_sources.dart';
 import '../../../../../src/rust/api/screenshare/types.dart';
+import '../../../../common/scroll_lane.dart';
 import 'source_tile.dart';
 
 /// The windows or screens to pick from, as tiles: with their pictures on
@@ -52,28 +53,34 @@ class SourceThumbnailGrid extends StatelessWidget {
         final room = constraints.maxWidth - _scrollbarRoom;
         final columns = _columnsFor(room);
         final tile = (room - _gap * (columns - 1)) / columns;
-        return GridView.builder(
-          padding: const EdgeInsets.only(right: _scrollbarRoom),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: _gap,
-            mainAxisSpacing: _gap,
-            mainAxisExtent: tile * 9 / 16 + SourceTile.labelHeight,
+        return ScrollLane(
+          builder: (_, scroll, lane) => GridView.builder(
+            controller: scroll,
+            padding: ScrollLane.pad(
+              const EdgeInsets.only(right: _scrollbarRoom),
+              lane,
+            ),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              crossAxisSpacing: _gap,
+              mainAxisSpacing: _gap,
+              mainAxisExtent: tile * 9 / 16 + SourceTile.labelHeight,
+            ),
+            itemCount: sources.length,
+            itemBuilder: (context, i) {
+              final source = sources[i];
+              return SourceTile(
+                label: ScreenShareSources.labelOf(source, captureFullScreen),
+                thumbnail: thumbnails[source.index],
+                screen: captureFullScreen,
+                app: source.appId,
+                minimised: source.minimised,
+                sharedNow: marksShared && source.shared,
+                selected: source.index == selectedIndex,
+                onTap: () => onChanged(source),
+              );
+            },
           ),
-          itemCount: sources.length,
-          itemBuilder: (context, i) {
-            final source = sources[i];
-            return SourceTile(
-              label: ScreenShareSources.labelOf(source, captureFullScreen),
-              thumbnail: thumbnails[source.index],
-              screen: captureFullScreen,
-              app: source.appId,
-              minimised: source.minimised,
-              sharedNow: marksShared && source.shared,
-              selected: source.index == selectedIndex,
-              onTap: () => onChanged(source),
-            );
-          },
         );
       },
     );

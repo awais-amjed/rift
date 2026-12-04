@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/enums/auth_status.dart';
 import '../../logic/cubits/vault/vault_cubit.dart';
+import '../../logic/services/open_popover.dart';
 import '../../logic/services/window_dim.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
@@ -27,7 +28,7 @@ class AppRoutes {
   static GoRouter router(VaultCubit vaultCubit) => GoRouter(
     initialLocation: home,
     navigatorKey: navigatorKey,
-    observers: [WindowDimObserver()],
+    observers: [WindowDimObserver(), OpenPopoverObserver()],
     refreshListenable: _VaultRefreshListenable(vaultCubit),
     // A place the app has no page for, from outside it: a link Android also
     // handed the router, or a stale address in a browser. Home, rather than

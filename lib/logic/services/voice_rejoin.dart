@@ -10,16 +10,29 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 /// without a word. A rejoin mints a new token, as every join does, and gets
 /// straight back in.
 abstract final class VoiceRejoin {
-  /// Whether a call that dropped for [reason] should be joined again.
+  /// Whether a call that dropped for [reason] should be joined again, with
+  /// [reconnecting] saying whether LiveKit was reconnecting it when it did.
   ///
   /// Only the reasons where the connection gave out, not the ones where
   /// somebody ended the call. Being removed, the room being deleted, or the
-  /// same account joining from somewhere else are each a decision, and joining
+  /// same device joining from somewhere else are each a decision, and joining
   /// straight back in would undo it.
-  static bool rejoinsAfter(lk.DisconnectReason? reason) => switch (reason) {
+  ///
+  /// Except a duplicate in a reconnect. A call's identity names the device,
+  /// so the duplicate there is this device's own earlier connection: a join
+  /// that hung while the server was out of reach, let in when it came back,
+  /// put the reconnect out (Dec 4 2026, a local LiveKit paused for four
+  /// minutes mid-call). Out of a reconnect it is another tab of the same
+  /// browser, which shares the device, and joining back would put that one
+  /// out in turn.
+  static bool rejoinsAfter(
+    lk.DisconnectReason? reason, {
+    bool reconnecting = false,
+  }) => switch (reason) {
     lk.DisconnectReason.reconnectAttemptsExceeded ||
     lk.DisconnectReason.signalingConnectionFailure ||
     lk.DisconnectReason.serverShutdown => true,
+    lk.DisconnectReason.duplicateIdentity => reconnecting,
     _ => false,
   };
 }

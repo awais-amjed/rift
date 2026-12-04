@@ -162,6 +162,45 @@ is no longer listed, and flutter_webrtc refuses a frame cryptor for a sender
 or receiver with no track (each copy's `RIFT_PATCHES.md`). Reproduced and
 fixed on Linux on Nov 24 2026 (`TESTING.md`).
 
+## A call that loses its connection — [Implemented December 2026]
+
+LiveKit reconnects a call by itself, first by resuming the session and then
+by a full reconnect, a fresh join under the same identity. Rift joins the
+call again from the start, with a fresh token, when LiveKit gives the call
+up (`VoiceRejoin`). Each try ends in the next one, in the call coming back, or
+in the call given up, so the chain has to end, and twice it did not:
+
+- A full reconnect's socket that does not open is followed by a request
+  asking the server why, and that request had no timeout. On a connection
+  that stopped answering, the reconnect waited on it until the server came
+  back. A full reconnect has already let go of the publisher, so meanwhile
+  every unmute failed with "publisher is closed".
+- A server's `Leave` with `DISCONNECT` that arrives during a full reconnect
+  closes the engine for good, and the room dropped the event, as it drops
+  every disconnect while a full reconnect runs. Nothing then tried again or
+  told Rift, and the call sat reconnecting until somebody left it. The
+  usual sender is the server meeting the reconnect's own earlier join, let
+  in late once it could be reached, as a duplicate identity.
+
+Both are patches to the SDK's copy (`third_party/livekit_client`, patches 17
+and 18). Behind them Rift watches a reconnect (`K.callReconnectStall`, two
+minutes): one that goes that long without its next try is given up and the
+call joined again. A duplicate identity during a reconnect is joined again
+too: an identity names the device, so the other connection is this
+device's own. Outside a reconnect it is not: two tabs of one browser share
+a device, and joining back would put the other out in turn.
+
+An unmute that fails while the call reconnects says so ("Your call is
+reconnecting…") rather than blaming the mic. One that fails on a room the
+call has since left is dropped: the rejoin already did what was pressed.
+
+From a friend's report on Windows (Dec 3 2026): unmuting failed for an hour
+after their connection dropped, each time with "Rift could not open your
+microphone". Reproduced and fixed on Linux on Dec 4 2026 (`TESTING.md`).
+What LiveKit does during a call now goes into the app's log
+(`LiveKitLog`): its warnings in a release build, its detail in a debug one,
+so a report shows where a reconnect stopped.
+
 ## Hiding your voice from somebody — [Implemented October 2026]
 
 "Hide my voice from them" is the other direction from a mute for yourself:
@@ -206,17 +245,17 @@ which comes from the server's active-speaker reports (*Speaking indicator*).
 They also hold the room key, so it rests on whoever runs the server's LiveKit
 forwarding as told.
 
-**Everyone but one, for one call.** A participant's menu also offers "Hide my
-voice from others", which is the same allow-list with everybody hidden but
+**Everyone but one, for one call.** A participant's menu also offers "Talk
+only to {name}", which is the same allow-list with everybody hidden but
 that person (`LiveKitState.voiceOnlyFor`, `VoicePrivacy`'s `onlyTo`), bots
 included; somebody hidden in every call stays hidden even if they are the one.
-Its counterpart for listening is "Mute everyone else for me"
+Its counterpart for listening is "Mute all except {name}"
 (`LiveKitState.listeningOnlyTo`): everyone else's voice, shares and soundboard
 clips are held here the way a deafen holds them (`hearsRemoteAudio`), leaving
 each person's own mute and volume as they were, and the one person's own mute
 comes off. A held person shows as muted, in the sidebar, their menu and their
 card, and unmuting them lets them through beside the first
-(`LiveKitState.holdsVoiceOf`). "Hide my voice from others" works the same
+(`LiveKitState.holdsVoiceOf`). "Talk only to {name}" works the same
 way round: somebody it hides from shows as hidden from, and "Stop hiding my
 voice" lets them hear you beside the first (`withholdsVoiceFrom`). Before Nov
 10 2026 each menu offered the opposite, and "Hide my voice from them" on a
@@ -2700,7 +2739,10 @@ the trim view opens, and the eleventh drops the oldest. The Clips card and
 Settings' Clips tab list them (`ClipHistoryCubit`); a row opens
 the clip in the trim view again, in the scope of the server it was taken on
 while that is still on the list, so Add goes to that soundboard and nowhere
-else. Each can be deleted, or all at once after a question. A clip is the
+else. The list is grouped by day, newest first; each row can be deleted (its
+bin takes the length's place under the pointer), or all at once after a
+question. The card also shows the clip shortcut on its button once one is set.
+A clip is the
 decrypted sound of an encrypted call, other people's voices, so it is kept as
 the saved conversations are: sealed with AES-256-GCM under a key derived from
 the seed (`deriveClipKey`, `local-cache/clips:v1`), in two files under the

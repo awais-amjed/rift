@@ -97,6 +97,16 @@ class AppTheme {
       sliderTheme: const SliderThemeData(
         mouseCursor: WidgetStateMouseCursor.clickable,
       ),
+      // Every scrollbar the same thin thumb as a lane's (`ScrollLane`), and
+      // the same 3px from its edge: Material's is 8px, 12px under the
+      // pointer, and that wider one covered the end of whatever it ran over.
+      scrollbarTheme: ScrollbarThemeData(
+        thickness: const WidgetStatePropertyAll(K.scrollThumb),
+        radius: const Radius.circular(K.radiusPill),
+        crossAxisMargin: (K.scrollLane - K.scrollThumb) / 2,
+        thumbColor: WidgetStatePropertyAll(colors.borderElevated),
+        trackVisibility: const WidgetStatePropertyAll(false),
+      ),
       // The scaffold is the canvas the floating panels sit on, in both modes —
       // panels paint their own background over it.
       scaffoldBackgroundColor: colors.bgPrimary,

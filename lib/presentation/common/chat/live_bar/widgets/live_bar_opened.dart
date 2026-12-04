@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../theme/app_motion.dart';
 import '../../../../theme/theme_context.dart';
+import '../../../scroll_lane.dart';
 
 /// What an opened line of the live bar shows under its top row, grown into
 /// rather than snapped in, and scrolling inside itself past [maxHeight] so the
@@ -42,14 +43,20 @@ class LiveBarOpened extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Flexible(
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(
-                          12,
-                          4,
-                          12,
-                          footer == null ? 12 : 4,
+                      child: ScrollLane(
+                        builder: (_, scroll, lane) => SingleChildScrollView(
+                          controller: scroll,
+                          padding: ScrollLane.pad(
+                            EdgeInsets.fromLTRB(
+                              12,
+                              4,
+                              12,
+                              footer == null ? 12 : 4,
+                            ),
+                            lane,
+                          ),
+                          child: child,
                         ),
-                        child: child,
                       ),
                     ),
                     if (footer case final footer?)

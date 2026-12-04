@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/screen_share_settings.dart';
 import '../../../../../logic/services/host_platform.dart';
+import '../../../../common/scroll_lane.dart';
 import 'settings_section.dart';
 import 'share_advanced_button.dart';
 import 'share_dialog_header.dart';
@@ -56,74 +57,81 @@ class ShareStartPage extends StatelessWidget {
           onClose: onClose,
         ),
         Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 20,
-              children: [
-                Row(
-                  spacing: 12,
-                  children: [
-                    Expanded(
-                      child: ShareKindCard(
-                        icon: Icons.desktop_windows_outlined,
-                        label: 'Entire screen',
-                        onTap: picked == null ? null : () => picked(true),
-                      ),
-                    ),
-                    Expanded(
-                      child: ShareKindCard(
-                        icon: Icons.web_asset,
-                        label: 'A window',
-                        onTap: picked == null ? null : () => picked(false),
-                      ),
-                    ),
-                  ],
-                ),
-                if (!switching) ...[
-                  SettingsSection(
-                    label: 'Quality',
+          child: ScrollLane(
+            builder: (_, scroll, lane) => SingleChildScrollView(
+              controller: scroll,
+              padding: EdgeInsets.only(right: lane),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 20,
+                children: [
+                  Row(
+                    spacing: 12,
                     children: [
-                      ShareQualityRow(
-                        settings: settings,
-                        onChanged: onChanged,
-                        onCustom: onAdvanced,
+                      Expanded(
+                        child: ShareKindCard(
+                          icon: Icons.desktop_windows_outlined,
+                          label: 'Entire screen',
+                          onTap: picked == null ? null : () => picked(true),
+                        ),
+                      ),
+                      Expanded(
+                        child: ShareKindCard(
+                          icon: Icons.web_asset,
+                          label: 'A window',
+                          onTap: picked == null ? null : () => picked(false),
+                        ),
                       ),
                     ],
                   ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final advanced = ShareAdvancedButton(
-                        summary: ShareSummary.advanced(settings, maxShareMbps),
-                        onTap: onAdvanced,
-                      );
-                      final soundSwitch = ShareSoundSwitch(
-                        on: settings.shareAudio,
-                        onTap: onAudioToggle,
-                      );
-                      // Side by side the summary would be cut to nothing.
-                      if (constraints.maxWidth < _sideBySideWidth) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 8,
-                          children: [if (sound) soundSwitch, advanced],
+                  if (!switching) ...[
+                    SettingsSection(
+                      label: 'Quality',
+                      children: [
+                        ShareQualityRow(
+                          settings: settings,
+                          onChanged: onChanged,
+                          onCustom: onAdvanced,
+                        ),
+                      ],
+                    ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final advanced = ShareAdvancedButton(
+                          summary: ShareSummary.advanced(
+                            settings,
+                            maxShareMbps,
+                          ),
+                          onTap: onAdvanced,
                         );
-                      }
-                      return Row(
-                        mainAxisAlignment: sound
-                            ? MainAxisAlignment.spaceBetween
-                            : MainAxisAlignment.end,
-                        spacing: 8,
-                        children: [
-                          if (sound) soundSwitch,
-                          Flexible(child: advanced),
-                        ],
-                      );
-                    },
-                  ),
+                        final soundSwitch = ShareSoundSwitch(
+                          on: settings.shareAudio,
+                          onTap: onAudioToggle,
+                        );
+                        // Side by side the summary would be cut to nothing.
+                        if (constraints.maxWidth < _sideBySideWidth) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 8,
+                            children: [if (sound) soundSwitch, advanced],
+                          );
+                        }
+                        return Row(
+                          mainAxisAlignment: sound
+                              ? MainAxisAlignment.spaceBetween
+                              : MainAxisAlignment.end,
+                          spacing: 8,
+                          children: [
+                            if (sound) soundSwitch,
+                            Flexible(child: advanced),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

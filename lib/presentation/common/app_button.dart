@@ -24,6 +24,10 @@ class AppButton extends StatelessWidget {
   final Widget? icon;
   final bool expanded;
 
+  /// At the far end, the label then reading from the start: the shortcut
+  /// that does the same, on a button that is also a key (`ClipsCard`).
+  final Widget? trailing;
+
   /// Defaults to what an enclosing [AppButtonHeight] asks for — a compact
   /// group of them — and otherwise to [K.controlHeight], which fields share, so a
   /// button lines up beside them without being told to.
@@ -38,6 +42,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.expanded = false,
     this.height,
+    this.trailing,
   });
 
   @override
@@ -47,6 +52,7 @@ class AppButton extends StatelessWidget {
         this.height ?? AppButtonHeight.of(context) ?? K.controlHeight;
     final isPrimary = variant == AppButtonVariant.primary;
     final enabled = !isLoading && onPressed != null;
+    final trailing = this.trailing;
 
     final fgColor = switch (variant) {
       AppButtonVariant.primary => themeState.onPrimary,
@@ -57,7 +63,9 @@ class AppButton extends StatelessWidget {
     Widget child = isLoading
         ? LoadingDots(color: fgColor, dotSize: 4)
         : Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: trailing == null
+                ? MainAxisSize.min
+                : MainAxisSize.max,
             children: [
               if (icon != null) ...[icon!, const SizedBox(width: 7)],
               // Flexible, so a label longer than the width it was given
@@ -66,12 +74,15 @@ class AppButton extends StatelessWidget {
               // width evenly — and a button has no say in that, so it must not
               // be able to break the layout it's put in.
               Flexible(
+                fit: trailing == null ? FlexFit.loose : FlexFit.tight,
                 child: Text(
                   label,
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
+                  textAlign: trailing == null
+                      ? TextAlign.center
+                      : TextAlign.start,
                   style: AppText.row.copyWith(
                     // Secondary is the quiet option, and carrying less weight
                     // is most of what makes it read that way.
@@ -82,6 +93,7 @@ class AppButton extends StatelessWidget {
                   ),
                 ),
               ),
+              if (trailing != null) ...[const SizedBox(width: 8), trailing],
             ],
           );
 
@@ -108,8 +120,10 @@ class AppButton extends StatelessWidget {
         // extra wash on top would only mud them.
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(horizontal: 18),
+        // The end the trailing chip sits at closes in on it, as a field's
+        // end does on its clear button.
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.only(left: 18, right: trailing == null ? 18 : 8),
         ),
         // Pinned top and bottom rather than via `fixedSize`, which would also
         // stretch the width to infinity.

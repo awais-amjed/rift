@@ -6,6 +6,7 @@ import '../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../../popover_surface.dart';
+import '../../scroll_lane.dart';
 import 'composer_menu_row_visible.dart';
 
 /// What a bot offers while its command is typed: the songs under
@@ -48,29 +49,35 @@ class ComposerBotSuggestions extends StatelessWidget {
           // As the `/` menu: a handful, then a scroll, so the conversation
           // stays on screen.
           constraints: const BoxConstraints(maxHeight: 260),
-          child: ListView.builder(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            itemCount: suggestions.length + 1,
-            itemBuilder: (context, index) {
-              // Brought back with the first row, so coming round to the top
-              // shows whose rows these are again.
-              if (index == 0) {
+          child: ScrollLane(
+            builder: (_, scroll, lane) => ListView.builder(
+              controller: scroll,
+              shrinkWrap: true,
+              padding: ScrollLane.pad(
+                const EdgeInsets.symmetric(vertical: 4),
+                lane,
+              ),
+              itemCount: suggestions.length + 1,
+              itemBuilder: (context, index) {
+                // Brought back with the first row, so coming round to the top
+                // shows whose rows these are again.
+                if (index == 0) {
+                  return ComposerMenuRowVisible(
+                    active: highlighted == 0,
+                    child: _header(themeState),
+                  );
+                }
+                final i = index - 1;
                 return ComposerMenuRowVisible(
-                  active: highlighted == 0,
-                  child: _header(themeState),
+                  active: i == highlighted,
+                  child: _row(
+                    context,
+                    suggestions[i],
+                    highlighted: i == highlighted,
+                  ),
                 );
-              }
-              final i = index - 1;
-              return ComposerMenuRowVisible(
-                active: i == highlighted,
-                child: _row(
-                  context,
-                  suggestions[i],
-                  highlighted: i == highlighted,
-                ),
-              );
-            },
+              },
+            ),
           ),
         ),
       ),

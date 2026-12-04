@@ -8,6 +8,7 @@ import '../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../logic/services/web_share_publish.dart';
 import '../../../../src/rust/api/screenshare/types.dart';
 import '../../../common/app_button.dart';
+import '../../../common/scroll_lane.dart';
 import '../../../theme/theme_context.dart';
 import 'widgets/sdk_share_options.dart';
 import 'widgets/settings_dialog_header.dart';
@@ -102,17 +103,22 @@ class _SdkShareDialogState extends State<SdkShareDialog> {
               SettingsDialogHeader(onClose: () => Navigator.of(context).pop()),
               Divider(height: 24, color: theme.borderPrimary),
               Flexible(
-                child: SingleChildScrollView(
-                  child: SdkShareOptions(
-                    settings: _draft,
-                    codecs: widget.codecs,
-                    autoCodec: widget.autoCodec,
-                    offersSound: widget.offersSound,
-                    resolutions: widget.resolutions,
-                    frameRates: widget.frameRates,
-                    maxShareMbps: widget.maxShareMbps,
-                    onChanged: (settings) => setState(() => _draft = settings),
-                    onAdvancedToggled: _onAdvancedToggled,
+                child: ScrollLane(
+                  builder: (_, scroll, lane) => SingleChildScrollView(
+                    controller: scroll,
+                    padding: EdgeInsets.only(right: lane),
+                    child: SdkShareOptions(
+                      settings: _draft,
+                      codecs: widget.codecs,
+                      autoCodec: widget.autoCodec,
+                      offersSound: widget.offersSound,
+                      resolutions: widget.resolutions,
+                      frameRates: widget.frameRates,
+                      maxShareMbps: widget.maxShareMbps,
+                      onChanged: (settings) =>
+                          setState(() => _draft = settings),
+                      onAdvancedToggled: _onAdvancedToggled,
+                    ),
                   ),
                 ),
               ),

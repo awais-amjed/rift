@@ -59,15 +59,15 @@ class _ServerDmViewState extends State<ServerDmView> {
     });
 
     return DmSurface(
-      emptyIcon: Icons.dns_outlined,
-      emptyTitle: 'Server DMs',
+      emptyIcon: Icons.inbox_outlined,
+      emptyTitle: 'Inbox',
       emptyMessage: server == null
           ? 'Join a server to message its members.'
           : 'Pick a conversation, or start one with a member.',
       conversation: state.openPeerId != null ? const ServerDmChatView() : null,
       listHidden: expanded && callPeer != null && callPeer == state.openPeerId,
       list: DmListPanel(
-        title: 'Server DMs',
+        title: 'Inbox',
         subtitle: server?.name,
         conversations: state.conversations,
         openPeerId: state.openPeerId,

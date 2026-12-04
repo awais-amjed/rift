@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/theme_context.dart';
 import '../popover_surface.dart';
+import '../scroll_lane.dart';
 import '../sheet_handle.dart';
 import 'context_menu_scope.dart';
 
@@ -106,15 +107,22 @@ class _ContextMenuSheetState extends State<_ContextMenuSheet> {
             children: [
               const SheetHandle(),
               Flexible(
-                child: SingleChildScrollView(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: ContextMenuScope(
-                      dismiss: widget.onDismiss,
-                      child: ContextMenuPresentation(
-                        pushSubmenu: _push,
-                        popSubmenu: depth == 0 ? null : _pop,
-                        child: KeyedSubtree(key: ValueKey(depth), child: menu),
+                child: ScrollLane(
+                  builder: (_, scroll, lane) => SingleChildScrollView(
+                    controller: scroll,
+                    padding: EdgeInsets.only(right: lane),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ContextMenuScope(
+                        dismiss: widget.onDismiss,
+                        child: ContextMenuPresentation(
+                          pushSubmenu: _push,
+                          popSubmenu: depth == 0 ? null : _pop,
+                          child: KeyedSubtree(
+                            key: ValueKey(depth),
+                            child: menu,
+                          ),
+                        ),
                       ),
                     ),
                   ),

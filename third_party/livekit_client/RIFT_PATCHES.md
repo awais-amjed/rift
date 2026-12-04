@@ -278,6 +278,40 @@ uncorrelated.
    finished just before the published event: the app crashed with the
    report's trace without this patch and stayed in the call with it alone.
 
+17. **A failed connect's check has a timeout** (the validate request in
+   `SignalClient.connect`, `lib/src/core/signal_client.dart`). When the
+   socket of a fresh join does not open in time, the SDK asks the server over
+   HTTP why, and that request had no timeout. A full reconnect is a fresh
+   join, and it has already let go of the publisher, so while the request
+   hung the call could not publish anything ("publisher is closed" on every
+   unmute), no retry ran, and the room was never told the call had ended. It
+   now gives up after the connection timeout, as the socket does, and the
+   reconnect goes on to its next try.
+
+   Found from a bug report, Dec 3 2026 (Windows, 2.2.0): a friend's unmutes
+   failed for an hour after their connection dropped. Reproduced Dec 4 on Linux
+   by pausing the local LiveKit for four minutes mid-call: the reconnect hung
+   on this request until the server came back. With the patch each try
+   gave up after its timeouts, the tenth gave the call up, and Rift joined
+   it again.
+
+18. **A disconnect is passed on once the engine has closed** (the
+   `EngineDisconnectedEvent` handler in `lib/src/core/room.dart`). The room
+   drops the event while a full reconnect is running, since the reconnect
+   may still bring the call back. A server's `Leave` with `DISCONNECT`
+   arriving then closes the engine for good: no try runs after it. The event
+   was dropped all the same, so the room went on reconnecting with nothing
+   reconnecting it, every publish failed with "publisher is closed", and the
+   app was never told to join again. A closed engine's disconnect is now
+   passed on.
+
+   Reproduced Dec 4 2026 on Linux: a local LiveKit paused mid-call and let
+   go during a full reconnect, which the server answered with a duplicate
+   identity (the reconnect's own earlier join, let in late). The room stayed
+   reconnecting until Rift's own watch joined again two minutes later
+   (`LiveKitCubit`, `K.callReconnectStall`). With the patch the duplicate
+   reached Rift, which was back in the call 0.4 s later.
+
 ## When to remove it
 
 Patch 1 goes when a `livekit_client` release answers a stereo track with
@@ -287,6 +321,6 @@ unsubscribe without holding the track, patch 4 when a release can go back
 to letting visibility decide, patch 5 when a release keeps a disable
 through the server's bind, patch 6 when a release's web worker leaves no
 VP9 bytes in the clear, patch 7 when it passes H264 through the RBSP functions, patch 8 when a release subscribes
-whatever it holds, patch 9 when a release starts a track before announcing it, patch 10 when a release lets an app keep a remote track off from its arrival, patch 11 when Chrome stops playing a track that is off or a release handles it, patch 12 when a release stops a section as it unpublishes, patch 13 when a release goes on joining past a track it could not publish, patch 14 when a release stops capture groups without iterating the live map, patch 15 when a release keeps the processing beside a named web device, patch 16 when a release checks the publication before asking for a sender's frame cryptor. With all sixteen gone, bump, delete this
+whatever it holds, patch 9 when a release starts a track before announcing it, patch 10 when a release lets an app keep a remote track off from its arrival, patch 11 when Chrome stops playing a track that is off or a release handles it, patch 12 when a release stops a section as it unpublishes, patch 13 when a release goes on joining past a track it could not publish, patch 14 when a release stops capture groups without iterating the live map, patch 15 when a release keeps the processing beside a named web device, patch 16 when a release checks the publication before asking for a sender's frame cryptor, patch 17 when a release bounds the validate request, patch 18 when a release passes on a closed engine's disconnect. With all eighteen gone, bump, delete this
 folder and its `dependency_overrides` entry. Until then, a `livekit_client` upgrade needs this copy replaced with the
 new version and the changes put back.

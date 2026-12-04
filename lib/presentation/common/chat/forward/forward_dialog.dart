@@ -13,6 +13,7 @@ import '../../app_button.dart';
 import '../../app_modal.dart';
 import '../../app_text_field.dart';
 import '../../hint_card.dart';
+import '../../scroll_lane.dart';
 import 'forward_target_row.dart';
 
 /// Over the widget budget and one job: pick a destination, add a line, send.
@@ -189,23 +190,27 @@ class _ForwardDialogState extends State<ForwardDialog> {
                     style: AppText.rowQuiet.copyWith(color: theme.textTertiary),
                   ),
                 )
-              : ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: results.length,
-                  itemBuilder: (context, i) {
-                    final target = results[i];
-                    return ForwardTargetRow(
-                      target: target,
-                      selected: _selected.contains(target.id),
-                      onTap: _sending
-                          ? () {}
-                          : () => setState(
-                              () => _selected.contains(target.id)
-                                  ? _selected.remove(target.id)
-                                  : _selected.add(target.id),
-                            ),
-                    );
-                  },
+              : ScrollLane(
+                  builder: (_, scroll, lane) => ListView.builder(
+                    controller: scroll,
+                    padding: EdgeInsets.only(right: lane),
+                    shrinkWrap: true,
+                    itemCount: results.length,
+                    itemBuilder: (context, i) {
+                      final target = results[i];
+                      return ForwardTargetRow(
+                        target: target,
+                        selected: _selected.contains(target.id),
+                        onTap: _sending
+                            ? () {}
+                            : () => setState(
+                                () => _selected.contains(target.id)
+                                    ? _selected.remove(target.id)
+                                    : _selected.add(target.id),
+                              ),
+                      );
+                    },
+                  ),
                 ),
         ),
         const SizedBox(height: 12),

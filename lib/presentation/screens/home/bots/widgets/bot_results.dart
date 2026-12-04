@@ -7,6 +7,7 @@ import '../../../../common/empty_state.dart';
 import '../../../../common/hint_card.dart';
 import '../../../../common/list_loading_footer.dart';
 import '../../../../common/loading_block.dart';
+import '../../../../common/scroll_lane.dart';
 import 'public_bot_tile.dart';
 
 /// What the bot browser shows where the results go: the list, or the reason
@@ -89,21 +90,24 @@ class BotResults extends StatelessWidget {
         // Never swallowed — the scrollbar is still listening.
         return false;
       },
-      child: ListView.separated(
-        padding: EdgeInsets.zero,
-        itemCount: state.results.length + (state.hasMore ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          if (index == state.results.length) return const ListLoadingFooter();
-          final bot = state.results[index];
-          return PublicBotTile(
-            bot: bot,
-            onAdd: onAdd == null ? null : () => onAdd!(bot),
-            onLike: onLike == null ? null : () => onLike!(bot),
-            likeBusy: state.liking.contains(bot.id),
-            onOpenSource: () => onOpenSource(bot),
-          );
-        },
+      child: ScrollLane(
+        builder: (_, scroll, lane) => ListView.separated(
+          controller: scroll,
+          padding: ScrollLane.pad(EdgeInsets.zero, lane),
+          itemCount: state.results.length + (state.hasMore ? 1 : 0),
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            if (index == state.results.length) return const ListLoadingFooter();
+            final bot = state.results[index];
+            return PublicBotTile(
+              bot: bot,
+              onAdd: onAdd == null ? null : () => onAdd!(bot),
+              onLike: onLike == null ? null : () => onLike!(bot),
+              likeBusy: state.liking.contains(bot.id),
+              onOpenSource: () => onOpenSource(bot),
+            );
+          },
+        ),
       ),
     );
   }

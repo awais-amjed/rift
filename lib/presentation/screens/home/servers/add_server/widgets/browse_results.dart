@@ -7,6 +7,7 @@ import '../../../../../common/empty_state.dart';
 import '../../../../../common/hint_card.dart';
 import '../../../../../common/list_loading_footer.dart';
 import '../../../../../common/loading_block.dart';
+import '../../../../../common/scroll_lane.dart';
 import 'public_server_tile.dart';
 
 /// What the browser shows where the results go: the list, or the reason there
@@ -98,32 +99,35 @@ class BrowseResults extends StatelessWidget {
         // Never swallowed — the scrollbar is still listening.
         return false;
       },
-      child: ListView.separated(
-        padding: EdgeInsets.zero,
-        itemCount: state.results.length + (state.hasMore ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          if (index == state.results.length) {
-            if (!state.moreFailed) return const ListLoadingFooter();
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: AppButton(
-                  label: 'Couldn\'t load more. Try again',
-                  variant: AppButtonVariant.secondary,
-                  onPressed: onRetryMore,
+      child: ScrollLane(
+        builder: (_, scroll, lane) => ListView.separated(
+          controller: scroll,
+          padding: EdgeInsets.only(right: lane),
+          itemCount: state.results.length + (state.hasMore ? 1 : 0),
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (context, index) {
+            if (index == state.results.length) {
+              if (!state.moreFailed) return const ListLoadingFooter();
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: AppButton(
+                    label: 'Couldn\'t load more. Try again',
+                    variant: AppButtonVariant.secondary,
+                    onPressed: onRetryMore,
+                  ),
                 ),
-              ),
+              );
+            }
+            final server = state.results[index];
+            return PublicServerTile(
+              server: server,
+              onJoin: isJoined(server) ? null : () => onJoin(server),
+              onLike: () => onLike(server),
+              likeBusy: state.liking.contains(server.id),
             );
-          }
-          final server = state.results[index];
-          return PublicServerTile(
-            server: server,
-            onJoin: isJoined(server) ? null : () => onJoin(server),
-            onLike: () => onLike(server),
-            likeBusy: state.liking.contains(server.id),
-          );
-        },
+          },
+        ),
       ),
     );
   }

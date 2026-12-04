@@ -50,6 +50,31 @@ void main() {
     });
   });
 
+  group('the order a picker shows', () {
+    SoundboardSound at(String id, String? when) => SoundboardSound.fromJson(
+      row(overrides: {'id': id, 'created_at': when}),
+    );
+
+    test('newest first, as the server answers oldest first', () {
+      final sounds = SoundboardSound.newestFirst([
+        at('old', '2026-09-20T09:00:00Z'),
+        at('mid', '2026-10-01T09:00:00Z'),
+        at('new', '2026-12-03T09:00:00Z'),
+      ]);
+      expect(sounds.map((s) => s.id), ['new', 'mid', 'old']);
+    });
+
+    test('one with no time goes last, and ties keep their order', () {
+      final sounds = SoundboardSound.newestFirst([
+        at('none', null),
+        at('a', '2026-09-20T09:00:00Z'),
+        at('b', '2026-09-20T09:00:00Z'),
+        at('new', '2026-12-03T09:00:00Z'),
+      ]);
+      expect(sounds.map((s) => s.id), ['new', 'a', 'b', 'none']);
+    });
+  });
+
   group('what may become a clip', () {
     test('an ordinary small mp3 is fine', () {
       expect(

@@ -48,12 +48,15 @@ extension _AppModalPhone on AppModal {
           Flexible(
             child:
                 body ??
-                SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 18,
+                ScrollLane(
+                  builder: (_, scroll, lane) => SingleChildScrollView(
+                    controller: scroll,
+                    padding: ScrollLane.pad(
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                      lane,
+                    ),
+                    child: _form,
                   ),
-                  child: _form,
                 ),
           ),
           if (actions != null) ...[
@@ -111,9 +114,15 @@ extension _AppModalPhone on AppModal {
           Flexible(
             child:
                 body ??
-                SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                  child: _form,
+                ScrollLane(
+                  builder: (_, scroll, lane) => SingleChildScrollView(
+                    controller: scroll,
+                    padding: ScrollLane.pad(
+                      const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                      lane,
+                    ),
+                    child: _form,
+                  ),
                 ),
           ),
           if (actions != null) ...[
@@ -189,9 +198,15 @@ extension _AppModalPhone on AppModal {
               Expanded(
                 child:
                     body ??
-                    SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: _form,
+                    ScrollLane(
+                      builder: (_, scroll, lane) => SingleChildScrollView(
+                        controller: scroll,
+                        padding: ScrollLane.pad(
+                          const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                          lane,
+                        ),
+                        child: _form,
+                      ),
                     ),
               ),
               if (commit != null)

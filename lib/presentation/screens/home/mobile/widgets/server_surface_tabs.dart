@@ -52,8 +52,8 @@ class ServerSurfaceTabs extends StatelessWidget {
           ),
           Expanded(
             child: _Tab(
-              icon: Icons.forum_outlined,
-              label: 'Direct',
+              icon: Icons.inbox_outlined,
+              label: 'Inbox',
               unread: direct,
               selected: onDirect,
               onTap: () => show(HomeSurface.serverDms),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import './scroll_lane.dart';
+
 /// Content centred in the space it is given, scrolling when it does not fit.
 ///
 /// The scroll view itself always fills that space, and the centring and the
@@ -29,20 +31,23 @@ class CenteredScrollView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = maxWidth;
-        return SingleChildScrollView(
-          padding: padding,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: _fill(constraints.maxWidth, padding.horizontal),
-              minHeight: _fill(constraints.maxHeight, padding.vertical),
-            ),
-            child: Center(
-              child: width == null
-                  ? child
-                  : ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: width),
-                      child: child,
-                    ),
+        return ScrollLane(
+          builder: (_, scroll, lane) => SingleChildScrollView(
+            controller: scroll,
+            padding: ScrollLane.pad(padding, lane),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: _fill(constraints.maxWidth, padding.horizontal),
+                minHeight: _fill(constraints.maxHeight, padding.vertical),
+              ),
+              child: Center(
+                child: width == null
+                    ? child
+                    : ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: width),
+                        child: child,
+                      ),
+              ),
             ),
           ),
         );

@@ -349,6 +349,10 @@ Same Design-1 crypto in both; different hosts, different policies. Central is a
 has to stay flat. People meet there and move real conversations to a server they
 share.
 
+On screen the central tier is "Direct messages", under the rail's Home, and a
+server's tier is that server's **Inbox**, a button above its channels: one name
+each, so the two are never confused.
+
 |               | Central DMs                            | Server DMs                                     |
 |---------------|----------------------------------------|------------------------------------------------|
 | Purpose       | discovery + first contact              | real conversations                             |
@@ -822,9 +826,9 @@ one. The microphone waits for the first list, and across a full reconnect it
 sends silence until the new session has one. They still see you in the call,
 and your speaking ring, and it rests on the server's LiveKit doing as told.
 Verified Oct 14 2026 (`TESTING.md`; the detail is in `CALLS.md`). The same
-list hides you from everyone but one person for a single call ("Hide my voice
-from others", `LiveKitState.voiceOnlyFor`), and "Mute everyone else for me"
-is its local counterpart.
+list hides you from everyone but one person for a single call ("Talk only
+to {name}", `LiveKitState.voiceOnlyFor`), and "Mute all except {name}" is its
+local counterpart.
 
 ### Encoding a share on the GPU — [Implemented October 2026]
 

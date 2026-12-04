@@ -140,7 +140,8 @@ mixin _SoundboardLibraryMixin on Cubit<SoundboardState> {
     // the same row along in a moment, and a picker that stays empty until it
     // does reads as a failed upload.
     if (!isClosed && result.sound != null) {
-      emit(state.copyWith(sounds: [...state.sounds, result.sound!]));
+      // At the top, where the next read will put it too.
+      emit(state.copyWith(sounds: [result.sound!, ...state.sounds]));
     }
     return null;
   }

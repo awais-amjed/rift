@@ -88,6 +88,10 @@ a valid signature, so nobody is offered a release until it is signed (see
 scripts/sign_release.sh v1.0.3
 ```
 
+Run it from a checkout of that tag (`git fetch --tags && git checkout v1.0.3`)
+or newer: it refuses an older one, whose copy of the script may not know a
+step or a place to post added since.
+
 It shows what each feed offers, asks, signs with the release key from the
 system keyring, checks the signature and uploads `releases.<channel>.json.sig`
 beside the feed. It needs `gh` signed in to the GitHub account.
@@ -138,6 +142,13 @@ is kept in the keyring, as it holds the webhook's secret:
 secret-tool store --label='Rift release webhook' service rift-release-webhook
 ```
 
+The same plain-text notes go to the Rift Lobby's #announcements through its own
+webhook (from Dec 1 2026):
+
+```bash
+secret-tool store --label='Rift Lobby webhook' service rift-lobby-webhook
+```
+
 It posts the same notes to a Discord channel through that channel's webhook,
 kept the same way:
 
@@ -148,7 +159,7 @@ secret-tool store --label='Rift Discord webhook' service rift-discord-webhook
 Discord draws markdown, so its copy keeps the notes' bold and code, pings
 nobody and shows no link previews. A webhook missing from the keyring is
 skipped. `scripts/sign_release.sh --announce v1.0.3` posts a release's
-announcement on its own, and `--announce v1.0.3 discord` (or `rift`) to one
+announcement on its own, and `--announce v1.0.3 discord` (or `rift`, or `lobby`) to one
 place only. First posted to Discord with 1.5.0-beta.11 (Oct 17 2026).
 
 The key was made once with `scripts/release_key.sh generate` (Oct 6 2026). Its

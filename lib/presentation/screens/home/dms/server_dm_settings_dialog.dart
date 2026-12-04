@@ -124,7 +124,7 @@ class _ServerDmSettingsDialogState extends State<ServerDmSettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return AppModal(
-      title: 'Server DM settings',
+      title: 'Inbox settings',
       subtitle: 'Applies to every conversation on this server',
       error: _error,
       content: Column(

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/dm_call_place.dart';
 import 'package:rift/logic/cubits/livekit/livekit_cubit.dart';
 
-/// "Mute everyone else for me" and "Hide my voice from others" last
+/// "Mute all except {name}" and "Talk only to {name}" last
 /// for one call. Kept after it, the next call would start with everybody
 /// silent, or with nobody hearing you and nothing on screen saying why.
 void main() {
@@ -59,7 +59,7 @@ void main() {
     expect(state.voiceOnlyFor, {'bob'});
   });
 
-  test('"Mute everyone else" holds everyone but the ones let through', () {
+  test('"Mute all except {name}" holds everyone but the ones let through', () {
     expect(inCall.holdsVoiceOf('alice'), isFalse);
     expect(inCall.holdsVoiceOf('carol'), isTrue);
     final letThrough = inCall.copyWith(listeningOnlyTo: {'alice', 'carol'});
@@ -68,7 +68,7 @@ void main() {
     expect(const LiveKitState().holdsVoiceOf('dave'), isFalse);
   });
 
-  test('"Hide my voice from others" hides from all but the ones shown it', () {
+  test('"Talk only to {name}" hides from all but the ones shown it', () {
     expect(inCall.withholdsVoiceFrom('bob'), isFalse);
     expect(inCall.withholdsVoiceFrom('carol'), isTrue);
     final shown = inCall.copyWith(voiceOnlyFor: {'bob', 'carol'});

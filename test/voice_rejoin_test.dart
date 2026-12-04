@@ -29,5 +29,32 @@ void main() {
       }
       expect(VoiceRejoin.rejoinsAfter(null), isFalse);
     });
+
+    test(
+      'joins again after its own earlier connection put a reconnect out',
+      () {
+        expect(
+          VoiceRejoin.rejoinsAfter(
+            lk.DisconnectReason.duplicateIdentity,
+            reconnecting: true,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('a reconnect does not undo the other reasons', () {
+      for (final reason in [
+        lk.DisconnectReason.participantRemoved,
+        lk.DisconnectReason.roomDeleted,
+        lk.DisconnectReason.clientInitiated,
+      ]) {
+        expect(
+          VoiceRejoin.rejoinsAfter(reason, reconnecting: true),
+          isFalse,
+          reason: reason.name,
+        );
+      }
+    });
   });
 }

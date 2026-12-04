@@ -9,6 +9,7 @@ import '../../../../../logic/cubits/central_dm/central_dm_cubit.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/hint_card.dart';
 import '../../../../common/list_loading_footer.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../theme/theme_context.dart';
 import '../../channels/channel_list/widgets/section_header.dart';
 import '../open_central_conversation.dart';
@@ -60,30 +61,37 @@ class CentralConversationList extends StatelessWidget {
         // Never swallowed — the scrollbar is still listening.
         return false;
       },
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        // One header, the conversations, a spinner while there are more, and
-        // the note at the end.
-        itemCount: conversations.length + (state.hasMoreConversations ? 3 : 2),
-        itemBuilder: (context, index) {
-          if (index == 0) return const SectionHeader(label: 'Conversations');
+      child: ScrollLane(
+        builder: (_, scroll, lane) => ListView.builder(
+          controller: scroll,
+          padding: ScrollLane.pad(
+            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            lane,
+          ),
+          // One header, the conversations, a spinner while there are more, and
+          // the note at the end.
+          itemCount:
+              conversations.length + (state.hasMoreConversations ? 3 : 2),
+          itemBuilder: (context, index) {
+            if (index == 0) return const SectionHeader(label: 'Conversations');
 
-          final at = index - 1;
-          if (at < conversations.length) {
-            return _tile(context, state, themeState, conversations[at]);
-          }
-          if (state.hasMoreConversations && at == conversations.length) {
-            return const ListLoadingFooter();
-          }
-          return const Padding(
-            padding: EdgeInsets.fromLTRB(2, 14, 2, 12),
-            child: HintCard(
-              text:
-                  'Rift DMs are for finding each other. For longer chats, '
-                  'move to a server you share.',
-            ),
-          );
-        },
+            final at = index - 1;
+            if (at < conversations.length) {
+              return _tile(context, state, themeState, conversations[at]);
+            }
+            if (state.hasMoreConversations && at == conversations.length) {
+              return const ListLoadingFooter();
+            }
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(2, 14, 2, 12),
+              child: HintCard(
+                text:
+                    'Rift DMs are for finding each other. For longer chats, '
+                    'move to a server you share.',
+              ),
+            );
+          },
+        ),
       ),
     );
   }

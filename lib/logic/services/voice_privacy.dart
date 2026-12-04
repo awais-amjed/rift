@@ -3,7 +3,7 @@ import 'package:livekit_client/livekit_client.dart';
 import '../../data/participant_identity.dart';
 
 /// Who in a call may receive your microphone, for "Hide my voice from them"
-/// and "Hide my voice from others".
+/// and "Talk only to {name}".
 ///
 /// The call server enforces it: your app tells LiveKit which participants may
 /// subscribe to which of your tracks, and the server sends nothing to the

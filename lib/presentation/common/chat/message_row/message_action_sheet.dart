@@ -8,6 +8,7 @@ import '../../../theme/theme_context.dart';
 import '../../context_menu/context_menu_item.dart';
 import '../../context_menu/context_menu_sheet.dart';
 import '../../popover_surface.dart';
+import '../../scroll_lane.dart';
 import '../../sheet_handle.dart';
 import '../composer/emoji_picker_panel.dart';
 import '../reactions/reaction_picker.dart';
@@ -78,91 +79,104 @@ Future<MessageSheetChoice?> showMessageActionSheet({
           popSubmenu: null,
           child: SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SheetHandle(margin: EdgeInsets.only(bottom: 10)),
-                  MessageSheetPreview(message: message),
-                  if (canReact) ...[
-                    const SizedBox(height: 8),
-                    MessageSheetQuickReactions(
-                      onPick: (e) => pick(QuickReaction(e)),
-                    ),
+            child: ScrollLane(
+              builder: (_, scroll, lane) => SingleChildScrollView(
+                controller: scroll,
+                padding: ScrollLane.pad(
+                  const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  lane,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SheetHandle(margin: EdgeInsets.only(bottom: 10)),
+                    MessageSheetPreview(message: message),
+                    if (canReact) ...[
+                      const SizedBox(height: 8),
+                      MessageSheetQuickReactions(
+                        onPick: (e) => pick(QuickReaction(e)),
+                      ),
+                    ],
+                    Divider(height: 17, color: theme.borderPrimary),
+                    if (canReact)
+                      ContextMenuItem(
+                        icon: Icons.add_reaction_outlined,
+                        label: 'Add reaction',
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.react),
+                        ),
+                      ),
+                    if (canReply)
+                      ContextMenuItem(
+                        icon: Icons.reply_rounded,
+                        label: 'Reply',
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.reply),
+                        ),
+                      ),
+                    if (canForward)
+                      ContextMenuItem(
+                        icon: Icons.forward_rounded,
+                        label: 'Forward',
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.forward),
+                        ),
+                      ),
+                    if (canCopy)
+                      ContextMenuItem(
+                        icon: Icons.copy_rounded,
+                        label: 'Copy text',
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.copy),
+                        ),
+                      ),
+                    if (saveLabel != null)
+                      ContextMenuItem(
+                        icon: Icons.download_rounded,
+                        label: saveLabel,
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.save),
+                        ),
+                      ),
+                    if (canPin)
+                      ContextMenuItem(
+                        icon: message.isPinned
+                            ? Icons.push_pin_rounded
+                            : Icons.push_pin_outlined,
+                        label: message.isPinned
+                            ? 'Unpin message'
+                            : 'Pin message',
+                        onTap: () =>
+                            pick(const MenuActionChoice(MessageMenuAction.pin)),
+                      ),
+                    if (canEdit)
+                      ContextMenuItem(
+                        icon: Icons.edit_outlined,
+                        label: 'Edit message',
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.edit),
+                        ),
+                      ),
+                    if (canReport)
+                      ContextMenuItem(
+                        icon: Icons.flag_outlined,
+                        label: 'Report message',
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.report),
+                        ),
+                      ),
+                    if (canDelete)
+                      ContextMenuItem(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete message',
+                        isDangerous: true,
+                        onTap: () => pick(
+                          const MenuActionChoice(MessageMenuAction.delete),
+                        ),
+                      ),
                   ],
-                  Divider(height: 17, color: theme.borderPrimary),
-                  if (canReact)
-                    ContextMenuItem(
-                      icon: Icons.add_reaction_outlined,
-                      label: 'Add reaction',
-                      onTap: () =>
-                          pick(const MenuActionChoice(MessageMenuAction.react)),
-                    ),
-                  if (canReply)
-                    ContextMenuItem(
-                      icon: Icons.reply_rounded,
-                      label: 'Reply',
-                      onTap: () =>
-                          pick(const MenuActionChoice(MessageMenuAction.reply)),
-                    ),
-                  if (canForward)
-                    ContextMenuItem(
-                      icon: Icons.forward_rounded,
-                      label: 'Forward',
-                      onTap: () => pick(
-                        const MenuActionChoice(MessageMenuAction.forward),
-                      ),
-                    ),
-                  if (canCopy)
-                    ContextMenuItem(
-                      icon: Icons.copy_rounded,
-                      label: 'Copy text',
-                      onTap: () =>
-                          pick(const MenuActionChoice(MessageMenuAction.copy)),
-                    ),
-                  if (saveLabel != null)
-                    ContextMenuItem(
-                      icon: Icons.download_rounded,
-                      label: saveLabel,
-                      onTap: () =>
-                          pick(const MenuActionChoice(MessageMenuAction.save)),
-                    ),
-                  if (canPin)
-                    ContextMenuItem(
-                      icon: message.isPinned
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
-                      label: message.isPinned ? 'Unpin message' : 'Pin message',
-                      onTap: () =>
-                          pick(const MenuActionChoice(MessageMenuAction.pin)),
-                    ),
-                  if (canEdit)
-                    ContextMenuItem(
-                      icon: Icons.edit_outlined,
-                      label: 'Edit message',
-                      onTap: () =>
-                          pick(const MenuActionChoice(MessageMenuAction.edit)),
-                    ),
-                  if (canReport)
-                    ContextMenuItem(
-                      icon: Icons.flag_outlined,
-                      label: 'Report message',
-                      onTap: () => pick(
-                        const MenuActionChoice(MessageMenuAction.report),
-                      ),
-                    ),
-                  if (canDelete)
-                    ContextMenuItem(
-                      icon: Icons.delete_outline_rounded,
-                      label: 'Delete message',
-                      isDangerous: true,
-                      onTap: () => pick(
-                        const MenuActionChoice(MessageMenuAction.delete),
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
           ),

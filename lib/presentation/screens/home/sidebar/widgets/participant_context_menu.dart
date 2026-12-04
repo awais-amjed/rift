@@ -193,8 +193,8 @@ class ParticipantContextMenu extends StatelessWidget {
           volume = 1.0; // Volume slider not applicable for self
         } else {
           final setting = appState.participantSettings[targetUserId];
-          // Held by "Mute everyone else for me" is muted too, as far as
-          // you can tell, so Unmute is what lets them through.
+          // Held by "Mute all except {name}" is muted too, as far as
+          // you can tell, so turning Mute off is what lets them through.
           isMuted =
               (setting?.muted ?? false) ||
               liveKitState.holdsVoiceOf(targetUserId);
@@ -240,8 +240,8 @@ class ParticipantContextMenu extends StatelessWidget {
             // Mute toggle (local only)
             ContextMenuItem(
               icon: isMuted ? Icons.mic_off : Icons.mic,
-              label: isMuted ? 'Unmute' : 'Mute',
-              isDangerous: isMuted,
+              label: 'Mute',
+              isOn: isMuted,
               onTap: () {
                 if (isLocal) {
                   context.read<LiveKitCubit>().toggleMicrophone();
@@ -253,10 +253,6 @@ class ParticipantContextMenu extends StatelessWidget {
                 }
               },
             ),
-            // Everyone but them, for this call. Only for somebody in it:
-            // anyone else is nobody to listen to here.
-            if (!isLocal && isLive)
-              ParticipantHearOnlyItem(targetUserId: targetUserId),
             // Their soundboard, separately. A clip is played by this
             // device, so this switches off nothing for anybody else —
             // and it leaves their voice alone, which is the reason it is
@@ -266,19 +262,22 @@ class ParticipantContextMenu extends StatelessWidget {
                 icon: soundboardMuted
                     ? Icons.graphic_eq_rounded
                     : Icons.graphic_eq_outlined,
-                label: soundboardMuted
-                    ? 'Unmute their soundboard'
-                    : 'Mute their soundboard',
-                isDangerous: soundboardMuted,
+                label: 'Mute soundboard',
+                isOn: soundboardMuted,
                 onTap: () => context.read<AppCubit>().setSoundboardMutedFor(
                   targetUserId,
                   !soundboardMuted,
                 ),
               ),
-            // The other direction: what they hear of you.
-            if (!isLocal) ParticipantHideVoiceItem(targetUserId: targetUserId),
+            // Everyone but them, for this call. Only for somebody in it:
+            // anyone else is nobody to listen to here.
             if (!isLocal && isLive)
-              ParticipantVoiceOnlyItem(targetUserId: targetUserId),
+              ParticipantHearOnlyItem(targetUserId: targetUserId, name: name),
+            // The other direction: what they hear of you.
+            if (!isLocal)
+              ParticipantHideVoiceItem(targetUserId: targetUserId, name: name),
+            if (!isLocal && isLive)
+              ParticipantVoiceOnlyItem(targetUserId: targetUserId, name: name),
             // Sending a summoned bot away — not moderation, and not
             // behind the same permission. Above the admin section because
             // for a bot it is the only item on here anybody usually wants.

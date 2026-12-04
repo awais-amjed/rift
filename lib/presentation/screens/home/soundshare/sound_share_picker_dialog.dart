@@ -10,6 +10,7 @@ import '../../../../src/rust/api/screenshare/types.dart';
 import '../../../common/app_button.dart';
 import '../../../common/loading_dots.dart';
 import '../../../common/refresh_button.dart';
+import '../../../common/scroll_lane.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import 'widgets/audio_source_row.dart';
@@ -176,18 +177,22 @@ class _SoundSharePickerDialogState extends State<SoundSharePickerDialog> {
       );
     }
 
-    return ListView.separated(
-      shrinkWrap: true,
-      itemCount: sources.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final source = sources[index];
-        return AudioSourceRow(
-          source: source,
-          selected: source == _selected,
-          onTap: () => setState(() => _selected = source),
-        );
-      },
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.separated(
+        controller: scroll,
+        padding: EdgeInsets.only(right: lane),
+        shrinkWrap: true,
+        itemCount: sources.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          final source = sources[index];
+          return AudioSourceRow(
+            source: source,
+            selected: source == _selected,
+            onTap: () => setState(() => _selected = source),
+          );
+        },
+      ),
     );
   }
 }

@@ -650,6 +650,15 @@ class LiveKitCubit extends Cubit<LiveKitState>
           await _publishMutedMicrophone(local, options);
         }
       } catch (error) {
+        // The room this waited on was given up on meanwhile and the call
+        // joined again, which already did what was pressed: a failure from
+        // the old room said nothing about the new one, and muted it.
+        if (!identical(state.room?.localParticipant, local)) {
+          HelperMethods.printDebug(
+            '[LiveKit] mic on a room since left: $error',
+          );
+          return;
+        }
         _microphoneWouldNotOpen(error);
       }
     } else {
@@ -678,14 +687,26 @@ class LiveKitCubit extends Cubit<LiveKitState>
   /// track, showed you muted, and nobody could hear you. Only this call's
   /// toggle moves: the saved choice is left, so the next call tries the mic
   /// again, and unmuting here does too.
+  ///
+  /// While the call is reconnecting the mic is not the trouble: LiveKit has
+  /// let go of what sends it, so publishing fails whatever the device. That
+  /// is said instead. Blaming the mic sent a friend checking their headset for
+  /// an hour while their call could not reconnect (report 7b46f54f, Dec 3
+  /// 2026).
   void _microphoneWouldNotOpen(Object error) {
     HelperMethods.printDebug('[LiveKit] microphone would not open: $error');
     if (isClosed) return;
+    final reconnecting =
+        state.room != null &&
+        state.room!.connectionState != ConnectionState.connected;
     emit(
       state.copyWith(
         isMicEnabled: false,
         notice: Notice.error(
-          kIsWeb
+          reconnecting
+              ? 'Your call is reconnecting, so you are still muted. '
+                    'Unmute again once it is back.'
+              : kIsWeb
               ? 'Rift could not open your microphone, so you are muted. '
                     'Check that this site may use it, then unmute.'
               : 'Rift could not open your microphone, so you are muted. '

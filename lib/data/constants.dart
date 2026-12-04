@@ -83,6 +83,11 @@ class K {
   /// A list row's leading icon, and a menu row's.
   static const double iconRow = 16;
 
+  /// A scrollbar's thumb, and the lane a list leaves clear for it on its
+  /// right (`ScrollLane`): the thumb sits in the middle, 3px from the edge.
+  static const double scrollThumb = 6;
+  static const double scrollLane = 12;
+
   /// Inside a button.
   static const double iconButton = 18;
 
@@ -313,6 +318,12 @@ class K {
   /// changes before moving to the new default: plugging a headset in is
   /// several changes in a row, and each move restarts the call's sound.
   static const Duration deviceChangeSettle = Duration(milliseconds: 500);
+
+  /// How long a call's reconnect may go without a next try before Rift
+  /// gives up on it and joins the call again ([LiveKitCubit]'s reconnect
+  /// watch). LiveKit's longest legitimate wait, for the network to come
+  /// back, is a hundred seconds.
+  static const Duration callReconnectStall = Duration(minutes: 2);
 
   /// How long the mic stays silent after a full reconnect has sent who may
   /// hear it, with anybody's ears shut to you. The server does not answer

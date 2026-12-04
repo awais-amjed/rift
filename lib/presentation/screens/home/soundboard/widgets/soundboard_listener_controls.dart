@@ -1,9 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
+import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/app_switch.dart';
 import '../../../../common/soundboard_volume_control.dart';
+import '../../../../common/volume_readout.dart';
+import '../../../../common/volume_slider.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 
@@ -34,7 +38,7 @@ class SoundboardListenerControls extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Mute everyone else',
+                "Mute others' clips",
                 style: (compact ? AppText.input : AppText.row).copyWith(
                   color: theme.textSecondary,
                 ),
@@ -47,16 +51,55 @@ class SoundboardListenerControls extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 2),
-        Text(
-          compact
-              ? 'Their clips stop playing here. Yours still do.'
-              : 'Their clips stop playing here. Yours still do, and the '
-                    'room still hears them.',
-          style: AppText.rowQuiet.copyWith(color: theme.textQuaternary),
+        if (compact) ...[
+          const SizedBox(height: 2),
+          _hint(theme),
+          const SizedBox(height: 6),
+          const SoundboardVolumeControl(),
+        ] else ...[
+          const SizedBox(height: 8),
+          _volumeRow(context),
+          const SizedBox(height: 8),
+          _hint(theme),
+        ],
+      ],
+    );
+  }
+
+  Text _hint(ThemeState theme) => Text(
+    'Only for you. Your own clips still play.',
+    style: AppText.rowQuiet.copyWith(color: theme.textQuaternary),
+  );
+
+  /// The card's volume: one line, a speaker, the slider and its figure.
+  /// Settings and the phone's sheet keep the labelled control
+  /// ([SoundboardVolumeControl]); here a row of its own under the switch is
+  /// enough to say what it is.
+  Widget _volumeRow(BuildContext context) {
+    final theme = context.theme;
+    final volume = context.select<AppCubit, double>(
+      (cubit) => cubit.state.soundboardVolume,
+    );
+    final app = context.read<AppCubit>();
+    return Row(
+      spacing: 6,
+      children: [
+        Icon(
+          Icons.volume_up_rounded,
+          size: K.iconRow,
+          color: theme.textTertiary,
         ),
-        const SizedBox(height: 6),
-        const SoundboardVolumeControl(),
+        Expanded(
+          child: VolumeSlider(
+            value: volume,
+            onChanged: app.setSoundboardVolume,
+          ),
+        ),
+        VolumeReadout(
+          value: volume,
+          style: AppText.chip,
+          onChanged: app.setSoundboardVolume,
+        ),
       ],
     );
   }

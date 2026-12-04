@@ -11,12 +11,19 @@ import 'context_menu_sheet.dart';
 /// Destructive items carry a standing red wash rather than only red text —
 /// in a list of otherwise identical rows, colour alone on a 14px label is too
 /// easy to miss on the way to clicking it.
+///
+/// Something you switch on keeps the same label either way and carries the
+/// red wash while it is on ([isOn]). An amber "on" was tried and did not
+/// read better (Dec 3).
 class ContextMenuItem extends StatelessWidget {
   /// Null for a row that is only a choice among words — a bot's menu
   /// options — where an icon per row would be made up.
   final IconData? icon;
   final String label;
   final bool isDangerous;
+
+  /// Whether the setting this row switches is on.
+  final bool isOn;
 
   /// Null greys the row out: a choice that does not apply right now, kept in
   /// its place so a menu reads the same each time it opens — a text field's
@@ -32,16 +39,18 @@ class ContextMenuItem extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.isDangerous = false,
+    this.isOn = false,
     this.trailing,
-  });
+  }) : assert(!(isDangerous && isOn));
 
   @override
   Widget build(BuildContext context) {
     final themeState = context.theme;
+    final wash = isDangerous || isOn ? CustomColors.error : null;
     final color = onTap == null
         ? themeState.textQuaternary
-        : isDangerous
-        ? themeState.statusInk(CustomColors.error)
+        : wash != null
+        ? themeState.statusInk(wash)
         : themeState.textSecondary;
     final radius = BorderRadius.circular(K.radiusRow);
     // A thumb's row in a sheet: past the 44px floor by padding, with the
@@ -49,16 +58,12 @@ class ContextMenuItem extends StatelessWidget {
     final inSheet = ContextMenuPresentation.isSheet(context);
 
     return Material(
-      color: isDangerous
-          ? CustomColors.error.withValues(alpha: 0.07)
-          : Colors.transparent,
+      color: wash?.withValues(alpha: 0.07) ?? Colors.transparent,
       borderRadius: radius,
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         borderRadius: radius,
-        hoverColor: isDangerous
-            ? CustomColors.error.withValues(alpha: 0.14)
-            : themeState.bgHover,
+        hoverColor: wash?.withValues(alpha: 0.14) ?? themeState.bgHover,
         onTap: onTap,
         child: Padding(
           padding: EdgeInsets.symmetric(

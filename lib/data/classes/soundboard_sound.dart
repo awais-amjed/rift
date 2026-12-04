@@ -85,6 +85,22 @@ class SoundboardSound extends Equatable {
     );
   }
 
+  /// [sounds] in the order a picker shows them: the newest first, where the
+  /// clip just added is looked for. The server answers oldest first, and a
+  /// clip added in this session was put at the top while the next start put
+  /// it at the bottom. One without a time goes last; ties keep their order.
+  static List<SoundboardSound> newestFirst(Iterable<SoundboardSound> sounds) {
+    final list = sounds.toList();
+    final at = {for (var i = 0; i < list.length; i++) list[i].id: i};
+    list.sort((a, b) {
+      final x = a.createdAt, y = b.createdAt;
+      if (x != null && y != null && x != y) return y.compareTo(x);
+      if ((x == null) != (y == null)) return x == null ? 1 : -1;
+      return at[a.id]!.compareTo(at[b.id]!);
+    });
+    return list;
+  }
+
   @override
   List<Object?> get props => [
     id,

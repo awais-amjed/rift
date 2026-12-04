@@ -7,6 +7,7 @@ import '../../logic/cubits/theme/theme_cubit.dart';
 import '../theme/app_shadows.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_context.dart';
+import './scroll_lane.dart';
 import 'context_menu/text_field_context_menu.dart';
 import 'tap_to_focus.dart';
 
@@ -296,12 +297,15 @@ class _SearchDropdownFieldState<T> extends State<SearchDropdownField<T>> {
     }
     if (_results.isEmpty) return _message(widget.emptyMessage, themeState);
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(6),
-      shrinkWrap: true,
-      itemCount: _results.length,
-      itemBuilder: (context, index) =>
-          widget.itemBuilder(context, _results[index], _dismiss),
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.builder(
+        controller: scroll,
+        padding: ScrollLane.pad(const EdgeInsets.all(6), lane),
+        shrinkWrap: true,
+        itemCount: _results.length,
+        itemBuilder: (context, index) =>
+            widget.itemBuilder(context, _results[index], _dismiss),
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/classes/stored_clip.dart';
 import '../../../../../logic/cubits/clip_history/clip_history_cubit.dart';
 import '../../../../../logic/cubits/vault/vault_cubit.dart';
+import '../../../../../logic/services/conversation_time.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import 'clip_history_row.dart';
@@ -44,20 +45,56 @@ class _ClipHistoryListState extends State<ClipHistoryList> {
           );
         }
         final history = context.read<ClipHistoryCubit>();
+        final now = DateTime.now();
+        final children = <Widget>[];
+        String? day;
+        for (final clip in state.clips) {
+          // Newest first, so a day's clips come together: a heading where
+          // the day changes.
+          final heading = formatDayHeading(clip.at, now);
+          if (heading != day) {
+            children.add(_DayHeading(heading, first: day == null));
+            day = heading;
+          }
+          children.add(
+            ClipHistoryRow(
+              key: ValueKey(clip.id),
+              clip: clip,
+              onOpen: () => widget.onOpen(clip),
+              onDelete: () => history.delete(clip.id),
+            ),
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final clip in state.clips)
-              ClipHistoryRow(
-                key: ValueKey(clip.id),
-                clip: clip,
-                onOpen: () => widget.onOpen(clip),
-                onDelete: () => history.delete(clip.id),
-              ),
-          ],
+          spacing: 2,
+          children: children,
         );
       },
+    );
+  }
+}
+
+/// Today, Yesterday or the date, over that day's clips.
+class _DayHeading extends StatelessWidget {
+  final String label;
+
+  /// The list's own top inset is already above the first.
+  final bool first;
+
+  const _DayHeading(this.label, {required this.first});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(6, first ? 4 : 8, 6, 2),
+      child: Text(
+        label.toUpperCase(),
+        style: AppText.sectionLabel.copyWith(
+          color: context.theme.textQuaternary,
+        ),
+      ),
     );
   }
 }

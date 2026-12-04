@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../common/scroll_lane.dart';
+
 /// A settings tab's scroll view, which can open part way down, where the tab
 /// was left.
 ///
@@ -92,10 +94,16 @@ class _SettingsContentScrollState extends State<SettingsContentScroll> {
       onNotification: _onScrollStart,
       child: NotificationListener<ScrollMetricsNotification>(
         onNotification: _onMetrics,
-        child: SingleChildScrollView(
+        child: ScrollLane(
           controller: _controller,
-          padding: widget.padding,
-          child: widget.child,
+          builder: (_, scroll, lane) => SingleChildScrollView(
+            controller: scroll,
+            padding: ScrollLane.pad(
+              widget.padding.resolve(Directionality.of(context)),
+              lane,
+            ),
+            child: widget.child,
+          ),
         ),
       ),
     );

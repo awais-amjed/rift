@@ -11,6 +11,7 @@ import '../../../../theme/app_motion.dart';
 import '../../../../theme/app_shadows.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
+import 'clip_glyph.dart';
 import 'soundboard_mute_button.dart';
 
 /// Over the widget budget and one job: who played what, with the mute that goes
@@ -162,7 +163,7 @@ class _SoundboardActivityChipState extends State<SoundboardActivityChip> {
   ) {
     final theme = context.theme;
     return [
-      Text(emoji ?? '♪', style: AppText.row.copyWith(color: theme.textPrimary)),
+      ClipGlyph(emoji, style: AppText.row.copyWith(color: theme.textPrimary)),
       const SizedBox(width: 9),
       UserAvatar(
         avatarPath: avatarPath,

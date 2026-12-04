@@ -8,6 +8,7 @@ import '../../../../../common/hint_card.dart';
 import '../../../../../common/message_banner.dart';
 import '../../../../../common/modal_columns.dart';
 import '../../../../../common/more_below_fade.dart';
+import '../../../../../common/scroll_lane.dart';
 import '../../../../../common/scrolled_under_rule.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
@@ -148,56 +149,61 @@ class ManagePanel extends StatelessWidget {
           // the panel rather than the middle of it.
           child: MoreBelowFade(
             color: themeState.bgSecondary,
-            child: CustomScrollView(
-              slivers: [
-                if (!headingAbove)
-                  SliverToBoxAdapter(
-                    child: _heading(themeState, scrollsAway: true),
-                  ),
-                if (error case final error?)
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      24,
-                      headingAbove ? 14 : 0,
-                      24,
-                      18,
+            // The scrollbar at the panel's edge (`ScrollLane`); the page's
+            // 24px inset already keeps clear of it.
+            child: ScrollLane(
+              builder: (_, scroll, _) => CustomScrollView(
+                controller: scroll,
+                slivers: [
+                  if (!headingAbove)
+                    SliverToBoxAdapter(
+                      child: _heading(themeState, scrollsAway: true),
                     ),
-                    sliver: SliverToBoxAdapter(
-                      child: MessageBanner(
-                        message: error,
-                        kind: MessageBannerKind.error,
+                  if (error case final error?)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        headingAbove ? 14 : 0,
+                        24,
+                        18,
                       ),
-                    ),
-                  ),
-                // Measured as a sliver because what is left depends on the
-                // heading and the error above, which only layout knows.
-                SliverLayoutBuilder(
-                  builder: (context, constraints) => SliverToBoxAdapter(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: fill
-                            ? math.max(
-                                0,
-                                constraints.viewportMainAxisExtent -
-                                    constraints.precedingScrollExtent,
-                              )
-                            : 0,
-                      ),
-                      child: Padding(
-                        // The heading supplied the top gap; without it the
-                        // content would start flush against the header above.
-                        padding: EdgeInsets.fromLTRB(
-                          24,
-                          headingAbove && error == null ? 14 : 0,
-                          24,
-                          18,
+                      sliver: SliverToBoxAdapter(
+                        child: MessageBanner(
+                          message: error,
+                          kind: MessageBannerKind.error,
                         ),
-                        child: content,
+                      ),
+                    ),
+                  // Measured as a sliver because what is left depends on the
+                  // heading and the error above, which only layout knows.
+                  SliverLayoutBuilder(
+                    builder: (context, constraints) => SliverToBoxAdapter(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: fill
+                              ? math.max(
+                                  0,
+                                  constraints.viewportMainAxisExtent -
+                                      constraints.precedingScrollExtent,
+                                )
+                              : 0,
+                        ),
+                        child: Padding(
+                          // The heading supplied the top gap; without it the
+                          // content would start flush against the header above.
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            headingAbove && error == null ? 14 : 0,
+                            24,
+                            18,
+                          ),
+                          child: content,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

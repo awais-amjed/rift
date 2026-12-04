@@ -679,8 +679,14 @@ class Room extends DisposableChangeNotifier with EventsEmittable<RoomEvent> {
       // engine is going to re-establish the session, this is not a real
       // disconnect. Both flags are needed since the attempt consumes the
       // pending one when it starts.
+      //
+      // RIFT PATCH: unless the engine has closed, which ends its reconnect
+      // for good: a server's Leave{DISCONNECT} (a duplicate identity, say)
+      // landing during a full reconnect closed it, this dropped the event,
+      // and the room sat reconnecting with no engine behind it.
       if ((!engine.fullReconnectOnNext && !engine.isFullReconnectInProgress) ||
-          event.reason == DisconnectReason.clientInitiated) {
+          event.reason == DisconnectReason.clientInitiated ||
+          engine.isClosed) {
         await _cleanUp(disposeLocalParticipant: false);
         events.emit(RoomDisconnectedEvent(reason: event.reason));
         notifyListeners();

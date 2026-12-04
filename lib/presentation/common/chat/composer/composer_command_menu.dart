@@ -4,6 +4,7 @@ import '../../../../data/classes/server_member.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../../popover_surface.dart';
+import '../../scroll_lane.dart';
 import 'composer_menu_row_visible.dart';
 
 /// The `/` menu: which bots are here and what they answer to.
@@ -41,13 +42,19 @@ class ComposerCommandMenu extends StatelessWidget {
           // Tall enough for a handful, scrolling past that: this sits above a
           // composer and must not push the conversation off the screen.
           constraints: const BoxConstraints(maxHeight: 210),
-          child: ListView.builder(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            itemCount: entries.length,
-            itemBuilder: (context, i) => ComposerMenuRowVisible(
-              active: i == highlighted,
-              child: _row(context, entries[i], highlighted: i == highlighted),
+          child: ScrollLane(
+            builder: (_, scroll, lane) => ListView.builder(
+              controller: scroll,
+              shrinkWrap: true,
+              padding: ScrollLane.pad(
+                const EdgeInsets.symmetric(vertical: 4),
+                lane,
+              ),
+              itemCount: entries.length,
+              itemBuilder: (context, i) => ComposerMenuRowVisible(
+                active: i == highlighted,
+                child: _row(context, entries[i], highlighted: i == highlighted),
+              ),
             ),
           ),
         ),

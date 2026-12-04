@@ -8,6 +8,7 @@ import '../../../../../logic/cubits/central_dm/central_dm_cubit.dart';
 import '../../../../../logic/cubits/notifications/server_notifications_cubit.dart';
 import '../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../common/app_modal_header_button.dart';
+import '../../../../common/scroll_lane.dart';
 import '../../../../common/title_bar_overlay.dart';
 import '../../../../responsive/compact_only.dart';
 import '../../../../theme/app_motion.dart';
@@ -129,74 +130,88 @@ class ServerSwitcherSheet extends StatelessWidget {
                     // Slivers rather than a `ListView`, because the servers
                     // in the middle are reorderable and the rows either side
                     // of them are not.
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
-                          sliver: SliverList.list(
-                            children: [
-                              SwitcherHomeRow(
-                                selected: surface == HomeSurface.centralDms,
-                                unread: homeBadge,
-                                onTap: () {
-                                  context.read<AppCubit>().setSurface(
-                                    HomeSurface.centralDms,
-                                  );
-                                  _close(context);
-                                },
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
-                                child: Text(
-                                  'YOUR SERVERS',
-                                  style: AppText.sectionLabel.copyWith(
-                                    color: theme.textTertiary,
+                    child: ScrollLane(
+                      builder: (_, scroll, lane) => CustomScrollView(
+                        controller: scroll,
+                        slivers: [
+                          SliverPadding(
+                            padding: ScrollLane.pad(
+                              const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                              lane,
+                            ),
+                            sliver: SliverList.list(
+                              children: [
+                                SwitcherHomeRow(
+                                  selected: surface == HomeSurface.centralDms,
+                                  unread: homeBadge,
+                                  onTap: () {
+                                    context.read<AppCubit>().setSurface(
+                                      HomeSurface.centralDms,
+                                    );
+                                    _close(context);
+                                  },
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    18,
+                                    8,
+                                    8,
+                                  ),
+                                  child: Text(
+                                    'YOUR SERVERS',
+                                    style: AppText.sectionLabel.copyWith(
+                                      color: theme.textTertiary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          sliver: SwitcherServerList(
-                            servers: servers.servers,
-                            selectedServerId: servers.selectedServerId,
-                            onHome: surface == HomeSurface.centralDms,
-                            notifications: notifications,
-                            onOpen: (server) {
-                              final app = context.read<AppCubit>();
-                              // Back to the server's own list, not whichever
-                              // of its halves was open when you left it —
-                              // unless you are already on that server.
-                              if (server.id != servers.selectedServerId ||
-                                  surface == HomeSurface.centralDms) {
-                                app.setSurface(HomeSurface.server);
-                              }
-                              context.read<ServerCubit>().selectServer(server);
-                              _close(context);
-                            },
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                          sliver: SliverToBoxAdapter(
-                            child: SwitcherAddRow(
-                              onTap: () {
-                                final navigator = Navigator.of(context);
-                                final serverCubit = context.read<ServerCubit>();
-                                final appCubit = context.read<AppCubit>();
-                                navigator.pop();
-                                showAddServerDialog(
-                                  navigator.context,
-                                  servers: serverCubit,
-                                  app: appCubit,
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            sliver: SwitcherServerList(
+                              servers: servers.servers,
+                              selectedServerId: servers.selectedServerId,
+                              onHome: surface == HomeSurface.centralDms,
+                              notifications: notifications,
+                              onOpen: (server) {
+                                final app = context.read<AppCubit>();
+                                // Back to the server's own list, not whichever
+                                // of its halves was open when you left it —
+                                // unless you are already on that server.
+                                if (server.id != servers.selectedServerId ||
+                                    surface == HomeSurface.centralDms) {
+                                  app.setSurface(HomeSurface.server);
+                                }
+                                context.read<ServerCubit>().selectServer(
+                                  server,
                                 );
+                                _close(context);
                               },
                             ),
                           ),
-                        ),
-                      ],
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                            sliver: SliverToBoxAdapter(
+                              child: SwitcherAddRow(
+                                onTap: () {
+                                  final navigator = Navigator.of(context);
+                                  final serverCubit = context
+                                      .read<ServerCubit>();
+                                  final appCubit = context.read<AppCubit>();
+                                  navigator.pop();
+                                  showAddServerDialog(
+                                    navigator.context,
+                                    servers: serverCubit,
+                                    app: appCubit,
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
