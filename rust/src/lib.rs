@@ -1,6 +1,8 @@
 pub mod api;
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 mod audio_endpoints;
+#[cfg(target_os = "macos")]
+mod autorelease;
 mod blob_cipher;
 mod call_clip;
 #[cfg(desktop)]

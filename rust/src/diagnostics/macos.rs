@@ -20,15 +20,12 @@ extern "C" {
     fn objc_msgSend();
     fn sel_registerName(name: *const c_char) -> Sel;
     fn objc_release(object: Id);
-    fn objc_autoreleasePoolPush() -> *mut c_void;
-    fn objc_autoreleasePoolPop(pool: *mut c_void);
 }
 
 pub(super) fn log() {
     // SAFETY: each message is sent with the signature Metal and Foundation
     // declare for it, to an object Metal handed over.
-    unsafe {
-        let pool = objc_autoreleasePoolPush();
+    crate::autorelease::pooled(|| unsafe {
         let devices = MTLCopyAllDevices();
         if devices.is_null() {
             log::info!("gpu: Metal lists none");
@@ -44,8 +41,7 @@ pub(super) fn log() {
             }
             objc_release(devices);
         }
-        objc_autoreleasePoolPop(pool);
-    }
+    });
 }
 
 /// # Safety
