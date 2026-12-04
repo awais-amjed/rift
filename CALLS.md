@@ -408,11 +408,17 @@ hovering it. Stop Sharing in the menu bar ends the share in Rift. A call
 that ends while the picker is up leaves the picker on screen; a pick in it
 then starts nothing.
 
-The menu bar's own Add Windows… or Change Shared Content (macOS's, while a
-share runs) is followed by libwebrtc's capturer, and the new content goes
-out at the size the share started with, letterboxed, as a resized window's
-does. Choosing the whole screen there made macOS ask for Screen Recording
-(replayd, not Rift); Deny left the share running.
+The menu bar's own Add Windows… and Change Shared Content (macOS's, while a
+share runs) are not offered: what is shared changes through Rift's Switch,
+which starts a new capture at the new content's size. Offered, libwebrtc's
+capturer followed them into the stream it had, so a window changed for the
+screen went out at the window's size, letterboxed, and choosing the screen
+there made macOS ask for Screen Recording (replayd, not Rift; Dec 2 2026).
+Rift turns them off in the picker's default configuration before each
+capture starts (`picker_mac.m`), which libwebrtc keeps, setting only the
+picker's modes; Rift's own stream turns them off too (`sck_capture.m`).
+Driven Dec 4 2026: the menu bar's panel for a VP9 window share showed only
+the window and Stop Sharing.
 
 ## A phone's share — [Implemented November 2026]
 
