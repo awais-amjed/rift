@@ -19,6 +19,7 @@ use super::emit;
 use super::source::{ReadError, Source};
 use super::Pcm;
 use crate::api::clips::ClipEventKind;
+use crate::coreaudio::Target;
 use crate::watching::frames;
 use crate::watching::pixel_buffer::PixelBuffer;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -159,6 +160,25 @@ unsafe extern "C" fn release_file(file: *mut c_void) {
 }
 
 /// The words the Objective-C side wrote into [why].
+/// The output to hand AVFoundation: the chosen device while it is there, and
+/// None (the default) when it is not, or none was chosen. Handed one that has
+/// gone, a headset turned off, AVFoundation played nothing at all: every chat
+/// video and sound failed with -11800, -12746 under it (Dec 4 2026), where the
+/// cues and a watched share's sound fall back to the default.
+fn present(output: Option<String>) -> Option<String> {
+    match Target::chosen(output.as_deref()) {
+        Some(Target::Device(_)) => output,
+        Some(Target::Default) => None,
+        None => {
+            log::warn!(
+                "Chat video: no output {}, playing on the default",
+                output.unwrap_or_default()
+            );
+            None
+        }
+    }
+}
+
 fn words(why: &[c_char]) -> String {
     // SAFETY: the buffer is 0-terminated, zeroed to start with.
     unsafe { CStr::from_ptr(why.as_ptr()) }
@@ -317,7 +337,7 @@ fn run(
             return;
         }
     };
-    let output = output.and_then(|o| CString::new(o).ok());
+    let output = present(output).and_then(|o| CString::new(o).ok());
     let mut why = [0 as c_char; WHY];
     // SAFETY: [kind], [output] and [why] outlive the call, which copies what
     // it keeps.
@@ -374,8 +394,10 @@ fn run(
         if state.failed != 0 && !failed {
             failed = true;
             playing = false;
-            let reason = words(&why);
-            log::warn!("Chat video failed: {reason}");
+            let said = words(&why);
+            log::warn!("Chat video failed: {said}");
+            // The codes after " [" are for the log; the words are for the card.
+            let reason = said.split(" [").next().unwrap_or_default().to_string();
             let kind = if state.failed == CANNOT_DECODE {
                 ClipEventKind::CannotDecode
             } else {

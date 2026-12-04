@@ -28,6 +28,21 @@ static int32_t KindOf(NSError *error) {
   return kRiftAvFailed;
 }
 
+// |error| in words, then, after " [", its domain and code and those of the
+// error under it: AVFoundation's catch-all says only "The operation could
+// not be completed", and the cause is underneath.
+static NSString *Described(NSError *error) {
+  NSString *words = error.localizedDescription ?: @"It failed";
+  NSError *under = error.userInfo[NSUnderlyingErrorKey];
+  if (under == nil) {
+    return [NSString stringWithFormat:@"%@ [%@ %ld]", words, error.domain,
+                                      (long)error.code];
+  }
+  return [NSString stringWithFormat:@"%@ [%@ %ld; under it %@ %ld]", words,
+                                    error.domain, (long)error.code,
+                                    under.domain, (long)under.code];
+}
+
 static double Seconds(CMTime time) {
   if (!CMTIME_IS_NUMERIC(time)) return -1;
   const double seconds = CMTimeGetSeconds(time);
@@ -194,7 +209,7 @@ void rift_av_clip_state(RiftAvClip *clip, RiftAvState *state, char *why,
     }
     if (failure != nil) {
       state->failed = KindOf(failure);
-      RiftAvSay(why, why_size, failure.localizedDescription ?: @"It failed");
+      RiftAvSay(why, why_size, Described(failure));
     } else if (item.status == AVPlayerItemStatusReadyToPlay) {
       state->ready = 1;
       if (!p->_primed) {
