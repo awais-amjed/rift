@@ -487,6 +487,7 @@ checked and how to drive each client.
 | [`TESTING.md`](TESTING.md) | what has been verified live, what has not, and how to drive the app |
 | [`AGENTS.md`](AGENTS.md) | the conventions this codebase follows |
 | [`CODE_STYLE.md`](CODE_STYLE.md) | size budgets, one widget per file, where constants live |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | reporting a bug, and sending a change |
 
 What a client may call on a server, and over which transport, is `API.md` in
 `rift-self-host`. Running a server is covered by the
