@@ -349,6 +349,13 @@ impl Session for VtSession {
         // Asked to hold nothing (`MaxFrameDelayCount` 0), and real time.
         false
     }
+
+    fn budgets_by_picture(&self) -> bool {
+        // `AverageBitRate` is bits a second over the pictures' timestamps,
+        // which are real, so a slower picture rate already gets the whole
+        // target (`VTCompressionProperties.h`).
+        false
+    }
 }
 
 impl Drop for VtSession {

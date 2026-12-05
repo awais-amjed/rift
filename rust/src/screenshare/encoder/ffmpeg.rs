@@ -741,6 +741,10 @@ impl Session for FfmpegSession {
         self.candidate.encoder == c"h264_nvenc" && delay_frames(self.settings.fps) > 1
     }
 
+    fn budgets_by_picture(&self) -> bool {
+        true
+    }
+
     #[cfg(target_os = "linux")]
     fn takes_gpu_picture(&self) -> bool {
         // SAFETY: `raw` is live.

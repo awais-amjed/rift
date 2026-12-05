@@ -99,6 +99,12 @@ pub(super) trait Session {
     fn takes_gpu_picture(&self) -> bool;
     /// Whether each picture stays in the encoder until the next goes in.
     fn holds_one_back(&self) -> bool;
+    /// Whether it counts its budget in pictures, so that pictures coming
+    /// slower than the rate it was opened at each get only their share of
+    /// the target ([`FrameRateScale`]). FFmpeg's GPU encoders do; VideoToolbox
+    /// budgets by the pictures' timestamps, and scaled it would spend up to
+    /// three times WebRTC's target.
+    fn budgets_by_picture(&self) -> bool;
 }
 
 /// How long a picture may stay in an encoder that holds one back before it is
@@ -371,6 +377,7 @@ fn run<S, F>(
     );
     let mut current = (target, rate_gate::encoder_buffer_bits(target));
     let mut scale = FrameRateScale::new(settings.fps);
+    let by_picture = session.budgets_by_picture();
     // The first picture, and any a viewer asks for, must be one it can start
     // from; a request that arrives while a picture is being dropped waits for
     // the next.
@@ -449,7 +456,7 @@ fn run<S, F>(
             shared.left_out.load(Ordering::Relaxed) && offered_seen.1.elapsed() < GATE_HOLDS_FOR;
         let before = scale.scale();
         scale.observe(offered, Instant::now());
-        if scale.scale() != before {
+        if by_picture && scale.scale() != before {
             log::info!(
                 "encoder: {name}: {:.0} of {} pictures a second come, so each gets {:.2}x the \
                  rate's share",
@@ -458,7 +465,8 @@ fn run<S, F>(
                 scale.scale(),
             );
         }
-        let rate = (scale.rate(target), rate_gate::encoder_buffer_bits(target));
+        let each = if by_picture { scale.rate(target) } else { target };
+        let rate = (each, rate_gate::encoder_buffer_bits(target));
         #[cfg(test)]
         if super::test_hooks::IGNORE_RATE.load(Ordering::Relaxed) {
             // Heard, so the rest of the share knows the target, but not
@@ -636,6 +644,8 @@ mod tests {
         holds: bool,
         /// The encode, counted from 0, that sends the picture before instead.
         instead_at: Option<usize>,
+        /// Whether it counts its budget in pictures, as FFmpeg's do.
+        by_picture: bool,
     }
 
     impl Session for FakeSession {
@@ -675,6 +685,10 @@ mod tests {
 
         fn holds_one_back(&self) -> bool {
             self.holds
+        }
+
+        fn budgets_by_picture(&self) -> bool {
+            self.by_picture
         }
     }
 
@@ -722,17 +736,29 @@ mod tests {
         (encoder, asked, keyframe)
     }
 
+    type Fake = (
+        GpuEncoder,
+        Arc<Mutex<Asked>>,
+        Wanted,
+        Arc<Mutex<Option<u64>>>,
+    );
+
     fn fake_with_rate(
         import_fails: Option<(u32, u64)>,
         repeats_itself: bool,
         holds: bool,
         rate: Option<u64>,
-    ) -> (
-        GpuEncoder,
-        Arc<Mutex<Asked>>,
-        Wanted,
-        Arc<Mutex<Option<u64>>>,
-    ) {
+    ) -> Fake {
+        fake_budgeting(import_fails, repeats_itself, holds, rate, true)
+    }
+
+    fn fake_budgeting(
+        import_fails: Option<(u32, u64)>,
+        repeats_itself: bool,
+        holds: bool,
+        rate: Option<u64>,
+        by_picture: bool,
+    ) -> Fake {
         let asked = Arc::new(Mutex::new(Asked::default()));
         let keyframe = Arc::new(Mutex::new(KeyframeWanted::No));
         let session = FakeSession {
@@ -741,6 +767,7 @@ mod tests {
             repeats_itself,
             holds,
             instead_at: None,
+            by_picture,
         };
         let rate = Arc::new(Mutex::new(rate));
         let encoder = GpuEncoder::start(
@@ -771,6 +798,20 @@ mod tests {
         assert!((900_000..=1_100_000).contains(&last), "{rates:?}");
         // The gate still holds the encoder to what WebRTC asked for.
         assert_eq!(encoder.bitrate(), 500_000);
+    }
+
+    #[test]
+    fn an_encoder_that_budgets_by_time_is_left_at_webrtcs_rate() {
+        // VideoToolbox, fed half the pictures it was opened for: it already
+        // spends its average a second, so scaled it would send twice the target.
+        let (encoder, asked, _, _) = fake_budgeting(None, true, false, Some(500_000), false);
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(2500) {
+            encoder.note_offered();
+            encoder.submit_input(picture());
+            thread::sleep(Duration::from_millis(1000 / 15));
+        }
+        assert_eq!(asked.lock().unwrap().rates, vec![500_000]);
     }
 
     #[test]
@@ -814,6 +855,7 @@ mod tests {
             repeats_itself: true,
             holds: false,
             instead_at: Some(1),
+            by_picture: true,
         };
         let encoder = GpuEncoder::start(
             SETTINGS,

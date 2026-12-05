@@ -1806,7 +1806,12 @@ what was driven are in `TESTING.md`).
   gate itself still holds the encoder to the target. Proven by unit tests,
   the encoder thread fed half its rate (`half_the_pictures_get_twice_the_rate_each`)
   and a real 60 fps share that kept its scale at one (Nov 18 2026); a real
-  share short of pictures has not been measured yet.
+  share short of pictures has not been measured yet. VideoToolbox, on the
+  Mac, is not scaled (`Session::budgets_by_picture`): its `AverageBitRate`
+  is bits a second over the pictures' own timestamps, so it already spends
+  the whole target at a slower picture rate, and scaled it would have sent up
+  to three times it while the gate left out the excess (found by reading the
+  code and Apple's header, Dec 5 2026; not measured on the Mac).
 - **A GPU share steps down to what its connection carries** (`step_down.rs`).
   WebRTC lowers the size or frame rate of a picture it encodes itself, in the
   Prioritise row's order, but only passes a GPU's through: below what its size
