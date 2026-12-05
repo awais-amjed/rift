@@ -4,6 +4,7 @@
 #import "RiftKeyHook.h"
 #import "RiftLoginItem.h"
 #import "RiftMicBadge.h"
+#import "RiftQuit.h"
 #import "RiftRelaunch.h"
 #import "RiftSingleInstance.h"
 #import "RiftStreamTexture.h"
@@ -27,4 +28,6 @@ void RiftNativeRegister(FlutterViewController *controller) {
       [controller registrarForPlugin:@"RiftKeyHook"]];
   [RiftRelaunch registerWithRegistrar:
       [controller registrarForPlugin:@"RiftRelaunch"]];
+  [RiftQuit registerWithRegistrar:
+      [controller registrarForPlugin:@"RiftQuit"]];
 }

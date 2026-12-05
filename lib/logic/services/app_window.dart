@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:nativeapi/nativeapi.dart' show Application, DisplayManager;
 import 'package:window_manager/window_manager.dart';
@@ -139,17 +140,28 @@ abstract final class AppWindow {
     return window.contentSize.toSize();
   }
 
+  /// The Mac runner's quit (`RiftQuit.h`), made on its next turn and not
+  /// inside a call from Dart, as nativeapi's quit is: that one held Dart in
+  /// the call while macOS waited for Dart's answer, then shut the engine
+  /// down under it (Dec 5 2026).
+  static const _macQuit = MethodChannel('rift/quit');
+
   static Offset? get position =>
       _tryNative<Offset?>(() => _target?.position.toOffset());
 
   /// Closes the window past [keepOpenOnClose], which ends the app once the
   /// runner sees its last window go: on Windows through WM_DESTROY, which
   /// shuts the engine down while the message loop still runs. On a Mac,
-  /// where a closed window leaves the app running, the app is quit instead.
+  /// where a closed window leaves the app running, the runner quits the app
+  /// instead ([_macQuit]).
   static void close() {
     _keepOpen = false;
     if (HostPlatform.keepsRunningWithWindowClosed) {
-      _tryNative(() => Application.instance.quit(0));
+      unawaited(
+        _macQuit.invokeMethod<void>('quitNow').catchError((Object _) {
+          _tryNative(() => Application.instance.quit(0));
+        }),
+      );
       return;
     }
     final window = _target;

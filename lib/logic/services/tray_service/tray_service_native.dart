@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:nativeapi/nativeapi.dart' as na show Size;
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart'
@@ -35,9 +33,9 @@ import 'windows_tray.dart';
 /// On a Mac the icon sits in the menu bar, drawn in the bar's own colour (a
 /// template image), and any click opens its menu, as the Mac's own do. Closing
 /// the window keeps Rift running there, so quitting is Quit here or the
-/// system's (Cmd+Q, the Dock's Quit), and the system's asks first, so it goes
-/// through the same work ([HostPlatform.keepsRunningWithWindowClosed]; driven
-/// on a Mac Dec 1 2026).
+/// system's (Cmd+Q, the Dock's Quit, logging out), and the runner asks first,
+/// so it goes through the same work ([HostPlatform.keepsRunningWithWindowClosed];
+/// driven on a Mac Dec 1 2026).
 class TrayService {
   TrayService._();
 
@@ -68,8 +66,10 @@ class TrayService {
   /// quit arriving during Rift's own, waits on the same one.
   Future<void>? _leaving;
 
-  /// The system's quit, heard on a Mac ([_onExitRequested]).
-  AppLifecycleListener? _exitRequests;
+  /// The system's quit, which the Mac runner holds until this answers
+  /// (`RiftQuit.h`). Not Flutter's own exit request, which refuses the quit
+  /// first and so stopped a logout.
+  static const _quits = MethodChannel('rift/quit');
 
   /// Whether a tray icon actually exists. False on a desktop without one.
   bool get isShowing => _icon != null || _windowsTray != null;
@@ -77,7 +77,7 @@ class TrayService {
   Future<void> init() async {
     if (isShowing) return;
     if (HostPlatform.keepsRunningWithWindowClosed) {
-      _exitRequests ??= AppLifecycleListener(onExitRequested: _onExitRequested);
+      _quits.setMethodCallHandler(_onQuitRequested);
     }
 
     if (Platform.isWindows) {
@@ -184,10 +184,10 @@ class TrayService {
   }
 
   /// The system asked the app to quit (Cmd+Q, the Dock's Quit, logging out),
-  /// or [quit] ended it: the same work first, then the app may go.
-  Future<AppExitResponse> _onExitRequested() async {
+  /// or [quit] ended it: the same work first, and the answer lets it go.
+  Future<void> _onQuitRequested(MethodCall call) async {
+    if (call.method != 'quit') throw MissingPluginException();
     await (_leaving ??= _leave());
-    return AppExitResponse.exit;
   }
 
   /// The desktop asked the window to close, and [AppWindow] kept it open.

@@ -149,7 +149,9 @@ decides and the owner can overrule.
   id `CodingFries.Rift`, channel `osx`.
 - *(proposed)* Mac conventions over Windows ones: closing the window keeps Rift
   running (Dock and menu bar icon), Cmd+Q quits; the live-mic badge is the Dock
-  badge; the menu bar icon is the tray.
+  badge; the menu bar icon is the tray. A quit waits for Rift to leave the call
+  without refusing it, which would stop a logout (`Native/RiftQuit.h`, Dec 5
+  2026).
 
 ## Phase 0 — foundation (one person, before any parallel work)
 

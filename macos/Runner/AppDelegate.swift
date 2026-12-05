@@ -18,6 +18,12 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
+  // A quit waits for Rift's own work (leaving the call, saving the chat)
+  // without refusing it, which would stop a logout (Native/RiftQuit.h).
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    return RiftShouldTerminate()
+  }
+
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }

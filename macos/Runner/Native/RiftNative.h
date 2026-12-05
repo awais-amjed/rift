@@ -19,4 +19,8 @@ void RiftNativeRegister(FlutterViewController *controller);
 /// one is to exit.
 BOOL RiftClaimSingleInstance(void);
 
+/// The app delegate's answer to a quit: Later, until Dart has done its work
+/// (RiftQuit.h).
+NSApplicationTerminateReply RiftShouldTerminate(void);
+
 NS_ASSUME_NONNULL_END
