@@ -18,7 +18,7 @@ use std::io::Cursor;
 use std::os::raw::{c_int, c_void};
 
 /// Opus decodes at 48 kHz, whatever rate the file says it was made from.
-const OPUS_RATE: u32 = 48_000;
+pub(super) const OPUS_RATE: u32 = 48_000;
 
 /// The longest Opus packet: 120 ms at 48 kHz.
 const OPUS_MOST_FRAMES: usize = 5_760;
@@ -83,9 +83,10 @@ fn vorbis(bytes: &[u8], max_ms: u32) -> Result<Pcm, String> {
     finish(samples, channels, rate, most)
 }
 
-/// What an Opus stream's first packet says about it (RFC 7845, section 5.1).
+/// What an Opus stream's first packet says about it (RFC 7845, section 5.1),
+/// which WebM keeps as its track's codec data.
 #[derive(Debug, PartialEq)]
-struct OpusHead {
+pub(super) struct OpusHead {
     channels: u8,
     /// Frames at the start that are the encoder's warm-up, not the sound.
     pre_skip: u16,
@@ -97,7 +98,7 @@ struct OpusHead {
 }
 
 impl OpusHead {
-    fn parse(data: &[u8]) -> Result<OpusHead, String> {
+    pub(super) fn parse(data: &[u8]) -> Result<OpusHead, String> {
         let short = || "A damaged Opus header".to_string();
         if data.len() < 19 || data[8] >> 4 != 0 {
             return Err(short());
@@ -186,18 +187,10 @@ fn opus(
     head: &OpusHead,
     max_ms: u32,
 ) -> Result<Pcm, String> {
-    let channels = usize::from(head.channels);
-    let most = most_frames(OPUS_RATE, max_ms);
-    let skip = usize::from(head.pre_skip);
-    let mut decoder = OpusDecoder::new(head)?;
-    let mut out = vec![0i16; OPUS_MOST_FRAMES * channels];
-    let mut samples = Vec::new();
-    // Where the stream says it ends, counted from its start with the
-    // warm-up in: the last packet's frames run past it.
-    let mut ends_at: Option<u64> = None;
+    let mut sound = OpusSound::new(head, max_ms)?;
     // The second packet is the tags.
     let mut tags = true;
-    while samples.len() / channels < most + skip {
+    while !sound.full() {
         let packet = match packets.read_packet() {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
@@ -209,20 +202,77 @@ fn opus(
         if std::mem::take(&mut tags) {
             continue;
         }
-        let frames = decoder.decode(&packet.data, &mut out, channels)?;
-        samples.extend_from_slice(&out[..frames * channels]);
+        sound.decode(&packet.data)?;
         if packet.last_in_stream() {
-            ends_at = Some(packet.absgp_page());
+            // Where the stream says it ends, counted from its start with
+            // the warm-up in: the last packet's frames run past it.
+            sound.end_at(packet.absgp_page());
             break;
         }
     }
-    if let Some(end) = ends_at {
-        let end = usize::try_from(end).unwrap_or(usize::MAX);
-        samples.truncate(end.saturating_mul(channels));
+    sound.finish()
+}
+
+/// An Opus sound being decoded, packet by packet, from whatever holds it:
+/// Ogg here, WebM in `sound_webm`.
+pub(super) struct OpusSound {
+    decoder: OpusDecoder,
+    channels: usize,
+    /// The encoder's warm-up, dropped from the start.
+    skip: usize,
+    /// The most frames kept, after the warm-up.
+    most: usize,
+    gain: i16,
+    out: Vec<i16>,
+    samples: Vec<i16>,
+}
+
+impl OpusSound {
+    pub(super) fn new(head: &OpusHead, max_ms: u32) -> Result<OpusSound, String> {
+        let channels = usize::from(head.channels);
+        Ok(OpusSound {
+            decoder: OpusDecoder::new(head)?,
+            channels,
+            skip: usize::from(head.pre_skip),
+            most: most_frames(OPUS_RATE, max_ms),
+            gain: head.gain,
+            out: vec![0i16; OPUS_MOST_FRAMES * channels],
+            samples: Vec::new(),
+        })
     }
-    let samples = samples.split_off((skip * channels).min(samples.len()));
-    let samples = with_gain(samples, head.gain);
-    finish(samples, channels, OPUS_RATE, most)
+
+    /// Whether it holds all that will be kept.
+    pub(super) fn full(&self) -> bool {
+        self.samples.len() / self.channels >= self.most + self.skip
+    }
+
+    pub(super) fn decode(&mut self, packet: &[u8]) -> Result<(), String> {
+        let frames = self.decoder.decode(packet, &mut self.out, self.channels)?;
+        self.samples
+            .extend_from_slice(&self.out[..frames * self.channels]);
+        Ok(())
+    }
+
+    /// Ends the sound [frames] from its start, the warm-up counted.
+    pub(super) fn end_at(&mut self, frames: u64) {
+        let frames = usize::try_from(frames).unwrap_or(usize::MAX);
+        self.samples
+            .truncate(frames.saturating_mul(self.channels));
+    }
+
+    /// Drops [frames] from its end: the last packet's padding.
+    pub(super) fn trim_end(&mut self, frames: usize) {
+        let keep = (self.samples.len() / self.channels).saturating_sub(frames);
+        self.samples.truncate(keep * self.channels);
+    }
+
+    pub(super) fn finish(mut self) -> Result<Pcm, String> {
+        let samples = self
+            .samples
+            .split_off((self.skip * self.channels).min(self.samples.len()));
+        let samples = with_gain(samples, self.gain);
+        finish(samples, self.channels, OPUS_RATE, self.most)
+    }
 }
 
 /// [samples] turned up or down by [gain], in 1/256 dB.
@@ -361,7 +411,7 @@ mod tests {
 
     #[test]
     fn makes_a_chat_sound_a_wav_file() {
-        let wav = super::super::ogg_as_wav(OPUS_MONO, 60_000).unwrap();
+        let wav = super::super::sound_as_wav(OPUS_MONO, 60_000).unwrap();
         let u16_at = |at: usize| u16::from_le_bytes([wav[at], wav[at + 1]]);
         let u32_at = |at: usize| u32::from_le_bytes(wav[at..at + 4].try_into().unwrap());
         assert_eq!(
@@ -379,12 +429,14 @@ mod tests {
     }
 
     #[test]
-    fn refuses_a_chat_sound_too_long_or_not_ogg() {
+    fn refuses_a_chat_sound_too_long_or_neither_ogg_nor_webm() {
         // The join sound is 2.09 s.
-        assert!(super::super::ogg_as_wav(VORBIS, 2_000).is_err());
-        assert!(super::super::ogg_as_wav(VORBIS, 3_000).is_ok());
+        assert!(super::super::sound_as_wav(VORBIS, 2_000).is_err());
+        assert!(super::super::sound_as_wav(VORBIS, 3_000).is_ok());
+        let webm = include_bytes!("../../testdata/join_opus.webm");
+        assert!(super::super::sound_as_wav(webm, 3_000).is_ok());
         let mp3 = include_bytes!("../../../assets/audio/join.mp3");
-        assert!(super::super::ogg_as_wav(mp3, 60_000).is_err());
+        assert!(super::super::sound_as_wav(mp3, 60_000).is_err());
     }
 
     #[test]

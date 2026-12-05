@@ -60,14 +60,17 @@ Future<void> clipOpen({
   output: output,
 );
 
-/// A chat sound in Ogg, [bytes], as a WAV file the chat's player can read,
-/// for Windows and the Mac, whose systems read no Ogg (`clips::sound_ogg`).
-/// At most [max_ms] long: decoded whole, a longer one fails.
-Future<Uint8List> oggSoundAsWav({
+/// A chat sound in Ogg or WebM, [bytes], as a WAV file the chat's player can
+/// read, for Windows and the Mac, whose systems read no Ogg and, on the Mac,
+/// no WebM (`clips::sound_ogg`, `clips::sound_webm`). At most [max_ms] long:
+/// decoded whole, a longer one fails.
+Future<Uint8List> chatSoundAsWav({
   required List<int> bytes,
   required int maxMs,
-}) =>
-    RustLib.instance.api.crateApiClipsOggSoundAsWav(bytes: bytes, maxMs: maxMs);
+}) => RustLib.instance.api.crateApiClipsChatSoundAsWav(
+  bytes: bytes,
+  maxMs: maxMs,
+);
 
 /// The first picture of a video file of [length] bytes, its longer side at
 /// most [longest], as a JPEG: what the video's card shows before it plays.

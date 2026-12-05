@@ -171,12 +171,19 @@ class HostPlatform {
   static bool get playsChatSoundAsClip => !kIsWeb && Platform.isMacOS;
 
   /// Whether a soundboard clip in Ogg plays only through the Rust library,
-  /// even on the default device, and a chat sound in Ogg is decoded by it
-  /// (`PlayableChatSound`). Windows has no Ogg reader for a desktop app,
+  /// even on the default device. Windows has no Ogg reader for a desktop app,
   /// and the audio player goes through the same Media Foundation, so it played
   /// such a clip as silence (`rust/src/clips/sound_ogg.rs`). The Mac's
   /// AVFoundation, the audio player's there, reads no Ogg either.
   static bool get playsOggOnlyThroughRust =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+
+  /// Whether a chat sound in Ogg or WebM is decoded by the Rust library
+  /// before it plays (`PlayableChatSound`): where Ogg is not read, as for
+  /// [playsOggOnlyThroughRust], and the Mac reads no WebM either, which a
+  /// voice message recorded on the web is. Windows takes the same path for
+  /// both, so neither rests on what Media Foundation has installed.
+  static bool get decodesChatSoundsInRust =>
       !kIsWeb && (Platform.isWindows || Platform.isMacOS);
 
   /// Whether every soundboard clip plays through the Rust library, on the

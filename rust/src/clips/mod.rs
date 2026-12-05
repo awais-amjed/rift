@@ -34,6 +34,8 @@ mod poster_linux;
 mod sound_linux;
 #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
 mod sound_ogg;
+#[cfg(any(target_os = "linux", windows, target_os = "macos"))]
+mod sound_webm;
 
 #[cfg(windows)]
 mod media_engine;
@@ -91,32 +93,41 @@ impl Pcm {
     }
 }
 
-/// A chat sound in Ogg, [bytes], as a WAV file for the chat's player, where
-/// the system reads no Ogg (Windows and the Mac, `sound_ogg`). Fails on one
-/// longer than [max_ms], which would take too much memory decoded whole,
-/// and on anything not Ogg Vorbis or Opus.
+/// A chat sound in Ogg or WebM, [bytes], as a WAV file for the chat's player,
+/// where the system reads neither (Windows and the Mac, `sound_ogg`,
+/// `sound_webm`). Fails on one longer than [max_ms], which would take too
+/// much memory decoded whole, and on anything not Ogg Vorbis or Opus, or
+/// WebM Opus.
 #[cfg(any(target_os = "linux", windows, target_os = "macos"))]
-pub(crate) fn ogg_as_wav(bytes: &[u8], max_ms: u32) -> Result<Vec<u8>, String> {
-    if !sound_ogg::is_ogg(bytes) {
-        return Err("Not an Ogg file".to_string());
-    }
+pub(crate) fn sound_as_wav(bytes: &[u8], max_ms: u32) -> Result<Vec<u8>, String> {
     // A second past the most, to tell one that is longer from one that ends
     // right there.
-    let pcm = sound_ogg::decode(bytes, max_ms.saturating_add(1_000))?;
+    let most = max_ms.saturating_add(1_000);
+    let pcm = if sound_ogg::is_ogg(bytes) {
+        sound_ogg::decode(bytes, most)?
+    } else if sound_webm::is_webm(bytes) {
+        sound_webm::decode(bytes, most)?
+    } else {
+        return Err("Neither an Ogg nor a WebM file".to_string());
+    };
     if pcm.ms() > u64::from(max_ms) {
         return Err(format!("Longer than {} minutes", max_ms / 60_000));
     }
     Ok(pcm.wav())
 }
 
-/// [bytes]' sound, decoded by the system as a chat video's is (an Ogg one
-/// here, `sound_ogg`), at most
+/// [bytes]' sound, decoded by the system as a chat video's is (an Ogg or
+/// WebM one here, `sound_ogg`, `sound_webm`), at most
 /// [max_ms] of it: a soundboard clip, for the cue player to play on the
 /// call's device. Fails where the system has no decoder for it.
 pub(crate) fn decode_sound(bytes: Vec<u8>, max_ms: u32) -> Result<Pcm, String> {
-    // Windows and the Mac have no Ogg reader (`sound_ogg`).
+    // Windows and the Mac have no Ogg reader (`sound_ogg`), and the Mac
+    // none for WebM (`sound_webm`).
     if sound_ogg::is_ogg(&bytes) {
         return sound_ogg::decode(&bytes, max_ms);
+    }
+    if sound_webm::is_webm(&bytes) {
+        return sound_webm::decode(&bytes, max_ms);
     }
     #[cfg(target_os = "linux")]
     {

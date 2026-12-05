@@ -679,6 +679,14 @@ Media Foundation too, so a Windows listener heard nothing from such a clip
 (Nov 19 2026). There an Ogg clip takes the cue player even on the system
 default.
 
+A chat sound in Ogg, and a voice message recorded on the web, which Chrome
+and Firefox make in WebM (Opus in Matroska), are decoded the same way on
+Windows and the Mac before they play, into a WAV file in memory
+(`PlayableChatSound`). AVFoundation reads neither, and a web voice message
+said its format did not play on the Mac (Dec 5 2026). `clips/sound_webm.rs`
+reads the Opus out of the WebM, including a file whose sizes are not yet
+known, which is how a browser writes one while recording.
+
 On the Mac every clip takes the cue player, the system default included.
 The player there is AVFoundation's, which tells a file's format by its name,
 and the soundboard's cache names its files by a hash, so every clip on the

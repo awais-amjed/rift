@@ -7,13 +7,15 @@ void main() {
   final ogg = Uint8List.fromList([...'OggS'.codeUnits, 0, 2, 0, 0]);
   final mp3 = Uint8List.fromList([...'ID3'.codeUnits, 4, 0, 0]);
   final wav = Uint8List.fromList('RIFF'.codeUnits);
+  // A web voice message's first bytes: the EBML header's id.
+  final webm = Uint8List.fromList([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42]);
 
   test('an Ogg sound is played as WAV where the system reads no Ogg', () async {
     int? asked;
     final made = await PlayableChatSound.of(
       ogg,
       'audio/ogg',
-      decodesOgg: true,
+      decodes: true,
       toWav: (bytes, maxMs) async {
         asked = maxMs;
         return wav;
@@ -21,14 +23,24 @@ void main() {
     );
     expect(made?.bytes, wav);
     expect(made?.mime, 'audio/wav');
-    expect(asked, PlayableChatSound.oggMost.inMilliseconds);
+    expect(asked, PlayableChatSound.decodedMost.inMilliseconds);
+  });
+
+  test('a WebM sound, as the web records a voice message, too', () async {
+    final made = await PlayableChatSound.of(
+      webm,
+      'audio/webm',
+      decodes: true,
+      toWav: (_, _) async => wav,
+    );
+    expect((made?.bytes, made?.mime), (wav, 'audio/wav'));
   });
 
   test('known by its bytes, whatever its type says', () async {
     final made = await PlayableChatSound.of(
       ogg,
       'application/octet-stream',
-      decodesOgg: true,
+      decodes: true,
       toWav: (_, _) async => wav,
     );
     expect(made?.mime, 'audio/wav');
@@ -42,14 +54,14 @@ void main() {
       final other = await PlayableChatSound.of(
         mp3,
         'audio/mpeg',
-        decodesOgg: true,
+        decodes: true,
         toWav: never,
       );
       expect((other?.bytes, other?.mime), (mp3, 'audio/mpeg'));
       final read = await PlayableChatSound.of(
         ogg,
         'audio/ogg',
-        decodesOgg: false,
+        decodes: false,
         toWav: never,
       );
       expect((read?.bytes, read?.mime), (ogg, 'audio/ogg'));
@@ -60,15 +72,18 @@ void main() {
     final made = await PlayableChatSound.of(
       ogg,
       'audio/ogg',
-      decodesOgg: true,
+      decodes: true,
       toWav: (_, _) async => throw Exception('Longer than 15 minutes'),
     );
     expect(made, isNull);
   });
 
-  test('knows Ogg by its first bytes', () {
+  test('knows Ogg and WebM by their first bytes', () {
     expect(PlayableChatSound.isOgg(ogg), isTrue);
     expect(PlayableChatSound.isOgg(mp3), isFalse);
     expect(PlayableChatSound.isOgg(Uint8List.fromList([0x4f, 0x67])), isFalse);
+    expect(PlayableChatSound.isWebm(webm), isTrue);
+    expect(PlayableChatSound.isWebm(ogg), isFalse);
+    expect(PlayableChatSound.isWebm(Uint8List.fromList([0x1a, 0x45])), isFalse);
   });
 }
