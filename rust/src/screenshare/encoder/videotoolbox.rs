@@ -15,7 +15,7 @@
 //! back, on the hardware encoder only (a Mac without one shares in VP9, as a
 //! PC does), with VideoToolbox's low-latency rate control where it takes it.
 //! What comes out arrives on VideoToolbox's own thread and goes to the sink
-//! from there, in Annex B (`vt_stream.rs`). Not yet driven on a Mac.
+//! from there, in Annex B (`vt_stream.rs`).
 use super::timings::EncodeTimes;
 use super::vt_stream::{self, later_than};
 use super::worker::{self, EncodeError, Session, SharedSink, GOP_SECONDS};
@@ -26,7 +26,7 @@ use crate::screenshare::mac_share::{self as ffi, RiftVtEncoder, RiftVtPacket};
 use crate::screenshare::rate_gate;
 use std::collections::VecDeque;
 use std::ffi::{c_char, c_void};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -35,14 +35,28 @@ use std::time::{Duration, Instant};
 /// a word is soon forgotten.
 const MOST_IN_FLIGHT: usize = 16;
 
+/// `kVTInvalidSessionErr` and `kVTVideoEncoderMalfunctionErr`: what a session
+/// says once VideoToolbox's encoder service has gone, which a new session
+/// cures. Any other failure is taken as the encoder's for good.
+const SESSION_GONE: [i32; 2] = [-12903, -12911];
+
+/// How long after reopening a session that went another reopen is allowed:
+/// a second loss so soon is taken as the encoder's for good.
+const REOPEN_AT_MOST_EVERY: Duration = Duration::from_secs(60);
+
 /// What VideoToolbox's thread shares with the session.
 struct Output {
     sink: SharedSink,
     state: Mutex<OutputState>,
     /// Why the encoder stopped working, once it has.
     failed: Mutex<Option<String>>,
+    /// Whether it stopped because the session went (`SESSION_GONE`).
+    gone: AtomicBool,
     /// Pictures VideoToolbox dropped since the last report.
     dropped: AtomicU32,
+    /// A picture dropped after `encode` took it, which the worker still owes
+    /// the viewers: whether one of them was to be a keyframe.
+    owed: Mutex<Option<bool>>,
 }
 
 struct OutputState {
@@ -70,6 +84,13 @@ impl Output {
 
     fn failed(&self) -> Option<String> {
         lock(&self.failed).clone()
+    }
+
+    /// A picture VideoToolbox dropped is owed, a keyframe if any dropped was
+    /// to be one.
+    fn owe(&self, keyframe: bool) {
+        let mut owed = lock(&self.owed);
+        *owed = Some(owed.unwrap_or(false) || keyframe);
     }
 
     /// A picture is going in now. Noted before the call, which VideoToolbox
@@ -151,18 +172,29 @@ unsafe fn bytes<'a>(data: *const u8, len: usize) -> &'a [u8] {
 }
 
 /// What VideoToolbox's thread calls with each picture.
-extern "C" fn on_output(ctx: *mut c_void, status: i32, packet: *const RiftVtPacket) {
+extern "C" fn on_output(
+    ctx: *mut c_void,
+    status: i32,
+    packet: *const RiftVtPacket,
+    keyframe_asked: i32,
+) {
     // SAFETY: `ctx` is the session's `Output`, which outlives the encoder:
     // the session closes the encoder, and no call comes after that, before it
     // lets go of it.
     let output = unsafe { &*(ctx as *const Output) };
     if status != 0 {
+        if SESSION_GONE.contains(&status) {
+            output.gone.store(true, Ordering::Relaxed);
+        }
         output.fail(format!("VideoToolbox failed a picture ({status})"));
         return;
     }
     // SAFETY: null, or a packet alive for this call.
     let Some(packet) = (unsafe { packet.as_ref() }) else {
         output.dropped.fetch_add(1, Ordering::Relaxed);
+        // Counted as sent: a keyframe a viewer waits for, or the last change
+        // before a still screen, would otherwise not come for a second.
+        output.owe(keyframe_asked != 0);
         return;
     };
     if let Err(reason) = output.deliver(packet) {
@@ -181,6 +213,12 @@ pub(super) struct VtSession {
     repeatable: bool,
     /// The last timestamp the session was given: the next is later.
     last_timestamp: Option<i64>,
+    /// Whether each picture comes out before the next goes in.
+    holds_nothing: bool,
+    /// The rate and buffer it is at, for a session opened again.
+    rate: (u32, u32),
+    /// When the session was last opened again after it went.
+    reopened: Option<Instant>,
 }
 
 // SAFETY: the encoder is used from the one thread that owns the session; its
@@ -194,12 +232,7 @@ pub(super) fn open(
 ) -> Result<(VtSession, String), String> {
     ffi::hear_log();
     let start = worker::start_bitrate(settings);
-    let config = vt_stream::vt_config(
-        settings,
-        start,
-        rate_gate::encoder_buffer_bits(start),
-        GOP_SECONDS,
-    );
+    let rate = (start, rate_gate::encoder_buffer_bits(start));
     let output = Box::new(Output {
         sink,
         state: Mutex::new(OutputState {
@@ -208,26 +241,15 @@ pub(super) fn open(
             times: EncodeTimes::default(),
         }),
         failed: Mutex::new(None),
+        gone: AtomicBool::new(false),
         dropped: AtomicU32::new(0),
+        owed: Mutex::new(None),
     });
-    let mut error = [0 as c_char; 256];
-    // SAFETY: `config` outlives the call, `error` is as long as it is said to
-    // be, and `output` stays where it is, boxed, until after the encoder is
-    // closed (`Drop`).
-    let raw = unsafe {
-        ffi::rift_vt_open(
-            &config,
-            on_output,
-            &*output as *const Output as *mut c_void,
-            error.as_mut_ptr(),
-            error.len(),
-        )
-    };
-    if raw.is_null() {
-        return Err(ffi::reason(&error, "VideoToolbox did not open"));
-    }
+    let raw = open_raw(settings, rate, &output)?;
     // SAFETY: `raw` is live.
     let low_latency = unsafe { ffi::rift_vt_low_latency(raw) } != 0;
+    // SAFETY: `raw` is live.
+    let holds_nothing = unsafe { ffi::rift_vt_holds_nothing(raw) } != 0;
     Ok((
         VtSession {
             raw,
@@ -235,12 +257,41 @@ pub(super) fn open(
             settings: *settings,
             repeatable: false,
             last_timestamp: None,
+            holds_nothing,
+            rate,
+            reopened: None,
         },
         format!(
             "VideoToolbox{}",
             if low_latency { " (low latency)" } else { "" }
         ),
     ))
+}
+
+/// The library's encoder for `settings` at `rate`, delivering to `output`.
+fn open_raw(
+    settings: &EncoderSettings,
+    rate: (u32, u32),
+    output: &Output,
+) -> Result<*mut RiftVtEncoder, String> {
+    let config = vt_stream::vt_config(settings, rate.0, rate.1, GOP_SECONDS);
+    let mut error = [0 as c_char; 256];
+    // SAFETY: `config` outlives the call, `error` is as long as it is said to
+    // be, and `output` stays where it is, boxed, until after the encoder is
+    // closed (`Drop`, `reopen`).
+    let raw = unsafe {
+        ffi::rift_vt_open(
+            &config,
+            on_output,
+            output as *const Output as *mut c_void,
+            error.as_mut_ptr(),
+            error.len(),
+        )
+    };
+    if raw.is_null() {
+        return Err(ffi::reason(&error, "VideoToolbox did not open"));
+    }
+    Ok(raw)
 }
 
 impl VtSession {
@@ -254,10 +305,49 @@ impl VtSession {
     fn refused(&self, what: &str, code: i32) -> EncodeError {
         EncodeError::Failed(format!("VideoToolbox refused {what} ({code})"))
     }
+
+    /// Why the encoder stopped working, if it has and cannot go on. A session
+    /// VideoToolbox's encoder service took with it is opened again, at most
+    /// once a minute, rather than the share falling back to VP9 for good.
+    fn check(&mut self) -> Result<(), String> {
+        if self.raw.is_null() {
+            return Err("VideoToolbox's session did not open again".to_string());
+        }
+        let Some(reason) = self.output.failed() else {
+            return Ok(());
+        };
+        let recent = self
+            .reopened
+            .is_some_and(|at| at.elapsed() < REOPEN_AT_MOST_EVERY);
+        if !self.output.gone.load(Ordering::Relaxed) || recent {
+            return Err(reason);
+        }
+        log::warn!("encoder: VideoToolbox: {reason}; opening the session again");
+        // SAFETY: closed once, here; no output call comes after it returns,
+        // so `output` may be reset below.
+        unsafe { ffi::rift_vt_close(self.raw) };
+        self.raw = std::ptr::null_mut();
+        *lock(&self.output.failed) = None;
+        self.output.gone.store(false, Ordering::Relaxed);
+        lock(&self.output.state).sent.clear();
+        self.repeatable = false;
+        self.reopened = Some(Instant::now());
+        let raw = open_raw(&self.settings, self.rate, &self.output)?;
+        self.raw = raw;
+        // SAFETY: `raw` is live.
+        self.holds_nothing = unsafe { ffi::rift_vt_holds_nothing(raw) } != 0;
+        // A new session's first picture is a keyframe, and the viewers need
+        // one: the old session's chain ended with it.
+        self.output.owe(true);
+        Ok(())
+    }
 }
 
 impl Session for VtSession {
     fn set_bitrate(&mut self, bps: u32, buffer_bits: u32) -> Result<(), String> {
+        if self.raw.is_null() {
+            return Err("VideoToolbox's session did not open again".to_string());
+        }
         let (limit_bytes, limit_seconds) = vt_stream::rate_limit(bps, buffer_bits);
         // SAFETY: `raw` is live until the session drops.
         let code =
@@ -265,13 +355,12 @@ impl Session for VtSession {
         if code != 0 {
             return Err(format!("VideoToolbox kept its rate ({code})"));
         }
+        self.rate = (bps, buffer_bits);
         Ok(())
     }
 
     fn encode(&mut self, input: &EncoderInput, keyframe: bool) -> Result<(), EncodeError> {
-        if let Some(reason) = self.output.failed() {
-            return Err(EncodeError::Failed(reason));
-        }
+        self.check().map_err(EncodeError::Failed)?;
         let stamp = self.stamp(input.timestamp_us());
         let went_in = Instant::now();
         self.output.note_sent(stamp, went_in);
@@ -320,9 +409,7 @@ impl Session for VtSession {
     }
 
     fn repeat(&mut self, timestamp_us: i64, keyframe: bool) -> Result<bool, String> {
-        if let Some(reason) = self.output.failed() {
-            return Err(reason);
-        }
+        self.check()?;
         if !self.repeatable {
             return Ok(false);
         }
@@ -346,8 +433,13 @@ impl Session for VtSession {
     }
 
     fn holds_one_back(&self) -> bool {
-        // Asked to hold nothing (`MaxFrameDelayCount` 0), and real time.
-        false
+        // Told to hold nothing (`MaxFrameDelayCount` 0), or on the low-latency
+        // rate control; a Mac that refuses both holds pictures back.
+        !self.holds_nothing
+    }
+
+    fn dropped(&mut self) -> Option<bool> {
+        lock(&self.output.owed).take()
     }
 
     fn budgets_by_picture(&self) -> bool {
@@ -361,8 +453,10 @@ impl Session for VtSession {
 impl Drop for VtSession {
     fn drop(&mut self) {
         // SAFETY: closed once, here, before `output` goes; no output call
-        // comes after it returns.
-        unsafe { ffi::rift_vt_close(self.raw) };
+        // comes after it returns. Null only after a reopen failed.
+        if !self.raw.is_null() {
+            unsafe { ffi::rift_vt_close(self.raw) };
+        }
     }
 }
 

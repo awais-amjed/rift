@@ -9,8 +9,7 @@
 //! answered (`picker::why_no_picture`): closed without a choice is no
 //! failure, and a picker that could not open is.
 //!
-//! The listening is Objective-C (`picker_mac.m`, compiled by build.rs). Not
-//! yet driven on a Mac.
+//! The listening is Objective-C (`picker_mac.m`, compiled by build.rs).
 use super::capture::Progress;
 use super::picker::{self, PickerAnswer};
 use std::ffi::{c_char, c_void, CStr};

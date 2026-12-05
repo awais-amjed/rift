@@ -1,5 +1,5 @@
 //! One `desktop` cfg instead of `any(windows, linux, macos)` on every item,
-//! and one `gpu_encoder` for the two of them where Rift encodes on the GPU.
+//! and one `gpu_encoder` where Rift encodes on the GPU (the same three systems).
 //!
 //! libwebrtc's desktop capturer exists on exactly those three targets, and so
 //! does everything in this crate that touches LiveKit (see Cargo.toml). The

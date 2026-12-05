@@ -17,6 +17,7 @@
 #include <VideoToolbox/VideoToolbox.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -47,6 +48,12 @@ struct RiftVtEncoder {
   int32_t height;
   CMVideoCodecType codec;
   int32_t low_latency;
+  /// Whether each picture comes out before the next goes in: told to hold
+  /// none, or on the low-latency rate control, which holds none either.
+  int32_t holds_nothing;
+  /// Whether the pixel transfer letterboxes (a shape other than the
+  /// session's) or fills (one near enough to it).
+  int32_t letterboxing;
 };
 
 // ── Values ────────────────────────────────────────────────────
@@ -108,14 +115,15 @@ static OSStatus parameter_set(CMVideoCodecType codec, CMFormatDescriptionRef for
 
 static void on_output(void *refcon, void *frame_refcon, OSStatus status,
                       VTEncodeInfoFlags flags, CMSampleBufferRef sample) {
-  (void)frame_refcon;
   RiftVtEncoder *encoder = refcon;
+  // `encode` marks a picture asked to be a keyframe.
+  int32_t keyframe_asked = frame_refcon != NULL;
   if (status != noErr) {
-    encoder->output(encoder->ctx, status, NULL);
+    encoder->output(encoder->ctx, status, NULL, keyframe_asked);
     return;
   }
   if (!sample || (flags & kVTEncodeInfo_FrameDropped) || !CMSampleBufferDataIsReady(sample)) {
-    encoder->output(encoder->ctx, noErr, NULL);
+    encoder->output(encoder->ctx, noErr, NULL, keyframe_asked);
     return;
   }
   RiftVtPacket packet;
@@ -158,7 +166,7 @@ static void on_output(void *refcon, void *frame_refcon, OSStatus status,
 
   CMBlockBufferRef block = CMSampleBufferGetDataBuffer(sample);
   if (!block) {
-    encoder->output(encoder->ctx, noErr, NULL);
+    encoder->output(encoder->ctx, noErr, NULL, keyframe_asked);
     return;
   }
   size_t len = CMBlockBufferGetDataLength(block);
@@ -171,14 +179,14 @@ static void on_output(void *refcon, void *frame_refcon, OSStatus status,
     copy = malloc(len ? len : 1);
     if (!copy || CMBlockBufferCopyDataBytes(block, 0, len, copy) != kCMBlockBufferNoErr) {
       free(copy);
-      encoder->output(encoder->ctx, kVTVideoEncoderMalfunctionErr, NULL);
+      encoder->output(encoder->ctx, kVTVideoEncoderMalfunctionErr, NULL, keyframe_asked);
       return;
     }
     data = (char *)copy;
   }
   packet.data = (const uint8_t *)data;
   packet.len = len;
-  encoder->output(encoder->ctx, noErr, &packet);
+  encoder->output(encoder->ctx, noErr, &packet, keyframe_asked);
   free(copy);
 }
 
@@ -295,8 +303,9 @@ RiftVtEncoder *rift_vt_open(const RiftVtConfig *config, RiftVtOutput output, voi
             number_i32(config->key_interval), "the keyframe interval");
   set_owned(session, kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration,
             number_f64(config->key_interval_seconds), "the keyframe interval's length");
-  set_owned(session, kVTCompressionPropertyKey_MaxFrameDelayCount, number_i32(0),
-            "no picture held back");
+  OSStatus delay = set_owned(session, kVTCompressionPropertyKey_MaxFrameDelayCount,
+                             number_i32(0), "no picture held back");
+  encoder->holds_nothing = delay == noErr || encoder->low_latency;
   set_bool(session, kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, true,
            "speed over quality");
   VTSessionSetProperty(session, kVTCompressionPropertyKey_ColorPrimaries,
@@ -310,6 +319,7 @@ RiftVtEncoder *rift_vt_open(const RiftVtConfig *config, RiftVtOutput output, voi
   if (VTPixelTransferSessionCreate(kCFAllocatorDefault, &encoder->transfer) == noErr) {
     VTSessionSetProperty(encoder->transfer, kVTPixelTransferPropertyKey_ScalingMode,
                          kVTScalingMode_Letterbox);
+    encoder->letterboxing = 1;
     VTSessionSetProperty(encoder->transfer, kVTPixelTransferPropertyKey_DestinationColorPrimaries,
                          kCVImageBufferColorPrimaries_ITU_R_709_2);
     VTSessionSetProperty(encoder->transfer,
@@ -325,6 +335,8 @@ RiftVtEncoder *rift_vt_open(const RiftVtConfig *config, RiftVtOutput output, voi
 }
 
 int32_t rift_vt_low_latency(const RiftVtEncoder *encoder) { return encoder->low_latency; }
+
+int32_t rift_vt_holds_nothing(const RiftVtEncoder *encoder) { return encoder->holds_nothing; }
 
 int32_t rift_vt_set_rate(RiftVtEncoder *encoder, int64_t average_bps, int64_t limit_bytes,
                          double limit_seconds) {
@@ -350,9 +362,11 @@ static OSStatus encode(RiftVtEncoder *encoder, CVPixelBufferRef picture, int64_t
     const void *values[1] = {kCFBooleanTrue};
     options = dictionary(keys, values, 1);
   }
+  // Marked, so a picture dropped or failed says whether it was to be one.
   OSStatus status = VTCompressionSessionEncodeFrame(encoder->session, picture,
                                                     CMTimeMake(timestamp_us, 1000000),
-                                                    kCMTimeInvalid, options, NULL, NULL);
+                                                    kCMTimeInvalid, options,
+                                                    keyframe ? (void *)encoder : NULL, NULL);
   if (options) CFRelease(options);
   return status;
 }
@@ -361,6 +375,29 @@ static OSStatus pool_picture(RiftVtEncoder *encoder, CVPixelBufferRef *picture) 
   CVPixelBufferPoolRef pool = VTCompressionSessionGetPixelBufferPool(encoder->session);
   if (!pool) return kVTInvalidSessionErr;
   return CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, picture);
+}
+
+/// Whether `width` x `height` fitted into the session keeps its shape within
+/// 2%, where the other platforms fill instead of drawing bars
+/// (`resolution::letterbox`, `SHAPE_TOLERANCE`).
+static int fills(const RiftVtEncoder *encoder, size_t width, size_t height) {
+  if (width == 0 || height == 0) return 1;
+  double scale = fmin((double)encoder->width / (double)width,
+                      (double)encoder->height / (double)height);
+  double fitted_w = fmin(round((double)width * scale), (double)encoder->width);
+  double fitted_h = fmin(round((double)height * scale), (double)encoder->height);
+  return (double)encoder->width - fitted_w <= (double)encoder->width * 0.02 &&
+         (double)encoder->height - fitted_h <= (double)encoder->height * 0.02;
+}
+
+/// Letterboxes a picture whose shape is not the session's, and fills with one
+/// near enough: a 3024x1964 screen in 1662x1080 got a faint dark row.
+static void choose_scaling(RiftVtEncoder *encoder, CVPixelBufferRef source) {
+  int letterbox = !fills(encoder, CVPixelBufferGetWidth(source), CVPixelBufferGetHeight(source));
+  if (letterbox == encoder->letterboxing) return;
+  encoder->letterboxing = letterbox;
+  VTSessionSetProperty(encoder->transfer, kVTPixelTransferPropertyKey_ScalingMode,
+                       letterbox ? kVTScalingMode_Letterbox : kVTScalingMode_Normal);
 }
 
 static void forget_last(RiftVtEncoder *encoder) {
@@ -410,6 +447,7 @@ int32_t rift_vt_send_surface(RiftVtEncoder *encoder, void *pixel_buffer, int64_t
     picture = CVPixelBufferRetain(source);
   } else {
     if (!encoder->transfer) return kVTPixelTransferNotSupportedErr;
+    choose_scaling(encoder, source);
     OSStatus status = pool_picture(encoder, &picture);
     if (status != noErr) return status;
     status = VTPixelTransferSessionTransferImage(encoder->transfer, source, picture);

@@ -33,7 +33,7 @@
 //! goes with the next picture the gate lets through.
 use super::frame_rate::FrameRateScale;
 use super::key_pacing::Keyframes;
-use super::{clamp_bitrate, EncodedSink, EncoderInput, EncoderSettings, Nv12Frame};
+use super::{clamp_bitrate, EncodedSink, EncoderInput, EncoderSettings, KeyframeWanted, Nv12Frame};
 use crate::screenshare::latest::{self, Putter, Taker};
 use crate::screenshare::rate_gate;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -105,6 +105,13 @@ pub(super) trait Session {
     /// budgets by the pictures' timestamps, and scaled it would spend up to
     /// three times WebRTC's target.
     fn budgets_by_picture(&self) -> bool;
+    /// A picture the encoder dropped after `encode` took it, if one was since
+    /// the last ask: whether one of them was to be a keyframe. Only an
+    /// encoder that answers on its own thread (VideoToolbox) drops one
+    /// unseen; FFmpeg's say so from `encode`.
+    fn dropped(&mut self) -> Option<bool> {
+        None
+    }
 }
 
 /// How long a picture may stay in an encoder that holds one back before it is
@@ -396,12 +403,18 @@ fn run<S, F>(
     let mut held: Option<Instant> = None;
     // A picture that went out as the one before it ([`EncodeError::Instead`]).
     let mut again: Option<EncoderInput> = None;
+    // A picture the encoder dropped after taking it ([`Session::dropped`]):
+    // a still screen repeats at once rather than in a second.
+    let mut owed = false;
     // The pictures offered so far, and when that last went up: a gate that
     // left out the last picture holds the screen only while they still come.
     let mut offered_seen = (shared.offered.load(Ordering::Relaxed), Instant::now());
     #[cfg(test)]
     let mut fed = 0u32;
     loop {
+        // VideoToolbox and CoreVideo are called for every picture.
+        #[cfg(target_os = "macos")]
+        let _pool = crate::autorelease::pool();
         let wait = match held {
             Some(since) => push_after
                 .saturating_sub(since.elapsed())
@@ -441,6 +454,12 @@ fn run<S, F>(
             (sink.keyframe_wanted(), sink.bitrate_wanted())
         };
         keys.heard(wanted_key);
+        if let Some(keyframe) = session.dropped() {
+            if keyframe {
+                keys.heard(KeyframeWanted::Mend);
+            }
+            owed = true;
+        }
         if let Some(requested) = wanted_rate {
             target = clamp_bitrate(requested, settings.max_bitrate_bps);
             let asked = requested.min(u64::from(settings.max_bitrate_bps)) as u32;
@@ -494,9 +513,10 @@ fn run<S, F>(
             }
             let still = at.elapsed();
             let push = held.is_some_and(|since| since.elapsed() >= push_after);
-            if !keys.due(Instant::now()) && !push && still < REPEAT_AFTER {
+            if !keys.due(Instant::now()) && !push && !owed && still < REPEAT_AFTER {
                 continue;
             }
+            owed = false;
             let timestamp_us = timestamp_us + still.as_micros() as i64;
             #[cfg(test)]
             if super::test_hooks::FAIL_REPEAT.load(Ordering::Relaxed) {
@@ -555,6 +575,7 @@ fn run<S, F>(
             continue;
         };
         let timestamp_us = input.timestamp_us();
+        owed = false;
         let result = session.encode(&input, key_now);
         match input {
             EncoderInput::Nv12(frame) if result.is_ok() => {
@@ -631,6 +652,9 @@ mod tests {
         stamps: Vec<i64>,
         /// Whether each picture encoded was asked to be a keyframe.
         keys: Vec<bool>,
+        /// A picture the encoder drops unseen, as VideoToolbox can: whether
+        /// it was to be a keyframe.
+        drop: Option<bool>,
     }
 
     struct FakeSession {
@@ -689,6 +713,10 @@ mod tests {
 
         fn budgets_by_picture(&self) -> bool {
             self.by_picture
+        }
+
+        fn dropped(&mut self) -> Option<bool> {
+            self.asked.lock().unwrap().drop.take()
         }
     }
 
@@ -1007,6 +1035,37 @@ mod tests {
             == 1));
         want(&keyframe, KeyframeWanted::Mend);
         assert!(until(Duration::from_millis(150), || {
+            asked.lock().unwrap().repeats == vec![true]
+        }));
+    }
+
+    #[test]
+    fn a_picture_the_encoder_dropped_is_repeated_at_once() {
+        let (encoder, asked, _) = fake(None);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .pictures
+            == 1));
+        asked.lock().unwrap().drop = Some(false);
+        assert!(until(Duration::from_millis(300), || {
+            asked.lock().unwrap().repeats == vec![false]
+        }));
+    }
+
+    #[test]
+    fn a_keyframe_the_encoder_dropped_is_asked_for_again() {
+        let (encoder, asked, _) = fake(None);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .pictures
+            == 1));
+        // Its first picture was the keyframe, dropped: the repeat is one too.
+        asked.lock().unwrap().drop = Some(true);
+        assert!(until(Duration::from_millis(300), || {
             asked.lock().unwrap().repeats == vec![true]
         }));
     }

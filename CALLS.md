@@ -2018,6 +2018,32 @@ every other platform. Driven Dec 4 2026 (Mac mini, Dave watching on Linux):
 filled the picture, and a corner dragged by hand gave six new sizes in 80 ms,
 the last one centred, with VideoToolbox dropping nothing.
 
+Found by reading the code (review, Dec 5 2026), changed since, and not yet
+driven on a Mac:
+- The stream asks for sRGB (`colorSpaceName`). Left to the display, a P3
+  screen's colours went flat when the share stepped to VP9, whose feed reads
+  the bytes as sRGB.
+- A picture VideoToolbox drops after taking it is owed (`Session::dropped`):
+  a still screen repeats it at once, as a keyframe if it was to be one, where
+  it had counted as sent and a viewer's keyframe waited for the next request.
+- A session that VideoToolbox's encoder service took with it
+  (`kVTInvalidSessionErr`, `kVTVideoEncoderMalfunctionErr`) is opened again,
+  at most once a minute, before the share falls back to VP9 for good.
+- Whether pictures are held back is what the session took: a Mac that
+  refuses both `MaxFrameDelayCount` and the low-latency rate control gets the
+  worker's push after a still picture (`holds_one_back`).
+- A picture within 2% of the published shape fills it, as on the other
+  platforms; letterboxed always, a 3024x1964 screen at 1662x1080 got a faint
+  dark row.
+- Each pass of the share's threads (capture, processing, encoder) drains an
+  autorelease pool, as watching does since Dec 4.
+- Apple's picker is an app-wide switch (`active`) that libwebrtc's capturer
+  also keeps on while one of its own runs, so Rift's picker turns it off only
+  if it was off before, and before Rust hears the answer. A start
+  ScreenCaptureKit answers too late is stopped, so it cannot capture beside the
+  capturer Rust falls back to. A size change is logged at most once a second,
+  and a stream that stopped itself is not asked to stop again.
+
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
 A GPU share's H264 goes out in High profile instead of constrained baseline:

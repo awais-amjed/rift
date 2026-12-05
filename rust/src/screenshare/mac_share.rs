@@ -39,7 +39,7 @@ pub(crate) struct RiftVtPacket {
     pub keyframe: i32,
 }
 
-pub(crate) type VtOutput = extern "C" fn(*mut c_void, i32, *const RiftVtPacket);
+pub(crate) type VtOutput = extern "C" fn(*mut c_void, i32, *const RiftVtPacket, i32);
 pub(crate) type PickDone = extern "C" fn(*mut c_void, *mut RiftSckPicked, *const c_char);
 pub(crate) type SckFrame = extern "C" fn(*mut c_void, *mut c_void);
 pub(crate) type SckStopped = extern "C" fn(*mut c_void, *const c_char);
@@ -55,6 +55,7 @@ extern "C" {
         error_len: usize,
     ) -> *mut RiftVtEncoder;
     pub(crate) fn rift_vt_low_latency(encoder: *const RiftVtEncoder) -> i32;
+    pub(crate) fn rift_vt_holds_nothing(encoder: *const RiftVtEncoder) -> i32;
     pub(crate) fn rift_vt_set_rate(
         encoder: *mut RiftVtEncoder,
         average_bps: i64,

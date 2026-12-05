@@ -13,7 +13,7 @@
 //! Rift starts runs at the default class, behind the user-initiated and
 //! user-interactive work of whatever app is in front. A share is work the
 //! viewers are waiting on while it is not in front, so its threads ask for
-//! user-interactive (not yet driven on a Mac).
+//! user-interactive.
 //!
 //! Each step is asked for and its refusal logged, never acted on: raising the
 //! GPU's priority past normal needs a privilege an ordinary user may not

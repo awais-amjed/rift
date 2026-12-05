@@ -13,7 +13,7 @@
 //! Audio UID WebRTC lists it under.
 //!
 //! The poster and a soundboard clip's sound are read the same way
-//! (`av_poster.m`, `av_sound.c`). Not yet driven on a Mac.
+//! (`av_poster.m`, `av_sound.c`).
 use super::content_type;
 use super::emit;
 use super::source::{ReadError, Source};

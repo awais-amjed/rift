@@ -9,7 +9,7 @@
 //! which puts up Apple's picker itself. That capturer hands out no
 //! `SCContentFilter` to capture with, so this stream puts the picker up on
 //! its own: the seam with the share's other path is [`run`], which either
-//! takes the request or hands it back. Not yet driven on a Mac.
+//! takes the request or hands it back.
 //!
 //! ScreenCaptureKit sends a picture only when what is shared changed, as a
 //! Wayland compositor does, so the last one is sent again on `still.rs`'s
@@ -21,6 +21,7 @@ use super::gpu_feed::{GpuFeed, Picture};
 use super::latest::{self, Putter, Taker};
 use super::mac_share::{self as ffi, RiftSckPicked, RiftSckStream, SckPicture};
 use super::pacer::{self, Pacer};
+use super::picker::PICKER_CLOSED;
 use super::pixels::ByteOrder;
 use super::resolution::Size;
 use super::still::{Repeats, REPEAT_EVERY};
@@ -39,9 +40,6 @@ use tokio::sync::mpsc::UnboundedSender;
 /// rate, and a picker for an answer. The pictures never wait on it.
 const POLL: Duration = Duration::from_millis(100);
 
-/// Word for word what the app takes as no failure
-/// (`ScreenshareCubit.pickerClosed`), as the Wayland portal's cancel says.
-const PICKER_CLOSED: &str = "The desktop's picker was closed without a choice";
 
 /// How a share went on Rift's stream.
 pub(super) enum Handoff {
@@ -398,6 +396,7 @@ fn process(pictures: Taker<SckPicture>, slot: VideoSlot, fps: Arc<AtomicU32>) {
     let mut pacer = Pacer::new();
     let rate = || fps.load(Ordering::Relaxed);
     loop {
+        let _pool = crate::autorelease::pool();
         let Some(picture) = pictures.take_timeout(REPEAT_EVERY) else {
             if pictures.closed() {
                 break;
@@ -458,8 +457,7 @@ impl Sender {
         }
     }
 
-    /// `picture` to the feed for its size, or read and kept for one not
-    /// there yet.
+    /// `picture` to the feed for its size, if there is one yet.
     fn send(&mut self, picture: &Arc<SckPicture>) {
         let size = picture.size();
         // Asked on every picture: the session swaps in a new feed when the
@@ -484,10 +482,12 @@ impl Sender {
                 }
                 self.kept = self.converter.kept();
             }
+            // No feed yet (the room is still connecting, or a switch): nothing
+            // is read to memory, a 5K screen's every picture included. The
+            // newest is kept, and `untaken` sends it to the feed once there.
             None => {
-                let converter = &mut self.converter;
-                picture.read(|data, stride| converter.keep(data, stride, ByteOrder::Bgrx, size));
-                self.kept = self.converter.kept();
+                self.converter.forget();
+                self.kept = None;
             }
         }
         self.repeats.fresh(Instant::now());

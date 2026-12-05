@@ -510,6 +510,9 @@ fn run(
     let mut next_frame = Instant::now() + frame_interval;
     let mut ticks = super::tick_report::CaptureTicks::default();
     let back = loop {
+        // libwebrtc's ScreenCaptureKit capturer runs on each tick.
+        #[cfg(target_os = "macos")]
+        let _pool = crate::autorelease::pool();
         let timeout = next_frame.saturating_duration_since(Instant::now());
         match command_rx.recv_timeout(timeout) {
             Ok(Command::Terminate) | Err(RecvTimeoutError::Disconnected) => break false,

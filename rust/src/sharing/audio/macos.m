@@ -14,7 +14,7 @@
 //
 // Objective-C rather than Rust bindings, so `scripts/macos/check_native.sh`
 // checks it against the SDK on Linux. build.rs compiles it with ARC for
-// macOS only. Not yet driven on a Mac.
+// macOS only.
 
 #import <CoreMedia/CoreMedia.h>
 #import <Foundation/Foundation.h>

@@ -66,8 +66,10 @@ typedef struct RiftVtPacket {
 
 /// Called on VideoToolbox's own thread for every picture: `status` is
 /// VideoToolbox's (0, or why it failed), `packet` null for a picture it
-/// dropped or failed.
-typedef void (*RiftVtOutput)(void *ctx, int32_t status, const RiftVtPacket *packet);
+/// dropped or failed, and `keyframe_asked` whether the picture was sent to be
+/// a keyframe.
+typedef void (*RiftVtOutput)(void *ctx, int32_t status, const RiftVtPacket *packet,
+                             int32_t keyframe_asked);
 
 typedef struct RiftVtEncoder RiftVtEncoder;
 
@@ -76,6 +78,8 @@ RiftVtEncoder *rift_vt_open(const RiftVtConfig *config, RiftVtOutput output, voi
                             char *error, size_t error_len);
 /// Whether the low-latency rate control it was asked for was taken.
 int32_t rift_vt_low_latency(const RiftVtEncoder *encoder);
+/// Whether each picture comes out before the next goes in.
+int32_t rift_vt_holds_nothing(const RiftVtEncoder *encoder);
 /// Moves the average rate and the cap; VideoToolbox's status.
 int32_t rift_vt_set_rate(RiftVtEncoder *encoder, int64_t average_bps, int64_t limit_bytes,
                          double limit_seconds);
@@ -109,7 +113,8 @@ typedef void (*RiftSckPickDone)(void *ctx, RiftSckPicked *picked, const char *er
 /// Puts Apple's picker up, for screens or for windows; the answer comes once.
 /// Non-zero when it could not be put up (before macOS 14).
 int32_t rift_sck_pick(int32_t windows, RiftSckPickDone done, void *ctx);
-/// Takes the picker down without an answer, if it is still up.
+/// Takes the picker down without an answer, if it is still up (not yet driven
+/// on a Mac: a share stopped while Rift's picker is up).
 void rift_sck_pick_end(void);
 /// The chosen content's size in pixels.
 void rift_sck_picked_size(const RiftSckPicked *picked, uint32_t *width, uint32_t *height);

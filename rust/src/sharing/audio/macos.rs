@@ -11,7 +11,7 @@
 //! same `SCContentFilter` (`macos.m`). ScreenCaptureKit's audio is per
 //! application: a whole screen carries every app's sound, a window its app's,
 //! as Windows takes a window's process. It asks for nothing more than the
-//! picker already granted. Not yet driven on a Mac.
+//! picker already granted.
 use super::macos_block::{Layout, Sample, ToShare};
 use super::{AudioCapture, AudioCaptureHandle, Command, Opened, Pcm};
 use livekit::prelude::*;

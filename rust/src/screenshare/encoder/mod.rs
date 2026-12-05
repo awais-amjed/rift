@@ -102,7 +102,8 @@ pub(crate) fn gpu_codecs() -> Vec<VideoCodec> {
 /// decoder lists H265 there. Without it the track goes out as VP8 and nobody
 /// sees a picture (under X11, Nov 7 2026). The Mac's libwebrtc decodes H265
 /// itself (`RTCVideoDecoderH265`, the LK build is made with `rtc_use_h265`),
-/// so its receiving section lists H265 either way; not yet driven on a Mac.
+/// so its receiving section lists H265 either way (a Windows PC's H265 share
+/// watched on the Mac, Dec 4 2026).
 pub(crate) fn encodes_itself(codec: GpuCodec) -> bool {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     {

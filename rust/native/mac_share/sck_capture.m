@@ -28,6 +28,8 @@ struct RiftSckPicked {
   void *filter;
 };
 
+static void rift_sck_take_down(id observer) API_AVAILABLE(macos(14.0));
+
 API_AVAILABLE(macos(14.0))
 @interface RiftSckPickObserver : NSObject <SCContentSharingPickerObserver>
 @end
@@ -60,13 +62,15 @@ API_AVAILABLE(macos(14.0))
     if (picked) rift_sck_picked_free(picked);
     return;
   }
-  // Taken down on the main queue, where it was put up.
+  // Taken down on the main queue, where it was put up, before Rust hears the
+  // answer: a failure there starts libwebrtc's capturer, which puts the same
+  // picker up, and a switch queued behind it would turn that one off.
+  RiftSckPickDone done = _done;
+  void *ctx = _ctx;
   dispatch_async(dispatch_get_main_queue(), ^{
-    SCContentSharingPicker *picker = SCContentSharingPicker.sharedPicker;
-    [picker removeObserver:self];
-    picker.active = NO;
+    rift_sck_take_down(self);
+    done(ctx, picked, error.UTF8String);
   });
-  _done(_ctx, picked, error.UTF8String);
 }
 
 - (void)contentSharingPicker:(SCContentSharingPicker *)picker
@@ -104,6 +108,19 @@ API_AVAILABLE(macos(14.0))
 
 /// The picker's observer while it is up; touched on the main queue only.
 static id rift_sck_observer;
+/// Whether the picker was already on when Rift's was put up. Its `active` is
+/// the whole app's switch, and libwebrtc's capturer keeps it on while one of
+/// its own is running, so Rift turns it off only if it turned it on.
+static BOOL rift_sck_was_active;
+
+/// Lets go of `observer`'s picker. Main queue only.
+static void rift_sck_take_down(id observer) API_AVAILABLE(macos(14.0)) {
+  SCContentSharingPicker *picker = SCContentSharingPicker.sharedPicker;
+  [picker removeObserver:observer];
+  if (observer != rift_sck_observer) return;
+  if (!rift_sck_was_active) picker.active = NO;
+  rift_sck_observer = nil;
+}
 
 int32_t rift_sck_pick(int32_t windows, RiftSckPickDone done, void *ctx) {
   if (@available(macOS 14.0, *)) {
@@ -111,8 +128,11 @@ int32_t rift_sck_pick(int32_t windows, RiftSckPickDone done, void *ctx) {
     dispatch_async(dispatch_get_main_queue(), ^{
       SCContentSharingPicker *picker = SCContentSharingPicker.sharedPicker;
       if (rift_sck_observer) {
+        // Rift's own, still up: what the switch was before it stays the answer.
         [rift_sck_observer abandon];
         [picker removeObserver:rift_sck_observer];
+      } else {
+        rift_sck_was_active = picker.active;
       }
       rift_sck_observer = observer;
       SCContentSharingPickerConfiguration *config = [[SCContentSharingPickerConfiguration alloc] init];
@@ -136,11 +156,8 @@ void rift_sck_pick_end(void) {
   if (@available(macOS 14.0, *)) {
     dispatch_async(dispatch_get_main_queue(), ^{
       if (!rift_sck_observer) return;
-      SCContentSharingPicker *picker = SCContentSharingPicker.sharedPicker;
       [rift_sck_observer abandon];
-      [picker removeObserver:rift_sck_observer];
-      picker.active = NO;
-      rift_sck_observer = nil;
+      rift_sck_take_down(rift_sck_observer);
     });
   }
 }
@@ -170,6 +187,12 @@ void rift_sck_picked_free(RiftSckPicked *picked) {
 /// the stream holds this output.
 @property(nonatomic, weak) SCStream *stream;
 @property(nonatomic, strong) SCStreamConfiguration *config;
+/// Set once ScreenCaptureKit has stopped the stream itself (the window
+/// closed, Stop Sharing), so the stop does not ask again and log its refusal.
+@property(atomic) BOOL stoppedItself;
+/// When the size was last written to the log: a dragged corner changes it
+/// with every picture.
+@property(atomic) CFAbsoluteTime sizeLogged;
 @end
 
 @implementation RiftSckOutput {
@@ -247,8 +270,12 @@ static BOOL rift_sck_content_size(CMSampleBufferRef sample, uint32_t *width, uin
   if (!stream || !config) return;
   @synchronized(config) {
     if (config.width == width && config.height == height) return;
-    rift_mac_share_log(0, "ScreenCaptureKit: the content is now %ux%u (was %zux%zu)", width,
-                       height, config.width, config.height);
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - self.sizeLogged >= 1.0) {
+      self.sizeLogged = now;
+      rift_mac_share_log(0, "ScreenCaptureKit: the content is now %ux%u (was %zux%zu)", width,
+                         height, config.width, config.height);
+    }
     config.width = width;
     config.height = height;
     [stream updateConfiguration:config
@@ -275,6 +302,7 @@ static BOOL rift_sck_content_size(CMSampleBufferRef sample, uint32_t *width, uin
 }
 
 - (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
+  self.stoppedItself = YES;
   const char *why = error.localizedDescription.UTF8String;
   @synchronized(self) {
     if (_alive) _stopped(_ctx, why ? why : "the stream stopped");
@@ -333,6 +361,10 @@ RiftSckStream *rift_sck_start(const RiftSckPicked *picked, int32_t max_fps, int3
     config.scalesToFit = YES;
     config.preservesAspectRatio = YES;
     config.capturesAudio = NO;
+    // Left alone it is the display's, Display P3 on most Macs, which the raw
+    // feed would read as sRGB (`argb_to_i420`) and the colours go flat when a
+    // share steps to VP9 on the CPU.
+    config.colorSpaceName = kCGColorSpaceSRGB;
 
     RiftSckOutput *output = [[RiftSckOutput alloc] initWithFrame:frame stopped:stopped ctx:ctx];
     SCStream *stream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:output];
@@ -358,6 +390,9 @@ RiftSckStream *rift_sck_start(const RiftSckPicked *picked, int32_t max_fps, int3
         &timed_out);
     if (failed || timed_out) {
       [output end];
+      // A start that answers late would otherwise capture, with the sharing
+      // indicator on, beside the capturer Rust falls back to.
+      if (timed_out) [stream stopCaptureWithCompletionHandler:nil];
       snprintf(error, error_len, "ScreenCaptureKit did not start: %s",
                timed_out ? "no answer" : (failed.localizedDescription.UTF8String ?: "no reason"));
       [stream removeStreamOutput:output type:SCStreamOutputTypeScreen error:nil];
@@ -394,6 +429,10 @@ void rift_sck_stop(RiftSckStream *handle) {
   RiftSckStreamBox *box = CFBridgingRelease(handle);
   // Nothing reaches Rust from here on, whatever ScreenCaptureKit still sends.
   [box.output end];
+  if (box.output.stoppedItself) {
+    [box.stream removeStreamOutput:box.output type:SCStreamOutputTypeScreen error:nil];
+    return;
+  }
   BOOL timed_out = NO;
   NSError *failed = rift_sck_wait(
       ^(void (^done)(NSError *)) {
