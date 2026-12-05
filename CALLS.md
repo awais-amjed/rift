@@ -2140,7 +2140,8 @@ its IOSurface: after six minutes at 45 a second Rift held 16,661, past macOS's
 its data still came, Rift asked for keyframes over and over, and the stalls
 were heard as ticks in the share's sound (found Dec 4 2026 watching an H265
 share; with a pool, first in Rift and since Dec 5 in the fork, a minute's
-watch held 10 to 12, and three minutes of H264 13 or 14).
+watch held 10 to 12, three minutes of H264 13 or 14, and an hour of H264
+at 60 a second 13 throughout).
 VP8, VP9 and AV1 decode on the CPU into I420, which the runner copies into a
 pooled NV12 buffer of its own. The last three pictures handed over stay held,
 so no pool writes a buffer Flutter may still be drawing. Flutter's Mac engine
