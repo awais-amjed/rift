@@ -44,7 +44,7 @@ class _TitleBarOverlayState extends State<TitleBarOverlay> {
 
   /// What a Mac's traffic lights were last set to, and what moves them.
   bool? _systemButtons;
-  StreamSubscription<AppState>? _appChanges;
+  StreamSubscription<bool>? _appChanges;
   late final Listenable _barChanges = Listenable.merge([
     _hovering,
     WindowFullscreen.active,
@@ -56,9 +56,14 @@ class _TitleBarOverlayState extends State<TitleBarOverlay> {
     super.initState();
     if (HostPlatform.drawsSystemWindowButtons) {
       _barChanges.addListener(_syncSystemButtons);
-      _appChanges = context.read<AppCubit>().stream.listen(
-        (_) => _syncSystemButtons(),
-      );
+      // Only the bar's own setting: the app's state changes with every
+      // speaking flip in a call.
+      _appChanges = context
+          .read<AppCubit>()
+          .stream
+          .map((s) => s.titleBarVisible)
+          .distinct()
+          .listen((_) => _syncSystemButtons());
       _syncSystemButtons();
     }
   }

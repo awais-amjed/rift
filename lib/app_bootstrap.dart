@@ -141,7 +141,7 @@ class AppBootstrap {
     }
     // Rewritten at every start, so the entry follows the program if it
     // moves. Not awaited: nothing here waits on it.
-    unawaited(appCubit.applyLoginLaunch());
+    unawaited(appCubit.applyLoginLaunch(atStart: true));
     // Nothing installs Rift on Linux, so it keeps its own app-menu entry:
     // the AppImage always, a folder copy once the person said yes (asked on
     // the home screen). Not awaited: nothing here waits on the menu.
@@ -206,7 +206,9 @@ class AppBootstrap {
   /// a PC with a file of zeros that ended every start (see
   /// [PreferencesFile]); this one is written to a temporary file and renamed.
   /// Android and iOS keep the plugin's storage, which the push wake reads
-  /// ([WakeCentralReader]).
+  /// ([WakeCentralReader]), and so does the Mac's release default: there the
+  /// plugin's storage is the bundle's own preferences, which macOS writes
+  /// whole.
   static Future<void> _initSupabase(String storageSuffix) async {
     final legacyKey = WakeCentralReader.sessionKey(storageSuffix);
     final ownFile =

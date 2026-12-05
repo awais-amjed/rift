@@ -42,6 +42,26 @@ static const char *const *Argv(void) {
   return (const char *const *)*_NSGetArgv();
 }
 
+// Where the socket and its lock live: the app's own folder. macOS clears the
+// temporary folder of files untouched for three days, and a copy left running
+// that long lost both, so a later start took a new lock and ran beside it on
+// the same profile.
+static NSString *SocketFolder(NSString *bundle) {
+  NSString *support = NSSearchPathForDirectoriesInDomains(
+                          NSApplicationSupportDirectory, NSUserDomainMask, YES)
+                          .firstObject;
+  if (support != nil) {
+    NSString *folder = [support stringByAppendingPathComponent:bundle];
+    if ([NSFileManager.defaultManager createDirectoryAtPath:folder
+                                withIntermediateDirectories:YES
+                                                 attributes:nil
+                                                      error:nil]) {
+      return folder;
+    }
+  }
+  return NSTemporaryDirectory();
+}
+
 static BOOL SocketAddress(struct sockaddr_un *address) {
   memset(address, 0, sizeof *address);
   address->sun_family = AF_UNIX;
@@ -54,7 +74,7 @@ static BOOL SocketAddress(struct sockaddr_un *address) {
       rift_launch_profile(Argc(), Argv(), getenv("RIFT_PROFILE"), debug);
   NSString *bundle = NSBundle.mainBundle.bundleIdentifier ?: @"com.codingfries.rift";
   return rift_launch_socket_path(address->sun_path, sizeof address->sun_path,
-                                 NSTemporaryDirectory().fileSystemRepresentation,
+                                 SocketFolder(bundle).fileSystemRepresentation,
                                  bundle.UTF8String, profile) == 0;
 }
 
@@ -78,13 +98,17 @@ static RiftHandOver HandOver(const struct sockaddr_un *address, BOOL minimized,
   const int fd = socket(AF_UNIX, SOCK_STREAM, 0);
   if (fd < 0) return RiftNobody;
   fcntl(fd, F_SETFD, FD_CLOEXEC);
-  const struct timeval timeout = {.tv_sec = 2, .tv_usec = 0};
+  // The answer is waited for as long as this start waits at all: given up on
+  // sooner, each try left a request queued, and a copy busy for seconds then
+  // acted on every one of them, a link once per try.
+  const struct timeval timeout = {.tv_sec = (time_t)kWaitForQuit, .tv_usec = 0};
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
   const int nosigpipe = 1;
   setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &nosigpipe, sizeof nosigpipe);
   if (connect(fd, (const struct sockaddr *)address, sizeof *address) != 0) {
-    // A full backlog is a live copy, busy; refused or no file is nobody.
+    // Refused or no file is nobody. On macOS a full backlog is refused too,
+    // and the lock, which that copy holds, keeps this one waiting.
     const RiftHandOver answer =
         errno == ECONNREFUSED || errno == ENOENT ? RiftNobody : RiftWait;
     close(fd);
@@ -147,6 +171,11 @@ static void OnLaunch(void) {
   const int fd = accept(listen_fd, NULL, NULL);
   if (fd < 0) return;
   fcntl(fd, F_SETFD, FD_CLOEXEC);
+  // On macOS an accepted socket inherits the listener's O_NONBLOCK, and a
+  // read before the start's write landed then found nothing and answered
+  // done: the window stayed hidden and the link was lost. Blocking, the
+  // timeout below is what bounds the read.
+  fcntl(fd, F_SETFL, 0);
   // The start writes its request and ends it at once; one that does not is
   // given up on rather than left holding the main thread.
   const struct timeval timeout = {.tv_sec = 1, .tv_usec = 0};
@@ -161,8 +190,9 @@ static void OnLaunch(void) {
     if (n <= 0) break;
     length += (size_t)n;
   }
-  const BOOL answered = !quitting && flutter_view.window != nil;
-  if (answered && length > 0) {
+  // Nothing read is not handled: the start is told to ask again.
+  const BOOL answered = !quitting && flutter_view.window != nil && length > 0;
+  if (answered) {
     if (request[0] != RIFT_LAUNCH_STAY_HIDDEN) Show();
     if (length > 1) {
       // Never the link itself in the log: it carries an invite's code.

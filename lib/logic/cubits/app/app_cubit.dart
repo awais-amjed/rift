@@ -261,11 +261,19 @@ class AppCubit extends HydratedCubit<AppState> {
   }
 
   /// Puts the computer's sign-in entry in line with these settings. Also run
-  /// at every start, so the entry follows the program if it moves.
-  Future<void> applyLoginLaunch() => LoginLaunch.apply(
-    enabled: launchesAtLogin,
-    minimized: state.startMinimized,
-  );
+  /// at every start ([atStart]), so the entry follows the program if it
+  /// moves; on the Mac one the person took out in System Settings turns the
+  /// setting off instead of coming back.
+  Future<void> applyLoginLaunch({bool atStart = false}) async {
+    final on = await LoginLaunch.apply(
+      enabled: launchesAtLogin,
+      minimized: state.startMinimized,
+      atStart: atStart,
+    );
+    if (on == false && launchesAtLogin && !isClosed) {
+      emit(state.copyWith(launchAtLogin: false));
+    }
+  }
 
   // ── Persisted: switching voice channels ──────────────────
 

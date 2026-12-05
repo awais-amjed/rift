@@ -26,7 +26,8 @@ class UnsealedCodec implements SecretCodec {
 
 /// Rift's secure storage on Windows: one profile's keys, sealed for the
 /// signed-in Windows user, in a file in that profile's own folder under Local
-/// AppData.
+/// AppData. Rift Dev on the Mac keeps its keys this way too, unsealed
+/// ([UnsealedCodec]).
 ///
 /// flutter_secure_storage keeps every app's values in one DPAPI file in the
 /// *Roaming* AppData folder, and the place is fixed. Roaming AppData is copied

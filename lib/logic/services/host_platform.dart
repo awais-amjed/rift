@@ -72,8 +72,8 @@ class HostPlatform {
 
   /// Whether the call shortcuts work with Rift in the background: the
   /// Windows hook, the Linux desktop's portal, and the Mac runner's event tap
-  /// once Input Monitoring is allowed ([hookNeedsPermission]). Not yet driven
-  /// on a Mac.
+  /// once Input Monitoring is allowed ([hookNeedsPermission]; driven on a Mac
+  /// Dec 2 2026).
   static bool get hearsShortcutsAnywhere =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
@@ -136,7 +136,7 @@ class HostPlatform {
 
   /// Whether a release of Rift can replace itself here (`rust/src/updater`):
   /// Velopack's installer on Windows, its AppImage on Linux and its
-  /// `Rift.app` on macOS (not yet driven on a Mac). Whether this particular
+  /// `Rift.app` on macOS (driven on a Mac Dec 2 2026). Whether this particular
   /// copy was installed that way is `UpdateRepository`'s answer.
   static bool get selfUpdates =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
@@ -262,8 +262,8 @@ class HostPlatform {
   /// desktop's GlobalShortcuts portal for that, and falls back to the key
   /// working only while Rift is focused where the portal is missing. macOS
   /// has the runner's event tap, which hears other apps once Input Monitoring
-  /// is allowed, and the key works in Rift's window until then. Not yet
-  /// driven on a Mac.
+  /// is allowed, and the key works in Rift's window until then (driven on a
+  /// Mac Dec 2 2026).
   static bool get hasPushToTalk =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 

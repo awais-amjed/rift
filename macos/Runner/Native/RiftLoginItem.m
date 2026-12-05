@@ -8,6 +8,9 @@
 
 // Whether a start at login stays hidden: Dart's "Start minimized".
 static NSString *const kStartHiddenKey = @"RiftLoginItemStartsHidden";
+// Whether Rift has registered the item before: found missing at a start after
+// that, the person took it out in System Settings.
+static NSString *const kRegisteredKey = @"RiftLoginItemRegistered";
 
 @implementation RiftLoginItem {
   __weak NSView *_view;
@@ -90,30 +93,50 @@ static NSString *const kStartHiddenKey = @"RiftLoginItemStartsHidden";
         setBool:[arguments[@"minimized"] boolValue]
          forKey:kStartHiddenKey];
     NSError *error = nil;
-    if (![self setEnabled:[arguments[@"enabled"] boolValue] error:&error]) {
+    BOOL on = NO;
+    if (![self setEnabled:[arguments[@"enabled"] boolValue]
+                  atStart:[arguments[@"atStart"] boolValue]
+                       on:&on
+                    error:&error]) {
       result([FlutterError errorWithCode:@"login_item"
                                  message:error.localizedDescription
                                  details:nil]);
       return;
     }
-    result(nil);
+    result(@(on));
   } else {
     result(FlutterMethodNotImplemented);
   }
 }
 
 /// Registers or removes the login item, leaving it alone when it already is
-/// as asked: registering again shows the person macOS's notice again.
-- (BOOL)setEnabled:(BOOL)enabled error:(NSError **)error {
+/// as asked: registering again shows the person macOS's notice again. At a
+/// start, an item Rift registered before and finds gone was taken out in
+/// System Settings, and stays out: put back at every start, the system's own
+/// list could not turn Rift off. |on| says whether it is on after.
+- (BOOL)setEnabled:(BOOL)enabled
+           atStart:(BOOL)atStart
+                on:(BOOL *)on
+             error:(NSError **)error {
   SMAppService *service = SMAppService.mainAppService;
   const SMAppServiceStatus status = service.status;
+  NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+  *on = NO;
   if (enabled) {
     // Waiting for approval in System Settings is the person's to give.
     if (status == SMAppServiceStatusEnabled ||
         status == SMAppServiceStatusRequiresApproval) {
+      *on = YES;
       return YES;
     }
-    return [service registerAndReturnError:error];
+    if (atStart && status == SMAppServiceStatusNotRegistered &&
+        [defaults boolForKey:kRegisteredKey]) {
+      return YES;
+    }
+    if (![service registerAndReturnError:error]) return NO;
+    [defaults setBool:YES forKey:kRegisteredKey];
+    *on = YES;
+    return YES;
   }
   if (status == SMAppServiceStatusNotRegistered ||
       status == SMAppServiceStatusNotFound) {

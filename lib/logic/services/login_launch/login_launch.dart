@@ -28,8 +28,10 @@ import 'run_key.dart';
 /// (`RiftLoginItem.m`, over [macChannel]) and listed in System Settings >
 /// General > Login Items. That item is one per app and carries no arguments,
 /// so a profile copy cannot have one, and the runner keeps "start minimized"
-/// itself and says whether a start stayed hidden ([askRunnerOnMac]). Not yet
-/// driven on a Mac.
+/// itself and says whether a start stayed hidden ([askRunnerOnMac]). An item
+/// the person took out there stays out: at a start the runner leaves one it
+/// registered before and finds gone, and Rift's setting follows ([apply]'s
+/// answer). Not yet driven on a Mac.
 class LoginLaunch {
   const LoginLaunch._();
 
@@ -101,15 +103,17 @@ class LoginLaunch {
     }
   }
 
-  /// Puts the Mac's login item in line with the settings. Throws what the
-  /// runner refused with.
+  /// Puts the Mac's login item in line with the settings, and says whether
+  /// it is on after. Throws what the runner refused with.
   @visibleForTesting
-  static Future<void> setOnMac({
+  static Future<bool?> setOnMac({
     required bool enabled,
     required bool minimized,
-  }) => macChannel.invokeMethod<void>('set', {
+    bool atStart = false,
+  }) => macChannel.invokeMethod<bool>('set', {
     'enabled': enabled,
     'minimized': minimized,
+    'atStart': atStart,
   });
 
   /// Whether starting at sign-in is on before anyone chooses: for the
@@ -118,12 +122,16 @@ class LoginLaunch {
       kReleaseMode && StorageNamespace.explicitProfile == null;
 
   /// Makes the computer start Rift at sign-in, or stop. Never throws: a
-  /// failure costs the setting, not the app.
-  static Future<void> apply({
+  /// failure costs the setting, not the app. [atStart] at the app's start,
+  /// when on the Mac an item taken out in System Settings is left out. False
+  /// when the entry is off though [enabled] asked for it, so the setting can
+  /// follow; null when nothing says.
+  static Future<bool?> apply({
     required bool enabled,
     required bool minimized,
+    bool atStart = false,
   }) async {
-    if (!supported) return;
+    if (!supported) return null;
     final profile = StorageNamespace.explicitProfile;
     final args = [
       if (profile != null) '--rift-profile=$profile',
@@ -131,7 +139,11 @@ class LoginLaunch {
     ];
     try {
       if (Platform.isMacOS) {
-        await setOnMac(enabled: enabled, minimized: minimized);
+        return await setOnMac(
+          enabled: enabled,
+          minimized: minimized,
+          atStart: atStart,
+        );
       } else if (Platform.isWindows) {
         final name = profile == null ? 'Rift' : 'Rift.$profile';
         if (enabled) {
@@ -141,10 +153,12 @@ class LoginLaunch {
         }
       } else {
         final file = _autostartFile(profile);
-        if (file == null) return;
+        if (file == null) return null;
         if (enabled) {
           final wanted = autostartEntry(LinuxDesktopEntry.program, args);
-          if (file.existsSync() && await file.readAsString() == wanted) return;
+          if (file.existsSync() && await file.readAsString() == wanted) {
+            return null;
+          }
           await file.parent.create(recursive: true);
           await file.writeAsString(wanted);
         } else if (file.existsSync()) {
@@ -154,6 +168,7 @@ class LoginLaunch {
     } catch (e) {
       HelperMethods.printDebug('LoginLaunch: $e');
     }
+    return null;
   }
 
   /// The command the `Run` value holds: the program quoted, then [args].

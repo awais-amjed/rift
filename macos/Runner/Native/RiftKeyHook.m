@@ -8,6 +8,9 @@
 #import <IOKit/hidsystem/IOLLEvent.h>
 
 #include <pthread.h>
+
+// Rift's log, in the Rust library, which goes in a bug report.
+extern void rift_runner_log(const char *line);
 #include <stdatomic.h>
 #include <time.h>
 
@@ -74,6 +77,12 @@ static RiftKeyHook *gHook = nil;
 // press; and a key macOS has not seen down that another key went down after
 // (which ends its repeats) is held until the tap hears it let go, unless the
 // check has just found key-ups going missing.
+//
+// Believing only macOS's "down" kept a modifier tapped for less than the
+// check's first 100 ms held for good, when its key-up went missing: the mic
+// open until the key was pressed again. So while key-ups are known to be going
+// missing, macOS taking the tap out a moment ago or secure input on, a key
+// macOS never saw down is let go of all the same.
 
 static uint64_t gDownSince[kCodes];
 static uint64_t gLastDown[kCodes];
@@ -82,6 +91,10 @@ static bool gOsSawDown[kCodes];
 static bool gSuperseded[kCodes];
 static int gLastKey = -1;
 static CFRunLoopTimerRef gHeldTimer = NULL;
+// When macOS last took the taps out (NowMs), 0 never: key-ups may have gone
+// missing for a while after.
+static uint64_t gTapOutAt = 0;
+static const uint64_t kTapOutMs = 1000;
 
 // How often a held key is checked, and how long a fresh press is left alone
 // first, before macOS's own record has caught up.
@@ -153,6 +166,9 @@ static void CheckHeldKeys(CFRunLoopTimerRef timer, void *info) {
   (void)timer;
   (void)info;
   const uint64_t now = NowMs();
+  // Key-ups going missing: the unseen keys go too.
+  const bool losing = (gTapOutAt != 0 && now - gTapOutAt < kTapOutMs) ||
+                      IsSecureEventInputEnabled();
   bool anyHeld = false;
   bool releasedByCheck = false;
   for (int code = 0; code < kCodes; ++code) {
@@ -167,8 +183,8 @@ static void CheckHeldKeys(CFRunLoopTimerRef timer, void *info) {
       anyHeld = true;
       continue;
     }
-    if ((!Repeats(code) && !gOsSawDown[code]) ||
-        (gSuperseded[code] && !gOsSawDown[code]) ||
+    if ((!Repeats(code) && !gOsSawDown[code] && !losing) ||
+        (gSuperseded[code] && !gOsSawDown[code] && !losing) ||
         StillRepeating(code, now)) {
       anyHeld = true;
       continue;
@@ -296,6 +312,7 @@ static CGEventRef TapCallback(CGEventTapProxy proxy, CGEventType type,
       // can be with a game holding every core; push-to-talk was dead until a
       // restart on Windows when its hook was. Put both back. A key-up missed
       // meanwhile is the held-key check's to find.
+      gTapOutAt = NowMs();
       if (gKeyTap != NULL) CGEventTapEnable(gKeyTap, true);
       if (gMouseTap != NULL) CGEventTapEnable(gMouseTap, true);
       break;
@@ -342,10 +359,16 @@ static void MakeTap(CGEventMask mask, CFMachPortRef *tap,
   // the Windows hook, installed last, is called first.
   *tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap,
                           kCGEventTapOptionListenOnly, mask, TapCallback, NULL);
+  // Said once a change, in the app's log: the access check tries again every
+  // few seconds, and a bug report about dead push-to-talk needs the line.
+  static bool refused = false;
   if (*tap == NULL) {
-    NSLog(@"rift key hook: macOS gave no event tap");
+    if (!refused) rift_runner_log("key hook: macOS gave no event tap");
+    refused = true;
     return;
   }
+  if (refused) rift_runner_log("key hook: macOS gave an event tap");
+  refused = false;
   *source = CFMachPortCreateRunLoopSource(NULL, *tap, 0);
   CFRunLoopAddSource(CFRunLoopGetCurrent(), *source, kCFRunLoopCommonModes);
   CGEventTapEnable(*tap, true);
@@ -467,7 +490,7 @@ static void Start(void) {
   if (gRunning) return;
   dispatch_semaphore_t ready = dispatch_semaphore_create(0);
   if (pthread_create(&gThread, NULL, TapThread, (__bridge void *)ready) != 0) {
-    NSLog(@"rift key hook: no thread for the taps");
+    rift_runner_log("key hook: no thread for the taps");
     return;
   }
   dispatch_semaphore_wait(ready, DISPATCH_TIME_FOREVER);

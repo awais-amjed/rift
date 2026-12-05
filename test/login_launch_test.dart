@@ -104,11 +104,28 @@ void main() {
     }
 
     test('is told the setting and whether the start stays hidden', () async {
-      final asked = runnerAnswers((_) => null);
-      await LoginLaunch.setOnMac(enabled: true, minimized: false);
+      final asked = runnerAnswers((_) => true);
+      final on = await LoginLaunch.setOnMac(enabled: true, minimized: false);
 
       expect(asked.single.method, 'set');
-      expect(asked.single.arguments, {'enabled': true, 'minimized': false});
+      expect(asked.single.arguments, {
+        'enabled': true,
+        'minimized': false,
+        'atStart': false,
+      });
+      expect(on, isTrue);
+    });
+
+    test('at a start, says the item the person took out is off', () async {
+      final asked = runnerAnswers((_) => false);
+      final on = await LoginLaunch.setOnMac(
+        enabled: true,
+        minimized: false,
+        atStart: true,
+      );
+
+      expect((asked.single.arguments as Map)['atStart'], isTrue);
+      expect(on, isFalse);
     });
 
     test('says whether a start at login stayed hidden', () async {

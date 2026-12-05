@@ -36,8 +36,8 @@ import 'windows_tray.dart';
 /// template image), and any click opens its menu, as the Mac's own do. Closing
 /// the window keeps Rift running there, so quitting is Quit here or the
 /// system's (Cmd+Q, the Dock's Quit), and the system's asks first, so it goes
-/// through the same work ([HostPlatform.keepsRunningWithWindowClosed]). Not
-/// yet driven on a Mac.
+/// through the same work ([HostPlatform.keepsRunningWithWindowClosed]; driven
+/// on a Mac Dec 1 2026).
 class TrayService {
   TrayService._();
 
