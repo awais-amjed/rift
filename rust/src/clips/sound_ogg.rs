@@ -71,6 +71,7 @@ fn vorbis(bytes: &[u8], max_ms: u32) -> Result<Pcm, String> {
     let mut reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes)).map_err(fail)?;
     let channels = usize::from(reader.ident_hdr.audio_channels).max(1);
     let rate = reader.ident_hdr.audio_sample_rate;
+    check_shape(channels, rate)?;
     let most = most_frames(rate, max_ms);
     let mut samples = Vec::new();
     while samples.len() / channels < most {
@@ -80,6 +81,27 @@ fn vorbis(bytes: &[u8], max_ms: u32) -> Result<Pcm, String> {
         }
     }
     finish(samples, channels, rate, most)
+}
+
+/// The most channels a sound may say it has: RFC 7845's surround mappings
+/// stop at eight. A file stating more is refused, since every channel is
+/// decoded before it is mixed down.
+const MOST_CHANNELS: usize = 8;
+
+/// The sample rates a sound may say it has. Everything held is sized from
+/// the rate, so an absurd one would lift the length cap.
+const RATES: std::ops::RangeInclusive<u32> = 1_000..=384_000;
+
+/// Refuses a sound whose stated shape would make it cost far more to decode
+/// than its file is long: these files come from other people.
+fn check_shape(channels: usize, rate: u32) -> Result<(), String> {
+    if channels == 0 || channels > MOST_CHANNELS {
+        return Err(format!("A sound with {channels} channels"));
+    }
+    if !RATES.contains(&rate) {
+        return Err(format!("A sound at {rate} samples a second"));
+    }
+    Ok(())
 }
 
 /// What an Opus stream's first packet says about it (RFC 7845, section 5.1).
@@ -105,6 +127,7 @@ impl OpusHead {
         if channels == 0 {
             return Err(short());
         }
+        check_shape(usize::from(channels), OPUS_RATE)?;
         let pre_skip = u16::from_le_bytes([data[10], data[11]]);
         let gain = i16::from_le_bytes([data[16], data[17]]);
         let (streams, coupled, mapping) = match data[18] {
@@ -328,6 +351,28 @@ mod tests {
         assert!(decode(b"OggS", 30_000).is_err());
         assert!(decode(&OPUS[..200], 30_000).is_err());
         assert!(OpusHead::parse(b"OpusHead\x01\x00").is_err());
+    }
+
+    #[test]
+    fn refuses_a_sound_stating_absurd_channels_or_rate() {
+        // A small file stating 255 channels made a soundboard press hold
+        // every channel of 30 s before mixing down: about 730 MB.
+        let head = |channels: u8| {
+            let mut data = b"OpusHead\x01".to_vec();
+            data.push(channels);
+            data.extend(0u16.to_le_bytes());
+            data.extend(48_000u32.to_le_bytes());
+            data.extend(0i16.to_le_bytes());
+            data.extend([1, 1, 0]);
+            data.extend(std::iter::repeat(0).take(usize::from(channels)));
+            data
+        };
+        assert!(OpusHead::parse(&head(255)).is_err());
+        assert!(OpusHead::parse(&head(9)).is_err());
+        assert!(OpusHead::parse(&head(8)).is_ok());
+        assert!(check_shape(2, 44_100).is_ok());
+        assert!(check_shape(2, 999).is_err());
+        assert!(check_shape(2, 4_000_000_000).is_err());
     }
 
     #[test]

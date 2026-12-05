@@ -601,7 +601,10 @@ reader for a desktop app, Media Foundation answering every one with no byte
 stream handler, Web Media Extensions or not, and the player goes through
 Media Foundation too, so a Windows listener heard nothing from such a clip
 (Nov 19 2026). There an Ogg clip takes the cue player even on the system
-default.
+default. A clip comes from another member, so the decoder refuses one that
+says it has more than eight channels or a rate outside 1 to 384 kHz: a file
+of under 100 KB stating 255 channels made each press hold about 730 MB on
+every listener (found in review Dec 5 2026).
 
 ## A phone's main thread while a call starts and ends — [Implemented November 2026]
 
