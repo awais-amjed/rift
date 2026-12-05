@@ -88,8 +88,15 @@ case ${1:-} in
       echo "A Mac release certificate is already in the keyring." >&2
       exit 1
     fi
-    { openssl pkey -in "$in"; openssl x509 -in "$in"; } |
+    # Both read first: a mistyped passphrase left secret-tool storing
+    # nothing, which then read as a certificate already in the keyring.
+    key=$(openssl pkey -in "$in") || { echo "Could not open the key in $in." >&2; exit 1; }
+    cert=$(openssl x509 -in "$in") || { echo "No certificate in $in." >&2; exit 1; }
+    [[ $key == *"PRIVATE KEY"* && $cert == *CERTIFICATE* ]] ||
+      { echo "$in does not hold a key and a certificate." >&2; exit 1; }
+    printf '%s\n%s\n' "$key" "$cert" |
       secret-tool store --label="Rift Mac release certificate" service "$service"
+    unset key
     echo "Stored. Its SHA-256:"
     "$0" fingerprint
     ;;

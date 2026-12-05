@@ -238,8 +238,11 @@ jobs:
   # Kept with the run, not published: CI holds no certificate, so the app is
   # unsigned here. scripts/sign_release.sh downloads it, signs it with the Mac
   # release certificate, packs it again around the signed app and publishes
-  # it with its feed and the download. CI's Mac builds the Rust library
-  # itself, natively.
+  # it with its feed and the download, once this job and macos-smoke have
+  # passed. Publishing does not wait for either: nothing of the Mac's is in
+  # it, and a Mac that fails (an image without this Xcode, a slow start)
+  # would otherwise hold back every other platform. CI's Mac builds the Rust
+  # library itself, natively.
   macos:
     needs: version
     runs-on: macos-15
@@ -367,7 +370,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [version, linux, windows, android, macos, macos-smoke, web]
+    needs: [version, linux, windows, android, web]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:

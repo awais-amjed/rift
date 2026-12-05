@@ -2,11 +2,13 @@
 
 Day-to-day Mac builds are split in two (docs/macos/DESIGN.md): the Rust library is
 cross-compiled on Linux, and the Mac only runs Flutter and Xcode. Releases are
-built by CI's Mac instead.
+built by CI's Mac instead, which runs `build_rust.sh` natively
+(`scripts/build_macos.sh`): there it leaves out the `xcrun` stand-in and
+`dylib_linker.sh`, and uses the Mac's own tools.
 
 | Script | Runs on | What it does |
 |---|---|---|
-| `build_rust.sh [release\|debug\|check]` | Linux | Builds `librust_lib_rift.a` for `aarch64-apple-darwin`, writes the libraries it must be linked with to `macos-link-libs.txt` in the build folder (`rust/target`, or `CARGO_TARGET_DIR`), and prints the library's path last. `check` only runs `cargo check` for the Mac. |
+| `build_rust.sh [release\|debug\|check]` | Linux (and CI's Mac) | Builds `librust_lib_rift.a` for `aarch64-apple-darwin`, writes the libraries it must be linked with to `macos-link-libs.txt` in the build folder (`rust/target`, or `CARGO_TARGET_DIR`), and prints the library's path last. `check` only runs `cargo check` for the Mac. |
 | `check_native.sh [file...]` | Linux | Syntax-checks the runner's Objective-C and C++ against the Mac SDK and the FlutterMacOS and WebRTC headers (`RIFT_MACOS_FRAMEWORKS`). Every file under `macos/Runner` when none is named. |
 | `xcrun` | Linux | Stands in for Apple's `xcrun` during that build: answers the SDK's path and version. |
 | `dylib_linker.sh` | Linux | The Mac linker during that build, for the throwaway dylib a dependency links on the way (deep_filter's): rustup's `rust-lld`, with system libraries left to run time. Rift's own library is static and needs none. |

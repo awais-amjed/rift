@@ -15,7 +15,8 @@
 //! Flutter starts (`windows/runner/velopack_hooks.cpp`): Velopack gives each
 //! a few seconds, and a whole engine would spend them starting.
 
-#[cfg(any(target_os = "macos", test))]
+// Its tests run on Linux too; it reads Unix file metadata, so not on Windows.
+#[cfg(any(target_os = "macos", all(test, unix)))]
 mod mac;
 mod signature;
 mod source;
@@ -58,6 +59,13 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(250);
 /// not return), and tidies older packages away. Returns the installed
 /// version, or `None` when this copy was not installed by Velopack.
 pub(crate) fn startup() -> Option<String> {
+    // Before Velopack's start-up, which would apply a package another copy
+    // left in the shared cache: one that cannot replace itself quit to try,
+    // and failed, at every start.
+    if let Err(why) = may_replace_itself() {
+        log::info!("updater: {why}");
+        return None;
+    }
     let mut app = VelopackApp::build();
     #[cfg(target_os = "windows")]
     {
@@ -74,10 +82,9 @@ pub(crate) fn startup() -> Option<String> {
         .map(|m| m.get_current_version_as_string())
 }
 
-fn installed_manager(
-    include_prereleases: bool,
-    transfer: Arc<Transfer>,
-) -> Result<UpdateManager, String> {
+/// Why this copy cannot replace itself where it is, if it cannot: on a Mac,
+/// a read-only copy macOS made, or one on another drive (`mac`).
+fn may_replace_itself() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     if let Ok(exe) = std::env::current_exe() {
         if mac::translocated(&exe) {
@@ -94,6 +101,14 @@ fn installed_manager(
                 .to_string());
         }
     }
+    Ok(())
+}
+
+fn installed_manager(
+    include_prereleases: bool,
+    transfer: Arc<Transfer>,
+) -> Result<UpdateManager, String> {
+    may_replace_itself()?;
     let source = SignedSource::new(include_prereleases, transfer);
     UpdateManager::new(source, None, locator()).map_err(|e| e.to_string())
 }

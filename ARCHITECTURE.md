@@ -947,12 +947,21 @@ turning other apps down, and the speaking indicator.
 An update is code that runs with everything above, so it has its own guard
 (§8): the GitHub releases it comes from are not trusted, only the release
 key's signature. On the Mac the release certificate is a second key of the
-same weight: whoever holds it can sign an app macOS lets read Rift's
-keychain items, so it is kept like the release key, and a release signed with
-any other is refused (§8, *The Mac app's signature is its identity*). A
-downloaded model is pinned by its SHA-256 in
+same weight: whoever holds it can sign an app macOS gives Rift's microphone,
+camera and screen-recording permissions, and whose keychain prompt for Rift's
+seed looks like the one after any update, so it is kept like the release key,
+and a release signed with any other is refused (§8, *The Mac app's signature
+is its identity*). A downloaded model is pinned by its SHA-256 in
 the app instead (§8, *Downloaded models*), so it is exactly as trusted as the
-app that asked for it.
+app that asked for it when it lands. After that a file already on the device
+is checked by its length only (`ModelRepository.present`), and ONNX Runtime
+is code: another program of the same account could put a library of the
+same length in its place and run inside Rift. On Linux and Windows that
+program could already read what Rift can. On the Mac it could not, since the
+microphone, camera, Input Monitoring and keychain grants are Rift's own; but
+the Mac app is not hardened (§8), so `DYLD_INSERT_LIBRARIES` gives such a
+program the same, and hashing the library before each load would not close
+it alone (review, Dec 5 2026).
 
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches
@@ -1110,7 +1119,8 @@ platform with `vpk`: an installer that puts Rift in the person's own folder
 (no administrator prompt to install or update), an AppImage, a `Rift.app`
 carrying Velopack's `UpdateMac`, and for each a full package, a delta from the
 release before, and a feed, `releases.<channel>.json`, listing every package
-with its size and SHA-256 (the Mac's not yet driven on a Mac). Installed
+with its size and SHA-256 (the Mac's driven on a Mac Dec 2 2026, from a
+local feed). Installed
 copies list the last hundred GitHub releases and read the feeds of only those
 newer than themselves (the deltas from here to the newest), so a check that
 finds nothing is one request.
@@ -1202,7 +1212,8 @@ ONNX Runtime and the models as ONNX files in their place, which the Rust
 library opens from where they landed; nothing of ONNX Runtime is in the app.
 It is the one file fetched that is code, so it is fetched on the desktops alone,
 each its own build (`ModelCatalog.onnxRuntime`; the Mac's is Microsoft's
-`osx-arm64` library from its NuGet package, not yet driven on a Mac): a phone
+`osx-arm64` library from its NuGet package, driven on a Mac Dec 1 2026 from a
+local copy, not yet published): a phone
 downloads only data, as Google Play requires. The Mac app is neither sandboxed
 nor hardened, so it loads a library it did not ship. RNNoise's weights are not in
 the runner either: they are fetched the first time RNNoise is put on, or when

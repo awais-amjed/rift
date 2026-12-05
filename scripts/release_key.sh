@@ -56,7 +56,12 @@ case ${1:-} in
       echo "A release key is already in the keyring." >&2
       exit 1
     fi
-    openssl pkey -in "$in" | secret-tool store --label="Rift release key" service "$service"
+    # Read first: a mistyped passphrase left secret-tool storing nothing,
+    # which then read as a key already in the keyring.
+    key=$(openssl pkey -in "$in") || { echo "Could not open the key in $in." >&2; exit 1; }
+    [[ $key == *"PRIVATE KEY"* ]] || { echo "$in does not hold a key." >&2; exit 1; }
+    printf '%s\n' "$key" | secret-tool store --label="Rift release key" service "$service"
+    unset key
     echo "Stored."
     ;;
   *)

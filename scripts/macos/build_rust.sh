@@ -1,8 +1,8 @@
 #!/bin/sh
-# Cross-compiles Rift's Rust library for Apple Silicon Macs, on Linux, into a
-# static library the Mac app links (rust_builder/macos/rust_lib_rift). The Mac
-# itself never builds Rust: CI's Mac does for releases, this is for day-to-day
-# work.
+# Builds Rift's Rust library for Apple Silicon Macs into a static library the
+# Mac app links (rust_builder/macos/rust_lib_rift): cross-compiled on Linux for
+# day-to-day work, where the Mac itself never builds Rust, and natively on
+# CI's Mac for a release (scripts/build_macos.sh).
 #
 #   RIFT_MACOS_SDK=/path/to/MacOSX.sdk scripts/macos/build_rust.sh [release|debug|check]
 #
@@ -13,7 +13,7 @@
 #
 # RIFT_MACOS_SDK is a MacOSX*.sdk copied from Xcode on a Mac
 # (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target
-# (and the rust-lld rustup ships), clang, llvm-ar and llvm-nm. Writes
+# (and, on Linux, the rust-lld rustup ships), clang, llvm-ar and llvm-nm. Writes
 # macos-link-libs.txt in the build folder (rust/target unless
 # CARGO_TARGET_DIR says otherwise), the system
 # frameworks and libraries the static library needs at link time, and prints
@@ -55,7 +55,6 @@ RUST=$(cd "$HERE/../../rust" && pwd)
 MIN=14.0 # the app's minimum macOS (docs/macos/DESIGN.md)
 
 export RIFT_MACOS_SDK
-export PATH="$HERE:$PATH" # the xcrun stand-in
 export SDKROOT="$RIFT_MACOS_SDK"
 export MACOSX_DEPLOYMENT_TARGET=$MIN
 export CC_aarch64_apple_darwin=clang
@@ -63,11 +62,17 @@ export CXX_aarch64_apple_darwin=clang++
 export AR_aarch64_apple_darwin=llvm-ar
 export CFLAGS_aarch64_apple_darwin="--target=arm64-apple-macos$MIN -isysroot $RIFT_MACOS_SDK"
 export CXXFLAGS_aarch64_apple_darwin="$CFLAGS_aarch64_apple_darwin"
-# A dependency's own cdylib (deep_filter's) is linked on the way, though
-# nothing uses it, and Linux has no Mac linker of its own.
-# rustc hands it ld64's own arguments only when told it is one.
-export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$HERE/dylib_linker.sh"
-export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C linker-flavor=ld64.lld"
+# Linux only: there the xcrun stand-in answers for Apple's, and a dependency's
+# own cdylib (deep_filter's), linked on the way though nothing uses it, goes
+# through rustup's rust-lld, Linux having no Mac linker of its own; rustc
+# hands it ld64's own arguments only when told it is one. A Mac has the real
+# ones, and there the target is also the host, so these would take every
+# build script and proc macro too, through a Linux rust-lld it does not have.
+if [ "$(uname -s)" != Darwin ]; then
+  export PATH="$HERE:$PATH"
+  export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$HERE/dylib_linker.sh"
+  export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C linker-flavor=ld64.lld"
+fi
 
 cd "$RUST"
 TARGET=${CARGO_TARGET_DIR:-$RUST/target}

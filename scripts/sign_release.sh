@@ -88,26 +88,67 @@ check_release_key() {
     { echo "The release key in the keyring is not in $tag's RELEASE_KEYS: nothing signed." >&2; exit 1; }
 }
 
-# The release workflow's run for [tag]: where the Android and Mac builds wait,
-# each as an artifact [name], downloaded into $work/[name].
+# The release workflow's run for [tag], into $release_run (empty when there is
+# none). Its builds wait there for signing (fetch_kept). It must have
+# finished: publishing does not wait for the Mac's jobs, so the release can
+# be up while they still run, and a Mac skipped then would have been
+# announced without. A call to GitHub that fails stops everything rather
+# than reading as "no build" (review 47).
+find_release_run() {
+  local tag=$1 found status
+  found=$(gh run list -R "$repo" -w release.yml -b "$tag" -e push -L 1 \
+    --json databaseId,status --jq '.[0] // empty | "\(.databaseId) \(.status)"') ||
+    { echo "Could not ask GitHub for $tag's run: nothing signed, try again." >&2; exit 1; }
+  release_run=
+  [[ -n $found ]] || return 0
+  read -r release_run status <<<"$found"
+  [[ $status == completed ]] ||
+    { echo "$tag's run $release_run is still going ($status): sign once it has finished." >&2; exit 1; }
+}
+
+# The build the release's run kept as artifact [name], downloaded into
+# $work/[name]. A job that failed kept none, so a run that failed elsewhere
+# still offers the builds that passed.
 fetch_kept() {
-  local tag=$1 name=$2 run kept
-  run=$(gh run list -R "$repo" -w release.yml -b "$tag" -e push -s success -L 1 \
-    --json databaseId --jq '.[0].databaseId // empty')
-  [[ -n $run ]] || return 1
+  local name=$1 kept
+  [[ -n $release_run ]] || return 1
   # A run that kept no build, or whose build has expired, has nothing to sign.
   # One that kept it but would not download stops everything: skipped, the
   # feeds were signed and announced without the APKs (1.5.1-beta.4).
-  kept=$(gh api "repos/$repo/actions/runs/$run/artifacts" \
-    --jq ".artifacts[] | select(.name == \"$name\" and (.expired | not)) | .id")
+  kept=$(gh api "repos/$repo/actions/runs/$release_run/artifacts" \
+    --jq ".artifacts[] | select(.name == \"$name\" and (.expired | not)) | .id") ||
+    { echo "$name: could not list run $release_run's builds: nothing signed, try again." >&2; exit 1; }
   [[ -n $kept ]] || return 1
   local start=$SECONDS
-  if gh run download "$run" -R "$repo" -n "$name" -D "$work/$name"; then
+  if gh run download "$release_run" -R "$repo" -n "$name" -D "$work/$name"; then
     echo "$name: downloaded $(du -sh "$work/$name" | cut -f1) in $((SECONDS - start)) s"
     return 0
   fi
-  echo "$name: run $run kept a build but it did not download; nothing signed, try again" >&2
+  echo "$name: run $release_run kept a build but it did not download; nothing signed, try again" >&2
   exit 1
+}
+
+# Whether every macos-smoke job of the release's run passed: a Mac build that
+# would not start on a macOS Rift supports is never signed.
+mac_smoke_passed() {
+  local verdict
+  verdict=$(gh run view "$release_run" -R "$repo" --json jobs --jq '
+    [.jobs[] | select(.name | startswith("macos-smoke")) | .conclusion]
+    | if length > 0 and all(. == "success") then "passed" else "failed" end') ||
+    { echo "Could not ask GitHub for run $release_run's jobs: nothing signed, try again." >&2; exit 1; }
+  [[ $verdict == passed ]]
+}
+
+# Whether [tag]'s Mac release is already signed and published (its feed's
+# signature goes up last). Signing it again would put different bytes under
+# the same names: rcodesign stamps a new time, so a Mac checking in meanwhile
+# would fetch a package the old feed's hash refuses, and one that updated to
+# the first signing would get a delta made from the second.
+mac_published() {
+  local names
+  names=$(gh release view "$1" -R "$repo" --json assets --jq '.assets[].name') ||
+    { echo "Could not list $1's files: nothing signed, try again." >&2; exit 1; }
+  grep -qxF releases.osx.json.sig <<<"$names"
 }
 
 # The keystore android/key.properties names, its passwords handed to the tools
@@ -248,7 +289,8 @@ print(full[0]["FileName"], full[0]["SHA256"])
 # there is one, and the feed's entries for them. [entitlements] are the app's.
 sign_mac_dir() {
   local dir=$1 version=$2 base=$3 entitlements=$4 full delta=
-  full=$(find "$dir" -maxdepth 1 -name "CodingFries.Rift-$version*-full.nupkg")
+  # The dash after the version: beta.1's glob would take beta.10's too.
+  full=$(find "$dir" -maxdepth 1 -name "CodingFries.Rift-$version-*full.nupkg")
   [[ -n $full && $(wc -l <<<"$full") == 1 ]] ||
     { echo "mac: no single full package of $version in $dir" >&2; exit 1; }
   [[ -f $dir/releases.osx.json ]] || { echo "mac: no releases.osx.json in $dir" >&2; exit 1; }
@@ -273,7 +315,7 @@ sign_mac_dir() {
       delta=
     fi
   fi
-  python3 -I scripts/mac_package.py feed "$dir/releases.osx.json" "$version" "$full" $delta
+  python3 -I scripts/mac_package.py feed "$dir/releases.osx.json" "$version" "$full" ${delta:+"$delta"}
 }
 
 # Signs [tag]'s Mac build waiting in $work/macos, publishes its files, then
@@ -434,7 +476,10 @@ if [[ ${1:-} == --mac ]]; then
 import json, sys
 print(next(a["Version"] for a in json.load(open(sys.argv[1]))["Assets"] if a["Type"] == "Full"))
 ' "$dir/releases.osx.json")
-  if grep -qxF "$(scripts/mac_release_cert.sh fingerprint)" <<<"$(pinned_mac_certs HEAD)"; then
+  # An empty fingerprint (no certificate in the keyring) would match the
+  # empty line of an empty pin file.
+  fingerprint=$(scripts/mac_release_cert.sh fingerprint 2>/dev/null || true)
+  if [[ -n $fingerprint ]] && grep -qxF "$fingerprint" <<<"$(pinned_mac_certs HEAD)"; then
     echo "mac: the certificate is the one pinned"
   elif [[ -n ${RIFT_MAC_SIGNING_FILE:-} ]]; then
     echo "mac: a test certificate, not the one pinned"
@@ -477,8 +522,9 @@ for channel in "${channels[@]}"; do
   echo "$channel:"
   show_feed "$work/releases.$channel.json"
 done
+find_release_run "$tag"
 android=false
-if fetch_kept "$tag" android; then
+if fetch_kept android; then
   android=true
   echo "android:"
   for f in "$work"/android/*; do printf '  %s\t%s bytes\n' "${f##*/}" "$(stat -c %s "$f")"; done
@@ -486,15 +532,22 @@ else
   echo "android: no build kept with the release's run, skipped"
 fi
 mac=false
-if fetch_kept "$tag" macos; then
+if mac_published "$tag"; then
+  echo "osx: already signed and published, left as it is (delete releases.osx.json.sig from the release to sign it again)"
+elif ! fetch_kept macos; then
+  echo "osx: no Mac build kept with the release's run, skipped"
+elif ! mac_smoke_passed; then
+  echo "osx: the Mac build did not pass macos-smoke, skipped"
+else
   mac=true
   check_mac_cert "$tag"
   command -v "${RCODESIGN:-rcodesign}" >/dev/null ||
     { echo "mac: rcodesign not found: cargo install --locked apple-codesign" >&2; exit 1; }
+  # Here, not when the delta is made: a missing vpk found after signing
+  # stopped the run halfway, the Mac half done.
+  vpk_env
   echo "osx: to be signed with the certificate the release pins, then packed"
   show_feed "$work/macos/releases.osx.json"
-else
-  echo "osx: no Mac build kept with the release's run, skipped"
 fi
 if [[ -n $play_notes ]]; then echo "play: the bundle goes to Google Play"; else echo "play: no --play-notes, the bundle is left for a manual upload"; fi
 # Keys typed during the downloads, an Enter while waiting, are still in the

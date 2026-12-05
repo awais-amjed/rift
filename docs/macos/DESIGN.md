@@ -115,8 +115,9 @@ decides and the owner can overrule.
   like a new app. Gatekeeper still warns on first open, as for any un-notarized
   app. Two self-made certificates:
   - *(owner)* **Release certificate, on the laptop only**, like the release key.
-    Whoever holds it can make an app macOS treats as Rift, able to read Rift's
-    keychain items. CI builds the unsigned app; `sign_release.sh` signs it on the
+    Whoever holds it can make an app macOS treats as Rift: it gets Rift's
+    privacy permissions, and its keychain prompt for Rift's seed looks like the
+    one after any update. CI builds the unsigned app; `sign_release.sh` signs it on the
     laptop with `rcodesign` (Rust, runs on Linux) before the Mac package and its
     feed are made and signed. Workstream H worked out the order (Dec 1 2026):
     `vpk` cannot pack for the Mac on Linux, so CI's Mac packs the app unsigned
@@ -309,7 +310,7 @@ unsigned app; signing with the release certificate on the laptop
 certificate and bundle id for local builds; CI smoke starts on macOS 14 and 15;
 the joinrift.app download card and the first-open Gatekeeper steps;
 `RELEASING.md`. Flips `selfUpdates`. Merged and driven on the Mac mini Dec 2
-2026 (`TESTING.md`): a release build installed in Applications updated itself
+2026 (`TESTING.md`): a release build installed in `~/Applications` updated itself
 from a local feed, full then delta. Release builds are arm64 only, and the
 Rust library is linked with `-export_dynamic`, since a release link otherwise
 strips every symbol Dart looks up and the app opens black. A copy on another

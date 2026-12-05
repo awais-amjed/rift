@@ -63,7 +63,9 @@ each platform (`scripts/vpk_pack.sh`):
   until `scripts/sign_release.sh` signs it and publishes all four (*The Mac
   app*, below). Before that the workflow starts the packed app on macOS 14
   and 15 (`macos-smoke`) and fails if it quits within 20 seconds or has not
-  opened its log by then.
+  opened its log by then. Publishing does not wait for the Mac's two jobs, so
+  a Mac that fails holds back no other platform; `scripts/sign_release.sh`
+  signs the Mac build only once both have passed.
 
 Not published, and kept with the run for as long as GitHub keeps a run's
 artifacts: `windows-symbols`, the FFmpeg library's linker map
@@ -132,7 +134,14 @@ changing nothing (first run Oct 24 2026; no bundle uploaded through it yet).
 Without `--play-notes` the bundle is left for a manual upload.
 
 It signs the Mac app in the same pass, before Android (*The Mac app*,
-below).
+below). It waits for the release's run to finish, since publishing does not
+wait for the Mac, and stops if it cannot ask GitHub about the run rather than
+reading that as "no build". Run again, after a failure on the way, it signs
+everything else again but leaves a Mac release alone once its feed's
+signature is up: signed again, the package's bytes would change under the
+same names (`rcodesign` stamps a new time), and a Mac that took the first
+copy would be offered a delta made from the second. To sign it again anyway,
+delete `releases.osx.json.sig` from the release first.
 
 Then it posts the release notes, betas too, to a Rift channel through a
 webhook, since signing is when people can have the release. The webhook's URL
@@ -193,8 +202,9 @@ release key (`scripts/mac_release_cert.sh`); CI never sees it. So:
    Linux) with a designated requirement naming that certificate, packs the
    package again around the signed app (keeping vpk's own files byte for
    byte, `scripts/mac_package.py`), makes the download zip, and makes the
-   delta with `vpk delta generate` from the newest earlier release of the
-   same kind that has a Mac feed. It uploads the packages, the zip and the
+   delta with `vpk delta generate` from the newest earlier release that has
+   a signed Mac feed (a full release for a full release, any for a
+   pre-release, as `vpk` picks it for the other platforms). It uploads the packages, the zip and the
    feed, signs the feed like the others, and uploads the signature last.
 
 Velopack packs a signed app, and signing changes every binary and the seal
@@ -241,8 +251,15 @@ certificate.
 Applications means the one on the startup disk: Velopack moves the new
 version in from its cache in the home folder, and a rename cannot cross
 drives. A Rift kept on another drive failed to update and opened the old
-version again (seen Dec 2 2026), so it no longer tries: Settings says to move
-it into Applications, as for the read-only copy.
+version again (seen Dec 2 2026), so it no longer tries, nor applies a package
+another copy left at its start: Settings says to move it into Applications,
+as for the read-only copy. A copy the account cannot replace (put in
+`/Applications` by an administrator, for a standard account) should ask for
+an administrator's password instead: Velopack's `UpdateMac` swaps the app in,
+and on a permission error asks and moves it with `osascript … with
+administrator privileges` (read in Velopack's `apply_osx_impl.rs`, Dec 5
+2026). Not driven: the Dec 2 updates ran in `~/Applications`, never from
+`/Applications`.
 
 ### Once, before the first Mac release
 
@@ -252,7 +269,9 @@ it into Applications, as for the read-only copy.
   then back it up: `scripts/mac_release_cert.sh export <file>` seals the key
   with a passphrase (`import` puts it back). Lost, it means every Mac copy
   must be reinstalled and asks for its permissions again; leaked, it lets
-  anyone make an app macOS treats as Rift, able to read Rift's keychain items.
+  anyone make an app macOS treats as Rift: it has Rift's microphone, camera
+  and screen-recording permissions, and the keychain's password prompt for
+  Rift's seed looks like the one after any update.
 - **LiveKit's WebRTC for the Mac.** CI builds the Rust library on LiveKit's
   WebRTC with its Objective-C classes prefixed `LK` (`scripts/macos/README.md`).
   Push a `webrtc-*` tag on the LiveKit fork's branch `rift-webrtc-mac-lk`; its
@@ -260,6 +279,14 @@ it into Applications, as for the read-only copy.
   release there. Publish that release, then set `MACOS_WEBRTC_URL` (the zip's
   download URL) and `MACOS_WEBRTC_SHA256` (`sha256sum` of it) at the top of
   `release.yml`. A workflow artifact would expire; a release's file does not.
+- **ONNX Runtime for the Mac.** DPDFNet, the default noise model, runs on the
+  Mac only on ONNX Runtime, which Rift downloads from the `models` release
+  (`ModelCatalog.onnxRuntime`). `scripts/upload_models.sh --upload` adds
+  `libonnxruntime.osx-arm64.<version>.dylib` there. Missed, every Mac says
+  "Model didn't download" and falls back at its first start.
+- **Run the Mac build once.** The `macos` job has never run (`TESTING.md`):
+  run `scripts/build_macos.sh` on a Mac, or the workflow by hand, before
+  counting on a tag.
 
 ### Trying a Mac build before publishing it
 
