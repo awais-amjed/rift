@@ -111,13 +111,19 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
       await _sound.resume();
       return;
     }
+    // The dots stay up, and the button off, until the player has started:
+    // decoding an Ogg sound takes a while, and a second press in that time
+    // started a second player.
     setState(() => _loading = true);
     final data = await widget.loader(widget.attachment);
     final video = _holdsVideo(data);
     if (!mounted) return;
-    setState(() => _loading = false);
-    if (data == null || video) return;
+    if (data == null || video) {
+      setState(() => _loading = false);
+      return;
+    }
     final played = await _sound.start(data, widget.attachment.mime);
+    if (mounted) setState(() => _loading = false);
     // A player that said why already needs no second toast saying it failed.
     if (!played && mounted && !_problemShown) {
       HelperMethods.showError(error: 'This sound could not be played.');

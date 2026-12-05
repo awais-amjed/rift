@@ -125,12 +125,21 @@ pub(crate) fn sound_as_wav(bytes: &[u8], max_ms: u32) -> Result<Vec<u8>, String>
 /// call's device. Fails where the system has no decoder for it.
 pub(crate) fn decode_sound(bytes: Vec<u8>, max_ms: u32) -> Result<Pcm, String> {
     // Windows and the Mac have no Ogg reader (`sound_ogg`), and the Mac
-    // none for WebM (`sound_webm`).
+    // none for WebM (`sound_webm`). Rift's WebM reader takes Opus alone, so
+    // one it refuses still goes to GStreamer or Media Foundation, which
+    // read Matroska with other codecs.
     if sound_ogg::is_ogg(&bytes) {
         return sound_ogg::decode(&bytes, max_ms);
     }
     if sound_webm::is_webm(&bytes) {
-        return sound_webm::decode(&bytes, max_ms);
+        let decoded = sound_webm::decode(&bytes, max_ms);
+        #[cfg(target_os = "macos")]
+        return decoded;
+        #[cfg(not(target_os = "macos"))]
+        match decoded {
+            Ok(pcm) => return Ok(pcm),
+            Err(e) => log::info!("soundboard: WebM left to the system ({e})"),
+        }
     }
     #[cfg(target_os = "linux")]
     {

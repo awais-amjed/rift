@@ -48,7 +48,8 @@ pub fn play_cue(
 /// clip — on `device_id` as [play_cue] does, at most `max_ms` of it. The
 /// system decodes it as it does a chat video: GStreamer on Linux, Media
 /// Foundation on Windows, Extended Audio File Services on the Mac; an Ogg
-/// clip is decoded by Rift itself (`clips::sound_ogg`). Fails where it
+/// clip, or a WebM one in Opus, is decoded by Rift itself
+/// (`clips::sound_ogg`, `clips::sound_webm`). Fails where it
 /// cannot, or the device will not open, so the caller can play it its own
 /// way.
 pub fn play_sound(

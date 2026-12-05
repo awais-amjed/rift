@@ -49,6 +49,9 @@ typedef struct {
   int32_t ended;
   // kRiftAvFine, or why it cannot go on, with the player's words in |why|.
   int32_t failed;
+  // 1 while a seek has not landed: AVFoundation still says the old place
+  // then, so |position| is not to be believed.
+  int32_t seeking;
   // Seconds; below 0 while not known.
   double position;
   double duration;

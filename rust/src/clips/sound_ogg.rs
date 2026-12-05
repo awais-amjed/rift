@@ -1,4 +1,5 @@
-//! A soundboard clip in Ogg, decoded here rather than by the system.
+//! A sound in Ogg, decoded here rather than by the system: a soundboard
+//! clip, and on Windows and the Mac a chat sound too (`sound_as_wav`).
 //!
 //! Windows has no Ogg reader for a desktop app: Media Foundation answered
 //! every Ogg clip with no byte stream handler, Vorbis and Opus alike, even with

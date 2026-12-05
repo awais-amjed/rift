@@ -685,7 +685,11 @@ Windows and the Mac before they play, into a WAV file in memory
 (`PlayableChatSound`). AVFoundation reads neither, and a web voice message
 said its format did not play on the Mac (Dec 5 2026). `clips/sound_webm.rs`
 reads the Opus out of the WebM, including a file whose sizes are not yet
-known, which is how a browser writes one while recording.
+known, which is how a browser writes one while recording. It reads nothing
+else, so on Windows a WebM sound it refuses (Vorbis or AAC in Matroska, a
+laced one, one over the length decoded) still goes to Media Foundation as it
+came, as every one did before, and on Linux to GStreamer; the Mac has nothing
+to hand it to (review, Dec 5 2026).
 These files come from other people, so the decoders refuse a sound that says
 it has more than eight channels or a rate outside 1 to 384 kHz, and mix more
 than two channels to one as each packet decodes. A file of under 100 KB

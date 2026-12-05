@@ -31,6 +31,14 @@ const DISCARD_PADDING: u32 = 0x75A2;
 /// The elements read into; any other is stepped over whole.
 const PARENTS: [u32; 5] = [SEGMENT, TRACKS, TRACK_ENTRY, CLUSTER, BLOCK_GROUP];
 
+/// The most tracks read. A file of someone else's could say a track in two
+/// bytes, each held in 40.
+const MOST_TRACKS: usize = 64;
+
+/// The shortest an Opus frame is, in microseconds: no more blocks are kept
+/// than [decode]'s length could need at that.
+const SHORTEST_FRAME_US: u64 = 2_500;
+
 /// Whether [bytes] is a WebM (or any Matroska) file: its EBML header's id.
 pub(super) fn is_webm(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0x1A, 0x45, 0xDF, 0xA3])
@@ -38,7 +46,8 @@ pub(super) fn is_webm(bytes: &[u8]) -> bool {
 
 /// [bytes]' Opus sound, at most [max_ms] of it.
 pub(super) fn decode(bytes: &[u8], max_ms: u32) -> Result<Pcm, String> {
-    let file = read(bytes)?;
+    let most_blocks = u64::from(max_ms) * 1_000 / SHORTEST_FRAME_US + 1;
+    let file = read(bytes, usize::try_from(most_blocks).unwrap_or(usize::MAX))?;
     let track = file
         .tracks
         .iter()
@@ -93,7 +102,8 @@ struct Block<'a> {
     discard_ns: i64,
 }
 
-fn read(bytes: &[u8]) -> Result<File<'_>, String> {
+/// [bytes]' tracks and blocks, at most [most_blocks] of them.
+fn read(bytes: &[u8], most_blocks: usize) -> Result<File<'_>, String> {
     let mut file = File {
         tracks: Vec::new(),
         blocks: Vec::new(),
@@ -101,7 +111,7 @@ fn read(bytes: &[u8]) -> Result<File<'_>, String> {
     // The block group being read: where it ends, if it says, and its parts.
     let mut group: Option<Group> = None;
     let mut at = 0;
-    while at < bytes.len() {
+    while at < bytes.len() && file.blocks.len() < most_blocks {
         let Some((id, size, start)) = element(bytes, at) else {
             break;
         };
@@ -110,7 +120,12 @@ fn read(bytes: &[u8]) -> Result<File<'_>, String> {
         }
         if PARENTS.contains(&id) {
             match id {
-                TRACK_ENTRY => file.tracks.push(Track::default()),
+                TRACK_ENTRY => {
+                    if file.tracks.len() >= MOST_TRACKS {
+                        return Err("A WebM file with too many tracks".to_string());
+                    }
+                    file.tracks.push(Track::default());
+                }
                 BLOCK_GROUP => group = Some((size.map(|s| start.saturating_add(s)), None, 0)),
                 _ => {}
             }
@@ -328,4 +343,21 @@ mod tests {
         let plain = block(&[0x81, 0, 0, 0x80, 9, 9]).unwrap();
         assert_eq!((plain.track, plain.data), (1, &[9, 9][..]));
     }
+
+    #[test]
+    fn holds_no_more_than_the_length_could_need() {
+        // Track entries of two bytes each: refused past the most.
+        let mut many = vec![0x1A, 0x45, 0xDF, 0xA3, 0x80];
+        for _ in 0..=MOST_TRACKS {
+            many.extend_from_slice(&[0xAE, 0x80]);
+        }
+        assert!(read(&many, 10).is_err());
+        // Simple blocks of six bytes each: kept up to the most.
+        let mut blocks = vec![0x1A, 0x45, 0xDF, 0xA3, 0x80];
+        for _ in 0..1_000 {
+            blocks.extend_from_slice(&[0xA3, 0x84, 0x81, 0, 0, 0x80]);
+        }
+        assert_eq!(read(&blocks, 100).unwrap().blocks.len(), 100);
+    }
 }
+

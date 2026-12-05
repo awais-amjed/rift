@@ -86,4 +86,34 @@ void main() {
     expect(PlayableChatSound.isWebm(ogg), isFalse);
     expect(PlayableChatSound.isWebm(Uint8List.fromList([0x1a, 0x45])), isFalse);
   });
+
+  test('a WebM sound Rift cannot decode goes to a system that reads WebM',
+      () async {
+    Future<Uint8List> refuses(Uint8List _, int _) async =>
+        throw Exception('not Opus');
+    final windows = await PlayableChatSound.of(
+      webm,
+      'audio/webm',
+      decodes: true,
+      systemWebm: true,
+      toWav: refuses,
+    );
+    expect((windows?.bytes, windows?.mime), (webm, 'audio/webm'));
+    final mac = await PlayableChatSound.of(
+      webm,
+      'audio/webm',
+      decodes: true,
+      systemWebm: false,
+      toWav: refuses,
+    );
+    expect(mac, isNull);
+    final oggRefused = await PlayableChatSound.of(
+      ogg,
+      'audio/ogg',
+      decodes: true,
+      systemWebm: true,
+      toWav: refuses,
+    );
+    expect(oggRefused, isNull);
+  });
 }

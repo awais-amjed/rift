@@ -61,6 +61,8 @@ static double Seconds(CMTime time) {
   AVPlayer *_player;
   NSArray<id> *_observers;
   atomic_bool _ended;
+  // Seeks asked for whose handlers have not run.
+  atomic_int _seeks;
   // Its failure while playing (a read that failed, a decode), once.
   NSError *_failure;
   NSLock *_failureLock;
@@ -94,6 +96,7 @@ RiftAvClip *rift_av_clip_open(RiftAvFile file, const char *output, char *why,
     RiftAvPlayer *clip = [[RiftAvPlayer alloc] init];
     clip->_failureLock = [[NSLock alloc] init];
     atomic_init(&clip->_ended, false);
+    atomic_init(&clip->_seeks, 0);
     clip->_loader = loader;
     clip->_asset = [loader asset];
     clip->_item = [AVPlayerItem playerItemWithAsset:clip->_asset];
@@ -176,11 +179,17 @@ void rift_av_clip_pause(RiftAvClip *clip) {
 void rift_av_clip_seek(RiftAvClip *clip, uint64_t position_ms) {
   @autoreleasepool {
     // Exact, so the picture shown and the time said are where it was asked.
-    [Player(clip)->_player seekToTime:CMTimeMake((int64_t)position_ms, 1000)
-                      toleranceBefore:kCMTimeZero
-                       toleranceAfter:kCMTimeZero
-                    completionHandler:^(BOOL finished){
-                    }];
+    // The handler runs once for every seek, a cancelled one too.
+    RiftAvPlayer *p = Player(clip);
+    atomic_fetch_add(&p->_seeks, 1);
+    __weak RiftAvPlayer *weak = p;
+    [p->_player seekToTime:CMTimeMake((int64_t)position_ms, 1000)
+           toleranceBefore:kCMTimeZero
+            toleranceAfter:kCMTimeZero
+         completionHandler:^(BOOL finished) {
+           RiftAvPlayer *strong = weak;
+           if (strong != nil) atomic_fetch_sub(&strong->_seeks, 1);
+         }];
   }
 }
 
@@ -223,6 +232,7 @@ void rift_av_clip_state(RiftAvClip *clip, RiftAvState *state, char *why,
              }];
       }
     }
+    state->seeking = atomic_load(&p->_seeks) > 0 ? 1 : 0;
     state->position = Seconds(item.currentTime);
     state->duration = Seconds(item.duration);
   }

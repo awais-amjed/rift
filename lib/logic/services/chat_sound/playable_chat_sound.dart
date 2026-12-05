@@ -23,11 +23,15 @@ abstract final class PlayableChatSound {
   static const Duration decodedMost = Duration(minutes: 15);
 
   /// [bytes] (of type [mime]) as the player can read them: unchanged but for
-  /// Ogg and WebM where [decodes], made WAV by [toWav]. Null when that fails.
+  /// Ogg and WebM where [decodes], made WAV by [toWav]. Null when that fails,
+  /// but for a WebM sound where the system reads WebM itself ([systemWebm]),
+  /// which then goes as it came: one in Vorbis or AAC, laced, or over the
+  /// length decoded, which Rift's reader refuses.
   static Future<({Uint8List bytes, String mime})?> of(
     Uint8List bytes,
     String mime, {
     bool? decodes,
+    bool? systemWebm,
     SoundToWav? toWav,
   }) async {
     if (!(decodes ?? HostPlatform.decodesChatSoundsInRust) ||
@@ -39,6 +43,9 @@ abstract final class PlayableChatSound {
       return (bytes: wav, mime: 'audio/wav');
     } catch (e) {
       HelperMethods.printDebug('Chat sound: not decoded – $e');
+      if (isWebm(bytes) && (systemWebm ?? HostPlatform.playsUndecodedWebm)) {
+        return (bytes: bytes, mime: mime);
+      }
       return null;
     }
   }

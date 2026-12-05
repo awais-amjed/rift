@@ -186,6 +186,12 @@ class HostPlatform {
   static bool get decodesChatSoundsInRust =>
       !kIsWeb && (Platform.isWindows || Platform.isMacOS);
 
+  /// Whether a WebM sound the Rust library cannot decode is handed to the
+  /// system's player as it came. Rift's reader takes WebM Opus and nothing
+  /// else; Media Foundation reads Matroska with other codecs too, and the
+  /// Mac's player reads no WebM at all.
+  static bool get playsUndecodedWebm => !kIsWeb && !Platform.isMacOS;
+
   /// Whether every soundboard clip plays through the Rust library, on the
   /// default device too, whatever its format. The Mac's audio player is
   /// AVFoundation's, which tells a file's format by its name, and the

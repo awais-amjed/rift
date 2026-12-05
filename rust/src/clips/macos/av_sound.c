@@ -62,7 +62,7 @@ int32_t rift_av_decode_sound(const uint8_t *bytes, size_t size,
     AudioFileClose(file);
     return Fail(why, why_size, "The sound would not open", status);
   }
-  AudioStreamBasicDescription stored;
+  AudioStreamBasicDescription stored = {0};
   UInt32 stored_size = sizeof stored;
   status = ExtAudioFileGetProperty(sound, kExtAudioFileProperty_FileDataFormat,
                                    &stored_size, &stored);

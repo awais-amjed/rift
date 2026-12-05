@@ -167,4 +167,39 @@ void main() {
     expect(playing, [true, false]);
     await sound.dispose();
   });
+
+  test('a second start while the first opens opens nothing more', () async {
+    final opening = Completer<({ChatClip? clip, String? error})>();
+    var opens = 0;
+    final slow = ClipChatSound(
+      open: (file, type) {
+        opens++;
+        return opening.future;
+      },
+    );
+    final first = slow.start(Uint8List(10), 'audio/mp4');
+    await pumpEventQueue();
+    expect(await slow.start(Uint8List(10), 'audio/mp4'), isFalse);
+    opening.complete((clip: clip, error: null));
+    expect(await first, isTrue);
+    expect(opens, 1);
+    await slow.dispose();
+    expect(clip.closed, isTrue);
+  });
+
+  test('after a failure the clip is closed, and a press opens it again',
+      () async {
+    final problems = <String>[];
+    sound.problems.listen(problems.add);
+    await sound.start(Uint8List(10), 'audio/mp4');
+    clip.say(ClipEventKind.failed, 'gone');
+    await pumpEventQueue();
+    expect(problems, ['This sound could not be played.']);
+    expect(clip.closed, isTrue);
+    expect(sound.loaded, isFalse);
+    clip = _FakeClip();
+    expect(await sound.start(Uint8List(10), 'audio/mp4'), isTrue);
+    expect(opened, hasLength(2));
+    await sound.dispose();
+  });
 }

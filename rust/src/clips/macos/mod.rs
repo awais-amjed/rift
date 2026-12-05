@@ -57,6 +57,7 @@ struct AvState {
     ready: i32,
     ended: i32,
     failed: i32,
+    seeking: i32,
     position: f64,
     duration: f64,
 }
@@ -159,7 +160,6 @@ unsafe extern "C" fn release_file(file: *mut c_void) {
     drop(unsafe { Arc::from_raw(file as *const Source) });
 }
 
-/// The words the Objective-C side wrote into [why].
 /// The output to hand AVFoundation: the chosen device while it is there, and
 /// None (the default) when it is not, or none was chosen. Handed one that has
 /// gone, a headset turned off, AVFoundation played nothing at all: every chat
@@ -179,6 +179,7 @@ fn present(output: Option<String>) -> Option<String> {
     }
 }
 
+/// The words the Objective-C side wrote into [why].
 fn words(why: &[c_char]) -> String {
     // SAFETY: the buffer is 0-terminated, zeroed to start with.
     unsafe { CStr::from_ptr(why.as_ptr()) }
@@ -428,7 +429,11 @@ fn run(
                 UNKNOWN
             }
         };
-        time.position_ms.store(ms(state.position), Ordering::SeqCst);
+        // While a seek lands the player still says the old place: the one
+        // `seek` stored stays until it has.
+        if state.seeking == 0 {
+            time.position_ms.store(ms(state.position), Ordering::SeqCst);
+        }
         time.duration_ms.store(ms(state.duration), Ordering::SeqCst);
         thread::sleep(if playing { PLAYING_TICK } else { PAUSED_TICK });
     }

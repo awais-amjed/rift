@@ -41,6 +41,11 @@ class ClipChatSound implements ChatSoundPlayer {
   bool _ended = false;
   bool _disposed = false;
 
+  /// Whether a [start] is under way. A second one while the first decodes
+  /// opened a second clip that nothing held, which played to its end and
+  /// kept its texture and thread for the life of the app.
+  bool _starting = false;
+
   static Future<({ChatClip? clip, String? error})> _openClip(
     BlobReader file,
     String type,
@@ -66,21 +71,45 @@ class ClipChatSound implements ChatSoundPlayer {
 
   @override
   Future<bool> start(Uint8List bytes, String mime) async {
-    final playable = await PlayableChatSound.of(bytes, mime);
-    if (playable == null) return false;
-    final opened = await _open(MemoryBlobReader(playable.bytes), playable.mime);
-    final clip = opened.clip;
-    if (clip == null) return false;
-    if (_disposed) {
-      // Heard out, or closing it waits for a listener to its events that
-      // never comes, and its texture is never let go.
-      unawaited(clip.events.drain<void>());
-      await clip.close();
-      return false;
+    if (_starting) return false;
+    _starting = true;
+    try {
+      // One clip at a time: one already open is let go first.
+      await _drop();
+      final playable = await PlayableChatSound.of(bytes, mime);
+      if (playable == null) return false;
+      final opened = await _open(
+        MemoryBlobReader(playable.bytes),
+        playable.mime,
+      );
+      final clip = opened.clip;
+      if (clip == null) return false;
+      if (_disposed) {
+        // Heard out, or closing it waits for a listener to its events that
+        // never comes, and its texture is never let go.
+        unawaited(clip.events.drain<void>());
+        await clip.close();
+        return false;
+      }
+      _clip = clip;
+      _events = clip.events.listen(_heard);
+      return await _play(clip);
+    } finally {
+      _starting = false;
     }
-    _clip = clip;
-    _events = clip.events.listen(_heard);
-    return _play(clip);
+  }
+
+  /// Closes the open clip, so the next press opens it again. After a
+  /// failure a press otherwise resumed a dead player: the card showed it
+  /// playing, with no sound and nothing said.
+  Future<void> _drop() async {
+    final clip = _clip;
+    _clip = null;
+    _ended = false;
+    final cancelled = _events?.cancel();
+    _events = null;
+    await cancelled;
+    await clip?.close();
   }
 
   @override
@@ -121,12 +150,14 @@ class ClipChatSound implements ChatSoundPlayer {
         _completions.add(null);
       case ClipEventKind.cannotDecode:
         _setPlaying(false);
+        unawaited(_drop());
         _problems.add(
           "This sound's format doesn't play on this computer. "
           'Save it to listen to it.',
         );
       case ClipEventKind.failed:
         _setPlaying(false);
+        unawaited(_drop());
         _problems.add('This sound could not be played.');
     }
   }
@@ -151,9 +182,7 @@ class ClipChatSound implements ChatSoundPlayer {
   Future<void> dispose() async {
     _disposed = true;
     _ticker?.cancel();
-    await _events?.cancel();
-    await _clip?.close();
-    _clip = null;
+    await _drop();
     await _playing.close();
     await _durations.close();
     await _positions.close();
