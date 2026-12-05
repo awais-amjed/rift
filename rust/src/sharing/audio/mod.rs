@@ -460,11 +460,17 @@ mod tests {
     }
 
     fn pid(pid: u32) -> AudioSelection {
-        AudioSelection { app: None, pid: Some(pid) }
+        AudioSelection {
+            pid: Some(pid),
+            ..AudioSelection::default()
+        }
     }
 
     fn of(app: AudioSource) -> AudioSelection {
-        AudioSelection { app: Some(app), pid: None }
+        AudioSelection {
+            app: Some(app),
+            ..AudioSelection::default()
+        }
     }
 
     #[test]
@@ -489,9 +495,11 @@ mod tests {
     #[test]
     fn the_same_program_is_the_same_sound_whatever_stream_it_was_listed_by() {
         // A sink-input's index changes with each stream the program opens.
-        assert!(of(app("firefox", 3)).same_sound(&of(app("firefox", 9))));
-        assert!(!of(app("firefox", 3)).same_sound(&of(app("mpv", 3))));
-        assert!(!of(app("firefox", 3)).same_sound(&AudioSelection::default()));
+        // Asked as Linux captures, by program: a Mac's sound is the pick's.
+        let same = |a: &AudioSelection, b: &AudioSelection| a.same_sound_where(b, false);
+        assert!(same(&of(app("firefox", 3)), &of(app("firefox", 9))));
+        assert!(!same(&of(app("firefox", 3)), &of(app("mpv", 3))));
+        assert!(!same(&of(app("firefox", 3)), &AudioSelection::default()));
     }
 
     #[test]

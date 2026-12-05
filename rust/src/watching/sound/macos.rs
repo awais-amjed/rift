@@ -42,6 +42,9 @@ struct Playing {
     output: Output,
     drift: Drift,
     opened: Instant,
+    /// On the system default, which moves by itself and can go quiet for
+    /// seconds while it does (Bluetooth headphones connecting).
+    on_default: bool,
 }
 
 impl Playing {
@@ -49,6 +52,7 @@ impl Playing {
         let target = Target::chosen_or_default(device_id, "watching");
         Ok(Playing {
             change,
+            on_default: matches!(target, Target::Default),
             output: Output::open(target, FORMAT, HOLD)?,
             drift: Drift::new(STEADY_SAMPLES),
             opened: Instant::now(),
@@ -68,6 +72,10 @@ impl Playing {
 pub(super) fn run(frames: Receiver<Vec<i16>>, gain: &Gain) -> Result<(), String> {
     let mut playing: Option<Playing> = None;
     let mut failures = 0;
+    // Stalls since the output last proved itself, the default's included:
+    // logged at 1, 2, 4, 8... so a default that stays quiet does not fill
+    // the log.
+    let mut stalls: u32 = 0;
     let mut played: u32 = 0;
     // Each frame is 10 ms; the feed ends, and with it this, when the share
     // stops playing.
@@ -80,10 +88,18 @@ pub(super) fn run(frames: Receiver<Vec<i16>>, gain: &Gain) -> Result<(), String>
                 if current.output.healthy() {
                     if current.opened.elapsed() >= PROVEN {
                         failures = 0;
+                        stalls = 0;
                     }
                 } else {
-                    failures += 1;
-                    log::warn!("watching: the output stopped playing");
+                    // The default is opened again, but never given up on:
+                    // that sends the share's sound back through the call.
+                    if !current.on_default {
+                        failures += 1;
+                    }
+                    stalls = stalls.saturating_add(1);
+                    if stalls.is_power_of_two() {
+                        log::warn!("watching: the output stopped playing ({stalls} in a row)");
+                    }
                     if failures >= FAILURES_TO_GIVE_UP {
                         return Err("the output keeps stopping".to_string());
                     }

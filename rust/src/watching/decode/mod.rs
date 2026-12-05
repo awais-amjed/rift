@@ -110,6 +110,10 @@ pub(crate) fn choose() {
         let gpu = match gpu {
             Ok(gpu) => gpu,
             Err(why) => {
+                // The Mac's libwebrtc decodes on the GPU itself.
+                #[cfg(target_os = "macos")]
+                log::info!("watching: libwebrtc decodes shares itself ({why})");
+                #[cfg(not(target_os = "macos"))]
                 log::info!("watching: shares decode on the CPU ({why})");
                 return None;
             }

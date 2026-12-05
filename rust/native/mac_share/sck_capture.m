@@ -383,16 +383,31 @@ RiftSckStream *rift_sck_start(const RiftSckPicked *picked, int32_t max_fps, int3
       return NULL;
     }
     BOOL timed_out = NO;
+    // A start that answers after Rift gave up on it is stopped there: it
+    // would capture, with the sharing indicator on, beside the capturer Rust
+    // falls back to. The handler holds the stream till then.
+    __block BOOL gave_up = NO;
     failed = rift_sck_wait(
         ^(void (^done)(NSError *)) {
-          [stream startCaptureWithCompletionHandler:done];
+          [stream startCaptureWithCompletionHandler:^(NSError *started) {
+            BOOL late;
+            @synchronized(output) {
+              late = gave_up;
+            }
+            if (late && !started) [stream stopCaptureWithCompletionHandler:nil];
+            done(started);
+          }];
         },
         &timed_out);
+    if (timed_out) {
+      @synchronized(output) {
+        gave_up = YES;
+      }
+      // In case it started between the wait and the line above.
+      [stream stopCaptureWithCompletionHandler:nil];
+    }
     if (failed || timed_out) {
       [output end];
-      // A start that answers late would otherwise capture, with the sharing
-      // indicator on, beside the capturer Rust falls back to.
-      if (timed_out) [stream stopCaptureWithCompletionHandler:nil];
       snprintf(error, error_len, "ScreenCaptureKit did not start: %s",
                timed_out ? "no answer" : (failed.localizedDescription.UTF8String ?: "no reason"));
       [stream removeStreamOutput:output type:SCStreamOutputTypeScreen error:nil];

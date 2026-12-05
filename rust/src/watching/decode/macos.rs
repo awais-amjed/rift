@@ -10,7 +10,7 @@ use super::Codec;
 use std::convert::Infallible;
 
 pub(super) fn device() -> Result<Gpu, String> {
-    Err("libwebrtc decodes with VideoToolbox".to_string())
+    Err("H264 and H265 on the GPU, with VideoToolbox".to_string())
 }
 
 /// `CMVideoCodecType`s, as `CMFormatDescription.h` spells them.

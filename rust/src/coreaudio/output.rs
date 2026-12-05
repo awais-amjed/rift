@@ -179,7 +179,7 @@ impl Output {
     /// Whether the device is still playing what it is given: false once it
     /// is unplugged, or has not asked for sound for a second. The default
     /// output moves to the new default by itself, so only a device of its own
-    /// is asked after.
+    /// is asked whether it is there; either can stall.
     pub(crate) fn healthy(&mut self) -> bool {
         if self.device.is_some_and(|id| !devices::is_alive(id)) {
             return false;

@@ -6,10 +6,10 @@
 #
 #   RIFT_MACOS_SDK=/path/to/MacOSX.sdk scripts/macos/build_rust.sh [release|debug|check]
 #
-# check runs `cargo check` for the Mac instead: it proves the crate compiles
-# there and builds no library, for work that does not need one yet. Cargo's
-# CARGO_TARGET_DIR is honoured, so several working copies can share one build
-# folder; they take turns (the lock below).
+# check runs `cargo check` for the Mac instead: it proves the crate and its
+# tests compile there and builds no library, for work that does not need one
+# yet. Cargo's CARGO_TARGET_DIR is honoured, so several working copies can
+# share one build folder; they take turns (the lock below).
 #
 # RIFT_MACOS_SDK is a MacOSX*.sdk copied from Xcode on a Mac
 # (xcrun --show-sdk-path there). Needs rustup's aarch64-apple-darwin target
@@ -79,7 +79,9 @@ if command -v flock >/dev/null; then
   flock 9
 fi
 if [ "$PROFILE" = check ]; then
-  exec cargo check --lib --target aarch64-apple-darwin
+  # The tests too: `cargo test` is meant to build on every system, and a Mac
+  # field missing from a test's struct went unseen with the library alone.
+  exec cargo check --lib --tests --target aarch64-apple-darwin
 fi
 # rustc prints the link line as a note on stderr; keep the build's output on
 # the terminal and pick that line out of a copy. A pipe would hide cargo's

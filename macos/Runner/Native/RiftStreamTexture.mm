@@ -2,6 +2,7 @@
 
 #import <CoreVideo/CoreVideo.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -96,10 +97,14 @@ NSDictionary* BufferAttributes(OSType format, uint32_t width,
 // Rust's "a new picture is waiting" for texture |id|, from its own thread.
 // Marking goes to the engine's embedder API, which posts to the raster thread
 // and is safe from any thread.
+// A pool of its own: Rust's thread has none it drains, and an engine that
+// autoreleased here would leak a little with every picture.
 extern "C" void rift_stream_texture_mark(uint64_t id) {
-  std::lock_guard<std::mutex> hold(live_mutex);
-  if (live.count(static_cast<int64_t>(id)) != 0) {
-    [registry textureFrameAvailable:static_cast<int64_t>(id)];
+  @autoreleasepool {
+    std::lock_guard<std::mutex> hold(live_mutex);
+    if (live.count(static_cast<int64_t>(id)) != 0) {
+      [registry textureFrameAvailable:static_cast<int64_t>(id)];
+    }
   }
 }
 
@@ -197,16 +202,23 @@ extern "C" void rift_stream_texture_mark(uint64_t id) {
     CVPixelBufferRelease(out);
     return NULL;
   }
+  // Bounded by the buffer as well as the picture: an odd size relies on
+  // Core Video rounding the chroma plane up, which nothing promises.
   uint8_t* luma = static_cast<uint8_t*>(CVPixelBufferGetBaseAddressOfPlane(out, 0));
   const size_t luma_stride = CVPixelBufferGetBytesPerRowOfPlane(out, 0);
-  for (uint32_t row = 0; row < p.height; row++) {
-    std::memcpy(luma + row * luma_stride, p.y + size_t{row} * p.stride_y,
-                p.width);
+  const size_t luma_rows =
+      std::min<size_t>(p.height, CVPixelBufferGetHeightOfPlane(out, 0));
+  const size_t luma_width = std::min<size_t>(p.width, luma_stride);
+  for (size_t row = 0; row < luma_rows; row++) {
+    std::memcpy(luma + row * luma_stride, p.y + row * p.stride_y, luma_width);
   }
   uint8_t* chroma =
       static_cast<uint8_t*>(CVPixelBufferGetBaseAddressOfPlane(out, 1));
   const size_t chroma_stride = CVPixelBufferGetBytesPerRowOfPlane(out, 1);
-  const uint32_t cw = (p.width + 1) / 2, ch = (p.height + 1) / 2;
+  const uint32_t cw = static_cast<uint32_t>(
+      std::min<size_t>((p.width + 1) / 2, chroma_stride / 2));
+  const uint32_t ch = static_cast<uint32_t>(
+      std::min<size_t>((p.height + 1) / 2, CVPixelBufferGetHeightOfPlane(out, 1)));
   for (uint32_t row = 0; row < ch; row++) {
     const uint8_t* u = p.u + size_t{row} * p.stride_u;
     const uint8_t* v = p.v + size_t{row} * p.stride_v;

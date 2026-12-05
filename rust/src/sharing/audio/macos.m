@@ -282,11 +282,29 @@ void *rift_share_sound_start(void *filter_ref, RiftSoundHeard heard, RiftSoundSt
       return NULL;
     }
     BOOL timed_out = NO;
+    // A start that answers after Rift gave up on it is stopped there: it
+    // would capture, with a second sharing entry in the menu bar, for a share
+    // Rift shows as silent. The handler holds the stream till then.
+    __block BOOL gave_up = NO;
     failed = rift_sound_wait(
         ^(void (^done)(NSError *)) {
-          [stream startCaptureWithCompletionHandler:done];
+          [stream startCaptureWithCompletionHandler:^(NSError *started) {
+            BOOL late;
+            @synchronized(output) {
+              late = gave_up;
+            }
+            if (late && !started) [stream stopCaptureWithCompletionHandler:nil];
+            done(started);
+          }];
         },
         &timed_out);
+    if (timed_out) {
+      @synchronized(output) {
+        gave_up = YES;
+      }
+      // In case it started between the wait and the line above.
+      [stream stopCaptureWithCompletionHandler:nil];
+    }
     if (failed || timed_out) {
       [output end];
       snprintf(error, error_len, "ScreenCaptureKit did not start: %s",

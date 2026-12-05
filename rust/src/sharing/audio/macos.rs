@@ -187,9 +187,10 @@ fn run_capture(
     // SAFETY: the filter is held by `picked` for the whole call, `ctx` stays
     // valid until `rift_share_sound_stop` has returned, and `error` is as
     // long as it says.
-    let handle = unsafe {
+    // In a pool of its own, as the stop below: this thread drains none.
+    let handle = crate::autorelease::pooled(|| unsafe {
         rift_share_sound_start(picked.0, heard, stopped, ctx, error.as_mut_ptr(), error.len())
-    };
+    });
     if handle.is_null() {
         // SAFETY: `macos.m` wrote a C string into `error` with snprintf.
         let why = unsafe { CStr::from_ptr(error.as_ptr()) }.to_string_lossy();
@@ -212,7 +213,7 @@ fn run_capture(
     }
     // SAFETY: the handle `rift_share_sound_start` gave, stopped once. After
     // it returns no callback touches `feed`.
-    unsafe { rift_share_sound_stop(handle) };
+    crate::autorelease::pooled(|| unsafe { rift_share_sound_stop(handle) });
     drop(feed);
     log::info!("audio: capture thread exiting");
 }

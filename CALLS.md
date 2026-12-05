@@ -1169,10 +1169,10 @@ Rift out, so the call, the soundboard and the cues are never shared back into
 the call, as Windows leaves Rift's process out.
 
 A switch to new content restarts the sound on the new pick (every pick is a
-new filter); a picker closed without a choice keeps the old one. A pick
-changed under a running share from the menu bar's sharing item is the
-capture's to follow, and the sound stays with the first pick until the next
-switch. With no pick heard there is no sound, and the share says so.
+new filter); a picker closed without a choice keeps the old one. The menu
+bar's sharing item cannot change a running share's pick
+(`allowsChangingSelectedContent` is off, since Dec 4 2026), so the sound and
+the picture keep the same one. With no pick heard there is no sound, and the share says so.
 
 Driven on a Mac mini on Dec 1 2026, watched from Linux, sharing in VP9
 through libwebrtc's capture: a whole screen's sound arrived with no prompt
@@ -2146,7 +2146,7 @@ never on the timeout; the owner saw it come almost at once. In the fifth no
 keyframe had gone by yet, and the picture came at 0.25 s. Not yet tried on
 the web, a phone or Windows, which run the same code.
 
-## Watching a share through Rust — [Built November 2026, Linux and Windows; the Mac December 2026, not yet driven there]
+## Watching a share through Rust — [Built November 2026, Linux and Windows; the Mac December 2026, driven there Dec 1, 4 and 5]
 
 On a desktop, flutter_webrtc turned every decoded picture of a watched share
 into RGBA on the CPU and uploaded that, which is most of what watching cost a
@@ -2163,8 +2163,8 @@ on a device of its own on the adapter Flutter draws with, waits for the GPU,
 and hands Flutter the texture's shared handle, which ANGLE opens
 (`docs/gpu-codecs/STEP3_WINDOWS.md`). Driven in the app Nov 4 (below), when
 libwebrtc still decoded there on the CPU; it now decodes on the GPU through
-D3D11 as well, VP8 aside (below). On the Mac (December 2026, not yet driven
-on a Mac) libwebrtc's own decoder is the GPU's for H264 and H265: LiveKit's
+D3D11 as well, VP8 aside (below). On the Mac (December 2026, driven Dec 1, 4
+and 5) libwebrtc's own decoder is the GPU's for H264 and H265: LiveKit's
 Mac build decodes both with VideoToolbox into IOSurface-backed NV12 pixel
 buffers, and the runner (`macos/Runner/Native/RiftStreamTexture.mm`) hands each
 to Flutter as it is, which samples it on the GPU (`watching/decoded/macos.rs`).
@@ -2256,6 +2256,11 @@ Rift has no GPU decoder of its own there, so nothing goes the pass-through way.
   On the Mac the same is a CoreAudio output unit fed through a queue the
   device empties (`watching/sound/macos.rs`, `hold.rs` shared with Windows),
   reopened on the default when its device goes; not yet driven on a Mac.
+  Three stalls in a row on a chosen device give the sound back to the call,
+  but the default is only reopened, never given up on: it can go quiet for
+  seconds while it moves (Bluetooth headphones connecting), and given up on,
+  the sound went on through the call's lower-quality path (review, Dec 5
+  2026).
   The sound arrives on the system's clock and the output plays on its own, so
   `Drift` watches what the output holds and, when that wanders more than 8 ms
   from where it settled, stretches or squeezes a frame by one left-and-right
@@ -2290,8 +2295,8 @@ Rift has no GPU decoder of its own there, so nothing goes the pass-through way.
   not been driven yet. The watch
   connection may unsubscribe a sound, which the call's must never do (*Receiving
   a call's audio*): this SDK gives a sound's decryptor the receiver itself,
-  not an id two receivers can share. Where Rust has no player yet
-  (`watchPlaysSound`: it has one on Linux and Windows for now), the sound
+  not an id two receivers can share. Where Rust has no player
+  (`watchPlaysSound`: it has one on Linux, Windows and the Mac), the sound
   stays with the call. Windows does not turn Rust's stream down beside Rift's own call,
   though it does other apps' (*Windows turning other apps down*): it spares
   the process whose call it is. Measured Nov 4 into VB-Cable made the
