@@ -656,8 +656,8 @@ engine on the system's default route as it moves, so nothing follows by hand;
 Rift's own streams on "System default" use Apple's default output unit, which
 moves by itself. WebRTC's module reports devices added and removed but never
 the default moving, so the changes come from the same Rust watch
-(`device_watch`, CoreAudio's notifications). The fold stays off on the Mac
-until its watch connection plays a share's sound.
+(`device_watch`, CoreAudio's notifications). The fold is on there too, since
+the watch connection plays a share's sound.
 
 The soundboard plays with the call. `audioplayers` cannot pick a device on
 the desktop, so with one chosen a clip is decoded whole by the system's own
@@ -696,6 +696,10 @@ On the Mac every clip takes the cue player, the system default included.
 The player there is AVFoundation's, which tells a file's format by its name,
 and the soundboard's cache names its files by a hash, so every clip on the
 default device failed to load ("Failed to set source", Dec 1 2026).
+So when the chosen output is not there (a headset switched off), a clip the
+player cannot read is played by the cue player on the default instead, as an
+Ogg clip is on Windows: falling back to the player left it silent (found by
+reading, Dec 5 2026).
 
 ## A phone's main thread while a call starts and ends — [Implemented November 2026]
 

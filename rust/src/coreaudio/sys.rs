@@ -2,10 +2,12 @@
 //! uses, written out by hand: about twenty functions, which keeps bindgen out
 //! of the cross-build. Every constant is as in the macOS 27.2 SDK's headers
 //! (`CoreAudio/AudioHardware*.h`, `CoreAudioTypes/CoreAudioBaseTypes.h`,
-//! `AudioToolbox/AudioUnitProperties.h`, `AudioToolbox/AUComponent.h`), and the
-//! structs' sizes are held against the SDK's by `layout_check.c`
-//! (`scripts/macos/check_native.sh rust/src/coreaudio/layout_check.c`) and
-//! against the same numbers here, at compile time.
+//! `AudioToolbox/AudioUnitProperties.h`, `AudioToolbox/AUComponent.h`). The
+//! structs' sizes and the constants are held against the SDK's by
+//! `layout_check.c`, which runs only when named
+//! (`scripts/macos/check_native.sh rust/src/coreaudio/layout_check.c`: run it
+//! after changing this file), and the sizes against the same numbers here at
+//! compile time. Neither checks field order or the functions' prototypes.
 
 #![allow(non_upper_case_globals, non_snake_case, non_camel_case_types)]
 

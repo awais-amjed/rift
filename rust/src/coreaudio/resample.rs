@@ -38,7 +38,10 @@ pub(crate) struct Resampler {
 
 impl Resampler {
     pub(crate) fn new(from: u32, to: u32) -> Resampler {
-        let table = (from != to).then(|| table_for(from.min(to) as f64 / from as f64));
+        // A rate of nothing has no ratio to work to: passed through, rather
+        // than a position that never moves.
+        let table = (from != to && from != 0 && to != 0)
+            .then(|| table_for(from.min(to) as f64 / from as f64));
         let to = u64::from(to.max(1));
         Resampler {
             from: u64::from(from),
@@ -176,6 +179,15 @@ mod tests {
     fn the_same_rate_passes_through() {
         let input = tone(48_000, 440.0, 0.1, 8000.0);
         assert_eq!(whole(48_000, 48_000, &input), input);
+    }
+
+    #[test]
+    fn a_rate_of_nothing_passes_through() {
+        for (from, to) in [(0, 48_000), (48_000, 0)] {
+            let mut out = Vec::new();
+            Resampler::new(from, to).process(&[1, 2, 3], &mut out);
+            assert_eq!(out, [1, 2, 3]);
+        }
     }
 
     #[test]

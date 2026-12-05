@@ -11,7 +11,7 @@ use super::unit::check;
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 /// What changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,13 +23,15 @@ pub(crate) enum Change {
 }
 
 static RECEIVERS: Mutex<Vec<Sender<Change>>> = Mutex::new(Vec::new());
-static LISTENING: OnceLock<Result<(), String>> = OnceLock::new();
+/// Which of the listeners are on, so a failure is tried again by the next
+/// [`changes`] without a second copy of those that went on.
+static LISTENING: Mutex<[bool; 3]> = Mutex::new([false; 3]);
 
 /// Every change from now on, until the receiver is dropped. Changes come in
 /// bursts (a headset is an input, an output and two new defaults within
 /// milliseconds), so a watcher settles before acting.
 pub(crate) fn changes() -> Result<Receiver<Change>, String> {
-    LISTENING.get_or_init(listen).clone()?;
+    listen(&mut LISTENING.lock().unwrap_or_else(|e| e.into_inner()))?;
     let (sender, receiver) = channel();
     RECEIVERS
         .lock()
@@ -38,7 +40,10 @@ pub(crate) fn changes() -> Result<Receiver<Change>, String> {
     Ok(receiver)
 }
 
-fn listen() -> Result<(), String> {
+fn listen(on: &mut [bool; 3]) -> Result<(), String> {
+    if on.iter().all(|&on| on) {
+        return Ok(());
+    }
     // The HAL's own thread for notifications, as WebRTC's module asks for;
     // without it the HAL sends them through the main run loop.
     let run_loop: *const c_void = ptr::null();
@@ -56,11 +61,17 @@ fn listen() -> Result<(), String> {
     if let Err(e) = check("asking for notifications on the HAL's thread", status) {
         log::warn!("coreaudio: {e}");
     }
-    for selector in [
+    for (selector, on) in [
         kAudioHardwarePropertyDevices,
         kAudioHardwarePropertyDefaultInputDevice,
         kAudioHardwarePropertyDefaultOutputDevice,
-    ] {
+    ]
+    .into_iter()
+    .zip(on.iter_mut())
+    {
+        if *on {
+            continue;
+        }
         // SAFETY: a listener that lives as long as the process, with no
         // client data to outlive.
         let status = unsafe {
@@ -72,6 +83,7 @@ fn listen() -> Result<(), String> {
             )
         };
         check("listening for device changes", status)?;
+        *on = true;
     }
     Ok(())
 }

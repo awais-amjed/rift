@@ -13,9 +13,12 @@ use crate::coreaudio::{self, Direction, Format, Input, Microphone, Output, Resam
 use crate::frb_generated::StreamSink;
 use std::sync::mpsc::Receiver;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(10);
+
+/// How often the permission is read again while macOS's prompt may be up.
+const ASK_POLL: Duration = Duration::from_secs(1);
 
 /// How much the device may record before it is read: a second, far more than
 /// a late wake needs.
@@ -40,29 +43,55 @@ pub(super) fn run(
     sink: &StreamSink<Vec<i16>>,
     stop: &Receiver<()>,
 ) -> Result<(), String> {
-    if coreaudio::microphone() == Microphone::Refused {
-        return Err("Rift is not allowed to use the microphone: \
-             System Settings, Privacy & Security, Microphone"
-            .to_string());
+    // Not asked yet: opening the device brings up macOS's prompt, and the
+    // device records silence until it is answered, so the answer is watched
+    // for. A refusal ends the test saying why; an allowance opens the device
+    // again, in case the one already open stays silent.
+    let mut asking = match coreaudio::microphone() {
+        Microphone::Refused => return Err(refused()),
+        Microphone::NotAsked => true,
+        Microphone::Allowed => false,
+    };
+    loop {
+        let mut input = Input::open(microphone(device_id)?, READ_HOLD)?;
+        let result = read(&mut input, playback, sink, stop, asking);
+        if input.dropped() > 0 || input.failed() > 0 {
+            log::warn!(
+                "mic test: {} blocks lost from the microphone, {} would not render",
+                input.dropped(),
+                input.failed()
+            );
+        }
+        match result? {
+            Ended::Allowed => asking = false,
+            Ended::Done => return Ok(()),
+        }
     }
-    let mut input = Input::open(microphone(device_id)?, READ_HOLD)?;
-    let result = read(&mut input, playback, sink, stop);
-    if input.dropped() > 0 {
-        log::warn!(
-            "mic test: {} blocks lost from the microphone",
-            input.dropped()
-        );
-    }
-    result
 }
 
-/// Reads until told to stop, Dart stops listening, or the microphone goes.
+fn refused() -> String {
+    "Rift is not allowed to use the microphone: \
+     System Settings, Privacy & Security, Microphone"
+        .to_string()
+}
+
+/// Why [`read`] ended without an error.
+enum Ended {
+    /// Told to stop, or Dart stopped listening.
+    Done,
+    /// The microphone was allowed while the test asked.
+    Allowed,
+}
+
+/// Reads until told to stop, Dart stops listening, the microphone goes, or,
+/// while `asking`, the prompt is answered.
 fn read(
     input: &mut Input,
     playback: Option<&Playback>,
     sink: &StreamSink<Vec<i16>>,
     stop: &Receiver<()>,
-) -> Result<(), String> {
+    asking: bool,
+) -> Result<Ended, String> {
     let mut output = match playback {
         Some(playback) => Some(open_output(playback)?),
         None => None,
@@ -71,9 +100,18 @@ fn read(
     let mut cleaner = Cleaner::new();
     let mut recorded = Vec::new();
     let mut at_rate = Vec::new();
+    let mut asked = Instant::now();
     loop {
         if stopped(stop) {
-            return Ok(());
+            return Ok(Ended::Done);
+        }
+        if asking && asked.elapsed() >= ASK_POLL {
+            asked = Instant::now();
+            match coreaudio::microphone() {
+                Microphone::Refused => return Err(refused()),
+                Microphone::Allowed => return Ok(Ended::Allowed),
+                Microphone::NotAsked => {}
+            }
         }
         // Unplugged, or taken away. Said, so the test ends rather than
         // standing frozen at its last level.
@@ -94,7 +132,7 @@ fn read(
             }
             // Dart stopped listening: nothing left to read for.
             if sink.add(samples).is_err() {
-                return Ok(());
+                return Ok(Ended::Done);
             }
         }
         thread::sleep(POLL);

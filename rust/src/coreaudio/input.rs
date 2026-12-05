@@ -21,9 +21,18 @@ const OUTPUT_ELEMENT: u32 = 0;
 /// to have stopped.
 const STALL: Duration = Duration::from_secs(1);
 
+/// The fewest frames the render buffer holds: 170 ms at 48 kHz, where a
+/// device's block is usually 512 frames or less.
+const BUFFER_FRAMES: u32 = 8192;
+
 #[derive(Default)]
 struct Counts {
+    /// Blocks rendered: what tells a microphone still recording, so a device
+    /// whose every block fails to render (its rate changed under the unit)
+    /// counts as stopped.
     callbacks: AtomicU64,
+    /// Blocks that would not render.
+    failed: AtomicU64,
     /// Blocks the device handed over that did not fit: more than the unit
     /// said it would ever hand over at once, or a full queue.
     dropped: AtomicU64,
@@ -134,9 +143,12 @@ impl Input {
                 0,
             )
             .unwrap_or(4096);
+        // Room for far more than the unit hands over now: the block size is the
+        // device's, and anything else using it (a recorder, the call's engine)
+        // may raise it while this reads.
         // SAFETY: the unit has not started, so the callback is not running and
         // this is the only access to the buffer.
-        unsafe { *(*input.capturing).buffer.get() = vec![0; most.max(512) as usize] };
+        unsafe { *(*input.capturing).buffer.get() = vec![0; most.max(BUFFER_FRAMES) as usize] };
         unit.start()?;
         input.seen = (0, Instant::now());
         log::info!(
@@ -176,6 +188,11 @@ impl Input {
     pub(crate) fn dropped(&self) -> u64 {
         self.counts.dropped.load(Ordering::Relaxed)
     }
+
+    /// Blocks that would not render, since it opened.
+    pub(crate) fn failed(&self) -> u64 {
+        self.counts.failed.load(Ordering::Relaxed)
+    }
 }
 
 impl Drop for Input {
@@ -202,7 +219,6 @@ unsafe extern "C" fn on_input(
     // SAFETY: `refcon` is the Capturing `open` made, which outlives the unit,
     // and only this callback touches it once the unit has started.
     let capturing = unsafe { &mut *refcon.cast::<Capturing>() };
-    capturing.counts.callbacks.fetch_add(1, Ordering::Relaxed);
     let buffer = capturing.buffer.get_mut();
     let wanted = frames as usize;
     if wanted > buffer.len() {
@@ -221,8 +237,10 @@ unsafe extern "C" fn on_input(
     // time, and a list over `wanted` writable samples.
     let status = unsafe { AudioUnitRender(capturing.unit, flags, time, bus, frames, &mut list) };
     if status != 0 {
+        capturing.counts.failed.fetch_add(1, Ordering::Relaxed);
         return status;
     }
+    capturing.counts.callbacks.fetch_add(1, Ordering::Relaxed);
     if capturing.writer.push(&buffer[..wanted]) < wanted {
         capturing.counts.dropped.fetch_add(1, Ordering::Relaxed);
     }

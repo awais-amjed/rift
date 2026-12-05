@@ -166,12 +166,27 @@ class SoundboardPlayer {
       }
       final bytes = await _bytesOf(source);
       if (bytes == null) return null;
-      return await playSound(
-        deviceId: onDefault ? null : output,
+      Future<CueStarted> on(String? device) => playSound(
+        deviceId: device,
         bytes: bytes,
         volume: volume,
         maxMs: SoundboardPlay.maxPlayback.inMilliseconds,
       );
+      if (onDefault) return await on(null);
+      try {
+        return await on(output);
+      } catch (e) {
+        // The chosen device is not there (a headset switched off). Where the
+        // player cannot read the clip, Rust's default is the only way left
+        // to play it.
+        final playerCannot =
+            everything || (HostPlatform.playsOggOnlyThroughRust && _isOgg(bytes));
+        if (!playerCannot) rethrow;
+        HelperMethods.printDebug(
+          'SoundboardPlayer: on $output failed – $e; playing on the default',
+        );
+        return await on(null);
+      }
     } catch (e) {
       HelperMethods.printDebug('SoundboardPlayer: on $output failed – $e');
       return null;

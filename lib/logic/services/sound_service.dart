@@ -18,8 +18,8 @@ import 'host_platform.dart';
 ///
 /// The service manages its own [AudioPlayer] pool so that rapid successive
 /// calls never block or cut off a previous sound. The player cannot pick a
-/// device on the desktop, so with one chosen, Windows and Linux open it
-/// themselves through the Rust library ([_playOnOutput]) and keep the player
+/// device on the desktop, so with one chosen, Windows, Linux and macOS open
+/// it themselves through the Rust library ([_playOnOutput]) and keep the player
 /// for when that fails.
 class SoundService {
   SoundService._();
@@ -246,8 +246,8 @@ class SoundService {
   // ── Private helpers ───────────────────────────────────────
 
   /// Plays [asset] on the output chosen in settings — decoded in the Rust
-  /// library — and answers the started cue, or null when there is no device to open (none chosen, or not on Windows
-  /// or Linux) or it could not be played there, and the caller should use the
+  /// library — and answers the started cue, or null when there is no device to open (none chosen, or not on the
+  /// desktop) or it could not be played there, and the caller should use the
   /// player instead. Null rather than silence, because a cue on the wrong
   /// device is better than none.
   Future<CueStarted?> _playOnOutput(

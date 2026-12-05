@@ -12,7 +12,7 @@ import 'mic_tap_format.dart';
 import 'pcm_level.dart';
 
 /// Opens a microphone of its own and reports its level, for the mic test in
-/// settings. On Windows, Linux and the web it also plays the microphone back,
+/// settings. On the desktop and the web it also plays the microphone back,
 /// so you hear what Rift hears ([HostPlatform.micTestPlaysBack]).
 ///
 /// Deliberately the same measurement as the one running during a call — raw
@@ -28,7 +28,7 @@ class MicTestCapture {
   /// The browser playing [_track] back, on the web.
   MicPlayback? _playback;
 
-  /// The device read directly, on Windows and Linux — see
+  /// The device read directly, on the desktop — see
   /// [_startReadingDevice].
   /// Cancelled in [stop], through a local taken before the first await.
   // ignore: cancel_subscriptions
