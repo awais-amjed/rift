@@ -2707,8 +2707,8 @@ the factory, flutter_webrtc tells the module Apple's processing is not allowed
 `third_party/flutter_webrtc/RIFT_PATCHES.md`): the module runs WebRTC's own
 canceller, suppressor and gain control in software, as on Linux and Windows,
 and Rift's noise filter runs after them in the same place. A muted mic is
-then silenced by the module's input mixer, since its default mute works only
-through VPIO. Driven on a Mac mini Dec 1 2026 with speech played into
+then closed by restarting the module's engine without it, since its default
+mute works only through VPIO (below). Driven on a Mac mini Dec 1 2026 with speech played into
 BlackHole: the far side heard it steady for two minutes (about −17 dBFS with
 the defaults), nothing while muted, the mic volume from silence at 0% to a
 limited peak of −0.7 dBFS at 200%, and RNNoise and DPDFNet (on ONNX Runtime)
@@ -2748,13 +2748,21 @@ the module rebuilds as soon as a device goes, before Rift's own 300 ms
 recheck; and a pick landing while an engine starts is applied once it runs.
 These were found by reading (review, Dec 5 2026) and are not yet driven.
 
-A muted mic keeps the device open on the Mac: the input mixer's mute, chosen
-above so an unmute needs no restart, silences what is sent while the engine
-keeps recording. So macOS's microphone indicator stays on while muted, and the
-noise model keeps running on what the mic hears, where Linux and Windows stop
-the device. LiveKit's other mode on the Mac, `restart`, stops the input and
-starts it again on unmute; it has not been tried with VPIO off. Neither is
-measured yet.
+A muted mic is closed on the Mac too, as on Linux and Windows. Stopping the
+mic track does not do it there: flutter_webrtc's stop only switches the track
+off, it stays on its sender, and the engine went on recording, so macOS's
+microphone indicator stayed on and the noise model kept running on what the
+mic heard (measured Dec 5 2026). So the call also mutes the module's engine
+(`EngineMicMute`) whenever it stops capturing, muted, deafened or muted by the
+server, in the module's `restart` mode: the engine stops and starts again
+without the mic, and with it on unmute. Push-to-talk between presses keeps the
+mic open, as everywhere. Driven on a Mac mini Dec 5 2026 (macOS's own count
+of apps using input): the mic let go about 0.1 s after a mute or deafen and
+came back on unmute, and the indicator went out. Each restart stops what the
+Mac plays for 0.15 to 0.2 s (the engine's stop and start in the system log).
+Not yet heard: the voice coming back after an unmute, which needs a real mic;
+BlackHole, the Mac mini's only input, has carried nothing in a call since the
+call route moved it onto an aggregate device.
 
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down

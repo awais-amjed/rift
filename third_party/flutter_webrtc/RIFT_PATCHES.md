@@ -59,14 +59,16 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    `common/darwin` copies, where `TARGET_OS_OSX` leaves it out). Right after
    the factory is made, its audio device module is told Apple's Voice
    Processing I/O is not allowed (`setPlatformVoiceProcessingAllowed:NO`), and
-   to mute through its input mixer. WebRTC then cancels echo, suppresses noise
+   to mute by restarting its engine without the mic. WebRTC then cancels echo, suppresses noise
    and controls gain in software, as on Linux and Windows, and Rift's noise
    filter runs after it. Fed speech through a virtual mic, VPIO took the voice
    away (Dec 1 2026); bypassing it instead lasts only until the module applies
    a track's options again, at every join and unmute, since it keeps the bypass
    coupled to its own echo and noise requests (`audio_engine_device.mm` in
    webrtc-sdk's m150). The default mute mode mutes only through VPIO, so the
-   input mixer's takes its place, without restarting the engine (`CALLS.md`,
+   restart mode takes its place: Rift mutes the engine whenever the call
+   stops capturing (`EngineMicMute`), and the restart lets go of the mic, which
+   the input mixer's mode, used until Dec 5 2026, kept recording (`CALLS.md`,
    *How a call is played out on the desktop*). Driven on a Mac mini Dec 1
    2026: a virtual mic's speech came through steadily, muting silenced it,
    and Rift's noise filter ran after WebRTC's processing. BlackHole had to be

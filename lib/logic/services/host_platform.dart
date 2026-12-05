@@ -70,6 +70,11 @@ class HostPlatform {
   static bool get splitsSoundOutputs =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+  /// Whether a muted call closes the mic through the audio engine's own mute
+  /// (`EngineMicMute`): on the Mac, where stopping the mic track leaves the
+  /// device recording.
+  static bool get mutesMicInAudioEngine => !kIsWeb && Platform.isMacOS;
+
   /// Whether the call shortcuts work with Rift in the background: the
   /// Windows hook, the Linux desktop's portal, and the Mac runner's event tap
   /// once Input Monitoring is allowed ([hookNeedsPermission]; driven on a Mac

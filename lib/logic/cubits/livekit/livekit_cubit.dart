@@ -41,6 +41,7 @@ import '../../services/call_steps.dart';
 import '../../services/call_volume.dart';
 import '../../services/channel_keyring.dart';
 import '../../services/connection_failure.dart';
+import '../../services/engine_mic_mute.dart';
 import '../../services/host_platform.dart';
 import '../../services/key_sweep_doorbell.dart';
 import '../../services/keyring_outcome.dart';
@@ -630,6 +631,8 @@ class LiveKitCubit extends Cubit<LiveKitState>
     // into RoomOptions at connect time.
     final options = _buildAudioCaptureOptions();
     if (transmit || silenced || (capture && !running)) {
+      // The Mac's engine gets its mic back before the track wants it.
+      await EngineMicMute.set(false);
       try {
         if (transmit || silenced) {
           // A running track is only switched back on; a stopped one is
@@ -669,6 +672,8 @@ class LiveKitCubit extends Cubit<LiveKitState>
       // Muting a track that is already muted does nothing, so one left
       // running for push-to-talk is stopped here.
       if (!capture && running) await track.stop();
+      // On the Mac the stopped track still holds the mic open.
+      if (!capture) await EngineMicMute.set(true);
     }
     if (!silenced && !transmit) NoiseFilter.setSilenced(false);
     // A reconnect keeping your voice from somebody holds the mic silent

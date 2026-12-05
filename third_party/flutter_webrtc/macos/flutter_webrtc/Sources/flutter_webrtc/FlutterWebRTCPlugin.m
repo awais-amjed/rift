@@ -508,10 +508,11 @@ static void FlutterWebRTCApplyFieldTrials(void) {
             // and Windows. Bypassing VPIO instead does not last: the module
             // sets the bypass again from every track's options. VPIO took a
             // virtual mic's speech away (Dec 1 2026), and ducked other audio.
-            // Without VPIO its mute mode mutes nothing, so the input mixer's
-            // does, which needs no engine restart.
+            // Without VPIO its mute mode mutes nothing, so Rift's mute
+            // (EngineMicMute) restarts the engine without the mic, which
+            // lets go of the device as Linux and Windows do.
             [audioDeviceModule setPlatformVoiceProcessingAllowed:NO];
-            [audioDeviceModule setMuteMode:RTCAudioEngineMuteModeInputMixer];
+            [audioDeviceModule setMuteMode:RTCAudioEngineMuteModeRestartEngine];
             NSArray* inputDevices = [audioDeviceModule inputDevices];
             if (inputDevices.count > 0) {
                 RTCIODevice* defaultInput = inputDevices[0];

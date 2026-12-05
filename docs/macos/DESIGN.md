@@ -360,7 +360,8 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
   made (flutter_webrtc patch 7), removes VPIO for good and has the module run
   WebRTC's own echo canceller, noise suppressor and gain control in software,
   as on Linux and Windows, with Rift's models and mic volume after them; mute
-  goes through the input mixer, since VPIO's mute needs VPIO. Chosen over
+  restarts the engine without the mic (Dec 5 2026; first the input mixer,
+  which left the mic recording), since VPIO's mute needs VPIO. Chosen over
   keeping VPIO because the settings then mean the same on every desktop, a
   share's sound through the call is not voice-processed, nothing turns other
   apps or Rift's own cues and watched sound down (A's risk 3), and the switch
