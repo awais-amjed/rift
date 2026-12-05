@@ -3,11 +3,9 @@
 //! Objective-C hands back most objects "autoreleased": freed when the
 //! thread's current pool is drained. A Rust thread has none of its own, and
 //! the one the runtime makes for it is drained only when the thread ends,
-//! which a watch's never does. So each decoded picture's wrapper, asked for
-//! its pixel buffer through libwebrtc, stayed alive, and the picture's
-//! IOSurface with it: after about 16,000 pictures (six minutes at 45 a
-//! second) macOS made no more, and the picture froze while its data still
-//! came (Dec 4 2026).
+//! which a long-lived thread's never does. A watch's decoded pictures were
+//! kept that way, IOSurface and all, until macOS made no more and the
+//! picture froze (Dec 4 2026); LiveKit's fork now drains those itself.
 use std::ffi::c_void;
 
 #[link(name = "objc")]

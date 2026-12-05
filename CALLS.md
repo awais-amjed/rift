@@ -2133,13 +2133,14 @@ Mac build decodes both with VideoToolbox into IOSurface-backed NV12 pixel
 buffers, and the runner (`macos/Runner/Native/RiftStreamTexture.mm`) hands each
 to Flutter as it is, which samples it on the GPU (`watching/decoded/macos.rs`).
 libwebrtc answers each picture's pixel buffer through an Objective-C object it
-autoreleases, and a Rust thread drains no pool of its own, so each is asked
-for inside one (`autorelease::pooled`). Without it every picture kept its
-IOSurface: after six minutes at 45 a second Rift held 16,661, past macOS's
+autoreleases, and a Rust thread drains no pool of its own, so LiveKit's fork
+asks for it inside one (its `RIFT.md`, item 20). Without it every picture kept
+its IOSurface: after six minutes at 45 a second Rift held 16,661, past macOS's
 16,384 a process, and the decoder could make no more. The picture froze while
 its data still came, Rift asked for keyframes over and over, and the stalls
 were heard as ticks in the share's sound (found Dec 4 2026 watching an H265
-share; with the pool a minute's watch held 10 to 12).
+share; with a pool, first in Rift and since Dec 5 in the fork, a minute's
+watch held 10 to 12, and three minutes of H264 13 or 14).
 VP8, VP9 and AV1 decode on the CPU into I420, which the runner copies into a
 pooled NV12 buffer of its own. The last three pictures handed over stay held,
 so no pool writes a buffer Flutter may still be drawing. Flutter's Mac engine

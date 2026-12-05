@@ -151,12 +151,13 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 # its path (src/screenshare/first_probe.rs); an offer cut off by a room's
 # close is not logged as an error; a published video track offers RTX, so
 # padding goes on the resend stream (late padding froze H265 at viewers);
-# and a closed room lets go of its remote participants,
+# on the Mac, a decoded picture's Objective-C wrappers are drained, so its
+# IOSurface goes with it; and a closed room lets go of its remote participants,
 # so the runtime's threads end with the call (taken from livekit 0.11.0, test:
 # live_watch_leaves_nothing_running_after_the_call). RIFT.md on that branch
 # says why, and when each change can go. Every crate of LiveKit's this
 # library builds comes from the one commit, so they always match.
 [patch.crates-io]
-livekit = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "44f3667f656ea1faf64f4a2bde636285204cff22" }
-livekit-api = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "44f3667f656ea1faf64f4a2bde636285204cff22" }
-webrtc-sys = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "44f3667f656ea1faf64f4a2bde636285204cff22" }
+livekit = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
+livekit-api = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
+webrtc-sys = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }

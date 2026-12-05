@@ -21,19 +21,17 @@ impl Picture for Decoded {
     }
 }
 
-/// In a pool of its own: libwebrtc answers both the pixel buffer and the I420
-/// copy through Objective-C objects it autoreleases, and without a pool to
-/// drain each picture's stayed alive, IOSurface and all (`autorelease`).
+/// libwebrtc answers both the pixel buffer and the I420 copy through
+/// Objective-C objects it autoreleases; the fork drains them in a pool of its
+/// own, so each picture's IOSurface goes with it (Cargo.toml).
 pub(crate) fn picture(buffer: BoxVideoBuffer) -> Decoded {
-    crate::autorelease::pooled(|| {
-        // SAFETY: the native buffer answers its own pixel buffer, alive while
-        // it is, or null; retained here, it outlives it and the pool.
-        let held = buffer
-            .as_native()
-            .and_then(|native| unsafe { PixelBuffer::retain(native.get_cv_pixel_buffer()) });
-        match held {
-            Some(pixels) => Decoded::InPixelBuffer(pixels),
-            None => Decoded::InMemory(buffer.to_i420()),
-        }
-    })
+    // SAFETY: the native buffer answers its own pixel buffer, alive while it
+    // is, or null; retained here, it outlives it.
+    let held = buffer
+        .as_native()
+        .and_then(|native| unsafe { PixelBuffer::retain(native.get_cv_pixel_buffer()) });
+    match held {
+        Some(pixels) => Decoded::InPixelBuffer(pixels),
+        None => Decoded::InMemory(buffer.to_i420()),
+    }
 }
