@@ -12,6 +12,9 @@
 static NSString* const kRouteUIDPrefix = @"com.codingfries.rift.call-route.";
 static NSString* const kDefaultsAggregatePrefix = @"CADefaultDeviceAggregate";
 
+/// Marks the route's queue, so a call already on it runs inline.
+static char kOnRouteQueue;
+
 #define SAY(...) \
   os_log(OS_LOG_DEFAULT, "Rift call route: %{public}@", [NSString stringWithFormat:__VA_ARGS__])
 
@@ -89,12 +92,15 @@ static Float64 RateOf(NSString* uid) {
   NSString* _wantedIn;   // nil: the system default
   NSString* _wantedOut;  // nil: the system default
   NSString* _applied;    // the route in force
+  NSString* _engineRoute;  // the route the engine was last put on
   AudioObjectID _device;     // where the engine goes; unknown: its own default
   AudioObjectID _aggregate;  // ours, while the route is one
   __weak AVAudioEngine* _engine;
   __weak id<RTCAudioDeviceModuleDelegate> _inner;
   NSUInteger _made;
   NSUInteger _recheck;
+  NSUInteger _catchUp;
+  BOOL _building;  // inside the module's callback for an engine it builds
   BOOL _listening;
 }
 
@@ -110,7 +116,9 @@ static Float64 RateOf(NSString* uid) {
 - (instancetype)init {
   if (self = [super init]) {
     _queue = dispatch_queue_create("rift.call-route", DISPATCH_QUEUE_SERIAL);
+    dispatch_queue_set_specific(_queue, &kOnRouteQueue, &kOnRouteQueue, NULL);
     _applied = @"default";
+    _engineRoute = @"default";
   }
   return self;
 }
@@ -125,22 +133,44 @@ static Float64 RateOf(NSString* uid) {
   module.observer = self;
 }
 
-- (void)want:(NSString*)deviceId input:(BOOL)isInput done:(void (^)(BOOL))done {
+/// [block] on the route's queue: inline when already there, so a module that
+/// rebuilds its engine on the notice -moveTo: posts cannot wait on itself.
+- (void)onQueue:(dispatch_block_t)block {
+  if (dispatch_get_specific(&kOnRouteQueue) != NULL) {
+    block();
+  } else {
+    dispatch_sync(_queue, block);
+  }
+}
+
+- (void)want:(NSString*)deviceId input:(BOOL)isInput done:(void (^)(NSString*))done {
   dispatch_async(_queue, ^{
     BOOL isDefault = [deviceId isEqualToString:@"default"];
-    BOOL found = isDefault || Present(deviceId, isInput) != nil;
-    if (found) {
+    NSString* refusal = nil;
+    if (!isDefault && Present(deviceId, isInput) == nil) {
+      refusal = @"that device is not there";
+    } else {
+      NSString* wasIn = self->_wantedIn;
+      NSString* wasOut = self->_wantedOut;
       if (isInput) {
         self->_wantedIn = isDefault ? nil : deviceId;
       } else {
         self->_wantedOut = isDefault ? nil : deviceId;
       }
       [self listen];
-      [self apply];
+      refusal = [self apply:YES];
+      if (refusal != nil) {
+        // Left where it was, and said: settings then show the pick refused
+        // rather than in force on another device.
+        SAY(@"refused: %@", refusal);
+        self->_wantedIn = wasIn;
+        self->_wantedOut = wasOut;
+        [self apply:NO];
+      }
     }
     if (done) {
       dispatch_async(dispatch_get_main_queue(), ^{
-        done(found);
+        done(refusal);
       });
     }
   });
@@ -170,16 +200,19 @@ static Float64 RateOf(NSString* uid) {
 - (void)recheckSoon {
   NSUInteger mine = ++_recheck;
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC), _queue, ^{
-    if (mine == self->_recheck) [self apply];
+    if (mine == self->_recheck) [self apply:NO];
   });
 }
 
-- (void)apply {
+/// Puts the route where the wanted devices are now. [strict], for a pick,
+/// answers why the route asked for cannot be made, changing nothing; else,
+/// for a device or default moving, the nearest route there is is taken.
+- (NSString* _Nullable)apply:(BOOL)strict {
   NSString* in = Present(_wantedIn, YES);
   NSString* out = Present(_wantedOut, NO);
   if (in == nil && out == nil) {
     [self moveTo:@"default" device:kAudioObjectUnknown made:kAudioObjectUnknown];
-    return;
+    return nil;
   }
   NSString* inUID = in ?: DefaultUID(YES);
   NSString* outUID = out ?: DefaultUID(NO);
@@ -190,17 +223,32 @@ static Float64 RateOf(NSString* uid) {
     [self moveTo:[@"device " stringByAppendingString:one]
           device:DeviceForUID(one)
             made:kAudioObjectUnknown];
-    return;
+    return nil;
   }
   NSString* route = [NSString stringWithFormat:@"aggregate of %@ and %@", inUID, outUID];
-  if ([route isEqualToString:_applied]) return;
-  AudioObjectID made = [self aggregateOf:inUID and:outUID];
+  if ([route isEqualToString:_applied]) return nil;
+  // The engine records from the aggregate's first input channels and plays
+  // to its first output channels, so the order of the two decides which
+  // device's mic is heard. With a mic on the output and outputs on the mic
+  // (a headset, and a USB mic with a headphone jack), no order gives both.
+  BOOL outHasMic = HasStreams(DeviceForUID(outUID), YES);
+  BOOL inPlays = HasStreams(DeviceForUID(inUID), NO);
+  if (outHasMic && inPlays) {
+    if (strict) {
+      return @"both devices have a microphone and an output, and Rift cannot yet record "
+             @"from one while playing on the other";
+    }
+    SAY(@"%@ has a mic and %@ plays; recording from the output's", outUID, inUID);
+  }
+  AudioObjectID made = [self aggregateOf:inUID and:outUID micFirst:outHasMic && !inPlays];
   if (made == kAudioObjectUnknown) {
+    if (strict) return @"macOS would not join the microphone and the output into one device";
     SAY(@"no aggregate of %@ and %@; on the defaults", inUID, outUID);
     [self moveTo:@"default" device:kAudioObjectUnknown made:kAudioObjectUnknown];
-    return;
+    return nil;
   }
   [self moveTo:route device:made made:made];
+  return nil;
 }
 
 /// Makes [device] (unknown: the engine's own default) the engine's from now
@@ -210,20 +258,24 @@ static Float64 RateOf(NSString* uid) {
 /// rebuilds a stopped engine on that notice. Moving the running unit instead
 /// was refused for a device without a mic while the engine recorded (-10851),
 /// which going back to the default needs.
+///
+/// The same route on a new device id moves too: CoreAudio gives a device that
+/// comes back (a USB device after sleep) a new one. An engine that is not
+/// running yet is looked at again once it is (-catchUpSoon), since one that
+/// read the route just before this would come up on the old one.
 - (void)moveTo:(NSString*)route device:(AudioObjectID)device made:(AudioObjectID)made {
-  if ([route isEqualToString:_applied]) {
+  if ([route isEqualToString:_applied] && device == _device) {
     if (made != kAudioObjectUnknown) AudioHardwareDestroyAggregateDevice(made);
     return;
   }
   SAY(@"%@", route);
   _applied = route;
   _device = device;
-  AVAudioEngine* engine = _engine;
-  if (engine != nil && engine.isRunning && !engine.isInManualRenderingMode) {
-    [engine stop];
-    [[NSNotificationCenter defaultCenter]
-        postNotificationName:AVAudioEngineConfigurationChangeNotification
-                      object:engine];
+  AVAudioEngine* engine = _building ? nil : _engine;
+  if (engine != nil && engine.isRunning) {
+    [self kick:engine];
+  } else if (engine != nil) {
+    [self catchUpSoon];
   }
   if (_aggregate != kAudioObjectUnknown && _aggregate != made) {
     AudioHardwareDestroyAggregateDevice(_aggregate);
@@ -231,19 +283,45 @@ static Float64 RateOf(NSString* uid) {
   _aggregate = made;
 }
 
+/// Has the module build [engine] again, on the route: stopped and told as
+/// AVAudioEngine tells it when a device changes under it.
+- (void)kick:(AVAudioEngine*)engine {
+  if (engine.isInManualRenderingMode) return;
+  [engine stop];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:AVAudioEngineConfigurationChangeNotification
+                    object:engine];
+}
+
+/// Moves the engine once it runs, if it came up on another route than the one
+/// in force: for three seconds, a Bluetooth device being slow to start.
+- (void)catchUpSoon {
+  NSUInteger mine = ++_catchUp;
+  [self catchUp:mine tries:10];
+}
+
+- (void)catchUp:(NSUInteger)mine tries:(int)tries {
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_MSEC), _queue, ^{
+    if (mine != self->_catchUp) return;
+    AVAudioEngine* engine = self->_engine;
+    if (engine == nil) return;
+    if (!engine.isRunning) {
+      if (tries > 1) [self catchUp:mine tries:tries - 1];
+      return;
+    }
+    if (![self->_engineRoute isEqualToString:self->_applied]) {
+      SAY(@"engine came up on %@; moving it", self->_engineRoute);
+      [self kick:engine];
+    }
+  });
+}
+
 /// A private aggregate of [inUID] and [outUID] on the output's clock, the
 /// mic's drift corrected. The engine records from its first input channels
 /// and plays to its first output channels, so the output's device comes
-/// first, unless it has a mic of its own and the chosen mic plays nothing,
-/// when the mic's comes first. With both a mic on the output and outputs on
-/// the mic (two headsets), the output wins and the mic is the output's.
-- (AudioObjectID)aggregateOf:(NSString*)inUID and:(NSString*)outUID {
-  BOOL outHasMic = HasStreams(DeviceForUID(outUID), YES);
-  BOOL inPlays = HasStreams(DeviceForUID(inUID), NO);
-  BOOL micFirst = outHasMic && !inPlays;
-  if (outHasMic && inPlays) {
-    SAY(@"%@ has a mic and %@ plays; recording from the output's", outUID, inUID);
-  }
+/// first, unless it has a mic of its own and the chosen mic plays nothing
+/// ([micFirst]).
+- (AudioObjectID)aggregateOf:(NSString*)inUID and:(NSString*)outUID micFirst:(BOOL)micFirst {
   Float64 inRate = RateOf(inUID), outRate = RateOf(outUID);
   if (inRate != outRate) {
     SAY(@"%@ runs at %.0f Hz and %@ at %.0f Hz", inUID, inRate, outUID, outRate);
@@ -294,10 +372,11 @@ static Float64 RateOf(NSString* uid) {
 - (NSInteger)audioDeviceModule:(RTCAudioDeviceModule*)module
                didCreateEngine:(AVAudioEngine*)engine {
   __block AudioObjectID device = kAudioObjectUnknown;
-  dispatch_sync(_queue, ^{
+  [self onQueue:^{
     self->_engine = engine;
+    [self engineReads];
     device = self->_device;
-  });
+  }];
   // On the Mac the engine's input and output share this one unit, so this is
   // the mic's device too. Put there before the module wires its nodes, so
   // they take the device's formats.
@@ -305,6 +384,18 @@ static Float64 RateOf(NSString* uid) {
   id<RTCAudioDeviceModuleDelegate> inner = _inner;
   if ([inner respondsToSelector:_cmd]) return [inner audioDeviceModule:module didCreateEngine:engine];
   return 0;
+}
+
+/// The route an engine being built should be put on, worked out from what
+/// CoreAudio lists now rather than at the last recheck: the module rebuilds
+/// at once when a device goes, before the recheck's 300 ms are up, and an
+/// engine put on a device that is gone does not start.
+/// The engine is not kicked from here: it is the one being built.
+- (void)engineReads {
+  _building = YES;
+  [self apply:NO];
+  _building = NO;
+  _engineRoute = _applied;
 }
 
 /// Puts [engine]'s unit on [device] unless it is there already.
@@ -336,9 +427,10 @@ static Float64 RateOf(NSString* uid) {
             isRecordingEnabled:(BOOL)isRecordingEnabled
       isVoiceProcessingEnabled:(BOOL)isVoiceProcessingEnabled {
   __block AudioObjectID device = kAudioObjectUnknown;
-  dispatch_sync(_queue, ^{
+  [self onQueue:^{
+    [self engineReads];
     device = self->_device;
-  });
+  }];
   if (device != kAudioObjectUnknown && isRecordingEnabled && !engine.isInManualRenderingMode) {
     (void)engine.inputNode;
   }
@@ -405,9 +497,9 @@ static Float64 RateOf(NSString* uid) {
 
 - (NSInteger)audioDeviceModule:(RTCAudioDeviceModule*)module
              willReleaseEngine:(AVAudioEngine*)engine {
-  dispatch_sync(_queue, ^{
+  [self onQueue:^{
     if (self->_engine == engine) self->_engine = nil;
-  });
+  }];
   id<RTCAudioDeviceModuleDelegate> inner = _inner;
   if (![inner respondsToSelector:_cmd]) return 0;
   return [inner audioDeviceModule:module willReleaseEngine:engine];

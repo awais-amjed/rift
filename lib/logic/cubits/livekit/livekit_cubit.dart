@@ -763,9 +763,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
   /// and the input device in force.
   ///
   /// The device has to be named here even though it was already selected
-  /// through `Hardware.instance.selectAudioInput`. On the desktop the plugin's
-  /// `getUserMedia` resets WebRTC's device module to the *first* listed input
-  /// whenever a track is made without one, so a track built without the id
+  /// through `Hardware.instance.selectAudioInput`. On Linux and Windows the
+  /// plugin's `getUserMedia` resets WebRTC's device module to the *first*
+  /// listed input whenever a track is made without one, so a track built without the id
   /// quietly moved the call to whatever input enumerated first. On the web
   /// naming it is the only way to choose it: selecting does nothing there.
   @override

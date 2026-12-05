@@ -103,8 +103,16 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    Not driven: sound through it (BlackHole goes quiet whenever the reader runs
    on another clock, the defaults' aggregate included), a real mic on another
    device, a device unplugged or the default changing mid-call, and an output
-   with a mic of its own beside another mic (the aggregate records the
-   output's).
+   with a mic of its own beside another mic. Since Dec 5 2026 (review
+   findings, not driven): a pick no order of the aggregate can honour, or one
+   macOS will not join, is refused with the reason (`want:` answers it and
+   the plugin's `selectAudioInput`/`selectAudioOutput` fail with it); each
+   engine is put on the route worked out as it is built, from what CoreAudio
+   lists then; a pick that lands while an engine starts is applied once it
+   runs; a device that comes back with a new id is moved to; the module's
+   callbacks run inline when already on the route's queue; and the route is
+   the module's observer whether or not an embedder registered one. The
+   podspec links CoreAudio and AudioToolbox too.
 
 Patches 4 and 6 are not needed on the Mac, read Dec 1 2026 in this copy and in
 webrtc-sdk's m150 source. Disposing a connection there removes it from the
@@ -168,6 +176,7 @@ upstream does the same: a sized and a repeated screen capture on Android, and
 a `getStats` that checks for a closed connection; patch 5 when upstream caches
 libwebrtc by version; patch 6 when upstream or libwebrtc checks for a track
 before it builds a frame cryptor; patch 7 if Rift ever chooses Apple's
-voice processing on the Mac. With all seven gone, drop the
+voice processing on the Mac; patch 8 when webrtc-sdk's module can run a mic
+and speakers on two devices with VPIO off. With all eight gone, drop the
 override and this folder. Whatever libwebrtc a new release brings, check a
 call's stderr for `raw_key` once more.

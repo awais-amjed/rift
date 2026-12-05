@@ -486,15 +486,17 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // Allow an embedding plugin (e.g. livekit_client) to own the audio
         // device module's engine-lifecycle delegate. Only override the observer
         // when one is registered, leaving default behavior unchanged otherwise.
-        if (gAudioDeviceModuleObserver != nil) {
 #if TARGET_OS_OSX
-            // RIFT PATCH 8: through RiftCallRoute, which puts each engine on the route.
-            [[RiftCallRoute shared] observe:_peerConnectionFactory.audioDeviceModule
-                                 forwarding:gAudioDeviceModuleObserver];
+        // RIFT PATCH 8: through RiftCallRoute, which puts each engine on the
+        // route, with or without an embedder's observer: the factory is new,
+        // and without one no engine would be steered.
+        [[RiftCallRoute shared] observe:_peerConnectionFactory.audioDeviceModule
+                             forwarding:gAudioDeviceModuleObserver ?: self];
 #else
+        if (gAudioDeviceModuleObserver != nil) {
             _peerConnectionFactory.audioDeviceModule.observer = gAudioDeviceModuleObserver;
-#endif
         }
+#endif
 
 #if TARGET_OS_OSX
         // CoreAudio ADM requires explicit device initialization on macOS

@@ -29,9 +29,12 @@ NS_ASSUME_NONNULL_BEGIN
        forwarding:(id<RTCAudioDeviceModuleDelegate> _Nullable)inner;
 
 /// Asks for [deviceId] ("default", or a CoreAudio UID) as the call's mic or
-/// output, and calls [done] on the main queue once the route has it: NO,
-/// with nothing changed, when no such device is there.
-- (void)want:(NSString*)deviceId input:(BOOL)isInput done:(void (^_Nullable)(BOOL found))done;
+/// output, and calls [done] on the main queue once the route has it, with
+/// nil; or, with nothing changed, why it cannot: no such device there, or no
+/// route that records from the mic asked for.
+- (void)want:(NSString*)deviceId
+       input:(BOOL)isInput
+        done:(void (^_Nullable)(NSString* _Nullable refusal))done;
 
 /// Whether a device the module lists is an aggregate, never offered to a
 /// person: Rift's own and the one macOS makes for the defaults.

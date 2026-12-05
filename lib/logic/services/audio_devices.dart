@@ -212,7 +212,8 @@ class AudioDevices {
   /// On Linux it is WebRTC's own default entry, which opens no device by name
   /// and so follows the system default as it changes (verified Oct 2 2026:
   /// changing the default mic and speaker in GNOME moved a running call with
-  /// them). The Mac's is the same kind of entry (not yet driven on a Mac). On Windows it is the endpoint Windows names as the default now,
+  /// them). The Mac's is the same kind of entry (verified Dec 5 2026: the call
+  /// followed the default output as it moved). On Windows it is the endpoint Windows names as the default now,
   /// matched by id, and a later change there is followed by the call itself
   /// ([movedTo], `LiveKitCubit`).
   static Future<MediaDevice?> systemDefault({required bool isInput}) async {
@@ -350,7 +351,8 @@ class AudioDevices {
   ///
   /// The input has to be named again on every mic track because the plugin's
   /// `getUserMedia` resets the device module to the *first* listed input
-  /// whenever a track is made without one. Selecting the device here alone
+  /// whenever a track is made without one, on Linux and Windows. (On the Mac
+  /// the pick goes to the plugin's call route instead, which no track resets.) Selecting the device here alone
   /// therefore lasted only until the next mute, rejoin or rebuild — which is
   /// immediately, since the track a room raises on connect predates this.
   ///

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
@@ -163,7 +164,10 @@ class _AudioDeviceSectionState extends State<AudioDeviceSection> {
     } catch (e) {
       if (!mounted) return;
       final noun = isInput ? 'microphone' : 'output';
-      setState(() => _selectionError = 'Could not use that $noun: $e');
+      // The platform's own reason where it gives one (on the Mac, a pair
+      // of devices the call cannot be routed through), not its wrapper.
+      final why = e is PlatformException ? e.message ?? e.code : '$e';
+      setState(() => _selectionError = 'Could not use that $noun: $why');
       return;
     }
     if (!mounted) return;

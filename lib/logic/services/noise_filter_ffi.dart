@@ -24,8 +24,8 @@ part 'noise_filter_native.dart';
 ///
 /// The noise models run inside libwebrtc's processing of the microphone, on
 /// Linux, Windows and the Mac (`native/noise_filter`, in the runner, or on the
-/// Mac in the Rust library, on flutter_webrtc's audio processing; not yet
-/// driven on a Mac): RNNoise there, and DPDFNet from the Rust library. Each one's files are downloaded
+/// Mac in the Rust library, on flutter_webrtc's audio processing, driven
+/// there Dec 1 2026): RNNoise there, and DPDFNet from the Rust library. Each one's files are downloaded
 /// the first time it is picked. One switch for the whole process: every
 /// capture track, the call's included, goes through the same processing. The
 /// settings mic test reads the device itself, outside libwebrtc, and is

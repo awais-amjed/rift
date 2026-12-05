@@ -4,14 +4,17 @@
 // (rust/build.rs); the runner puts it on (rift_audio_processing_install).
 #import <Foundation/Foundation.h>
 
+#include <algorithm>
+
 #include "../call_clip/call_clip.h"
 #include "audio_manager_mac.h"
 #include "noise_core.h"
 #include "noise_filter.h"
 
 // Hands each 10 ms of the microphone, after WebRTC's own processing, to the
-// core. Its first channel only, as on Linux and Windows: the capture is mono
-// by then.
+// core. Its first channel, as on Linux and Windows: the capture is mono by
+// then. Should it ever have more, the others are made copies of the first,
+// so push-to-talk's silence and the mic volume reach them too.
 @interface RiftNoiseProcessing : NSObject <RiftAudioProcessing>
 - (instancetype)initWithCore:(rift::NoiseCore*)core;
 @end
@@ -33,8 +36,14 @@
 - (void)audioProcessingProcess:(id<RiftAudioBuffer>)audioBuffer {
   const size_t frames = audioBuffer.frames;
   if (frames == 0 || audioBuffer.channels == 0) return;
-  rift::NoiseCoreProcess(_core, static_cast<int>(frames),
-                         [audioBuffer rawBufferForChannel:0]);
+  float* first = [audioBuffer rawBufferForChannel:0];
+  rift::NoiseCoreProcess(_core, static_cast<int>(frames), first);
+  for (size_t channel = 1; channel < audioBuffer.channels; channel++) {
+    float* other = [audioBuffer rawBufferForChannel:channel];
+    if (other != nullptr && other != first) {
+      std::copy(first, first + frames, other);
+    }
+  }
 }
 
 - (void)audioProcessingRelease {

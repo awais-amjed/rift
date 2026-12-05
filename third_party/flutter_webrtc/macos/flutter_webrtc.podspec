@@ -17,6 +17,8 @@ A new flutter plugin project.
 
   s.dependency 'FlutterMacOS'
   s.weak_frameworks = 'ScreenCaptureKit'
+  # RIFT PATCH 8: RiftCallRoute's aggregate, as Package.swift links them.
+  s.frameworks = 'CoreAudio', 'AudioToolbox'
   s.dependency 'WebRTC-SDK', '150.7871.04'
   s.osx.deployment_target = '10.15'
   s.pod_target_xcconfig = {

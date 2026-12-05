@@ -217,7 +217,8 @@ class HostPlatform {
   /// The Mac's (the AudioEngine module flutter_webrtc runs there) puts one
   /// first too, with the id "default" and the default device's name, which
   /// leaves the engine on the system's default route as it moves (read from
-  /// libwebrtc's `audio_engine_device.mm`; not yet driven on a Mac).
+  /// libwebrtc's `audio_engine_device.mm`; driven on a Mac Dec 5 2026, the
+  /// call following the default output as it moved).
   /// See `AudioDevices.systemDefault`.
   static bool get listsDefaultAudioDevice =>
       !kIsWeb && (Platform.isLinux || Platform.isMacOS);

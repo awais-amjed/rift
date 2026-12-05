@@ -2731,6 +2731,27 @@ Driven with BlackHole as the mic: the mic opened and the chosen output ran,
 and switching the output mid-call moved it. A real mic on another device is
 not yet heard through it.
 
+The engine records from the aggregate's first input channels, so the order of
+the two decides whose mic is heard. A pick that no order can honour (an output
+with a mic of its own, and a mic with outputs: a headset and a USB mic with a
+headphone jack) is refused, and settings say why, rather than the call quietly
+recording the output's mic; so is a pair macOS will not join (a default that
+is itself an aggregate). The way round it is a channel map on the unit, not
+yet tried. A route that changes by itself (a device unplugged, a default
+moving) takes the nearest one there is instead. Each engine the module builds
+is put on the route worked out from what CoreAudio lists at that moment, since
+the module rebuilds as soon as a device goes, before Rift's own 300 ms
+recheck; and a pick landing while an engine starts is applied once it runs.
+These were found by reading (review, Dec 5 2026) and are not yet driven.
+
+A muted mic keeps the device open on the Mac: the input mixer's mute, chosen
+above so an unmute needs no restart, silences what is sent while the engine
+keeps recording. So macOS's microphone indicator stays on while muted, and the
+noise model keeps running on what the mic hears, where Linux and Windows stop
+the device. LiveKit's other mode on the Mac, `restart`, stops the input and
+starts it again on unmute; it has not been tried with VPIO off. Neither is
+measured yet.
+
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
 18 dB on joining muted, with nothing recording, and the warm-up build did the

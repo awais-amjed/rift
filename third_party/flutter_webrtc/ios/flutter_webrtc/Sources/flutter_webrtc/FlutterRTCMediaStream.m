@@ -762,13 +762,13 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
   // RIFT PATCH 8: the mic and output are one route (RiftCallRoute).
   [[RiftCallRoute shared] want:deviceId
                          input:YES
-                          done:^(BOOL found) {
+                          done:^(NSString* refusal) {
                             if (!result) return;
-                            result(found ? nil
-                                         : [FlutterError
-                                               errorWithCode:@"selectAudioInputFailed"
-                                                     message:@"Error: deviceId not found!"
-                                                     details:nil]);
+                            result(refusal == nil ? nil
+                                                  : [FlutterError
+                                                        errorWithCode:@"selectAudioInputFailed"
+                                                              message:refusal
+                                                              details:nil]);
                           }];
   return;
 #endif
@@ -803,12 +803,12 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
   // RIFT PATCH 8: the mic and output are one route (RiftCallRoute).
   [[RiftCallRoute shared] want:deviceId
                          input:NO
-                          done:^(BOOL found) {
-                            result(found ? nil
-                                         : [FlutterError
-                                               errorWithCode:@"selectAudioOutputFailed"
-                                                     message:@"Error: deviceId not found!"
-                                                     details:nil]);
+                          done:^(NSString* refusal) {
+                            result(refusal == nil ? nil
+                                                  : [FlutterError
+                                                        errorWithCode:@"selectAudioOutputFailed"
+                                                              message:refusal
+                                                              details:nil]);
                           }];
   return;
 #endif
