@@ -72,15 +72,62 @@ fn vorbis(bytes: &[u8], max_ms: u32) -> Result<Pcm, String> {
     let mut reader = lewton::inside_ogg::OggStreamReader::new(Cursor::new(bytes)).map_err(fail)?;
     let channels = usize::from(reader.ident_hdr.audio_channels).max(1);
     let rate = reader.ident_hdr.audio_sample_rate;
+    check_shape(channels, rate)?;
+    let kept = kept_channels(channels);
     let most = most_frames(rate, max_ms);
     let mut samples = Vec::new();
-    while samples.len() / channels < most {
+    while samples.len() / kept < most {
         match reader.read_dec_packet_itl().map_err(fail)? {
-            Some(packet) => samples.extend(packet),
+            Some(packet) => keep(&mut samples, &packet, channels),
             None => break,
         }
     }
-    finish(samples, channels, rate, most)
+    finish(samples, kept, rate, most)
+}
+
+/// The most channels a sound may say it has: RFC 7845's surround mappings
+/// stop at eight. A file stating more is refused, since every channel is
+/// decoded before it is mixed down.
+const MOST_CHANNELS: usize = 8;
+
+/// The sample rates a sound may say it has. Everything held is sized from
+/// the rate, so an absurd one would lift the length cap.
+const RATES: std::ops::RangeInclusive<u32> = 1_000..=384_000;
+
+/// Refuses a sound whose stated shape would make it cost far more to decode
+/// than its file is long: these files come from other people.
+pub(super) fn check_shape(channels: usize, rate: u32) -> Result<(), String> {
+    if channels == 0 || channels > MOST_CHANNELS {
+        return Err(format!("A sound with {channels} channels"));
+    }
+    if !RATES.contains(&rate) {
+        return Err(format!("A sound at {rate} samples a second"));
+    }
+    Ok(())
+}
+
+/// How many channels are held for a sound of [channels]: more than two are
+/// mixed to one as each packet is decoded, so a surround file never holds
+/// all of its channels at once.
+fn kept_channels(channels: usize) -> usize {
+    if channels > 2 {
+        1
+    } else {
+        channels
+    }
+}
+
+/// Adds [decoded], interleaved in [channels], to [samples], mixed to one
+/// channel if it has more than two.
+fn keep(samples: &mut Vec<i16>, decoded: &[i16], channels: usize) {
+    if channels <= 2 {
+        samples.extend_from_slice(decoded);
+        return;
+    }
+    samples.extend(decoded.chunks_exact(channels).map(|frame| {
+        let sum: i32 = frame.iter().map(|&s| i32::from(s)).sum();
+        (sum / channels as i32) as i16
+    }));
 }
 
 /// What an Opus stream's first packet says about it (RFC 7845, section 5.1),
@@ -107,6 +154,7 @@ impl OpusHead {
         if channels == 0 {
             return Err(short());
         }
+        check_shape(usize::from(channels), OPUS_RATE)?;
         let pre_skip = u16::from_le_bytes([data[10], data[11]]);
         let gain = i16::from_le_bytes([data[16], data[17]]);
         let (streams, coupled, mapping) = match data[18] {
@@ -217,7 +265,10 @@ fn opus(
 /// Ogg here, WebM in `sound_webm`.
 pub(super) struct OpusSound {
     decoder: OpusDecoder,
+    /// The channels each packet decodes to.
     channels: usize,
+    /// The channels held in [samples]: more than two are mixed to one.
+    kept: usize,
     /// The encoder's warm-up, dropped from the start.
     skip: usize,
     /// The most frames kept, after the warm-up.
@@ -233,6 +284,7 @@ impl OpusSound {
         Ok(OpusSound {
             decoder: OpusDecoder::new(head)?,
             channels,
+            kept: kept_channels(channels),
             skip: usize::from(head.pre_skip),
             most: most_frames(OPUS_RATE, max_ms),
             gain: head.gain,
@@ -243,13 +295,16 @@ impl OpusSound {
 
     /// Whether it holds all that will be kept.
     pub(super) fn full(&self) -> bool {
-        self.samples.len() / self.channels >= self.most + self.skip
+        self.samples.len() / self.kept >= self.most + self.skip
     }
 
     pub(super) fn decode(&mut self, packet: &[u8]) -> Result<(), String> {
         let frames = self.decoder.decode(packet, &mut self.out, self.channels)?;
-        self.samples
-            .extend_from_slice(&self.out[..frames * self.channels]);
+        keep(
+            &mut self.samples,
+            &self.out[..frames * self.channels],
+            self.channels,
+        );
         Ok(())
     }
 
@@ -257,21 +312,21 @@ impl OpusSound {
     pub(super) fn end_at(&mut self, frames: u64) {
         let frames = usize::try_from(frames).unwrap_or(usize::MAX);
         self.samples
-            .truncate(frames.saturating_mul(self.channels));
+            .truncate(frames.saturating_mul(self.kept));
     }
 
     /// Drops [frames] from its end: the last packet's padding.
     pub(super) fn trim_end(&mut self, frames: usize) {
-        let keep = (self.samples.len() / self.channels).saturating_sub(frames);
-        self.samples.truncate(keep * self.channels);
+        let left = (self.samples.len() / self.kept).saturating_sub(frames);
+        self.samples.truncate(left * self.kept);
     }
 
     pub(super) fn finish(mut self) -> Result<Pcm, String> {
         let samples = self
             .samples
-            .split_off((self.skip * self.channels).min(self.samples.len()));
+            .split_off((self.skip * self.kept).min(self.samples.len()));
         let samples = with_gain(samples, self.gain);
-        finish(samples, self.channels, OPUS_RATE, self.most)
+        finish(samples, self.kept, OPUS_RATE, self.most)
     }
 }
 
@@ -291,20 +346,8 @@ fn most_frames(rate: u32, max_ms: u32) -> usize {
     (u64::from(rate) * u64::from(max_ms) / 1000) as usize
 }
 
-/// [samples] cut to [most] frames, with more than two channels mixed to one.
-fn finish(samples: Vec<i16>, channels: usize, rate: u32, most: usize) -> Result<Pcm, String> {
-    let (mut samples, channels) = if channels > 2 {
-        let mixed = samples
-            .chunks_exact(channels)
-            .map(|frame| {
-                let sum: i32 = frame.iter().map(|&s| i32::from(s)).sum();
-                (sum / channels as i32) as i16
-            })
-            .collect();
-        (mixed, 1)
-    } else {
-        (samples, channels)
-    };
+/// [samples], in one or two [channels], cut to [most] frames.
+fn finish(mut samples: Vec<i16>, channels: usize, rate: u32, most: usize) -> Result<Pcm, String> {
     samples.truncate(most * channels);
     if samples.is_empty() {
         return Err("No sound in the file".to_string());
@@ -381,6 +424,48 @@ mod tests {
         assert!(OpusHead::parse(b"OpusHead\x01\x00").is_err());
     }
 
+    /// An Opus header of [channels] in family 1, every channel on one
+    /// uncoupled stream.
+    fn surround_head(channels: u8) -> Vec<u8> {
+        let mut data = b"OpusHead\x01".to_vec();
+        data.push(channels);
+        data.extend(0u16.to_le_bytes());
+        data.extend(48_000u32.to_le_bytes());
+        data.extend(0i16.to_le_bytes());
+        data.extend([1, 1, 0]);
+        data.extend(std::iter::repeat(0).take(usize::from(channels)));
+        data
+    }
+
+    #[test]
+    fn refuses_a_sound_stating_absurd_channels_or_rate() {
+        // A small file stating 255 channels once made a chat sound hold
+        // every channel of 15 minutes before mixing down: about 22 GB.
+        assert!(OpusHead::parse(&surround_head(255)).is_err());
+        assert!(OpusHead::parse(&surround_head(9)).is_err());
+        assert!(OpusHead::parse(&surround_head(8)).is_ok());
+        assert!(check_shape(2, 44_100).is_ok());
+        assert!(check_shape(2, 999).is_err());
+        assert!(check_shape(2, 4_000_000_000).is_err());
+    }
+
+    #[test]
+    fn mixes_a_surround_sound_down_as_it_decodes() {
+        let head = OpusHead::parse(&surround_head(8)).unwrap();
+        let mut sound = OpusSound::new(&head, 1_000).unwrap();
+        // One byte: a 20 ms CELT frame with no data, which libopus conceals.
+        for _ in 0..10 {
+            sound.decode(&[0xF8]).unwrap();
+        }
+        // Held as one channel, never eight.
+        assert_eq!(sound.samples.len(), 10 * 960);
+        assert!(!sound.full());
+        for _ in 0..50 {
+            sound.decode(&[0xF8]).unwrap();
+        }
+        assert!(sound.full());
+    }
+
     #[test]
     fn reads_an_opus_header() {
         // Version 1, stereo, 312 frames of warm-up, 48 kHz, -1 dB, family 0.
@@ -405,8 +490,11 @@ mod tests {
 
     #[test]
     fn mixes_more_than_two_channels_to_one() {
-        let pcm = finish(vec![300, 0, 0, -300, 600, 0], 3, 48_000, 10).unwrap();
-        assert_eq!((pcm.channels, pcm.samples), (1, vec![100, 100]));
+        let mut samples = Vec::new();
+        keep(&mut samples, &[300, 0, 0, -300, 600, 0], 3);
+        assert_eq!(samples, vec![100, 100]);
+        keep(&mut samples, &[5, -5], 2);
+        assert_eq!(samples, vec![100, 100, 5, -5]);
     }
 
     #[test]

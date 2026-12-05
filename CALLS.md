@@ -686,6 +686,11 @@ Windows and the Mac before they play, into a WAV file in memory
 said its format did not play on the Mac (Dec 5 2026). `clips/sound_webm.rs`
 reads the Opus out of the WebM, including a file whose sizes are not yet
 known, which is how a browser writes one while recording.
+These files come from other people, so the decoders refuse a sound that says
+it has more than eight channels or a rate outside 1 to 384 kHz, and mix more
+than two channels to one as each packet decodes. A file of under 100 KB
+stating 255 channels otherwise made a chat sound hold every channel of 15
+minutes before mixing down, about 22 GB (found in review Dec 5 2026).
 
 On the Mac every clip takes the cue player, the system default included.
 The player there is AVFoundation's, which tells a file's format by its name,

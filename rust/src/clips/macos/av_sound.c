@@ -66,12 +66,16 @@ int32_t rift_av_decode_sound(const uint8_t *bytes, size_t size,
   UInt32 stored_size = sizeof stored;
   status = ExtAudioFileGetProperty(sound, kExtAudioFileProperty_FileDataFormat,
                                    &stored_size, &stored);
-  const UInt32 count = stored.mChannelsPerFrame;
-  if (status != noErr || count == 0 || stored.mSampleRate < 1) {
+  // Everything held is sized from the rate the file states, and the file
+  // comes from someone else: an absurd rate would lift the length cap
+  // (sound_ogg.rs, check_shape, keeps the same range).
+  if (status != noErr || stored.mChannelsPerFrame == 0 ||
+      !(stored.mSampleRate >= 1000 && stored.mSampleRate <= 384000)) {
     ExtAudioFileDispose(sound);
     AudioFileClose(file);
-    return Fail(why, why_size, "The sound says no format", status);
+    return Fail(why, why_size, "The sound says no format it can be played in", status);
   }
+  const UInt32 count = stored.mChannelsPerFrame;
   // One or two channels: the first two of a file with more.
   const UInt32 out_channels = count > 2 ? 2 : count;
   AudioStreamBasicDescription pcm = {

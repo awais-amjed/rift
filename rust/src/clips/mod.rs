@@ -71,7 +71,10 @@ impl Pcm {
 
     /// It as a WAV file: 16-bit PCM, which every system's player reads.
     pub(crate) fn wav(&self) -> Vec<u8> {
-        let data = (self.samples.len() * 2) as u32;
+        // Decoders refuse a rate or length these would overflow at
+        // (`sound_ogg::check_shape`, the length caps); saturating keeps a
+        // header wrong rather than a debug build panicking.
+        let data = u32::try_from(self.samples.len() * 2).unwrap_or(u32::MAX - 36);
         let block = self.channels * 2;
         let mut out = Vec::with_capacity(44 + data as usize);
         out.extend_from_slice(b"RIFF");
@@ -81,7 +84,7 @@ impl Pcm {
         out.extend_from_slice(&1u16.to_le_bytes()); // PCM
         out.extend_from_slice(&self.channels.to_le_bytes());
         out.extend_from_slice(&self.rate.to_le_bytes());
-        out.extend_from_slice(&(self.rate * u32::from(block)).to_le_bytes());
+        out.extend_from_slice(&self.rate.saturating_mul(u32::from(block)).to_le_bytes());
         out.extend_from_slice(&block.to_le_bytes());
         out.extend_from_slice(&16u16.to_le_bytes());
         out.extend_from_slice(b"data");
