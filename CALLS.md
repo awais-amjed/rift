@@ -2749,6 +2749,15 @@ the module rebuilds as soon as a device goes, before Rift's own 300 ms
 recheck; and a pick landing while an engine starts is applied once it runs.
 These were found by reading (review, Dec 5 2026) and are not yet driven.
 
+CoreAudio restarting (a driver installed, `killall coreaudiod`) takes every
+aggregate with it, the route's own too, while the mic and output it joined
+are still the same. The rebuilt engine was put back on the old aggregate's id,
+which macOS refused (-10851), and the call stayed silent until rejoined. The
+route now makes its aggregate again when it is gone. Driven on a Mac mini
+Dec 5 2026 (BlackHole as the mic, the speakers as the output): after
+`killall coreaudiod` a new aggregate was made within a second and Cara's
+speech read −17 to −19 dBFS again, as before the restart.
+
 A muted mic is closed on the Mac too, as on Linux and Windows. Stopping the
 mic track does not do it there: flutter_webrtc's stop only switches the track
 off, it stays on its sender, and the engine went on recording, so macOS's

@@ -226,7 +226,12 @@ static Float64 RateOf(NSString* uid) {
     return nil;
   }
   NSString* route = [NSString stringWithFormat:@"aggregate of %@ and %@", inUID, outUID];
-  if ([route isEqualToString:_applied]) return nil;
+  // The same two devices are not enough: CoreAudio restarting (a driver
+  // installed, `killall coreaudiod`) takes every aggregate with it, and an
+  // engine rebuilt on the old one's id stayed silent (Dec 5 2026).
+  if ([route isEqualToString:_applied] && [UIDOf(_aggregate) hasPrefix:kRouteUIDPrefix]) {
+    return nil;
+  }
   // The engine records from the aggregate's first input channels and plays
   // to its first output channels, so the order of the two decides which
   // device's mic is heard. With a mic on the output and outputs on the mic

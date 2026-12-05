@@ -111,7 +111,8 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    the plugin's `selectAudioInput`/`selectAudioOutput` fail with it); each
    engine is put on the route worked out as it is built, from what CoreAudio
    lists then; a pick that lands while an engine starts is applied once it
-   runs; a device that comes back with a new id is moved to; the module's
+   runs; a device that comes back with a new id is moved to, and so is the
+   route's own aggregate when CoreAudio restarting took it (Dec 5 2026); the module's
    callbacks run inline when already on the route's queue; and the route is
    the module's observer whether or not an embedder registered one. The
    podspec links CoreAudio and AudioToolbox too.
