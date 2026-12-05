@@ -138,7 +138,7 @@ How Rift compares:
 | **Calls end-to-end encrypted** | **Yes: voice, video and streams** | Yes (not Stage channels) | Not yet (planned) | No | Yes (Element Call) | Not documented | No |
 | **Free screen share** | **4K 60 fps, or 1440p 120 fps** | 720p 30 fps; 4K 60 with Nitro¹ | 720p 30 fps; 4K 120 with Plutonium² | 720p 30 fps³ | Yes; no published limit | Up to 4K 60 fps (claimed) | Up to 4K and 120 fps in settings⁴ |
 | **Open source** | **Yes (GPL / AGPL)** | No | Yes (AGPL) | Yes (AGPL) | Yes (AGPL) | No | Yes (MIT) |
-| **Price** | **Free, no subscription** | Free; Nitro $9.99/mo | Free; Plutonium $4.99/mo | Free (donations) | Free; paid plans for organisations | Free to self-host; hosted from $4.99/mo | Free (donations) |
+| **Price** | **Free** | Free; Nitro $9.99/mo | Free; Plutonium $4.99/mo | Free | Free; paid plans for organisations | Free to self-host; hosted from $4.99/mo | Free |
 | **Apps** | **Windows, Linux, Android, web** (macOS, iOS coming) | Windows, macOS, Linux, Android, iOS, web | Windows, macOS, Linux, Android, iOS, web | Windows, macOS, Linux, Android (beta), web | Windows, macOS, Linux, Android, iOS, web | Windows, macOS, Linux (beta); no TS6 mobile app | Windows, macOS, Linux, web; no mobile app |
 
 <sub>Checked Dec 2 2026 against each project's own site, docs, blog or code. ¹ Server boosts raise streams to 1080p 60 fps on that server. ² Free for everyone on a self-hosted Fluxer server. ³ A self-hosted Stoat server can allow 1080p 30 fps. ⁴ The default is 720p 30 fps.</sub>
@@ -502,6 +502,7 @@ checked and how to drive each client.
 | [`AGENTS.md`](AGENTS.md) | the conventions this codebase follows |
 | [`CODE_STYLE.md`](CODE_STYLE.md) | size budgets, one widget per file, where constants live |
 | [`RELEASING.md`](RELEASING.md) | how a release is made, signed and published, the Mac's included |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | reporting a bug, and sending a change |
 
 What a client may call on a server, and over which transport, is `API.md` in
 `rift-self-host`. Running a server is covered by the
