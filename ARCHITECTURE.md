@@ -1213,7 +1213,7 @@ library opens from where they landed; nothing of ONNX Runtime is in the app.
 It is the one file fetched that is code, so it is fetched on the desktops alone,
 each its own build (`ModelCatalog.onnxRuntime`; the Mac's is Microsoft's
 `osx-arm64` library from its NuGet package, driven on a Mac Dec 1 2026 from a
-local copy, not yet published): a phone
+local copy, and on the `models` release since Dec 5 2026): a phone
 downloads only data, as Google Play requires. The Mac app is neither sandboxed
 nor hardened, so it loads a library it did not ship. RNNoise's weights are not in
 the runner either: they are fetched the first time RNNoise is put on, or when

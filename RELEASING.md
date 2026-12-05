@@ -282,8 +282,9 @@ administrator privileges` (read in Velopack's `apply_osx_impl.rs`, Dec 5
 - **ONNX Runtime for the Mac.** DPDFNet, the default noise model, runs on the
   Mac only on ONNX Runtime, which Rift downloads from the `models` release
   (`ModelCatalog.onnxRuntime`). `scripts/upload_models.sh --upload` adds
-  `libonnxruntime.osx-arm64.<version>.dylib` there. Missed, every Mac says
-  "Model didn't download" and falls back at its first start.
+  `libonnxruntime.osx-arm64.<version>.dylib` there (1.28.0 went up Dec 5
+  2026; again only for a new version). Missed, every Mac says "Model didn't
+  download" and falls back at its first start.
 - **Run the Mac build once.** The `macos` job has never run (`TESTING.md`):
   run `scripts/build_macos.sh` on a Mac, or the workflow by hand, before
   counting on a tag.

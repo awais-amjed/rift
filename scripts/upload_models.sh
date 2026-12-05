@@ -136,9 +136,23 @@ rnnoise_file() {
   echo "$dir/weights_blob.bin"
 }
 
+# Uploading, a file the release already has is not fetched again: its source
+# may be gone (github.com/microsoft/onnxruntime answered 404 for the whole
+# repository on Dec 5 2026), and it could not be replaced anyway. Printing
+# fetches everything, so the Linux and Windows ONNX Runtime entries need that
+# repository back, or another copy of Microsoft's archives.
+have=
+if [[ ${1:-} == --upload ]]; then
+  have=$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' 2>/dev/null) || have=
+fi
+
 for entry in "${models[@]}"; do
   published=${entry%%=*}
   source=${entry#*=}
+  if grep -qxF "$published" <<<"$have"; then
+    echo "already there: $published"
+    continue
+  fi
   if [[ $source == ceva:* ]]; then
     ceva_file "${source#ceva:}" >/dev/null
     source=$ceva/${source#ceva:}
@@ -182,6 +196,7 @@ fi
 
 have=$(gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name')
 for file in "$upload"/*; do
+  [[ -e $file ]] || continue # nothing new to send
   name=$(basename "$file")
   if grep -qxF "$name" <<<"$have"; then
     echo "already there: $name"
