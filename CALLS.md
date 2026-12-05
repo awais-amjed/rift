@@ -647,7 +647,8 @@ later, and both came back together; the mic moved both ways with the default
 input.
 
 **On the Mac** (built Dec 1 2026; on a Mac mini the same day the cues and the
-mic test outside a call opened the device chosen, the rest not yet driven) the cues, the mic
+mic test outside a call opened the device chosen; on Dec 5 a rate change under the mic
+test ended it with a message, and it ran again at the new rate) the cues, the mic
 test and a watched share's sound open their devices through the Rust
 library's CoreAudio module (`rust/src/coreaudio`), by the id WebRTC's Mac
 module lists each device under, its CoreAudio UID. Like Linux, the call's

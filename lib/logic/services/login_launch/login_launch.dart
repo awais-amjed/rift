@@ -31,7 +31,7 @@ import 'run_key.dart';
 /// itself and says whether a start stayed hidden ([askRunnerOnMac]). An item
 /// the person took out there stays out: at a start the runner leaves one it
 /// registered before and finds gone, and Rift's setting follows ([apply]'s
-/// answer). Not yet driven on a Mac.
+/// answer); driven on a Mac Dec 5 2026, though not a real start at login.
 class LoginLaunch {
   const LoginLaunch._();
 

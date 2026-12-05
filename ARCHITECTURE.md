@@ -684,7 +684,8 @@ watched share's are (on Windows on the runner's own GPU device, where it decodes
 (`ChatClip`, `rust/src/clips`). AVFoundation reads it through a resource loader that
 answers from those blocks (`rust/src/clips/macos`), told the file's type from its first
 bytes, having no name to go by; its pictures stay on the GPU as IOSurface pixel buffers
-(driven on a Mac Dec 1 2026). On Android ExoPlayer plays it with the phone's own
+(driven on a Mac Dec 1 2026). It asks only as far ahead as it plays: a 600 MB video
+was fetched at about twice its playing rate, and not at all while paused (Dec 5 2026). On Android ExoPlayer plays it with the phone's own
 decoders into a Flutter texture, asking the app for each 512 KB block over a channel and
 keeping the last few (`ChatClips.kt`, `AndroidChatClip`). While a playing video waits for the file — most often a seek past what has been fetched — the card shows the loading dots: ExoPlayer says so as it starts waiting (`ChatClip.waiting`), and elsewhere the card takes a clock that stands still for half a second as the sign. On a phone a playing video pauses when Rift goes out of sight (Home, another app, the screen off), as other chat apps' do; on a desktop or the web it plays on. Starting one never pauses other apps' sound. On the web the browser's own `<video>` plays it from a
 URL the page itself answers, through Rift's service worker (`web/clip-sw.js`,
