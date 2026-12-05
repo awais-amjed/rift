@@ -315,8 +315,9 @@ from a local feed, full then delta. Release builds are arm64 only, and the
 Rust library is linked with `-export_dynamic`, since a release link otherwise
 strips every symbol Dart looks up and the app opens black. A copy on another
 drive than the home folder does not try to update (Velopack's move into place
-is a rename) and Settings says to move it into Applications. Not yet run: the
-CI jobs, the real certificate, Gatekeeper's first open.
+is a rename) and Settings says to move it into Applications; one in
+`/Applications` updated the same way (Dec 5 2026). Not yet run: the CI jobs,
+the real certificate, Gatekeeper's first open.
 
 **I. Rift's own share encoding on the Mac (Rust).** What `gpu_encoder` gives
 Linux and Windows: H264 High and H265 through VideoToolbox

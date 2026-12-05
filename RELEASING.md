@@ -258,8 +258,9 @@ as for the read-only copy. A copy the account cannot replace (put in
 an administrator's password instead: Velopack's `UpdateMac` swaps the app in,
 and on a permission error asks and moves it with `osascript … with
 administrator privileges` (read in Velopack's `apply_osx_impl.rs`, Dec 5
-2026). Not driven: the Dec 2 updates ran in `~/Applications`, never from
-`/Applications`.
+2026). From `/Applications` on an administrator's account the same packages
+updated in place, full then delta, with no password asked (Dec 5 2026,
+`TESTING.md`); a standard account's is not driven.
 
 ### Once, before the first Mac release
 
