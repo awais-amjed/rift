@@ -95,16 +95,16 @@ decides and the owner can overrule.
   own encoding on the Mac (Workstream I), not only LiveKit's built-in encoders.
   Unsigned. SPM. Rust built on the laptop. Work in parallel branches off `macos`,
   merged and tested one at a time. Releases built in CI.
-- *(owner)* **Minimum macOS 14 (Sonoma)**, raised from 13 on Dec 1 2026 for
-  Apple's share picker. ScreenCaptureKit lists only the picker's placeholder,
-  never the screens, and capturing without the picker brings macOS's recurring
-  prompt to allow it, so a share is picked in Apple's picker
-  (`HostPlatform.picksShareSourceInApp` is false, as under Wayland), which needs
-  14. Per-process audio taps need 14.2 and are used where present. The minimum
-  rises if a package needs it (Firebase may). Only macOS 27 can be tested by hand; CI
-  starts the app on GitHub's macOS 15 and 26 images as a smoke check (GitHub
-  dropped its macOS 14 image by Dec 6 2026), and 14 is otherwise tested by
-  users' reports.
+- *(owner)* **Minimum macOS 15 (Sequoia)**, raised from 13 to 14 on Dec 1 2026
+  for Apple's share picker, and to 15 on Dec 7 2026 because GitHub no longer
+  runs macOS 14, so nothing could start Rift there before a release.
+  ScreenCaptureKit lists only the picker's placeholder, never the screens, and
+  capturing without the picker brings macOS's recurring prompt to allow it, so a
+  share is picked in Apple's picker (`HostPlatform.picksShareSourceInApp` is
+  false, as under Wayland), which needs 14. The minimum rises if a package needs it (Firebase may). Only macOS 27 can
+  be tested by hand; CI starts the app on GitHub's macOS 15 and 26 images as a
+  smoke check, so the oldest macOS Rift supports is started before every
+  release.
 - *(proposed)* **No app sandbox, no hardened runtime.** The sandbox blocks the
   global event tap for push-to-talk, Velopack replacing the app, and loading the
   downloaded ONNX Runtime library. Discord and Slack outside the App Store run
@@ -173,7 +173,7 @@ hidden the way the web build hides it. Contents:
    the Mac that builds or runs (`flutter run -d macos`) with the Dart package
    cache and every build output on the external disk, and signs with the Rift
    certificate.
-4. **The runner's ground rules**: macOS 14; sandbox and hardened runtime off;
+4. **The runner's ground rules**: macOS 15; sandbox and hardened runtime off;
    `Info.plist` usage strings for mic, camera, local network; `PRODUCT_NAME` and
    executable name; the command line passed to Dart (`--minimized`,
    `--rift-profile=`); `applicationShouldTerminateAfterLastWindowClosed` false.
@@ -393,7 +393,7 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
 ## Answered by the owner (Nov 30)
 
 Share parity in this release (Workstream I). Release certificate on the laptop.
-Releases built in CI. Minimum macOS 14, raised if a package needs it.
+Releases built in CI. Minimum macOS 15 (14 until Dec 7 2026), raised if a package needs it.
 
 ## Left to the builder
 

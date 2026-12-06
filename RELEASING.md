@@ -55,14 +55,14 @@ each platform (`scripts/vpk_pack.sh`):
   plugin will not build without it.
 
 - `rift-<version>-macos-arm64.zip`, `Rift.app` for Apple Silicon Macs on
-  macOS 14 or newer, and its update packages and feed
+  macOS 15 or newer, and its update packages and feed
   (`CodingFries.Rift-<version>-osx-full.nupkg`, `-osx-delta.nupkg`,
   `releases.osx.json`). Not published by the workflow either: CI's Mac
   builds and packs the app (`scripts/build_macos.sh`, `scripts/vpk_pack.sh
   osx`) but holds no certificate, so the app waits with the run, unsigned,
   until `scripts/sign_release.sh` signs it and publishes all four (*The Mac
   app*, below). Before that the workflow starts the packed app on macOS 15
-  and 26 (`macos-smoke`; GitHub no longer runs 14, Rift's oldest) and fails if it quits within 20 seconds or has not
+  and 26 (`macos-smoke`; 15 is Rift's oldest) and fails if it quits within 20 seconds or has not
   opened its log by then. Publishing does not wait for the Mac's two jobs, so
   a Mac that fails holds back no other platform; `scripts/sign_release.sh`
   signs the Mac build only once both have passed.
@@ -194,8 +194,8 @@ release key (`scripts/mac_release_cert.sh`); CI never sees it. So:
    and `sq.version` go into the app, and out come a full package and the
    feed. No delta, since one made here would rebuild the unsigned app.
 2. `macos-smoke` opens that app on macOS 15 and 26. It cannot sign in; it
-   catches an app that will not start there. GitHub no longer runs macOS 14,
-   the oldest Rift supports, so nothing starts it there.
+   catches an app that will not start there. 15 is the oldest macOS Rift
+   supports.
 3. `scripts/sign_release.sh` downloads the package and feed from the run,
    checks that the certificate in the keyring is one the release pins in
    `macos/release_certificate.sha256`, and stops before signing anything if

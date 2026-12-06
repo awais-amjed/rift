@@ -36,7 +36,7 @@ let frameworks = [
 
 let package = Package(
   name: "rust_lib_rift",
-  platforms: [.macOS("14.0")],
+  platforms: [.macOS("15.0")],
   products: [
     .library(name: "rust-lib-rift", targets: ["rust_lib_rift"])
   ],

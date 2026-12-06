@@ -403,7 +403,7 @@ released yet; there is no iPhone app yet.
 
 | | Windows | Linux | Android | Web | macOS |
 |:--|:--|:--|:--|:--|:--|
-| Install | Installer (`.exe`) | AppImage, or `.tar.gz` | Google Play, or APK | [web.joinrift.app](https://web.joinrift.app) | Coming: Apple Silicon, macOS 14+ |
+| Install | Installer (`.exe`) | AppImage, or `.tar.gz` | Google Play, or APK | [web.joinrift.app](https://web.joinrift.app) | Coming: Apple Silicon, macOS 15+ |
 | Updates itself | Yes | The AppImage does | Through Google Play | Always current | Coming |
 | Tray, start minimized, start at login | Yes | Yes (GNOME needs the AppIndicator extension for the tray) | — | — | Coming |
 | Blurs sensitive pictures and videos on your device | Yes | Yes | Yes | Pictures; videos not yet verified | Coming |

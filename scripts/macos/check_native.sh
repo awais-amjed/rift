@@ -53,7 +53,7 @@ for file in $FILES; do
     *) lang="-x c++ -std=c++20" ;;
   esac
   # shellcheck disable=SC2086 # $lang and "$@" are word lists on purpose
-  if clang -fsyntax-only $lang --target=arm64-apple-macos14.0 \
+  if clang -fsyntax-only $lang --target=arm64-apple-macos15.0 \
       -isysroot "$RIFT_MACOS_SDK" -F "$RIFT_MACOS_FRAMEWORKS" \
       -I "$REPO/macos/Runner" -Wall -Wno-unused-command-line-argument \
       "$@" "$file"; then
