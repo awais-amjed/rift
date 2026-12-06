@@ -2753,7 +2753,9 @@ ScreenCaptureKit, and Cara's output measured):
   CoreAudio module crashed in flutter_webrtc's screen-share issue 1990; that
   crash was not seen). A clip of the last minute held the call's sound.
 
-Not yet driven: a real headset, a MacBook's own speakers and mics (whether
+The owner drove a real headset on Dec 6 2026 (`TESTING.md`): as both mic and
+output, its mic with the Mac's speakers, and unplugging it mid-call and
+plugging it in again. Not yet driven: a MacBook's own speakers and mics (whether
 WebRTC's echo canceller does as well as Apple's there), a mic unplugged
 mid-call, and the default mic changing mid-call. BlackHole (0.7.1) also goes
 quiet for every reader a few seconds after Rift's playback leaves it; playing
