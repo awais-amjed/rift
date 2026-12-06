@@ -90,13 +90,14 @@ if [ "$PROFILE" = check ]; then
 fi
 # rustc prints the link line as a note on stderr; keep the build's output on
 # the terminal and pick that line out of a copy. A pipe would hide cargo's
-# exit status from sh, so it is written down beside the log.
+# exit status from sh, so it is written down beside the log. Colour stays off:
+# CI sets CARGO_TERM_COLOR=always, and the note's colour codes hid it from sed.
 LOG=$TARGET/macos-build.log
 STATUS=$TARGET/macos-build.status
 rm -f "$STATUS"
 { rc=0
   # shellcheck disable=SC2086 # $FLAG is empty or one word
-  cargo rustc $FLAG --lib --target aarch64-apple-darwin --crate-type staticlib \
+  CARGO_TERM_COLOR=never cargo rustc $FLAG --lib --target aarch64-apple-darwin --crate-type staticlib \
     -- --print native-static-libs || rc=$?
   echo $rc > "$STATUS"; } 2>&1 | tee "$LOG"
 if [ "$(cat "$STATUS" 2>/dev/null)" != 0 ]; then
