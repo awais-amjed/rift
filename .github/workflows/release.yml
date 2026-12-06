@@ -271,7 +271,12 @@ jobs:
           echo "$MACOS_WEBRTC_SHA256  $RUNNER_TEMP/webrtc.zip" | shasum -a 256 -c
           unzip -q "$RUNNER_TEMP/webrtc.zip" -d "$RUNNER_TEMP/webrtc"
           echo "RIFT_MACOS_WEBRTC=$RUNNER_TEMP/webrtc/mac-arm64-release" >> "$GITHUB_ENV"
+      # Cargo's own git fetch (libgit2 over SecureTransport) lost its
+      # connection to chromium.googlesource.com for libyuv on four tries in
+      # five (Dec 6 2026); git itself fetches the submodules here.
       - run: scripts/build_macos.sh
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x

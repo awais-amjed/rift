@@ -12,7 +12,8 @@
 # The Rust library is built by scripts/macos/build_rust.sh, here for the Mac it
 # runs on, with the checks it makes of the library: no Objective-C class named
 # like one of flutter_webrtc's WebRTC.framework, no build tool's main(). It
-# wants LLVM's llvm-ar and llvm-nm, taken from Homebrew's LLVM.
+# wants LLVM's llvm-ar and llvm-nm, taken from Homebrew's LLVM, no older
+# than the LLVM rustc is built on.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,16 +23,19 @@ cd "$(dirname "$0")/.."
 [[ ! -e macos/Runner/Configs/Local.xcconfig ]] ||
   { echo "macos/Runner/Configs/Local.xcconfig is a dev build's settings: remove it first." >&2; exit 1; }
 
-llvm=
-for formula in llvm llvm@21 llvm@20 llvm@19 llvm@18; do
-  if prefix=$(brew --prefix --installed "$formula" 2>/dev/null); then
-    llvm=$prefix/bin
-    break
-  fi
-done
-if [[ -z $llvm ]]; then
+# Homebrew's current LLVM only: its tools must read what rustc's own LLVM
+# wrote. GitHub's macos-15 image comes with llvm@18 alone, whose llvm-nm could
+# not read a library from Rust 1.99 (LLVM 23).
+if ! llvm=$(brew --prefix --installed llvm 2>/dev/null); then
   brew install llvm
-  llvm=$(brew --prefix llvm)/bin
+  llvm=$(brew --prefix llvm)
+fi
+llvm=$llvm/bin
+rust_llvm=$(rustc -vV | sed -n 's/^LLVM version: \([0-9]*\).*/\1/p')
+brew_llvm=$("$llvm/llvm-nm" --version | sed -n 's/.*LLVM version \([0-9]*\).*/\1/p')
+if (( brew_llvm < rust_llvm )); then
+  echo "Homebrew's LLVM is $brew_llvm, older than rustc's $rust_llvm: brew upgrade llvm" >&2
+  exit 1
 fi
 # After the system's own tools, so only llvm-ar and llvm-nm come from it and
 # the compiler stays Xcode's.

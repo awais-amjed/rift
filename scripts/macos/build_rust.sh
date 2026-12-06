@@ -106,12 +106,12 @@ fi
 LIB="$TARGET/aarch64-apple-darwin/$PROFILE/librust_lib_rift.a"
 
 # The library's symbols, member by member. llvm-nm warns on members with
-# none, so its warnings are dropped, but a failure stops the build: a check
-# that read nothing would pass.
+# none, so its warnings are set aside, but a failure stops the build (with
+# what it said): a check that read nothing would pass.
 SYMS=$TARGET/macos-symbols.txt
 symbols() {
-  llvm-nm -A "$LIB" 2>/dev/null > "$SYMS" ||
-    { echo "llvm-nm could not read $LIB" >&2; exit 1; }
+  llvm-nm -A "$LIB" 2>"$SYMS.err" > "$SYMS" ||
+    { echo "llvm-nm could not read $LIB:" >&2; grep -v 'no symbols' "$SYMS.err" | head -n 5 >&2; exit 1; }
 }
 
 # The prebuilt libwebrtc inside carries objects of its build tools, each with
