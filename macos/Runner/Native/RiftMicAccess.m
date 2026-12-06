@@ -22,13 +22,15 @@
   const AVAuthorizationStatus status =
       [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
   if (status != AVAuthorizationStatusNotDetermined) {
-    result(@(status == AVAuthorizationStatusAuthorized));
+    // A comparison is an int in C, and boxed as one Dart reads an int, not a
+    // bool: the answer must be boxed as a BOOL.
+    result([NSNumber numberWithBool:status == AVAuthorizationStatusAuthorized]);
     return;
   }
   [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
                            completionHandler:^(BOOL granted) {
                              dispatch_async(dispatch_get_main_queue(), ^{
-                               result(@(granted));
+                               result([NSNumber numberWithBool:granted]);
                              });
                            }];
 }

@@ -2797,9 +2797,14 @@ a track 10 s to find its participant); after 16 s the connect timed out and
 said a firewall was to blame (Dec 7 2026, the signed release build). So a call
 on the Mac asks first (`MicAccess`, the runner's `rift/mic_access`), after it
 says it is connecting and before anything of the room exists, and the module
-opens a mic whose question is already answered. Driven the same day on Rift
-Dev with the permission reset: the prompt over "Connecting…", Allow after
-16 s, and the call up both ways. Not driven: Don't Allow there.
+opens a mic whose question is already answered. The runner answers with a
+BOOL, boxed as one: a comparison boxed as it stands is a C int, Dart's
+`invokeMethod<bool>` threw on it, and every join after the first stood on
+"Connecting…" until `MicAccess` caught any failure and went on. Driven the
+same day on Rift Dev with the permission reset: the prompt over
+"Connecting…", Allow after 16 s, and the call up both ways; Don't Allow, the
+call up muted, hearing the others, with the notice that no mic is connected;
+and a rejoin after each.
 
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down

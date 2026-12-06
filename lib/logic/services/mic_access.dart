@@ -31,7 +31,10 @@ class MicAccess {
       await _channel.invokeMethod<bool>('request');
     } on MissingPluginException {
       // A runner without it asks from inside the call, as before.
-    } on PlatformException catch (e) {
+    } catch (e) {
+      // Whatever goes wrong here, the join goes on: a failure that escaped
+      // left the call on "Connecting…" for good (Dec 7 2026, an answer the
+      // runner sent as an int).
       HelperMethods.printDebug('MicAccess: $e');
     }
   }
