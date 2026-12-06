@@ -2733,8 +2733,16 @@ itself, and Rift steers each engine it makes onto one device for the picks:
 that device, or a private aggregate of the two on the output's clock
 (`RiftCallRoute`, patch 8 in `third_party/flutter_webrtc/RIFT_PATCHES.md`).
 Driven with BlackHole as the mic: the mic opened and the chosen output ran,
-and switching the output mid-call moved it. A real mic on another device is
-not yet heard through it.
+and switching the output mid-call moved it. **A real mic on another device
+sends silence (Dec 6 2026, a USB headset's mic and the Mac mini's
+speakers):** put on the aggregate, AVAudioEngine logged its input format
+invalid and connected no input, and the far side heard digital silence; the
+voice heard at first came only from the engine falling back on macOS's own
+aggregate of the defaults. Developers report AVAudioEngine follows only the
+default devices on the Mac and reads an aggregate's input from its first
+device alone. So the Mac's call is to move to WebRTC's CoreAudio module,
+which opens the mic and the speakers apart, as Chrome does; flutter_webrtc
+left it for Apple's voice processing, which Rift turns off.
 
 The engine records from the aggregate's first input channels, so the order of
 the two decides whose mic is heard. A pick that no order can honour (an output
