@@ -39,8 +39,9 @@ env:
   # vpk must match the velopack crate in rust/Cargo.toml.
   VPK_VERSION: 1.2.161
   REPO_URL: https://github.com/awais-amjed/rift
-  # The Mac's Xcode, on the macos-15 image.
-  MACOS_XCODE: '26.0'
+  # The Mac's Xcode, on the macos-15 image: 26.2 at least, which Firebase's
+  # Swift package (13.2, Package.resolved) needs.
+  MACOS_XCODE: '26.3'
   # LiveKit's WebRTC with its Objective-C classes prefixed LK, which the Mac's
   # Rust library is built on (scripts/macos/README.md): the zip the fork's
   # `WebRTC builds` workflow made on its branch rift-webrtc-mac-lk, kept on a
