@@ -102,8 +102,9 @@ decides and the owner can overrule.
   (`HostPlatform.picksShareSourceInApp` is false, as under Wayland), which needs
   14. Per-process audio taps need 14.2 and are used where present. The minimum
   rises if a package needs it (Firebase may). Only macOS 27 can be tested by hand; CI
-  starts the app on GitHub's macOS 14 and 15 images as a smoke check, and older
-  versions are otherwise tested by users' reports.
+  starts the app on GitHub's macOS 15 and 26 images as a smoke check (GitHub
+  dropped its macOS 14 image by Dec 6 2026), and 14 is otherwise tested by
+  users' reports.
 - *(proposed)* **No app sandbox, no hardened runtime.** The sandbox blocks the
   global event tap for push-to-talk, Velopack replacing the app, and loading the
   downloaded ONNX Runtime library. Discord and Slack outside the App Store run
@@ -309,7 +310,7 @@ Windows reads its Event Log); GPU names for the diagnostics. Flips
 unsigned app; signing with the release certificate on the laptop
 (`rcodesign`), then `vpk` packing for `osx` and signing the `osx` feed in
 `sign_release.sh`, which also links the Mac download in announcements; the dev
-certificate and bundle id for local builds; CI smoke starts on macOS 14 and 15;
+certificate and bundle id for local builds; CI smoke starts on macOS 15 and 26;
 the joinrift.app download card and the first-open Gatekeeper steps;
 `RELEASING.md`. Flips `selfUpdates`. Merged and driven on the Mac mini Dec 2
 2026 (`TESTING.md`): a release build installed in `~/Applications` updated itself

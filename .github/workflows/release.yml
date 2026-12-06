@@ -300,16 +300,18 @@ jobs:
           path: build/velopack/osx/*-Portable.zip
           if-no-files-found: error
 
-  # Opens the packed app on each macOS Rift supports, the oldest included,
-  # and fails if it quits within 20 s or has not opened its log by then. It
+  # Opens the packed app on the oldest and newest macOS GitHub runs, and
+  # fails if it quits within 20 s or has not opened its log by then. It
   # cannot sign in; this catches an app that will not start there at all (a
-  # missing symbol, a framework too new).
+  # missing symbol, a framework too new). GitHub has no macOS 14 any more
+  # (Dec 2026: "macos-14-arm64-us-default is not supported"), so Rift's
+  # oldest, 14, is started by no one here.
   macos-smoke:
     needs: macos
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/download-artifact@v8
