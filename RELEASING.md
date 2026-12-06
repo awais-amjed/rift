@@ -273,7 +273,8 @@ updated in place, full then delta, with no password asked (Dec 5 2026,
   must be reinstalled and asks for its permissions again; leaked, it lets
   anyone make an app macOS treats as Rift: it has Rift's microphone, camera
   and screen-recording permissions, and the keychain's password prompt for
-  Rift's seed looks like the one after any update.
+  Rift's seed looks like the one after any update. Made, pinned and backed
+  up Dec 7 2026.
 - **LiveKit's WebRTC for the Mac.** CI builds the Rust library on LiveKit's
   WebRTC with its Objective-C classes prefixed `LK` (`scripts/macos/README.md`).
   `MACOS_WEBRTC_URL` and `MACOS_WEBRTC_SHA256` at the top of `release.yml`

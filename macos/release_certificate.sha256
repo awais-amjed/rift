@@ -2,5 +2,5 @@
 # from `scripts/mac_release_cert.sh fingerprint`. scripts/sign_release.sh signs
 # a release's Mac app only with a certificate its tag lists here: signed with
 # another, an update would be, to macOS, a new app without Rift's keychain
-# items or permissions. Empty until the certificate is made
-# (RELEASING.md, "The Mac app").
+# items or permissions (RELEASING.md, "The Mac app"). Made Dec 7 2026.
+cca023bb80eb193feef09d8ba1ae0d8a5a060f298edc066b56d88b832d7deb6e
