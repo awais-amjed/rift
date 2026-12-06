@@ -498,8 +498,7 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // CoreAudio ADM requires explicit device initialization on macOS
         RTCAudioDeviceModule* audioDeviceModule = [_peerConnectionFactory audioDeviceModule];
         if (audioDeviceModule) {
-            // RIFT PATCH 8: the call's devices and mute go through
-            // RiftCallRoute, which starts both sides on the system default.
+            // RIFT PATCH 8: the call's devices go through RiftCallRoute.
             [[RiftCallRoute shared] attach:audioDeviceModule];
         }
 #endif
@@ -578,6 +577,12 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         peerConnectionWithConfiguration:[self RTCConfiguration:configuration]
                             constraints:[self parseMediaConstraints:constraints]
                                delegate:self];
+
+#if TARGET_OS_OSX
+    // RIFT PATCH 8: the first peer connection after none sets the device
+    // module up afresh, on the defaults; the call route points it back.
+    [[RiftCallRoute shared] callConnectionMade];
+#endif
 
     peerConnection.remoteStreams = [NSMutableDictionary new];
     peerConnection.remoteTracks = [NSMutableDictionary new];

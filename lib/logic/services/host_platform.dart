@@ -208,8 +208,7 @@ class HostPlatform {
   /// processing module's copy, and that copy runs at 16 kHz until something
   /// has been recorded. See `PlayoutWarmup`. flutter_webrtc's Mac
   /// `AudioManager` installs one too, so the Mac may do the same, but it has
-  /// not been measured there, and the warm-up restarts the Mac's audio engine
-  /// (and Apple's voice processing with it); off there until it is.
+  /// not been measured there; off there until it is.
   static bool get playoutFollowsMicRate =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
@@ -220,11 +219,10 @@ class HostPlatform {
   /// system default is at the time — following it when it changes, mid-call
   /// included. So on Linux it
   /// *is* "System default", rather than a second copy of a device to pick.
-  /// The Mac's (the AudioEngine module flutter_webrtc runs there) puts one
-  /// first too, with the id "default" and the default device's name, which
-  /// leaves the engine on the system's default route as it moves (read from
-  /// libwebrtc's `audio_engine_device.mm`; driven on a Mac Dec 5 2026, the
-  /// call following the default output as it moved).
+  /// The Mac's (WebRTC's CoreAudio module, flutter_webrtc's patch 7) puts
+  /// one first too, with the id "default", and the plugin's call route
+  /// starts a side on it again on the new default when the default changes
+  /// (flutter_webrtc's `RIFT_PATCHES.md`, patch 8).
   /// See `AudioDevices.systemDefault`.
   static bool get listsDefaultAudioDevice =>
       !kIsWeb && (Platform.isLinux || Platform.isMacOS);

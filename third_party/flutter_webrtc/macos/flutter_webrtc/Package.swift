@@ -17,13 +17,13 @@ let package = Package(
     ],
     targets: [
         // RIFT PATCH 7: Rift's build of webrtc-sdk's 150.7871.04 for Apple
-        // Silicon Macs, with the CoreAudio module's mic on its own IOProc
-        // (branch rift-webrtc-mac-framework of Rift's fork of LiveKit's Rust
-        // SDKs, RIFT.md there).
+        // Silicon Macs, with its patch to the CoreAudio module (branch
+        // rift-webrtc-mac-framework of Rift's fork of LiveKit's Rust SDKs,
+        // RIFT.md there).
         .binaryTarget(
             name: "WebRTC",
-            url: "https://github.com/awais-amjed/livekit-rust-sdks/releases/download/rift-webrtc-framework-150.7871.04-1/WebRTC.xcframework.zip",
-            checksum: "1d3f5aa953e288b317b188b7e1aaf74ce46669d9dd93b55b22b8be762730bfe7"
+            url: "https://github.com/awais-amjed/livekit-rust-sdks/releases/download/rift-webrtc-framework-150.7871.04-2/WebRTC.xcframework.zip",
+            checksum: "f247197f7f7c7cebdb4cf45e1f75eddbb96585d334475fdad0e51126bcf630db"
         ),
         .target(
             name: "flutter_webrtc",

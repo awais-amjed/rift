@@ -83,7 +83,11 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    webrtc-sdk/webrtc commit and GN arguments, macOS arm64 only) with one
    patch to the module: each side has its own IOProc, even on one device, and
    each IOProc runs only its own side's streams
-   (`kAudioDevicePropertyIOProcStreamUsage`). It is built on the branch
+   (`kAudioDevicePropertyIOProcStreamUsage`). The same patch stops the module
+   moving a side itself when the default changes or its device goes, on
+   CoreAudio's thread, where it raced the call route's own moves (patch 8),
+   and stopping a side on a device that has gone no longer waits 2 s for an
+   IOProc that will not run. It is built on the branch
    `rift-webrtc-mac-framework` of Rift's fork of LiveKit's Rust SDKs, whose
    `RIFT.md` says how, and published there as a release, which
    `Package.swift` names with its checksum. The podspec still takes
@@ -92,19 +96,30 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
 8. **The call's mic and speakers on the Mac** (`RiftCallRoute.m`, new, in all
    three copies, empty outside macOS; the `selectAudioInput`/
    `selectAudioOutput` and device-list hunks of `FlutterRTCMediaStream.m`, and
-   the module's attachment and `setMicrophoneMuted` in `FlutterWebRTCPlugin.m`,
-   marked `RIFT PATCH 8`; CoreAudio linked in `Package.swift` and the
-   podspec). The CoreAudio module names a device by its place in its own list,
-   "default" first and then CoreAudio's numeric ids, which change when a
-   device comes back, and takes a new one only while that side is stopped.
-   Rift names devices by CoreAudio UID on the Mac, as before, so
-   `RiftCallRoute` gives the plugin its device lists by UID, translates a
-   pick, and puts a side that runs on it by stopping and starting that side
-   alone; the other plays or records on (patch 7's IOProcs). Whenever
-   CoreAudio's device list changes, a stopped side is pointed at its pick, or
-   the default while the pick is gone, so WebRTC starts it in the right place;
-   and a running side the module moved to the default when its device went is
-   moved back onto the pick once it returns. The module's own microphone mute is the device's hardware mute, for
+   the module's attachment, the hook after a peer connection is made and
+   `setMicrophoneMuted` in `FlutterWebRTCPlugin.m`, marked `RIFT PATCH 8`;
+   CoreAudio linked in `Package.swift` and the podspec). The CoreAudio module
+   names a device by its place in its own list, "default" first and then
+   CoreAudio's numeric ids, which change when a device comes back, and takes a
+   new one only while that side is stopped. Rift names devices by CoreAudio
+   UID on the Mac, as before, so `RiftCallRoute` gives the plugin its device
+   lists by UID, translates a pick, and puts a side that runs on it by
+   stopping and starting that side alone; the other plays or records on
+   (patch 7's IOProcs). It is the only thing that moves a side (patch 7 keeps
+   the module from it): on CoreAudio's device list or default changing, a
+   side goes to its pick while that is there, else to the default, and a side
+   on the default starts again on the new one; a stopped side is only
+   pointed, so WebRTC starts it in the right place. A device another app
+   holds for itself (hog mode) is refused, or passed over for the default,
+   without trying it: starting a side there blocked for about 7 s before it
+   failed. A side that will not start on its pick goes to the default and the
+   pick is dropped, unless the device went meanwhile; an output that will start nowhere is tried again at the
+   next change (a mic is left for WebRTC's next unmute, as the route cannot
+   tell whether a mute came between). WebRTC sets the module up afresh, both
+   sides on the default, with the first peer connection after none (the
+   first call of a run, a rejoin, LiveKit's full reconnect), so the plugin
+   tells the route after each one is made and it points both sides again.
+   The module's own microphone mute is the device's hardware mute, for
    every app on the Mac, so `setMicrophoneMuted` does nothing there; nothing
    in Rift asks for it.
 

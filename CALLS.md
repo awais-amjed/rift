@@ -2725,7 +2725,17 @@ is therefore Rift's own build of webrtc-sdk's (same commit and settings,
 macOS arm64 only) with a patch to the module: each side has its own IOProc,
 running only its own side's streams. Rift's device picks reach the module
 through `RiftCallRoute` (patch 8), which names devices by CoreAudio UID, and
-a pick mid-call restarts only its own side.
+a pick mid-call restarts only its own side. The route is the only thing that
+moves a side: to its pick, to the default when the pick goes or the default
+changes, and back when the pick returns. Upstream the module also moved a
+side itself, on CoreAudio's thread, when the default changed or its device
+went, and the two could restart one side at once (a review, Dec 6 2026); the
+same patch stops that, and stops a side on a device that has gone without
+waiting 2 s for it. WebRTC sets the module up afresh, both sides on the
+default, with the first peer connection after none, so the route points both
+again after each connection is made (a rejoin, or LiveKit's full reconnect).
+A device another app holds for itself is refused at once: starting a side
+there blocked for about 7 s before failing, with that side silent.
 
 Driven on a Mac mini Dec 6 2026 (a debug build, in #voice with Cara on Linux,
 BlackHole as the mic, macOS's own count of apps using input read every 100 ms,
@@ -2746,12 +2756,27 @@ ScreenCaptureKit, and Cara's output measured):
   running), the mic did not stop, and Cara heard the Mac steadily throughout.
 - The chosen output unplugged mid-call (a virtual box taken away): the call
   moved to the default, and back once it returned, within about a second; the
-  mic carried on. The module waits 2 s for the dead device first, so the Mac
-  plays nothing for 2 s at an unplug.
+  mic carried on. The module waited 2 s for the dead device first, so the Mac
+  played nothing for 2 s at an unplug; since the route alone moves the call
+  (the same evening, below), it plays on the default 0.25 s after the device
+  goes.
 - Push-to-talk: heard only while the key was held. A screen share with the mic
   toggled eight times: no crash, and the mic opened and closed during it (the
   CoreAudio module crashed in flutter_webrtc's screen-share issue 1990; that
   crash was not seen). A clip of the last minute held the call's sound.
+
+After the review's fixes (Dec 6 2026, the same rig, the output picked or on
+System default): the default output changed twice under a call on System
+default, and the call followed within 20 ms each time; the picked output
+unplugged, on the speakers 0.25 s later, and back 60 ms after it returned; the
+pick returning and made the default at once, one move onto it, and the
+default moved away after, none; mutes and unmutes let the mic go and took it
+back; a second call in the same run opened the pick straight away, and still
+heard devices come and go (the module's `AudioHardwareUnload` at the end of
+the first call left the route's listener in place); a pick held by another
+app (hog mode), refused with the call left playing. Not driven: LiveKit's full
+reconnect itself, a pick that fails to start for another reason, and any of it
+on the mic side, as the Mac mini's only mic is BlackHole.
 
 The owner drove a real headset on Dec 6 2026 (`TESTING.md`): as both mic and
 output, its mic with the Mac's speakers, and unplugging it mid-call and
