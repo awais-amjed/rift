@@ -291,9 +291,13 @@ updated in place, full then delta, with no password asked (Dec 5 2026,
   `libonnxruntime.osx-arm64.<version>.dylib` there (1.28.0 went up Dec 5
   2026; again only for a new version). Missed, every Mac says "Model didn't
   download" and falls back at its first start.
-- **Run the Mac build once.** The `macos` job has never run (`TESTING.md`):
-  run `scripts/build_macos.sh` on a Mac, or the workflow by hand, before
-  counting on a tag.
+- **The Mac build in CI.** The `macos` and `macos-smoke` jobs first passed
+  on Dec 6 2026, the workflow run by hand on `macos` (`TESTING.md`). After a
+  change to the Mac build, run it by hand again before counting on a tag.
+  A hand run packs the version in `pubspec.yaml`, and Velopack refuses a
+  version its channel already holds: on a released version Linux and
+  Windows fail at packing (so will the Mac, once it has releases of its
+  own), and the steps before it still show whether the build works.
 
 ### Trying a Mac build before publishing it
 
