@@ -3,6 +3,7 @@
 #import "RiftAudioProcessing.h"
 #import "RiftKeyHook.h"
 #import "RiftLoginItem.h"
+#import "RiftMicAccess.h"
 #import "RiftMicBadge.h"
 #import "RiftQuit.h"
 #import "RiftRelaunch.h"
@@ -18,6 +19,8 @@ void RiftNativeRegister(FlutterViewController *controller) {
       [controller registrarForPlugin:@"RiftWindowSeen"]];
   [RiftMicBadge registerWithRegistrar:
       [controller registrarForPlugin:@"RiftMicBadge"]];
+  [RiftMicAccess registerWithRegistrar:
+      [controller registrarForPlugin:@"RiftMicAccess"]];
   [RiftSingleInstance registerWithRegistrar:
       [controller registrarForPlugin:@"RiftSingleInstance"]];
   [RiftLoginItem registerWithRegistrar:

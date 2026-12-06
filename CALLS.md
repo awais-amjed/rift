@@ -2787,6 +2787,20 @@ quiet for every reader a few seconds after Rift's playback leaves it; playing
 into it again brings it back. That is BlackHole's buffer, not the call, and a
 person whose mic is a loopback device like it could meet the same.
 
+The module opens the mic before macOS has asked whether Rift may use it, and
+on a person's first call it asked from there: coreaudiod holds the module's
+`AudioDeviceCreateIOProcID` until the prompt is answered, and WebRTC's worker
+thread with it, so the signaling thread, the main thread (in `getStats`) and
+`RiftCallRoute`, all waiting on the worker, stood still too. Answered after
+about 10 s, the call came up without the people already in it (the SDK gives
+a track 10 s to find its participant); after 16 s the connect timed out and
+said a firewall was to blame (Dec 7 2026, the signed release build). So a call
+on the Mac asks first (`MicAccess`, the runner's `rift/mic_access`), after it
+says it is connecting and before anything of the room exists, and the module
+opens a mic whose question is already answered. Driven the same day on Rift
+Dev with the permission reset: the prompt over "Connecting…", Allow after
+16 s, and the call up both ways. Not driven: Don't Allow there.
+
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
 18 dB on joining muted, with nothing recording, and the warm-up build did the
