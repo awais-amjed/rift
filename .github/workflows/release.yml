@@ -42,12 +42,11 @@ env:
   # The Mac's Xcode, on the macos-15 image.
   MACOS_XCODE: '26.0'
   # LiveKit's WebRTC with its Objective-C classes prefixed LK, which the Mac's
-  # Rust library is built on (scripts/macos/README.md): the zip a `webrtc-*`
-  # tag on the LiveKit fork's branch rift-webrtc-mac-lk attaches to that
-  # fork's release, and its SHA-256. The fork's workflow artifact would
-  # expire. Empty until that release is published (RELEASING.md).
-  MACOS_WEBRTC_URL: ''
-  MACOS_WEBRTC_SHA256: ''
+  # Rust library is built on (scripts/macos/README.md): the zip the fork's
+  # `WebRTC builds` workflow made on its branch rift-webrtc-mac-lk, kept on a
+  # release there (a workflow artifact would expire), and its SHA-256.
+  MACOS_WEBRTC_URL: https://github.com/awais-amjed/livekit-rust-sdks/releases/download/rift-libwebrtc-lk-mac-arm64-a545de45/webrtc-mac-arm64-release.zip
+  MACOS_WEBRTC_SHA256: 7e55b7c0278c13e9a3aca1d92beb15992ea19d48044f2885b6ba1a7c3a16ff90
 
 jobs:
   version:
