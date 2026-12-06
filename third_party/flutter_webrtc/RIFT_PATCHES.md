@@ -54,68 +54,59 @@ The Flutter WebRTC plugin, `flutter_webrtc` 1.6.3, as published on pub.dev
    track just before the published event (the same trace as the report), and
    gone with this patch: the client stayed in the call.
 
-7. **Apple's voice processing is off on the Mac** (`FlutterWebRTCPlugin.m`,
-   in `-initialize:`, marked `RIFT PATCH`; the same in the iOS and
-   `common/darwin` copies, where `TARGET_OS_OSX` leaves it out). Right after
-   the factory is made, its audio device module is told Apple's Voice
-   Processing I/O is not allowed (`setPlatformVoiceProcessingAllowed:NO`), and
-   to mute by restarting its engine without the mic. WebRTC then cancels echo, suppresses noise
-   and controls gain in software, as on Linux and Windows, and Rift's noise
-   filter runs after it. Fed speech through a virtual mic, VPIO took the voice
-   away (Dec 1 2026); bypassing it instead lasts only until the module applies
-   a track's options again, at every join and unmute, since it keeps the bypass
-   coupled to its own echo and noise requests (`audio_engine_device.mm` in
-   webrtc-sdk's m150). The default mute mode mutes only through VPIO, so the
-   restart mode takes its place: Rift mutes the engine whenever the call
-   stops capturing (`EngineMicMute`), and the restart lets go of the mic, which
-   the input mixer's mode, used until Dec 5 2026, kept recording (`CALLS.md`,
-   *How a call is played out on the desktop*). Driven on a Mac mini Dec 1
-   2026: a virtual mic's speech came through steadily, muting silenced it,
-   and Rift's noise filter ran after WebRTC's processing. BlackHole had to be
-   the output too, which `CALLS.md` explains.
+7. **The Mac's call runs on WebRTC's CoreAudio device module, from Rift's
+   own build of WebRTC.framework** (`FlutterWebRTCPlugin.m`, in
+   `-initialize:`, marked `RIFT PATCH 7`, the same in the iOS and
+   `common/darwin` copies, where `TARGET_OS_OSX` leaves it out; and the
+   `WebRTC` binary in the macOS `Package.swift`). flutter_webrtc builds the
+   Mac's call on WebRTC's AVAudioEngine module, chosen upstream for Apple's
+   Voice Processing I/O. Rift turns that off (fed speech through a virtual
+   mic, it took the voice away, Dec 1 2026), and without it the engine module
+   did badly: it has one device unit for both directions, so a mic on another
+   device than the speakers never opened (-3010, Dec 4 2026) or, steered onto
+   an aggregate of the two, sent silence (a USB headset's mic and the Mac
+   mini's speakers, Dec 6 2026); and closing a muted mic took its restart
+   mode, which stopped everything the Mac played for 0.15 to 0.2 s at every
+   mute and unmute (Dec 5 2026), a gap the owner heard and found bothersome.
+   So the plugin asks for the CoreAudio module
+   (`RTCAudioDeviceModuleTypePlatformDefault`):
+   it opens the mic and the speakers each on its own device, WebRTC's echo
+   canceller, noise suppressor and gain control run in software as on Linux
+   and Windows, Rift's noise filter after them, and WebRTC stops recording by
+   itself when the call stops sending the mic, so a mute closes it with
+   nothing from Rift. One thing the module did wrong: with the mic and the
+   speakers on one device (a headset) it ran both through one IOProc, which
+   runs every stream of its device, so a mute left the mic running and
+   macOS's mic indicator on, and an output with a mic of its own did the same
+   beside another mic. That is in WebRTC's C++, so the Mac's `WebRTC.framework`
+   is Rift's build of the very one webrtc-sdk publishes (150.7871.04: the same
+   webrtc-sdk/webrtc commit and GN arguments, macOS arm64 only) with one
+   patch to the module: each side has its own IOProc, even on one device, and
+   each IOProc runs only its own side's streams
+   (`kAudioDevicePropertyIOProcStreamUsage`). It is built on the branch
+   `rift-webrtc-mac-framework` of Rift's fork of LiveKit's Rust SDKs, whose
+   `RIFT.md` says how, and published there as a release, which
+   `Package.swift` names with its checksum. The podspec still takes
+   webrtc-sdk's: Rift builds with Swift Package Manager.
 
-8. **The call's mic and speakers may be two devices on the Mac**
-   (`RiftCallRoute.m`, new, in all three copies, empty outside macOS; the
-   `selectAudioInput`/`selectAudioOutput` and device-list hunks of
-   `FlutterRTCMediaStream.m`, and the module's observer in
-   `FlutterWebRTCPlugin.m`, marked `RIFT PATCH 8`; CoreAudio and AudioToolbox
-   linked in `Package.swift`). With Apple's voice processing off (patch 7),
-   WebRTC's AVAudioEngine has one device unit for both directions, and the
-   module sets the input device and then the output on it, so a mic on another
-   device than the speakers never opened (-3010, "could not open your
-   microphone"; Dec 4 2026, a USB headset's mic and the Mac's speakers). The
-   module cannot be given a device joining the two either: it lists no
-   aggregate, virtual or unknown device (`IsInputDevice`/`IsOutputDevice` in
-   webrtc-sdk's `audio_device_utils_mac.cc`). So the module stays on the
-   system default for good, the picks go to `RiftCallRoute`, and it becomes the
-   module's observer, passing every event on to the one that was there
-   (LiveKit's). When the picks are one device, or both the default, it uses
-   that; otherwise it makes a private aggregate of the two only Rift sees (the
-   output's clock, the mic's drift corrected, the output's device first so the
-   engine plays there). It puts each new engine's unit on it when the engine
-   is made and again as it is enabled, having made the input node first: the
-   node puts the unit on macOS's aggregate of the defaults when it is made,
-   and the module reads the device's format from it straight after. A change
-   during a call stops the engine and posts AVAudioEngine's configuration
-   change notice, on which the module builds the engine again. Rift's device
-   lists hide the aggregates. Driven on a Mac mini Dec 4 2026 (BlackHole as
-   the mic, the HP monitor or the speakers as the output): the mic opened, the
-   chosen output ran and the other did not, and switching the output mid-call
-   between the monitor, System default and the speakers moved it each time.
-   Not driven: sound through it (BlackHole goes quiet whenever the reader runs
-   on another clock, the defaults' aggregate included), a real mic on another
-   device, a device unplugged or the default changing mid-call, and an output
-   with a mic of its own beside another mic. Since Dec 5 2026 (review
-   findings, not driven): a pick no order of the aggregate can honour, or one
-   macOS will not join, is refused with the reason (`want:` answers it and
-   the plugin's `selectAudioInput`/`selectAudioOutput` fail with it); each
-   engine is put on the route worked out as it is built, from what CoreAudio
-   lists then; a pick that lands while an engine starts is applied once it
-   runs; a device that comes back with a new id is moved to, and so is the
-   route's own aggregate when CoreAudio restarting took it (Dec 5 2026); the module's
-   callbacks run inline when already on the route's queue; and the route is
-   the module's observer whether or not an embedder registered one. The
-   podspec links CoreAudio and AudioToolbox too.
+8. **The call's mic and speakers on the Mac** (`RiftCallRoute.m`, new, in all
+   three copies, empty outside macOS; the `selectAudioInput`/
+   `selectAudioOutput` and device-list hunks of `FlutterRTCMediaStream.m`, and
+   the module's attachment and `setMicrophoneMuted` in `FlutterWebRTCPlugin.m`,
+   marked `RIFT PATCH 8`; CoreAudio linked in `Package.swift` and the
+   podspec). The CoreAudio module names a device by its place in its own list,
+   "default" first and then CoreAudio's numeric ids, which change when a
+   device comes back, and takes a new one only while that side is stopped.
+   Rift names devices by CoreAudio UID on the Mac, as before, so
+   `RiftCallRoute` gives the plugin its device lists by UID, translates a
+   pick, and puts a side that runs on it by stopping and starting that side
+   alone; the other plays or records on (patch 7's IOProcs). Whenever
+   CoreAudio's device list changes, a stopped side is pointed at its pick, or
+   the default while the pick is gone, so WebRTC starts it in the right place;
+   and a running side the module moved to the default when its device went is
+   moved back onto the pick once it returns. The module's own microphone mute is the device's hardware mute, for
+   every app on the Mac, so `setMicrophoneMuted` does nothing there; nothing
+   in Rift asks for it.
 
 Patches 4 and 6 are not needed on the Mac, read Dec 1 2026 in this copy and in
 webrtc-sdk's m150 source. Disposing a connection there removes it from the
@@ -178,8 +169,10 @@ when the plugin lets an app pass its own field trials. Patches 2 to 4 go when
 upstream does the same: a sized and a repeated screen capture on Android, and
 a `getStats` that checks for a closed connection; patch 5 when upstream caches
 libwebrtc by version; patch 6 when upstream or libwebrtc checks for a track
-before it builds a frame cryptor; patch 7 if Rift ever chooses Apple's
-voice processing on the Mac; patch 8 when webrtc-sdk's module can run a mic
-and speakers on two devices with VPIO off. With all eight gone, drop the
+before it builds a frame cryptor; patch 7 when webrtc-sdk's own build gives
+each side of the CoreAudio module its own IOProc (then the module choice
+stays, on webrtc-sdk's binary), or if Rift ever chooses Apple's voice
+processing on the Mac; patch 8 with the CoreAudio module, or when the module
+names devices by UID. With all eight gone, drop the
 override and this folder. Whatever libwebrtc a new release brings, check a
 call's stderr for `raw_key` once more.

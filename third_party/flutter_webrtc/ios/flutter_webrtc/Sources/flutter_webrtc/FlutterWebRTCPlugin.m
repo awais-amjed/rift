@@ -331,12 +331,7 @@ static void FlutterWebRTCApplyFieldTrials(void) {
 #endif
 
   // Observe audio device module events.
-#if TARGET_OS_OSX
-  // RIFT PATCH 8: through RiftCallRoute, which puts each engine on the route.
-  [[RiftCallRoute shared] observe:_peerConnectionFactory.audioDeviceModule forwarding:self];
-#else
   _peerConnectionFactory.audioDeviceModule.observer = self;
-#endif
 
   return self;
 }
@@ -468,6 +463,15 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // The AudioEngine ADM can expose a zero-rate input on the iOS Simulator.
         audioDeviceModuleType = RTCAudioDeviceModuleTypePlatformDefault;
 #endif
+#if TARGET_OS_OSX
+        // RIFT PATCH 7: the CoreAudio ADM on the Mac, which opens the mic and
+        // the speakers each on its own device. The AVAudioEngine ADM has one
+        // device unit for both: a mic on another device than the speakers
+        // sent silence, and closing the mic restarted the whole engine, a
+        // cut in what the call played. Apple's voice processing, which the
+        // AVAudioEngine ADM was chosen for, Rift turns off.
+        audioDeviceModuleType = RTCAudioDeviceModuleTypePlatformDefault;
+#endif
         _peerConnectionFactory =
             [[RTCPeerConnectionFactory alloc] initWithAudioDeviceModuleType:audioDeviceModuleType
                                                       bypassVoiceProcessing:bypassVoiceProcessing
@@ -486,45 +490,17 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // Allow an embedding plugin (e.g. livekit_client) to own the audio
         // device module's engine-lifecycle delegate. Only override the observer
         // when one is registered, leaving default behavior unchanged otherwise.
-#if TARGET_OS_OSX
-        // RIFT PATCH 8: through RiftCallRoute, which puts each engine on the
-        // route, with or without an embedder's observer: the factory is new,
-        // and without one no engine would be steered.
-        [[RiftCallRoute shared] observe:_peerConnectionFactory.audioDeviceModule
-                             forwarding:gAudioDeviceModuleObserver ?: self];
-#else
         if (gAudioDeviceModuleObserver != nil) {
             _peerConnectionFactory.audioDeviceModule.observer = gAudioDeviceModuleObserver;
         }
-#endif
 
 #if TARGET_OS_OSX
         // CoreAudio ADM requires explicit device initialization on macOS
         RTCAudioDeviceModule* audioDeviceModule = [_peerConnectionFactory audioDeviceModule];
         if (audioDeviceModule) {
-            // RIFT PATCH: Apple's voice processing (VPIO) off, before anything
-            // records, for WebRTC's own echo canceller, noise suppressor and
-            // gain control, after which Rift's noise filter runs as on Linux
-            // and Windows. Bypassing VPIO instead does not last: the module
-            // sets the bypass again from every track's options. VPIO took a
-            // virtual mic's speech away (Dec 1 2026), and ducked other audio.
-            // Without VPIO its mute mode mutes nothing, so Rift's mute
-            // (EngineMicMute) restarts the engine without the mic, which
-            // lets go of the device as Linux and Windows do.
-            [audioDeviceModule setPlatformVoiceProcessingAllowed:NO];
-            [audioDeviceModule setMuteMode:RTCAudioEngineMuteModeRestartEngine];
-            NSArray* inputDevices = [audioDeviceModule inputDevices];
-            if (inputDevices.count > 0) {
-                RTCIODevice* defaultInput = inputDevices[0];
-                [audioDeviceModule setInputDevice:defaultInput];
-                NSLog(@"CoreAudio ADM: Selected input device: %@", defaultInput.name);
-            }
-            NSArray* outputDevices = [audioDeviceModule outputDevices];
-            if (outputDevices.count > 0) {
-                RTCIODevice* defaultOutput = outputDevices[0];
-                [audioDeviceModule setOutputDevice:defaultOutput];
-                NSLog(@"CoreAudio ADM: Selected output device: %@", defaultOutput.name);
-            }
+            // RIFT PATCH 8: the call's devices and mute go through
+            // RiftCallRoute, which starts both sides on the system default.
+            [[RiftCallRoute shared] attach:audioDeviceModule];
         }
 #endif
 
@@ -1969,6 +1945,14 @@ static void FlutterWebRTCApplyFieldTrials(void) {
                                    details:nil]);
         return;
       }
+#if TARGET_OS_OSX
+      // RIFT PATCH 8: the CoreAudio ADM's own mute is the device's hardware
+      // mute, for every app on the Mac, and leaves the mic open. Rift never
+      // wants it: WebRTC stops recording itself once the call stops sending
+      // the mic, so a mute here does nothing.
+      result(nil);
+      return;
+#endif
       // With mode restartEngine muting rebuilds the audio engine, so keep
       // this off the platform thread like the recording APIs.
       dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{

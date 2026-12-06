@@ -16,10 +16,14 @@ let package = Package(
         .package(name: "FlutterFramework", path: "../FlutterFramework")
     ],
     targets: [
+        // RIFT PATCH 7: Rift's build of webrtc-sdk's 150.7871.04 for Apple
+        // Silicon Macs, with the CoreAudio module's mic on its own IOProc
+        // (branch rift-webrtc-mac-framework of Rift's fork of LiveKit's Rust
+        // SDKs, RIFT.md there).
         .binaryTarget(
             name: "WebRTC",
-            url: "https://github.com/webrtc-sdk/Specs/releases/download/150.7871.04/WebRTC.xcframework.zip",
-            checksum: "9532fe3ce47507c304f37a4355b907be1e89967971d614a04603005a546249be"
+            url: "https://github.com/awais-amjed/livekit-rust-sdks/releases/download/rift-webrtc-framework-150.7871.04-1/WebRTC.xcframework.zip",
+            checksum: "1d3f5aa953e288b317b188b7e1aaf74ce46669d9dd93b55b22b8be762730bfe7"
         ),
         .target(
             name: "flutter_webrtc",
@@ -37,9 +41,8 @@ let package = Package(
                 // and no explicit weak_framework flag is needed. This holds as long as
                 // ScreenCaptureKit APIs are only used behind availability checks.
                 .linkedFramework("ScreenCaptureKit"),
-                // RIFT PATCH 8: RiftCallRoute's aggregate of the call's mic and speakers.
-                .linkedFramework("CoreAudio"),
-                .linkedFramework("AudioToolbox")
+                // RIFT PATCH 8: RiftCallRoute reads CoreAudio's devices.
+                .linkedFramework("CoreAudio")
             ]
         )
     ]

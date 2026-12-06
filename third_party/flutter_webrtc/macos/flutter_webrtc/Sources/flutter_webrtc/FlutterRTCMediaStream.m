@@ -686,9 +686,6 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
   // The first camera discovery in a process loads the system's camera
   // extensions and waits on the camera daemon, about a second on a Mac. Off
   // the main thread, which is Flutter's UI thread on macOS.
-#if TARGET_OS_OSX
-  RTCAudioDeviceModule* audioDeviceModule = [self.peerConnectionFactory audioDeviceModule];
-#endif
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
     NSMutableArray* sources = [NSMutableArray array];
     NSArray* videoDevices = [self captureDevices];
@@ -701,22 +698,18 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
       }];
     }
 #if TARGET_OS_OSX
-    NSArray* inputDevices = [audioDeviceModule inputDevices];
-    for (RTCIODevice* device in inputDevices) {
-      if ([RiftCallRoute hides:device.deviceId]) continue;  // RIFT PATCH 8
+    // RIFT PATCH 8: named by CoreAudio UID, through RiftCallRoute.
+    for (NSDictionary* device in [[RiftCallRoute shared] devices:YES]) {
       [sources addObject:@{
-        @"deviceId" : device.deviceId,
-        @"label" : device.name,
+        @"deviceId" : device[@"deviceId"],
+        @"label" : device[@"label"],
         @"kind" : @"audioinput",
       }];
     }
-
-    NSArray* outputDevices = [audioDeviceModule outputDevices];
-    for (RTCIODevice* device in outputDevices) {
-      if ([RiftCallRoute hides:device.deviceId]) continue;  // RIFT PATCH 8
+    for (NSDictionary* device in [[RiftCallRoute shared] devices:NO]) {
       [sources addObject:@{
-        @"deviceId" : device.deviceId,
-        @"label" : device.name,
+        @"deviceId" : device[@"deviceId"],
+        @"label" : device[@"label"],
         @"kind" : @"audiooutput",
       }];
     }
@@ -759,7 +752,7 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 
 - (void)selectAudioInput:(NSString*)deviceId result:(FlutterResult)result {
 #if TARGET_OS_OSX
-  // RIFT PATCH 8: the mic and output are one route (RiftCallRoute).
+  // RIFT PATCH 8: by CoreAudio UID, through RiftCallRoute.
   [[RiftCallRoute shared] want:deviceId
                          input:YES
                           done:^(NSString* refusal) {
@@ -800,7 +793,7 @@ typedef void (^NavigatorUserMediaSuccessCallback)(RTCMediaStream* mediaStream);
 
 - (void)selectAudioOutput:(NSString*)deviceId result:(FlutterResult)result {
 #if TARGET_OS_OSX
-  // RIFT PATCH 8: the mic and output are one route (RiftCallRoute).
+  // RIFT PATCH 8: by CoreAudio UID, through RiftCallRoute.
   [[RiftCallRoute shared] want:deviceId
                          input:NO
                           done:^(NSString* refusal) {

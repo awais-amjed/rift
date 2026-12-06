@@ -356,9 +356,6 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
       // The sync further down turns it on.
       final joinMicEnabled =
           !_voiceRestricted && _shouldTransmitMic(micEnabled: useMicEnabled);
-      // The Mac's engine may still have the mic muted from a call that ended
-      // muted, and the connect below publishes it without asking.
-      if (joinMicEnabled) await EngineMicMute.set(false);
 
       await room.connect(
         livekitUrl,

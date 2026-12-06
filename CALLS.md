@@ -2696,91 +2696,69 @@ the DMO's class in its own process with a factory that refuses
 (`windows/runner/echo_canceller.h`), and libwebrtc cancels echo itself at 48 kHz,
 as on Linux. If registering fails, the DMO is used as before.
 
-**On the Mac, Apple's voice processing is off.** flutter_webrtc builds the
-Mac's calls on WebRTC's AVAudioEngine device module, which records through
-Apple's Voice Processing I/O (VPIO) by default: Apple's echo canceller, noise
-suppressor and gain control, and VPIO turning other apps' sound down. Fed
-speech through a virtual mic (BlackHole, Dec 1 2026), it took the voice away
-within 30 s, and bypassing it does not last: the module sets the bypass again
-from every track's options, at each join and unmute. So right after it makes
-the factory, flutter_webrtc tells the module Apple's processing is not allowed
-(`setPlatformVoiceProcessingAllowed:NO`, patch 7 in
-`third_party/flutter_webrtc/RIFT_PATCHES.md`): the module runs WebRTC's own
-canceller, suppressor and gain control in software, as on Linux and Windows,
-and Rift's noise filter runs after them in the same place. A muted mic is
-then closed by restarting the module's engine without it, since its default
-mute works only through VPIO (below). Driven on a Mac mini Dec 1 2026 with speech played into
-BlackHole: the far side heard it steady for two minutes (about −17 dBFS with
-the defaults), nothing while muted, the mic volume from silence at 0% to a
-limited peak of −0.7 dBFS at 200%, and RNNoise and DPDFNet (on ONNX Runtime)
-in turn. That needed BlackHole as the output too. With the input and output on
-different devices, AVAudioEngine runs them as one aggregate device on the
-output's clock, and BlackHole (0.7.1) clears its buffer whenever a read runs
-ahead of its last write, so a few seconds in it went quiet for every reader,
-Rift's own mic test included. So the voice VPIO took away above may have been
-this too, and a person whose mic is a loopback device like BlackHole would
-lose it the same way. The open question is still whether WebRTC's canceller
-does as well as Apple's on a MacBook's own speakers and mics.
+**On the Mac, the call runs on WebRTC's CoreAudio device module, with Apple's
+voice processing off.** flutter_webrtc builds the Mac's call on WebRTC's
+AVAudioEngine module, chosen upstream for Apple's Voice Processing I/O (VPIO):
+Apple's echo canceller, noise suppressor and gain control, and VPIO turning
+other apps' sound down. Fed speech through a virtual mic (BlackHole, Dec 1
+2026), VPIO took the voice away within 30 s, and bypassing it did not last.
+Turned off, the engine module did badly in two ways. It runs input and output
+through one device unit, so a mic on another device than the speakers never
+opened (-3010; a USB headset's mic beside the Mac mini's speakers, Dec 4
+2026), and steered onto a private aggregate of the two it sent silence
+(Dec 6 2026, the owner's headset mic): AVAudioEngine is reported to follow only the default
+devices on the Mac. And closing a muted mic took its restart mode, which
+stopped everything the Mac played for 0.15 to 0.2 s at each mute and unmute
+(Dec 5 2026), a gap the owner heard and found bothersome.
 
-**A mic and speakers on two devices.** Without VPIO, AVAudioEngine runs input
-and output through one device unit, and WebRTC's module sets the input device
-on it and then the output, so a mic on another device than the chosen speakers
-never opened (-3010; a USB headset's mic beside the Mac mini's speakers, Dec 4
-2026), and a chosen mic with the default speakers played the call into the
-mic's device. The module will not take a device joining the two either: it
-lists no aggregate. So it stays on the system default, which macOS joins
-itself, and Rift steers each engine it makes onto one device for the picks:
-that device, or a private aggregate of the two on the output's clock
-(`RiftCallRoute`, patch 8 in `third_party/flutter_webrtc/RIFT_PATCHES.md`).
-Driven with BlackHole as the mic: the mic opened and the chosen output ran,
-and switching the output mid-call moved it. **A real mic on another device
-sends silence (Dec 6 2026, a USB headset's mic and the Mac mini's
-speakers):** put on the aggregate, AVAudioEngine logged its input format
-invalid and connected no input, and the far side heard digital silence; the
-voice heard at first came only from the engine falling back on macOS's own
-aggregate of the defaults. Developers report AVAudioEngine follows only the
-default devices on the Mac and reads an aggregate's input from its first
-device alone. So the Mac's call is to move to WebRTC's CoreAudio module,
-which opens the mic and the speakers apart, as Chrome does; flutter_webrtc
-left it for Apple's voice processing, which Rift turns off.
+So flutter_webrtc asks for WebRTC's CoreAudio module instead (patch 7 in
+`third_party/flutter_webrtc/RIFT_PATCHES.md`). It opens the mic and the
+speakers each on its own device; WebRTC's canceller, suppressor and gain
+control run in software, as on Linux and Windows, with Rift's noise filter and
+mic volume after them in the same place; and WebRTC stops recording by itself
+when the call stops sending the mic, so a mute or deafen lets go of the mic
+with nothing more from Rift. Push-to-talk between presses keeps it open, as
+everywhere. The module ran a mic and speakers on one device (a headset)
+through one IOProc, which runs every stream of the device, so muted, the mic
+kept running and macOS's mic indicator stayed on. The Mac's `WebRTC.framework`
+is therefore Rift's own build of webrtc-sdk's (same commit and settings,
+macOS arm64 only) with a patch to the module: each side has its own IOProc,
+running only its own side's streams. Rift's device picks reach the module
+through `RiftCallRoute` (patch 8), which names devices by CoreAudio UID, and
+a pick mid-call restarts only its own side.
 
-The engine records from the aggregate's first input channels, so the order of
-the two decides whose mic is heard. A pick that no order can honour (an output
-with a mic of its own, and a mic with outputs: a headset and a USB mic with a
-headphone jack) is refused, and settings say why, rather than the call quietly
-recording the output's mic; so is a pair macOS will not join (a default that
-is itself an aggregate). The way round it is a channel map on the unit, not
-yet tried. A route that changes by itself (a device unplugged, a default
-moving) takes the nearest one there is instead. Each engine the module builds
-is put on the route worked out from what CoreAudio lists at that moment, since
-the module rebuilds as soon as a device goes, before Rift's own 300 ms
-recheck; and a pick landing while an engine starts is applied once it runs.
-These were found by reading (review, Dec 5 2026) and are not yet driven.
+Driven on a Mac mini Dec 6 2026 (a debug build, in #voice with Cara on Linux,
+BlackHole as the mic, macOS's own count of apps using input read every 100 ms,
+the menu bar read by screenshot, what Rift played recorded through
+ScreenCaptureKit, and Cara's output measured):
 
-CoreAudio restarting (a driver installed, `killall coreaudiod`) takes every
-aggregate with it, the route's own too, while the mic and output it joined
-are still the same. The rebuilt engine was put back on the old aggregate's id,
-which macOS refused (-10851), and the call stayed silent until rejoined. The
-route now makes its aggregate again when it is gone. Driven on a Mac mini
-Dec 5 2026 (BlackHole as the mic, the speakers as the output): after
-`killall coreaudiod` a new aggregate was made within a second and Cara's
-speech read −17 to −19 dBFS again, as before the restart.
+- BlackHole as both mic and output, the headset case: the mic let go 0.1 to
+  0.3 s after each mute and came back on unmute, and the orange mic indicator
+  was off while muted and on while not. Rift's playback ran through every mute
+  and unmute with no added silence (the speech's own pauses, repeating every
+  5.2 s, were all there and none longer). Cara heard the Mac at −16 to −18
+  dBFS after each unmute and nothing while muted.
+- BlackHole as the mic and the speakers as the output: the same release of the
+  mic, the speakers running throughout, and the voice back after each unmute.
+  This pair was silent on the engine module.
+- Switching the output in settings mid-call, to a virtual output, the HP
+  monitor and back to System default: each landed (CoreAudio showed the device
+  running), the mic did not stop, and Cara heard the Mac steadily throughout.
+- The chosen output unplugged mid-call (a virtual box taken away): the call
+  moved to the default, and back once it returned, within about a second; the
+  mic carried on. The module waits 2 s for the dead device first, so the Mac
+  plays nothing for 2 s at an unplug.
+- Push-to-talk: heard only while the key was held. A screen share with the mic
+  toggled eight times: no crash, and the mic opened and closed during it (the
+  CoreAudio module crashed in flutter_webrtc's screen-share issue 1990; that
+  crash was not seen). A clip of the last minute held the call's sound.
 
-A muted mic is closed on the Mac too, as on Linux and Windows. Stopping the
-mic track does not do it there: flutter_webrtc's stop only switches the track
-off, it stays on its sender, and the engine went on recording, so macOS's
-microphone indicator stayed on and the noise model kept running on what the
-mic heard (measured Dec 5 2026). So the call also mutes the module's engine
-(`EngineMicMute`) whenever it stops capturing, muted, deafened or muted by the
-server, in the module's `restart` mode: the engine stops and starts again
-without the mic, and with it on unmute. Push-to-talk between presses keeps the
-mic open, as everywhere. Driven on a Mac mini Dec 5 2026 (macOS's own count
-of apps using input): the mic let go about 0.1 s after a mute or deafen and
-came back on unmute, and the indicator went out. Each restart stops what the
-Mac plays for 0.15 to 0.2 s (the engine's stop and start in the system log).
-Not yet heard: the voice coming back after an unmute, which needs a real mic;
-BlackHole, the Mac mini's only input, has carried nothing in a call since the
-call route moved it onto an aggregate device.
+Not yet driven: a real headset, a MacBook's own speakers and mics (whether
+WebRTC's echo canceller does as well as Apple's there), a mic unplugged
+mid-call, and the default mic changing mid-call. BlackHole (0.7.1) also goes
+quiet for every reader a few seconds after Rift's playback leaves it; playing
+into it again brings it back. That is BlackHole's buffer, not the call, and a
+person whose mic is a loopback device like it could meet the same.
 
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down

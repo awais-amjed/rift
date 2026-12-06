@@ -362,16 +362,23 @@ Last: a full pass like the Nov 30 pre-launch test, then `macos` merges into
   to last; `setPlatformVoiceProcessingAllowed:NO`, right after the factory is
   made (flutter_webrtc patch 7), removes VPIO for good and has the module run
   WebRTC's own echo canceller, noise suppressor and gain control in software,
-  as on Linux and Windows, with Rift's models and mic volume after them; mute
-  restarts the engine without the mic (Dec 5 2026; first the input mixer,
-  which left the mic recording), since VPIO's mute needs VPIO. Chosen over
+  as on Linux and Windows, with Rift's models and mic volume after them. Since
+  Dec 6 2026 the call runs on WebRTC's CoreAudio module instead of the
+  AVAudioEngine one (patch 7 again): the engine module ran the mic and the
+  speakers through one device unit, so the two on separate devices failed,
+  and closing a muted mic meant restarting its engine, a gap in everything
+  the Mac played at each mute. The CoreAudio module opens each on its own
+  device and lets go of the mic itself when muted; Rift's own build of
+  `WebRTC.framework` gives each side its own IOProc on one device too
+  (`CALLS.md`). Chosen over
   keeping VPIO because the settings then mean the same on every desktop, a
   share's sound through the call is not voice-processed, nothing turns other
   apps or Rift's own cues and watched sound down (A's risk 3), and the switch
   lasts. Echo cancellation is WebRTC's AEC3 either way the setting is on. Cost
   if wrong: AEC3 may leave more echo than Apple's tuned canceller on a
-  MacBook's own speakers and mics; the remedy would be a setting that leaves
-  Apple's processing allowed. Not yet driven on a Mac.
+  MacBook's own speakers and mics; the remedy would be a setting that puts
+  the call back on the AVAudioEngine module with Apple's processing allowed
+  (the CoreAudio module has none). Not yet driven on a Mac.
 - flutter_webrtc's Mac code lacks Rift's patches 4 (`getStats` on a closed
   connection) and 6 (frame cryptor with no track); each workstream that touches
   that code checks whether the crash exists there and ports the patch if so.
