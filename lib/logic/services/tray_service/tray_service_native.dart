@@ -78,6 +78,12 @@ class TrayService {
     if (isShowing) return;
     if (HostPlatform.keepsRunningWithWindowClosed) {
       _quits.setMethodCallHandler(_onQuitRequested);
+      // A Mac's red light hides the window rather than closing it, icon or
+      // not: the Dock brings it back either way. Closed by AppKit, it came
+      // back to nativeapi as a new window, and Rift heard none of its events
+      // again: no focus (every message in the open chat stayed unread), no
+      // size or place saved, no second close (Dec 7 2026).
+      _hideOnClose();
     }
 
     if (Platform.isWindows) {
@@ -96,12 +102,15 @@ class TrayService {
     // with the icon still alive (Windows) and without [BeforeQuit] (both).
     // Only here, after an icon exists: without one a hidden window could
     // never come back, so the desktop's close stays a close.
-    if (Platform.isWindows || Platform.isLinux) {
-      AppWindow.keepOpenOnClose = true;
-      _closeRequests = AppWindow.events
-          .where((e) => e is WindowCloseRequestedEvent)
-          .listen((_) => _onCloseRequested());
-    }
+    if (Platform.isWindows || Platform.isLinux) _hideOnClose();
+  }
+
+  void _hideOnClose() {
+    if (_closeRequests != null) return;
+    AppWindow.keepOpenOnClose = true;
+    _closeRequests = AppWindow.events
+        .where((e) => e is WindowCloseRequestedEvent)
+        .listen((_) => _onCloseRequested());
   }
 
   TrayIcon? _createIcon() {
@@ -194,7 +203,7 @@ class TrayService {
   /// Hidden like the title bar's close button, while there is an icon to
   /// come back from.
   void _onCloseRequested() {
-    if (!isShowing) {
+    if (!isShowing && !HostPlatform.keepsRunningWithWindowClosed) {
       unawaited(quit());
       return;
     }
