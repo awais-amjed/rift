@@ -1,0 +1,2 @@
+# The Rust library, copied here before a build (scripts/macos/push.sh).
+Frameworks/

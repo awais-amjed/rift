@@ -9,16 +9,26 @@
 //! which is most of what watching cost a player (`docs/gpu-codecs/STEP3_PLAN.md`).
 //!
 //! [`session`] is the connection; [`decode`] decodes its pictures on the GPU
-//! where it can; [`frames`] is where a picture waits for the runner; [`sound`]
+//! where it can, and [`decoded`] hands the runner what libwebrtc decoded where
+//! it does (on the Mac a [`pixel_buffer`] from VideoToolbox, as it is);
+//! [`frames`] is where a picture waits for the runner; [`sound`]
 //! plays the share's sound; [`stats`] reads what the stats card shows; [`pace`]
 //! logs how evenly the pictures came; [`receive_report`] tells a sharer when
 //! its picture is received badly. Desktop only (`cfg(desktop)`, build.rs),
 //! as everything that talks to LiveKit from Rust is.
 pub(crate) mod decode;
+#[cfg(target_os = "macos")]
+#[path = "decoded/macos.rs"]
+mod decoded;
+#[cfg(not(target_os = "macos"))]
+#[path = "decoded/elsewhere.rs"]
+mod decoded;
 pub(crate) mod frames;
 #[cfg(test)]
 mod live_test;
 pub(crate) mod pace;
+#[cfg(target_os = "macos")]
+pub(crate) mod pixel_buffer;
 pub(crate) mod receive_report;
 pub(crate) mod session;
 pub(crate) mod sound;

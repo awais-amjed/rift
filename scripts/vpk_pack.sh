@@ -6,6 +6,14 @@
 #
 #   scripts/vpk_pack.sh win   build/windows/x64/runner/Release
 #   scripts/vpk_pack.sh linux build/linux/x64/release/bundle
+#   scripts/vpk_pack.sh osx   build/macos/Build/Products/Release/Rift.app
+#
+# osx runs on a Mac (vpk packs for it nowhere else) and packs the app as it
+# is, unsigned: CI holds no certificate. So it makes the full package and the
+# feed only. scripts/sign_release.sh signs the app inside on the release
+# manager's machine, packs it again around the signed app, and makes the
+# delta and the download there: a delta made here would rebuild the unsigned
+# app (RELEASING.md).
 #
 # VERSION is the release's version (default: pubspec.yaml's). The notes are
 # the tag's message on a tag build, and NOTES (a file) otherwise. With
@@ -17,8 +25,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-channel=${1:?usage: scripts/vpk_pack.sh win|linux <built app folder>}
-from=${2:?usage: scripts/vpk_pack.sh win|linux <built app folder>}
+channel=${1:?usage: scripts/vpk_pack.sh win|linux|osx <built app folder>}
+from=${2:?usage: scripts/vpk_pack.sh win|linux|osx <built app folder>}
 version=${VERSION:-$(sed -n 's/^version: //p' pubspec.yaml)}
 version=${version%%+*}
 repo_url=${REPO_URL:-https://github.com/awais-amjed/rift}
@@ -48,7 +56,7 @@ else
   : >"$notes"
 fi
 
-if [[ -n ${GH_TOKEN:-} ]]; then
+if [[ -n ${GH_TOKEN:-} && $channel != osx ]]; then
   pre=()
   [[ $version == *-* ]] && pre=(--pre)
   # The first release packed this way has nothing before it to delta from.
@@ -74,6 +82,13 @@ case $channel in
     vpk "[linux]" pack "${common[@]}" -e riftchat -i linux/packaging/rift.png \
       --categories "Network;InstantMessaging;Chat;"
     mv "$work/CodingFries.Rift.AppImage" "build/release/rift-$version-linux-x64.AppImage"
+    ;;
+  osx)
+    # Velopack's UpdateMac goes into the app beside RiftChat, with its
+    # sq.version. No .pkg installer: it would hold the unsigned app. The
+    # portable zip vpk makes instead is the unsigned app the workflow starts
+    # on each macOS it supports; the published download is made after signing.
+    vpk "[osx]" pack "${common[@]}" -e RiftChat --noInst --delta none
     ;;
   *)
     echo "Unknown channel: $channel" >&2

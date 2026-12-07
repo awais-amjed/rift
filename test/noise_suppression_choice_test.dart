@@ -68,6 +68,50 @@ void main() {
     expect(find.text('Best for a quiet room.'), findsOneWidget);
   });
 
+  // RNNoise's weights landing went loading, done, loading and done again
+  // inside one fade, leaving two fading lines with the same key: a debug
+  // build stopped on it and drew the settings red (Mac, Dec 1 2026).
+  testWidgets('a line that comes and goes twice in one fade is drawn once', (
+    tester,
+  ) async {
+    final work = ValueNotifier(NoiseFilterWork.loadingModel);
+    addTearDown(work.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider(create: (_) => ThemeCubit()),
+              BlocProvider(
+                create: (_) => ModelsCubit(models: ModelRepository(source: '')),
+              ),
+            ],
+            child: ValueListenableBuilder(
+              valueListenable: work,
+              builder: (_, now, _) => NoiseSuppressionChoice(
+                value: NoiseSuppression.dpdfnet,
+                work: now,
+                inEffect: NoiseSuppression.dpdfnet,
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    const quick = Duration(milliseconds: 20);
+    work.value = NoiseFilterWork.none;
+    await tester.pump(quick);
+    work.value = NoiseFilterWork.loadingModel;
+    await tester.pump(quick);
+    work.value = NoiseFilterWork.none;
+    await tester.pump(quick);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Loading DPDFNet…'), findsNothing);
+    expect(find.text('Best for a quiet room.'), findsOneWidget);
+  });
+
   testWidgets('says what stands in while a model downloads', (tester) async {
     await _pump(
       tester,

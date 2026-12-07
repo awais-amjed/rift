@@ -1,0 +1,15 @@
+#!/bin/sh
+# Stands in for Apple's xcrun when the Rust library is cross-compiled for the
+# Mac on Linux (build_rust.sh puts this folder first on PATH). Build scripts
+# ask xcrun for the SDK's path and version; both come from the macOS SDK
+# copied out of Xcode, named by RIFT_MACOS_SDK. Anything else is not
+# something a cross-build can answer, so it fails loudly.
+set -eu
+: "${RIFT_MACOS_SDK:?RIFT_MACOS_SDK must name a MacOSX*.sdk copied from Xcode}"
+case " $* " in
+  *" --show-sdk-path "*) echo "$RIFT_MACOS_SDK" ;;
+  *" --show-sdk-version "*)
+    python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["Version"])' \
+      "$RIFT_MACOS_SDK/SDKSettings.json" ;;
+  *) echo "xcrun stand-in: cannot answer: $*" >&2; exit 1 ;;
+esac

@@ -10,7 +10,7 @@ import '../frb_generated.dart';
 /// Run once at start, as early as possible. May apply an update downloaded
 /// before and restart into it, in which case it does not return. Returns the
 /// installed version, or `None` when this copy cannot update itself — it was
-/// not installed by Rift's installer or AppImage.
+/// not installed by Rift's installer, AppImage or Mac package.
 Future<String?> updaterStartup() =>
     RustLib.instance.api.crateApiUpdaterUpdaterStartup();
 

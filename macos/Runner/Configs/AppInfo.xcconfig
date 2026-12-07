@@ -1,14 +1,42 @@
 // Application-level settings for the Runner target.
-//
-// This may be replaced with something auto-generated from metadata (e.g., pubspec.yaml) in the
-// future. If not, the values below would default to using the project name when this becomes a
-// 'flutter create' template.
 
-// The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = rift
+// The bundle is Rift.app; the executable inside is RiftChat, the Windows
+// program's name too, so per-program rules (RivaTuner and the like) match it.
+// The window's title is set from Dart.
+PRODUCT_NAME = Rift
+EXECUTABLE_NAME = RiftChat
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = com.codingfries.rift
 
+// The link scheme Info.plist claims: rift for Rift itself, rift-dev for any
+// other bundle id (a dev build's, from Local.xcconfig), so that one never
+// takes the invites the installed Rift should get. An invite under either
+// opens the same way (InviteLink.parse reads past the scheme).
+RIFT_URL_SCHEME_com_codingfries_rift = rift
+RIFT_URL_SCHEME_OF_BUNDLE = $(RIFT_URL_SCHEME_$(PRODUCT_BUNDLE_IDENTIFIER:c99extidentifier))
+RIFT_URL_SCHEME = $(RIFT_URL_SCHEME_OF_BUNDLE:default=rift-dev)
+
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.codingfries. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Coding Fries
+
+// Signed with a certificate of Rift's own, never Apple's automatic signing:
+// Rift has no Apple team. Without Local.xcconfig the build is signed ad hoc
+// (the project's "-"), which only CI's unsigned build uses: it is signed
+// afterwards with the release certificate (docs/macos/DESIGN.md). No hardened
+// runtime: Rift is not notarized, and it loads ONNX Runtime downloaded later.
+CODE_SIGN_STYLE = Manual
+ENABLE_HARDENED_RUNTIME = NO
+
+// Apple Silicon only: the Rust library and LiveKit's WebRTC under it are
+// built for arm64 alone (scripts/macos/README.md). A release build is
+// otherwise universal, and its Intel half has no Rust library to link.
+ARCHS = arm64
+
+// The runner's own native pieces (Runner/Native) are Objective-C; Swift
+// reaches them through this header.
+SWIFT_OBJC_BRIDGING_HEADER = Runner/Native/RiftNative.h
+
+// A dev build's bundle id, name and signing identity, written by
+// scripts/macos/run.sh and never committed.
+#include? "Local.xcconfig"

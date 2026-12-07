@@ -1,5 +1,6 @@
 # A noise model on the microphone, inside libwebrtc's own audio processing.
-# Linked into the runner on Linux and Windows; see noise_filter.h.
+# Linked into the runner on Linux and Windows; see noise_filter.h. The Mac
+# builds the same core with its own glue from rust/build.rs instead.
 cmake_minimum_required(VERSION 3.14)
 project(rift_noise_filter LANGUAGES C CXX)
 
@@ -45,8 +46,10 @@ endif()
 # reaches libwebrtc the same way, and takes the mic from the filter.
 add_library(rift_noise_filter STATIC
   "../call_clip/call_clip.cc"
+  "../call_clip/call_clip_core.cc"
   "../call_clip/clip_store.cc"
   "limiter.cc"
+  "noise_core.cc"
   "noise_filter.cc"
   "rate_converter.cc"
 )

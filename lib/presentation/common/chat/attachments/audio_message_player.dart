@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,7 +8,8 @@ import '../../../../data/classes/attachment.dart';
 import '../../../../data/constants.dart';
 import '../../../../logic/cubits/media/media_cubit.dart';
 import '../../../../logic/cubits/theme/theme_cubit.dart';
-import '../../../../logic/services/chat_audio_source.dart';
+import '../../../../logic/helper_methods.dart';
+import '../../../../logic/services/chat_sound/chat_sound_player.dart';
 import '../../../../logic/services/media_sniff.dart';
 import '../../../theme/app_shadows.dart';
 import '../../../theme/app_text.dart';
@@ -19,9 +20,8 @@ import 'attachment_saving.dart';
 import 'video/attachment_video_card.dart';
 
 /// Inline player for an audio attachment (voice note or attached audio file).
-/// Bytes are fetched + decrypted lazily on first play via [loader]; playback is
-/// driven by the `audioplayers` package, from memory where it can
-/// ([ChatAudioSource]). A file that turns out to hold a video
+/// Bytes are fetched + decrypted lazily on first play via [loader], and played
+/// from memory by a [ChatSoundPlayer]. A file that turns out to hold a video
 /// ([isoMediaHasVideo]) is not played as sound: the card becomes a video card.
 class AudioMessagePlayer extends StatefulWidget {
   final Attachment attachment;
@@ -38,8 +38,7 @@ class AudioMessagePlayer extends StatefulWidget {
 
 class _AudioMessagePlayerState extends State<AudioMessagePlayer>
     with AttachmentSaving {
-  final AudioPlayer _player = AudioPlayer();
-  ChatAudioSource? _source;
+  final ChatSoundPlayer _sound = ChatSoundPlayer();
 
   /// The bytes last checked for a video, and what they held. The answer is
   /// read from what [MediaCubit] holds on every build rather than kept here,
@@ -59,6 +58,9 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
 
   bool _loading = false;
   bool _playing = false;
+
+  /// Whether the player has said why it could not play ([ChatSoundPlayer.problems]).
+  bool _problemShown = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
@@ -68,53 +70,64 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer>
     if (widget.attachment.durationMs != null) {
       _duration = Duration(milliseconds: widget.attachment.durationMs!);
     }
-    _player.onPlayerStateChanged.listen((state) {
+    _sound.playingChanges.listen((playing) {
       if (!mounted) return;
-      setState(() => _playing = state == PlayerState.playing);
+      setState(() => _playing = playing);
     });
-    _player.onDurationChanged.listen((d) {
-      if (mounted) setState(() => _duration = d);
+    // The length the file states, read from its MP4 header by the sender,
+    // wins over the player's. AVFoundation takes Apple's 2112 samples of
+    // encoder delay off whatever the file says: 25 ms short of the 5 s of
+    // a file FFmpeg made, so a voice note of 2 s turned 0:01 as it
+    // started on a Mac (Dec 4 2026).
+    _sound.durationChanges.listen((d) {
+      if (mounted && (widget.attachment.durationMs ?? 0) <= 0) {
+        setState(() => _duration = d);
+      }
     });
-    _player.onPositionChanged.listen((p) {
+    _sound.positionChanges.listen((p) {
       if (mounted) setState(() => _position = p);
     });
-    _player.onPlayerComplete.listen((_) {
+    _sound.completions.listen((_) {
       if (mounted) setState(() => _position = Duration.zero);
+    });
+    _sound.problems.listen((why) {
+      _problemShown = true;
+      if (mounted) HelperMethods.showError(error: why);
     });
   }
 
   @override
   void dispose() {
-    final source = _source;
-    _player.dispose().whenComplete(() => source?.release());
+    unawaited(_sound.dispose());
     super.dispose();
   }
 
   Future<void> _toggle() async {
     if (_playing) {
-      await _player.pause();
+      await _sound.pause();
       return;
     }
-    final ready = _source;
-    if (ready != null) {
-      await _player.resume();
+    if (_sound.loaded) {
+      await _sound.resume();
       return;
     }
+    // The dots stay up, and the button off, until the player has started:
+    // decoding an Ogg sound takes a while, and a second press in that time
+    // started a second player.
     setState(() => _loading = true);
     final data = await widget.loader(widget.attachment);
     final video = _holdsVideo(data);
-    final source = data == null || video
-        ? null
-        : await ChatAudioSource.of(data, widget.attachment.mime);
-    if (!mounted) {
-      await source?.release();
+    if (!mounted) return;
+    if (data == null || video) {
+      setState(() => _loading = false);
       return;
     }
-    setState(() {
-      _source = source;
-      _loading = false;
-    });
-    if (source != null) await _player.play(source.source);
+    final played = await _sound.start(data, widget.attachment.mime);
+    if (mounted) setState(() => _loading = false);
+    // A player that said why already needs no second toast saying it failed.
+    if (!played && mounted && !_problemShown) {
+      HelperMethods.showError(error: 'This sound could not be played.');
+    }
   }
 
   String _fmt(Duration d) {

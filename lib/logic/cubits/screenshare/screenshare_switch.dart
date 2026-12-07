@@ -17,9 +17,9 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
   /// and anything else keeps what the share plays. The dialog's own draft
   /// holds the saved settings' sound, which is not the share's.
   ///
-  /// A switch that fails leaves the share as it was on Linux, where the old
-  /// capture runs until the new one has a picture; on Windows the old one is
-  /// already gone, and Rust ends the share (`SourceClosed`).
+  /// A switch that fails leaves the share as it was on Linux and the Mac,
+  /// where the old capture runs until the new one has a picture; on Windows
+  /// the old one is already gone, and Rust ends the share (`SourceClosed`).
   Future<void> switchSource({
     required ScreenShareSettings settings,
     String? portalChoice,
@@ -42,7 +42,9 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
       final soundOn = await switchScreenshare(
         source: ShareSource(
           captureFullScreen: settings.captureFullScreen,
-          selectedVideoSourceIndex: settings.selectedVideoSourceIndex,
+          selectedVideoSourceIndex: settings.listedSourceIndex(
+            picksInApp: HostPlatform.picksShareSourceInApp,
+          ),
           portalChoice: portalChoice,
           selectedAudioSource: settings.selectedAudioSource,
           selectedAudioSourcePid: settings.selectedVideoSourcePid,

@@ -1,4 +1,5 @@
-//! The thread a GPU encoder runs on: FFmpeg's, on Linux and Windows.
+//! The thread a GPU encoder runs on: FFmpeg's, on Linux and Windows, and
+//! VideoToolbox's on the Mac.
 //!
 //! One picture waits for the encoder, and a newer one replaces it, since a
 //! picture that waited behind a newer one is only delay. WebRTC's keyframe and
@@ -32,7 +33,7 @@
 //! goes with the next picture the gate lets through.
 use super::frame_rate::FrameRateScale;
 use super::key_pacing::Keyframes;
-use super::{clamp_bitrate, EncodedSink, EncoderInput, EncoderSettings, Nv12Frame};
+use super::{clamp_bitrate, EncodedSink, EncoderInput, EncoderSettings, KeyframeWanted, Nv12Frame};
 use crate::screenshare::latest::{self, Putter, Taker};
 use crate::screenshare::rate_gate;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -73,7 +74,9 @@ pub(super) enum EncodeError {
     /// and the one before went out in its place, so a keyframe asked for still
     /// went. The picture is tried again on the next tick unless a newer one
     /// comes first: on a still screen it is the last change, and viewers kept
-    /// the one before it until the screen changed again.
+    /// the one before it until the screen changed again. Only FFmpeg's
+    /// library says so.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Instead,
 }
 
@@ -90,11 +93,25 @@ pub(super) trait Session {
     /// false with none it can repeat (one from memory is not kept). An error
     /// ends the share's use of the encoder.
     fn repeat(&mut self, timestamp_us: i64, keyframe: bool) -> Result<bool, String>;
-    /// Whether it takes a picture on the GPU, [`EncoderInput::DmaBuf`] or
-    /// [`EncoderInput::Wgc`]; one that does not fails on it.
+    /// Whether it takes a picture on the GPU, [`EncoderInput::DmaBuf`],
+    /// [`EncoderInput::Wgc`] or [`EncoderInput::Surface`]; one that does not
+    /// fails on it.
     fn takes_gpu_picture(&self) -> bool;
     /// Whether each picture stays in the encoder until the next goes in.
     fn holds_one_back(&self) -> bool;
+    /// Whether it counts its budget in pictures, so that pictures coming
+    /// slower than the rate it was opened at each get only their share of
+    /// the target ([`FrameRateScale`]). FFmpeg's GPU encoders do; VideoToolbox
+    /// budgets by the pictures' timestamps, and scaled it would spend up to
+    /// three times WebRTC's target.
+    fn budgets_by_picture(&self) -> bool;
+    /// A picture the encoder dropped after `encode` took it, if one was since
+    /// the last ask: whether one of them was to be a keyframe. Only an
+    /// encoder that answers on its own thread (VideoToolbox) drops one
+    /// unseen; FFmpeg's say so from `encode`.
+    fn dropped(&mut self) -> Option<bool> {
+        None
+    }
 }
 
 /// How long a picture may stay in an encoder that holds one back before it is
@@ -127,6 +144,8 @@ pub(crate) struct GpuEncoder {
     // Read by the Wayland capture, which only Linux has.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     import_failed: Arc<Mutex<Option<ImportFailed>>>,
+    // Asked by Linux's and Windows' captures: VideoToolbox always takes one.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     takes_gpu_picture: bool,
     /// Pictures a newer one replaced while they waited for the encoder,
     /// since the feed last asked: the encoder falling behind, for the log.
@@ -229,6 +248,7 @@ impl GpuEncoder {
 
     /// Whether the encoder takes a picture on the GPU: VAAPI's does, and NVENC's
     /// where its GL side opened on Linux or its D3D11 side on Windows.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn takes_gpu_picture(&self) -> bool {
         self.takes_gpu_picture
     }
@@ -309,6 +329,8 @@ fn recycle(spare: &Mutex<Vec<Vec<u8>>>, input: EncoderInput) {
         EncoderInput::DmaBuf(frame) => drop(frame),
         #[cfg(target_os = "windows")]
         EncoderInput::Wgc(frame) => drop(frame),
+        #[cfg(target_os = "macos")]
+        EncoderInput::Surface(frame) => drop(frame),
     }
 }
 
@@ -362,6 +384,7 @@ fn run<S, F>(
     );
     let mut current = (target, rate_gate::encoder_buffer_bits(target));
     let mut scale = FrameRateScale::new(settings.fps);
+    let by_picture = session.budgets_by_picture();
     // The first picture, and any a viewer asks for, must be one it can start
     // from; a request that arrives while a picture is being dropped waits for
     // the next.
@@ -380,12 +403,18 @@ fn run<S, F>(
     let mut held: Option<Instant> = None;
     // A picture that went out as the one before it ([`EncodeError::Instead`]).
     let mut again: Option<EncoderInput> = None;
+    // A picture the encoder dropped after taking it ([`Session::dropped`]):
+    // a still screen repeats at once rather than in a second.
+    let mut owed = false;
     // The pictures offered so far, and when that last went up: a gate that
     // left out the last picture holds the screen only while they still come.
     let mut offered_seen = (shared.offered.load(Ordering::Relaxed), Instant::now());
     #[cfg(test)]
     let mut fed = 0u32;
     loop {
+        // VideoToolbox and CoreVideo are called for every picture.
+        #[cfg(target_os = "macos")]
+        let _pool = crate::autorelease::pool();
         let wait = match held {
             Some(since) => push_after
                 .saturating_sub(since.elapsed())
@@ -425,6 +454,12 @@ fn run<S, F>(
             (sink.keyframe_wanted(), sink.bitrate_wanted())
         };
         keys.heard(wanted_key);
+        if let Some(keyframe) = session.dropped() {
+            if keyframe {
+                keys.heard(KeyframeWanted::Mend);
+            }
+            owed = true;
+        }
         if let Some(requested) = wanted_rate {
             target = clamp_bitrate(requested, settings.max_bitrate_bps);
             let asked = requested.min(u64::from(settings.max_bitrate_bps)) as u32;
@@ -440,7 +475,7 @@ fn run<S, F>(
             shared.left_out.load(Ordering::Relaxed) && offered_seen.1.elapsed() < GATE_HOLDS_FOR;
         let before = scale.scale();
         scale.observe(offered, Instant::now());
-        if scale.scale() != before {
+        if by_picture && scale.scale() != before {
             log::info!(
                 "encoder: {name}: {:.0} of {} pictures a second come, so each gets {:.2}x the \
                  rate's share",
@@ -449,7 +484,8 @@ fn run<S, F>(
                 scale.scale(),
             );
         }
-        let rate = (scale.rate(target), rate_gate::encoder_buffer_bits(target));
+        let each = if by_picture { scale.rate(target) } else { target };
+        let rate = (each, rate_gate::encoder_buffer_bits(target));
         #[cfg(test)]
         if super::test_hooks::IGNORE_RATE.load(Ordering::Relaxed) {
             // Heard, so the rest of the share knows the target, but not
@@ -477,9 +513,10 @@ fn run<S, F>(
             }
             let still = at.elapsed();
             let push = held.is_some_and(|since| since.elapsed() >= push_after);
-            if !keys.due(Instant::now()) && !push && still < REPEAT_AFTER {
+            if !keys.due(Instant::now()) && !push && !owed && still < REPEAT_AFTER {
                 continue;
             }
+            owed = false;
             let timestamp_us = timestamp_us + still.as_micros() as i64;
             #[cfg(test)]
             if super::test_hooks::FAIL_REPEAT.load(Ordering::Relaxed) {
@@ -505,6 +542,8 @@ fn run<S, F>(
                         EncoderInput::DmaBuf(_) => None,
                         #[cfg(target_os = "windows")]
                         EncoderInput::Wgc(_) => None,
+                        #[cfg(target_os = "macos")]
+                        EncoderInput::Surface(_) => None,
                     };
                     match result {
                         // Only a picture on the GPU goes out as another.
@@ -536,6 +575,7 @@ fn run<S, F>(
             continue;
         };
         let timestamp_us = input.timestamp_us();
+        owed = false;
         let result = session.encode(&input, key_now);
         match input {
             EncoderInput::Nv12(frame) if result.is_ok() => {
@@ -612,6 +652,9 @@ mod tests {
         stamps: Vec<i64>,
         /// Whether each picture encoded was asked to be a keyframe.
         keys: Vec<bool>,
+        /// A picture the encoder drops unseen, as VideoToolbox can: whether
+        /// it was to be a keyframe.
+        drop: Option<bool>,
     }
 
     struct FakeSession {
@@ -625,6 +668,8 @@ mod tests {
         holds: bool,
         /// The encode, counted from 0, that sends the picture before instead.
         instead_at: Option<usize>,
+        /// Whether it counts its budget in pictures, as FFmpeg's do.
+        by_picture: bool,
     }
 
     impl Session for FakeSession {
@@ -664,6 +709,14 @@ mod tests {
 
         fn holds_one_back(&self) -> bool {
             self.holds
+        }
+
+        fn budgets_by_picture(&self) -> bool {
+            self.by_picture
+        }
+
+        fn dropped(&mut self) -> Option<bool> {
+            self.asked.lock().unwrap().drop.take()
         }
     }
 
@@ -711,17 +764,29 @@ mod tests {
         (encoder, asked, keyframe)
     }
 
+    type Fake = (
+        GpuEncoder,
+        Arc<Mutex<Asked>>,
+        Wanted,
+        Arc<Mutex<Option<u64>>>,
+    );
+
     fn fake_with_rate(
         import_fails: Option<(u32, u64)>,
         repeats_itself: bool,
         holds: bool,
         rate: Option<u64>,
-    ) -> (
-        GpuEncoder,
-        Arc<Mutex<Asked>>,
-        Wanted,
-        Arc<Mutex<Option<u64>>>,
-    ) {
+    ) -> Fake {
+        fake_budgeting(import_fails, repeats_itself, holds, rate, true)
+    }
+
+    fn fake_budgeting(
+        import_fails: Option<(u32, u64)>,
+        repeats_itself: bool,
+        holds: bool,
+        rate: Option<u64>,
+        by_picture: bool,
+    ) -> Fake {
         let asked = Arc::new(Mutex::new(Asked::default()));
         let keyframe = Arc::new(Mutex::new(KeyframeWanted::No));
         let session = FakeSession {
@@ -730,6 +795,7 @@ mod tests {
             repeats_itself,
             holds,
             instead_at: None,
+            by_picture,
         };
         let rate = Arc::new(Mutex::new(rate));
         let encoder = GpuEncoder::start(
@@ -760,6 +826,20 @@ mod tests {
         assert!((900_000..=1_100_000).contains(&last), "{rates:?}");
         // The gate still holds the encoder to what WebRTC asked for.
         assert_eq!(encoder.bitrate(), 500_000);
+    }
+
+    #[test]
+    fn an_encoder_that_budgets_by_time_is_left_at_webrtcs_rate() {
+        // VideoToolbox, fed half the pictures it was opened for: it already
+        // spends its average a second, so scaled it would send twice the target.
+        let (encoder, asked, _, _) = fake_budgeting(None, true, false, Some(500_000), false);
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(2500) {
+            encoder.note_offered();
+            encoder.submit_input(picture());
+            thread::sleep(Duration::from_millis(1000 / 15));
+        }
+        assert_eq!(asked.lock().unwrap().rates, vec![500_000]);
     }
 
     #[test]
@@ -803,6 +883,7 @@ mod tests {
             repeats_itself: true,
             holds: false,
             instead_at: Some(1),
+            by_picture: true,
         };
         let encoder = GpuEncoder::start(
             SETTINGS,
@@ -954,6 +1035,37 @@ mod tests {
             == 1));
         want(&keyframe, KeyframeWanted::Mend);
         assert!(until(Duration::from_millis(150), || {
+            asked.lock().unwrap().repeats == vec![true]
+        }));
+    }
+
+    #[test]
+    fn a_picture_the_encoder_dropped_is_repeated_at_once() {
+        let (encoder, asked, _) = fake(None);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .pictures
+            == 1));
+        asked.lock().unwrap().drop = Some(false);
+        assert!(until(Duration::from_millis(300), || {
+            asked.lock().unwrap().repeats == vec![false]
+        }));
+    }
+
+    #[test]
+    fn a_keyframe_the_encoder_dropped_is_asked_for_again() {
+        let (encoder, asked, _) = fake(None);
+        encoder.submit_input(picture());
+        assert!(until(Duration::from_millis(200), || asked
+            .lock()
+            .unwrap()
+            .pictures
+            == 1));
+        // Its first picture was the keyframe, dropped: the repeat is one too.
+        asked.lock().unwrap().drop = Some(true);
+        assert!(until(Duration::from_millis(300), || {
             asked.lock().unwrap().repeats == vec![true]
         }));
     }

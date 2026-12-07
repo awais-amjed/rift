@@ -22,6 +22,19 @@ class HostPlatform {
   static bool get drawsOwnWindowChrome =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
+  /// Whether closing the window leaves the app running, as a Mac app's does:
+  /// Rift stays in the Dock and the menu bar, and quitting is the app's own
+  /// (Cmd+Q, or Quit in the menu bar icon's menu). So Rift's own quit ends
+  /// the app rather than closing the window, and the system's quit asks Rift
+  /// first, so the call is left and the open chat saved (`TrayService`).
+  static bool get keepsRunningWithWindowClosed => !kIsWeb && Platform.isMacOS;
+
+  /// Whether the window keeps the system's own close, minimise and zoom
+  /// buttons in Rift's title bar, rather than Rift drawing its own: a Mac's
+  /// traffic lights, at the left, which every Mac app has and Mac users
+  /// reach for. Rift's bar leaves room for them and hides them with itself.
+  static bool get drawsSystemWindowButtons => !kIsWeb && Platform.isMacOS;
+
   /// Whether the display has cutouts and system bars to keep clear of.
   ///
   /// Only ever a reason to *check* the insets, never to assume them — a
@@ -53,85 +66,149 @@ class HostPlatform {
   /// the call's: where Rift plays both itself, on a device it opens (the watch
   /// connection's sound player, the cue player). Elsewhere a share's sound
   /// comes through the call, and the sounds play on the system's default.
+  /// The Mac plays both through CoreAudio (not yet driven on a Mac).
   static bool get splitsSoundOutputs =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the call shortcuts work with Rift in the background: the
-  /// Windows hook and the Linux desktop's portal. macOS has neither yet, so
-  /// there they are only heard while Rift is in front.
+  /// Windows hook, the Linux desktop's portal, and the Mac runner's event tap
+  /// once Input Monitoring is allowed ([hookNeedsPermission]; driven on a Mac
+  /// Dec 2 2026).
   static bool get hearsShortcutsAnywhere =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
-  /// Whether the last stretch of a call can be kept for clips: the runners
-  /// that hold libwebrtc's playout (`native/call_clip`). The phones, macOS
-  /// and the browser play the call where Rift cannot reach it.
+  /// Whether the runner hooks keys and mouse buttons itself, from any app, and
+  /// reports them on `rift/ptt_keys` (`KeyHook`): the Windows hook and the Mac
+  /// event tap. On Linux the desktop delivers the keys instead.
+  static bool get hooksKeys =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+
+  /// Whether that hook hears nothing until the user allows it in the system's
+  /// settings: macOS's Input Monitoring. Until then the keys work only in
+  /// Rift's window, and Settings says so, with a way to the pane.
+  static bool get hookNeedsPermission => !kIsWeb && Platform.isMacOS;
+
+  /// Whether the last stretch of a call can be kept for clips: where Rift
+  /// taps libwebrtc's playout (`native/call_clip`), in the runner on Windows
+  /// and Linux, and on the Mac through flutter_webrtc's audio processing
+  /// (not yet driven on a Mac). The phones and the browser play the call
+  /// where Rift cannot reach it.
   static bool get clipsCalls =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether a screen share can carry the computer's audio.
   ///
-  /// Windows has WASAPI loopback and Linux has PulseAudio monitors; both are
-  /// wired up in the Rust crate. macOS would need ScreenCaptureKit, which is
-  /// not, so there the toggle is hidden and the share is video only rather
-  /// than a toggle that does nothing.
+  /// Windows has WASAPI loopback and Linux has PulseAudio monitors. A Mac has
+  /// ScreenCaptureKit's audio of whatever Apple's picker chose: every app's
+  /// for a screen, the window's app's for a window, Rift's own left out
+  /// (`rust/src/sharing/audio/macos.rs`; not yet driven on a Mac). Elsewhere
+  /// the toggle is hidden and the share is video only rather than a toggle
+  /// that does nothing.
   static bool get capturesSystemAudio =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// Whether an application's sound can be shared on its own, picked from a
+  /// list of what is playing (the sound share). Windows lists processes and
+  /// Linux PulseAudio streams. A Mac's would have no picture for its sound
+  /// to follow: it would pick the app in Apple's picker, which is not built,
+  /// so there the button is left out.
+  static bool get sharesSoundAlone =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   /// Whether WebRTC records the mic through the OS's own echo canceller.
   ///
   /// On Windows it does whenever echo cancellation is on, and that canceller
   /// gives no microphone audio while nothing is played out — which WebRTC
-  /// does not allow for. See `_CaptureReviveMixin` in the LiveKit cubit.
+  /// does not allow for. See `_CaptureReviveMixin` in the LiveKit cubit. The
+  /// Mac's (Apple's voice processing) is turned off for WebRTC's own
+  /// (`third_party/flutter_webrtc`, patch 7).
   static bool get recordsThroughOsEchoCanceller =>
       !kIsWeb && Platform.isWindows;
 
   /// Whether H264 is only ever encoded on the GPU here, never on the CPU
   /// (`ARCHITECTURE.md`, "Encoding a share on the GPU"), so the codec is
-  /// offered only where a GPU encoder works. On Windows Rift encodes it
-  /// itself through Media Foundation; on Linux through NVENC on an NVIDIA GPU,
-  /// or else FFmpeg's VAAPI encoder on Intel's and AMD's. macOS has the OS's
-  /// own encoder.
+  /// offered only where a GPU encoder works. Rift encodes it itself: through
+  /// FFmpeg's NVENC, AMF or Quick Sync on Windows, its NVENC or VAAPI on
+  /// Linux, and VideoToolbox's hardware encoder on the Mac (not yet driven on
+  /// a Mac).
   static bool get encodesH264OnGpuOnly =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether a release of Rift can replace itself here (`rust/src/updater`):
-  /// Velopack's installer on Windows and its AppImage on Linux. Whether this
-  /// particular copy was installed that way is `UpdateRepository`'s answer.
+  /// Velopack's installer on Windows, its AppImage on Linux and its
+  /// `Rift.app` on macOS (driven on a Mac Dec 2 2026). Whether this particular
+  /// copy was installed that way is `UpdateRepository`'s answer.
   static bool get selfUpdates =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the settings mic test reads the microphone itself rather than
-  /// through WebRTC, which records nothing outside a call. Windows and Linux
-  /// have the reader (see `mic_test_capture.dart`); elsewhere the test keeps
-  /// to WebRTC.
+  /// through WebRTC, which records nothing outside a call. Windows, Linux and
+  /// macOS have the reader (see `mic_test_capture.dart`; CoreAudio on the
+  /// Mac, driven outside a call Dec 1 2026); elsewhere the test keeps to
+  /// WebRTC.
   static bool get micTestReadsDevice =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether the settings mic test plays the microphone back, and so mutes
   /// and deafens you while it runs: where it reads the device itself, and in
-  /// the browser, whose own track can simply be played. Android and macOS
-  /// would need a player of their own.
+  /// the browser, whose own track can simply be played. Android would need a
+  /// player of its own.
   static bool get micTestPlaysBack => kIsWeb || micTestReadsDevice;
 
   /// Whether Rift's own sounds can be played on a chosen output device. The
-  /// audio player cannot pick one on the desktop, so Windows and Linux play
-  /// them through the Rust library (`api/cue.rs`); elsewhere they stay on the
-  /// player and the system's choice.
+  /// audio player cannot pick one on the desktop, so Windows, Linux and macOS
+  /// play them through the Rust library (`api/cue.rs`; CoreAudio on the Mac,
+  /// driven there Dec 1 2026); elsewhere they stay on the player and the
+  /// system's choice.
   static bool get playsCuesOnChosenOutput =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// Whether a chat sound plays through the chat video player rather than
+  /// the audio player: the Mac, where the audio player writes the bytes it is
+  /// handed to the temporary folder, and an attachment is decrypted message
+  /// content that never goes to disk (`ChatSoundPlayer`; driven on a Mac
+  /// Dec 1 and Dec 4 2026).
+  static bool get playsChatSoundAsClip => !kIsWeb && Platform.isMacOS;
 
   /// Whether a soundboard clip in Ogg plays only through the Rust library,
   /// even on the default device. Windows has no Ogg reader for a desktop app,
   /// and the audio player goes through the same Media Foundation, so it played
-  /// such a clip as silence (`rust/src/clips/sound_ogg.rs`).
-  static bool get playsOggOnlyThroughRust => !kIsWeb && Platform.isWindows;
+  /// such a clip as silence (`rust/src/clips/sound_ogg.rs`). The Mac's
+  /// AVFoundation, the audio player's there, reads no Ogg either.
+  static bool get playsOggOnlyThroughRust =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+
+  /// Whether a chat sound in Ogg or WebM is decoded by the Rust library
+  /// before it plays (`PlayableChatSound`): where Ogg is not read, as for
+  /// [playsOggOnlyThroughRust], and the Mac reads no WebM either, which a
+  /// voice message recorded on the web is. Windows takes the same path for
+  /// both, so neither rests on what Media Foundation has installed.
+  static bool get decodesChatSoundsInRust =>
+      !kIsWeb && (Platform.isWindows || Platform.isMacOS);
+
+  /// Whether a WebM sound the Rust library cannot decode is handed to the
+  /// system's player as it came. Rift's reader takes WebM Opus and nothing
+  /// else; Media Foundation reads Matroska with other codecs too, and the
+  /// Mac's player reads no WebM at all.
+  static bool get playsUndecodedWebm => !kIsWeb && !Platform.isMacOS;
+
+  /// Whether every soundboard clip plays through the Rust library, on the
+  /// default device too, whatever its format. The Mac's audio player is
+  /// AVFoundation's, which tells a file's format by its name, and the
+  /// soundboard's cache names its files by a hash: every clip played on the
+  /// default device failed to load there (Dec 1 2026). The Rust library
+  /// decodes them all on the Mac (Extended Audio File Services, and Ogg
+  /// itself).
+  static bool get playsSoundboardOnlyThroughRust => !kIsWeb && Platform.isMacOS;
 
   /// Whether a call heard before the microphone has run plays at 16 kHz.
   ///
   /// The desktop WebRTC library flutter_webrtc ships always installs a
   /// render pre-processor, so every frame played is rebuilt from the audio
   /// processing module's copy, and that copy runs at 16 kHz until something
-  /// has been recorded. See `PlayoutWarmup`.
+  /// has been recorded. See `PlayoutWarmup`. flutter_webrtc's Mac
+  /// `AudioManager` installs one too, so the Mac may do the same, but it has
+  /// not been measured there; off there until it is.
   static bool get playoutFollowsMicRate =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
@@ -142,22 +219,31 @@ class HostPlatform {
   /// system default is at the time — following it when it changes, mid-call
   /// included. So on Linux it
   /// *is* "System default", rather than a second copy of a device to pick.
+  /// The Mac's (WebRTC's CoreAudio module, flutter_webrtc's patch 7) puts
+  /// one first too, with the id "default", and the plugin's call route
+  /// starts a side on it again on the new default when the default changes
+  /// (flutter_webrtc's `RIFT_PATCHES.md`, patch 8).
   /// See `AudioDevices.systemDefault`.
-  static bool get listsDefaultAudioDevice => !kIsWeb && Platform.isLinux;
+  static bool get listsDefaultAudioDevice =>
+      !kIsWeb && (Platform.isLinux || Platform.isMacOS);
 
   /// Whether Rift has to watch for audio devices coming and going itself.
   /// WebRTC never reports a change on Linux, where its device observer is
   /// not implemented, and on Windows it did not report the default changing
   /// (Windows 10 VM, Nov 29 2026), which a call on "System default" follows
-  /// ([followsDefaultAudioDeviceByHand]). Elsewhere `Hardware.onDeviceChange`
+  /// ([followsDefaultAudioDeviceByHand]). On the Mac its module reports
+  /// devices added and removed but never the default moving, which renames
+  /// its default entry, and nothing while it is not running; CoreAudio's own
+  /// notifications carry them there. Elsewhere `Hardware.onDeviceChange`
   /// carries them.
   static bool get watchesAudioDevicesItself =>
-      !kIsWeb && (Platform.isLinux || Platform.isWindows);
+      !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
   /// Whether a call on "System default" has to be moved to a new default by
   /// Rift. WebRTC's device module on Windows opens the endpoint it was given
-  /// by id and stays there; on Linux its default entry follows the system,
-  /// and in a browser the browser does. See `AudioDevices.movedTo`.
+  /// by id and stays there; on Linux and the Mac its default entry follows
+  /// the system, and in a browser the browser does. See
+  /// `AudioDevices.movedTo`.
   static bool get followsDefaultAudioDeviceByHand =>
       !kIsWeb && Platform.isWindows;
 
@@ -173,9 +259,11 @@ class HostPlatform {
   /// Windows has a keyboard hook that sees the key in any app. Linux has the
   /// desktop's GlobalShortcuts portal for that, and falls back to the key
   /// working only while Rift is focused where the portal is missing. macOS
-  /// would need an accessibility-permission event tap, which is not built.
+  /// has the runner's event tap, which hears other apps once Input Monitoring
+  /// is allowed, and the key works in Rift's window until then (driven on a
+  /// Mac Dec 2 2026).
   static bool get hasPushToTalk =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
 
   /// Whether push-to-talk asks the desktop for the key, through the
   /// GlobalShortcuts portal, rather than taking it with a hook — so there is a
@@ -188,17 +276,25 @@ class HostPlatform {
   ///
   /// Linux under Wayland asks the desktop's portal instead, so there is no
   /// list to show up front and nothing to require before starting. X11 lets
-  /// Rift list every window itself.
+  /// Rift list every window itself. A Mac asks Apple's picker: ScreenCaptureKit
+  /// lists only the picker's placeholder, never the screens, and capturing
+  /// without the picker brings macOS's recurring prompt to allow it.
   static bool get picksShareSourceInApp =>
-      !kIsWeb && !(Platform.isLinux && _underWayland);
+      !kIsWeb && !(Platform.isLinux && _underWayland) && !Platform.isMacOS;
 
   /// Whether a share can be captured on the GPU, so the choice is offered.
   ///
   /// Every Windows build, whatever its GPU: the share takes Rift's own
   /// capture there by default, and turning it off is always safe. Linux
-  /// only under Wayland, where Rift has its own capture.
+  /// only under Wayland, where Rift has its own capture. Every Mac: a share
+  /// in H264 or H265 takes Rift's own ScreenCaptureKit stream, its pictures
+  /// staying on the GPU for VideoToolbox; off, libwebrtc's capturer reads them
+  /// from memory (not yet driven on a Mac).
   static bool get capturesShareOnGpu =>
-      !kIsWeb && (Platform.isWindows || (Platform.isLinux && _underWayland));
+      !kIsWeb &&
+      (Platform.isWindows ||
+          (Platform.isLinux && _underWayland) ||
+          Platform.isMacOS);
 
   /// Whether Rift runs the desktop's window picker itself, before the share,
   /// to learn which app the window belongs to (`WindowSharePortal`). Only
@@ -210,7 +306,8 @@ class HostPlatform {
 
   /// Whether a window share's sound is picked after the window, from a guess
   /// at its app (`ShareSoundMatch`), and can be remembered per app: Linux,
-  /// where the window's app is known — X11, or [picksShareWindowItself].
+  /// where the window's app is known — X11, or [picksShareWindowItself]. A
+  /// Mac needs no guess: ScreenCaptureKit records the picked window's app.
   static bool get matchesWindowSound =>
       !kIsWeb && Platform.isLinux && (!_underWayland || _savesPickedApp);
 
@@ -242,11 +339,13 @@ class HostPlatform {
   /// Whether a screen share's sound is picked by hand: every app but Rift,
   /// or one PulseAudio stream. Linux cannot tell which app a window's sound
   /// comes from; Windows finds it by the window's process, and takes every
-  /// app's but Rift's for a whole screen.
+  /// app's but Rift's for a whole screen. A Mac takes the sound of what
+  /// Apple's picker chose, the same way round, so it lists nothing.
   static bool get picksShareAudioSource => !kIsWeb && Platform.isLinux;
 
   /// Whether an audio source's `index` is a process id rather than a
   /// PulseAudio sink input. Windows lists what is playing by process and
-  /// captures one by its id; Linux lists sink inputs.
+  /// captures one by its id; Linux lists sink inputs; a Mac lists nothing
+  /// ([picksShareAudioSource]).
   static bool get listsAudioSourcesByProcess => !kIsWeb && Platform.isWindows;
 }

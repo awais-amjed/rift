@@ -14,7 +14,7 @@ enum SettingsTab {
   about;
 
   /// The tabs this device has. Keybinds are push-to-talk and the call keys,
-  /// which a phone and the web have none of; clips are Windows and Linux's
+  /// which a phone and the web have none of; clips are the desktop's
   /// ([HostPlatform.clipsCalls]).
   static List<SettingsTab> get available => [
     for (final tab in values)

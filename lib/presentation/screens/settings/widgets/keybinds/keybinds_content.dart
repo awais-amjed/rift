@@ -8,8 +8,8 @@ import 'call_shortcuts_section.dart';
 import 'push_to_talk_section.dart';
 
 /// Settings' Keybinds tab: push-to-talk, and the keys for mute and deafen.
-/// Desktop only ([SettingsTab.available]). Push-to-talk is Windows and Linux,
-/// so on a Mac the tab holds the call keys alone.
+/// Desktop only ([SettingsTab.available]), push-to-talk where
+/// [HostPlatform.hasPushToTalk].
 class KeybindsContent extends StatelessWidget {
   const KeybindsContent({super.key});
 
@@ -28,6 +28,7 @@ class KeybindsContent extends StatelessWidget {
             CallShortcutsSection(
               shortcuts: appState.callShortcuts,
               desktopActions: appState.desktopCallShortcuts,
+              hookAllowed: appState.keyHookAllowed,
             ),
           ],
         );

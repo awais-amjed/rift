@@ -133,4 +133,31 @@ void main() {
       expect(link?.inviteCode, code);
     });
   });
+
+  group('fromOpened', () {
+    // macOS hands an app its links as URLs, and from macOS 14 a URL's second
+    // `#` is not legal and comes back as `%23`.
+    test('reads an invite whose second # macOS escaped', () {
+      final link = InviteLink.fromOpened('rift://join#$server%23$code');
+
+      expect(link?.serverUrl, server);
+      expect(link?.inviteCode, code);
+    });
+
+    test('reads an invite handed over as it was written', () {
+      final link = InviteLink.fromOpened('rift://join#$server#$code');
+
+      expect(link?.serverUrl, server);
+      expect(link?.inviteCode, code);
+    });
+
+    test('leaves a %23 before the fragment alone', () {
+      final link = InviteLink.fromOpened(
+        'https://rift.example/a%23b/join#$server#$code',
+      );
+
+      expect(link?.serverUrl, server);
+      expect(link?.inviteCode, code);
+    });
+  });
 }

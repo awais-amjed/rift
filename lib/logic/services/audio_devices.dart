@@ -42,11 +42,17 @@ class AudioDevices {
   static List<MediaDevice> _pickable(List<MediaDevice> devices) =>
       devices.where((device) => !_isDefaultEntry(device)).toList();
 
-  /// WebRTC's PulseAudio module names its default entry "default: " plus the
-  /// default device's description, and gives no device an id of its own.
   static bool _isDefaultEntry(MediaDevice device) =>
       HostPlatform.listsDefaultAudioDevice &&
-      device.deviceId.startsWith('default: ');
+      namesDefaultEntry(device.deviceId);
+
+  /// Whether [deviceId] is WebRTC's default entry. Its PulseAudio module
+  /// names that entry "default: " plus the default device's description, and
+  /// gives no device an id of its own; its Mac module gives it the id
+  /// "default", and every other device its CoreAudio UID.
+  @visibleForTesting
+  static bool namesDefaultEntry(String deviceId) =>
+      deviceId == 'default' || deviceId.startsWith('default: ');
 
   /// Both lists.
   ///
@@ -75,7 +81,8 @@ class AudioDevices {
   /// Linux, where its device observer is not implemented, and on Windows not
   /// the default changing. There a watcher in the Rust library reports it
   /// instead ([HostPlatform.watchesAudioDevicesItself]): PulseAudio's events
-  /// on Linux, Windows' endpoint notifications on Windows. One watcher serves
+  /// on Linux, Windows' endpoint notifications on Windows, CoreAudio's on the
+  /// Mac. One watcher serves
   /// the whole process, started on first listen. On Linux it reaches for the
   /// sound server again if that restarts; one that could not be reached at
   /// all is tried again by the next listen.
@@ -107,7 +114,7 @@ class AudioDevices {
   /// Windows, and on Linux once a call has ended — the list comes from the
   /// system itself, under the ids WebRTC gives the same devices: the endpoint
   /// id on Windows, the description on Linux (PulseAudio, through the Rust
-  /// library). There a pick is only saved, and the next join applies it
+  /// library), the UID on the Mac (CoreAudio, likewise). There a pick is only saved, and the next join applies it
   /// ([applySaved]) — the device module it would go to is not running.
   static Future<
     ({List<MediaDevice> inputs, List<MediaDevice> outputs, bool live})
@@ -205,7 +212,8 @@ class AudioDevices {
   /// On Linux it is WebRTC's own default entry, which opens no device by name
   /// and so follows the system default as it changes (verified Oct 2 2026:
   /// changing the default mic and speaker in GNOME moved a running call with
-  /// them). On Windows it is the endpoint Windows names as the default now,
+  /// them). The Mac's is the same kind of entry (verified Dec 5 2026: the call
+  /// followed the default output as it moved). On Windows it is the endpoint Windows names as the default now,
   /// matched by id, and a later change there is followed by the call itself
   /// ([movedTo], `LiveKitCubit`).
   static Future<MediaDevice?> systemDefault({required bool isInput}) async {
@@ -343,7 +351,8 @@ class AudioDevices {
   ///
   /// The input has to be named again on every mic track because the plugin's
   /// `getUserMedia` resets the device module to the *first* listed input
-  /// whenever a track is made without one. Selecting the device here alone
+  /// whenever a track is made without one, on Linux and Windows. (On the Mac
+  /// the pick goes to the plugin's call route instead, which no track resets.) Selecting the device here alone
   /// therefore lasted only until the next mute, rejoin or rebuild — which is
   /// immediately, since the track a room raises on connect predates this.
   ///

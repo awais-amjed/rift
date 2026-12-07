@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:nativeapi/nativeapi.dart' show Application, DisplayManager;
 import 'package:window_manager/window_manager.dart';
 
 import 'gtk_window_size.dart';
+import 'host_platform.dart';
 
 /// Rift's one desktop window, through window_manager's native API
 /// (nativeapi).
@@ -79,6 +81,10 @@ abstract final class AppWindow {
     // size is GTK's own, as [size] reads it.
     if (!_isLinux || !setGtkWindowSize(window, size)) {
       window.titleBarStyle = TitleBarStyle.hidden;
+      // The hidden style takes a Mac's traffic lights away with the bar.
+      if (HostPlatform.drawsSystemWindowButtons) {
+        window.isWindowControlButtonsVisible = true;
+      }
       window.contentSize = size.toNative();
     }
     window.minimumSize = minimumSize.toNative();
@@ -105,6 +111,11 @@ abstract final class AppWindow {
 
   static void hide() => _target?.hide();
 
+  /// Shows or hides the system's own window buttons, a Mac's traffic lights
+  /// ([HostPlatform.drawsSystemWindowButtons]).
+  static set systemButtonsVisible(bool on) =>
+      _target?.isWindowControlButtonsVisible = on;
+
   static void minimize() => _target?.minimize();
 
   static void maximize() => _target?.maximize();
@@ -129,14 +140,30 @@ abstract final class AppWindow {
     return window.contentSize.toSize();
   }
 
+  /// The Mac runner's quit (`RiftQuit.h`), made on its next turn and not
+  /// inside a call from Dart, as nativeapi's quit is: that one held Dart in
+  /// the call while macOS waited for Dart's answer, then shut the engine
+  /// down under it (Dec 5 2026).
+  static const _macQuit = MethodChannel('rift/quit');
+
   static Offset? get position =>
       _tryNative<Offset?>(() => _target?.position.toOffset());
 
   /// Closes the window past [keepOpenOnClose], which ends the app once the
   /// runner sees its last window go: on Windows through WM_DESTROY, which
-  /// shuts the engine down while the message loop still runs.
+  /// shuts the engine down while the message loop still runs. On a Mac,
+  /// where a closed window leaves the app running, the runner quits the app
+  /// instead ([_macQuit]).
   static void close() {
     _keepOpen = false;
+    if (HostPlatform.keepsRunningWithWindowClosed) {
+      unawaited(
+        _macQuit.invokeMethod<void>('quitNow').catchError((Object _) {
+          _tryNative(() => Application.instance.quit(0));
+        }),
+      );
+      return;
+    }
     final window = _target;
     final closing =
         window != null &&

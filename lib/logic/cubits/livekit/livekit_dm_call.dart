@@ -66,6 +66,9 @@ mixin _DmCallConnectMixin on Cubit<LiveKitState>, _E2EEMixin {
     );
     _appCubit.setSelectedChannelId(null);
 
+    // As for a channel: the Mac's question about the mic is settled before
+    // the connect ([MicAccess]).
+    if (MicAccess.mustAsk) await MicAccess.askOnMac();
     await _callSteps.run(() async {
       // Hung up, or replaced by another call, before this had its turn.
       bool current() => _callSteps.isCurrent(turn) && state.dmCall == place;

@@ -7,10 +7,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../frb_generated.dart';
 
-/// Every active render endpoint. Empty off Windows and Linux, and empty
-/// rather than failing if the audio service cannot be reached: callers treat "nothing
-/// known" as "do not filter", which keeps a broken probe from hiding devices
-/// that would have worked.
+/// Every active render endpoint. Empty off Windows, Linux and the Mac, and
+/// empty rather than failing if the audio service cannot be reached: callers
+/// treat "nothing known" as "do not filter", which keeps a broken probe from
+/// hiding devices that would have worked.
 Future<List<AudioEndpoint>> listOutputEndpoints() =>
     RustLib.instance.api.crateApiAudioEndpointsListOutputEndpoints();
 
@@ -24,8 +24,8 @@ Future<List<AudioEndpoint>> listInputEndpoints() =>
 ///
 /// WebRTC's device module cannot be told "the default" by the plugin, only a
 /// device by its place in the list, so choosing "System default" has to be
-/// turned into a concrete endpoint first. Linux needs no such lookup: WebRTC
-/// lists the default there as an entry of its own.
+/// turned into a concrete endpoint first. Linux and the Mac need no such
+/// lookup: WebRTC lists the default there as an entry of its own.
 Future<String?> defaultOutputEndpoint() =>
     RustLib.instance.api.crateApiAudioEndpointsDefaultOutputEndpoint();
 
@@ -37,17 +37,23 @@ Future<String?> defaultInputEndpoint() =>
 /// Sends an event whenever an audio device is added or removed or the system
 /// default changes, until Dart stops listening.
 ///
-/// Linux only. WebRTC's PulseAudio module never reports a change (its device
-/// observer is not implemented there, so `ondevicechange` never fires), and a
-/// headset plugged in while settings were open stayed missing from the list.
-/// Elsewhere WebRTC reports changes itself, and the stream ends at once.
+/// Linux, Windows and the Mac. WebRTC's PulseAudio module never reports a
+/// change (its device observer is not implemented there, so `ondevicechange`
+/// never fires), and a headset plugged in while settings were open stayed
+/// missing from the list. On Windows it did not report the default changing
+/// (Windows 10 VM, Nov 29 2026), which a call on "System default" has to
+/// follow. On the Mac its module reports devices added and removed but never
+/// a default moving, which renames its "default" entry, and nothing at all
+/// while it is not running. Elsewhere WebRTC reports changes itself, and the
+/// stream ends at once.
 Stream<void> audioDeviceChanges() =>
     RustLib.instance.api.crateApiAudioEndpointsAudioDeviceChanges();
 
 /// One endpoint, and the format the system hands a shared client for it.
 class AudioEndpoint {
   /// The id WebRTC lists the same device under, so the two lists can be
-  /// matched up: the endpoint id on Windows, the description on Linux.
+  /// matched up: the endpoint id on Windows, the description on Linux, the
+  /// device's UID on the Mac.
   final String deviceId;
   final String name;
   final int channels;
@@ -57,7 +63,7 @@ class AudioEndpoint {
   /// for. Asked of Windows rather than inferred from the mix format: inside
   /// Rift's own process a 2 channel endpoint has been seen reporting an 8
   /// channel mix, which the module opened without trouble. Always true on
-  /// Linux, where PulseAudio converts any format.
+  /// Linux and the Mac, whose sound systems convert any format.
   final bool opens;
 
   const AudioEndpoint({

@@ -6,9 +6,11 @@ import '../../src/rust/api/updater.dart' as rust;
 /// Rift replacing itself with a newer release, through the Rust side's
 /// Velopack (`rust/src/updater`).
 ///
-/// Only a copy Rift's own installer (Windows) or AppImage (Linux) put in
-/// place can do this: anything else — a build run from its folder, the
-/// `.tar.gz`, the old Windows installer's copy — has [installedVersion] null.
+/// Only a copy Rift's own installer (Windows), AppImage (Linux) or
+/// `Rift.app` from joinrift.app (macOS) put in place can do this: anything
+/// else — a build run from its folder, the `.tar.gz`, the old Windows
+/// installer's copy, a Mac dev build, a Mac copy opened where it was unzipped,
+/// which macOS runs from a read-only place — has [installedVersion] null.
 class UpdateRepository {
   const UpdateRepository();
 

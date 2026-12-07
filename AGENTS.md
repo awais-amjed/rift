@@ -35,8 +35,9 @@ lib/
     visibility/   # Whether anybody can see Rift (AppSeenListener), which pauses watched pictures
                   # and stops animations (TickerMode)
     shortcuts/    # Keys for mute, deafen, leave and clip, from anywhere (CallShortcutListener)
-    mic_badge/    # A mic on the Windows taskbar button and tray icon while the call hears you
-                  # (MicBadgeListener; the runner draws it, mic_badge.cpp)
+    mic_badge/    # A mic on the Windows taskbar button and tray icon, or the Mac's Dock icon,
+                  # while the call hears you (MicBadgeListener; the runner draws it,
+                  # mic_badge.cpp, RiftMicBadge.m)
     helper_methods.dart  # HelperMethods: toasts, navigation, printDebug
   presentation/
     common/       # Shared widgets (AppModal, AppTitleBar, ...)
@@ -49,7 +50,9 @@ rust/src/api/     # Rust API surface exposed to Flutter — bridge functions and
 rust/src/screenshare/  # What those functions call: session, capture, audio/ per platform
 third_party/      # Code kept here: packages to patch, and RNNoise — each says why in its RIFT_PATCHES.md
                   # (LiveKit's Rust SDKs are patched in a fork instead, pinned in rust/Cargo.toml)
-native/noise_filter/  # C++ the Linux and Windows runners link in: a noise model inside
+native/noise_filter/  # C++ the Linux and Windows runners link in (on the Mac the Rust
+                      # library builds it in, on flutter_webrtc's AudioManager:
+                      # rust/build.rs, *_mac.mm): a noise model inside
                       # libwebrtc's processing of the mic — RNNoise (its weights
                       # downloaded the first time it is put on), or DPDFNet
                       # (rust/src/dpdfnet, on Ceva's own runtime for it, which
@@ -150,7 +153,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   `StoredPicture` the same host (without one, nothing is drawn or saved).
   Attachments never go to disk: they are decrypted message content. A chat
   sound on Linux plays from a memory-backed copy that is deleted after
-  (`ChatAudioSource`); nothing else may write one out. A chat video plays from memory
+  (`ChatAudioSource`); nothing else may write one out. On the Mac the audio
+  player would write one to the temporary folder, so a chat sound plays
+  through the chat video player there, from memory (`ChatSoundPlayer`). A chat video plays from memory
   (`ChatClip`).
 - **A conversation's saved copy is fed by the code that fetches its rows.** Each
   chat cubit holds a `SavedConversation`. A new path that brings rows in at the
@@ -407,8 +412,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   Dart does not hear the window minimised or hidden: the app lifecycle reports only the
   focus there, so whether anybody can see Rift comes from the runner (`rift/window_seen`,
   `AppSeenListener`; the Linux runner answers it too, under Wayland, where GTK 3 never
-  hears minimised), and a watched stream's picture is off while nobody can (`CALLS.md`,
-  *Watching while Rift cannot be seen*).
+  hears minimised, and the Mac runner from the window's occlusion state), and a watched
+  stream's picture is off while nobody can (`CALLS.md`, *Watching while Rift cannot be
+  seen*).
 - Platform gating: `kIsWeb` for web, `Platform.isX` for desktop specifics. The Rust bridge is
   desktop/mobile only (`if (!kIsWeb) await RustLib.init()`); web must degrade gracefully.
 - Navigation is go_router via `AppRoutes`; use `HelperMethods.pushOrGoToRoute` when a route must

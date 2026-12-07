@@ -33,12 +33,13 @@ use tokio::task::JoinHandle;
 
 /// How long the selected source gets to deliver its first frame, or to say
 /// it is waiting for a minimised window. A Wayland portal the user dismissed
-/// never does either, under libwebrtc's capturer. On Rift's own stream the
-/// time starts once the picker has its answer.
+/// never does either, under libwebrtc's capturer. On Rift's own stream, and
+/// under Apple's picker on a Mac, the time starts once the picker has its
+/// answer.
 pub(super) const FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How long the desktop's picker is left up on Rift's own stream, as long
-/// as Dart leaves its window picker (`WindowSharePortal`).
+/// as Dart leaves its window picker (`WindowSharePortal`), and Apple's.
 const PICKER_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// How long a share still reconnecting on its own is given to finish before
@@ -410,7 +411,7 @@ pub(crate) async fn move_to(to: ShareRoom) -> Result<(), String> {
             AudioCapture {
                 selection: session.audio_selection.clone(),
                 track_name: AUDIO_TRACK_NAME.to_string(),
-                on_ended: None,
+                on_ended: share_sound_on_ended(),
             },
         )
         .await;
@@ -489,7 +490,7 @@ pub(crate) async fn update(quality: ShareQuality) -> Result<ShareQuality, String
                 AudioCapture {
                     selection: session.audio_selection.clone(),
                     track_name: AUDIO_TRACK_NAME.to_string(),
-                    on_ended: None,
+                    on_ended: share_sound_on_ended(),
                 },
             )
             .await;
@@ -573,6 +574,8 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
             let _ = tokio::task::spawn_blocking(move || old.stop()).await;
         }
     }
+    // On a Mac the new capture's picker decides the sound too.
+    audio::picking();
     let (capture, mut started) = capture::spawn(request);
     let waited = tokio::select! {
         first = first_frame(&mut started) => Some(first),
@@ -650,7 +653,7 @@ pub(crate) async fn switch(source: ShareSource) -> Result<bool, String> {
                 AudioCapture {
                     selection: selection.clone(),
                     track_name: AUDIO_TRACK_NAME.to_string(),
-                    on_ended: None,
+                    on_ended: share_sound_on_ended(),
                 },
             )
             .await;
@@ -873,6 +876,8 @@ async fn open_capture(
     participant: &SharedParticipant,
     config: &ScreenShareConfig,
 ) -> Result<(Capture, Started, Option<Size>), String> {
+    // On a Mac the capture's picker decides the sound too.
+    audio::picking();
     let (capture, mut started) = capture::spawn(capture_request(
         &ShareSource::from(config),
         config.codec,
@@ -930,15 +935,13 @@ async fn bring_up(
         }
     };
 
-    // A screen share's sound has no `on_ended`: if the window stops playing,
-    // the picture is still worth watching.
     let audio = if config.share_audio {
         audio::start(
             room,
             AudioCapture {
                 selection: AudioSelection::from(config),
                 track_name: AUDIO_TRACK_NAME.to_string(),
-                on_ended: None,
+                on_ended: share_sound_on_ended(),
             },
         )
         .await
@@ -946,6 +949,26 @@ async fn bring_up(
         None
     };
     Ok((video, audio, publisher))
+}
+
+/// What a screen share's sound does when its capture stops by itself. Where
+/// it is a capture of the sound alone, nothing: the window may only have gone
+/// quiet, and the picture is still worth watching. On the Mac it is a
+/// ScreenCaptureKit stream of its own, which the system's sharing menu lists
+/// beside the picture's and can stop alone (verified Dec 1 2026): that is the
+/// person ending the share, so it ends whole, as stopping the picture there
+/// does. Left running, the share went on silent while Rift still showed its
+/// sound on.
+fn share_sound_on_ended() -> Option<audio::OnEnded> {
+    #[cfg(target_os = "macos")]
+    return Some(Box::new(|| {
+        log::info!("screenshare: the sound was stopped outside Rift, ending the share");
+        crate::api::screenshare::emit_screenshare_event(
+            crate::api::screenshare::types::ScreenshareEvent::SourceClosed,
+        );
+    }));
+    #[cfg(not(target_os = "macos"))]
+    None
 }
 
 /// What a capture of `source` is asked for, at the share's codec, rate and

@@ -6,6 +6,15 @@ edition = "2021"
 [lib]
 crate-type = ["cdylib", "staticlib"]
 
+# build.rs compiles the noise filter and call clips' tap (native/noise_filter),
+# the AVFoundation player for chat videos and sounds (src/clips/macos), a
+# share's sound (src/sharing/audio/macos.m), the ear on Apple's share picker
+# (src/screenshare/picker_mac.m), and a share's VideoToolbox encoder and
+# ScreenCaptureKit stream (native/mac_share) into the Mac's library; the
+# version every -sys crate here builds with, never shipped.
+[build-dependencies]
+cc = "1"
+
 [dependencies]
 flutter_rust_bridge = "=2.13.0"
 tokio = { version = "1.49.0", features = ["full"] }
@@ -40,17 +49,53 @@ livekit = { version = "0.10.1", features = ["rustls-tls-native-roots"] }
 # portal.rs) and a watched share's pictures (src/watching). livekit and ashpd
 # build on it already, so nothing new ships.
 futures-util = "0.3"
-
-# flutter_rust_bridge installs a logger on Android, iOS and macOS; these two
-# get env_logger from src/logging.rs.
-#
+# JSON: Velopack's release feeds (src/updater) and the report a watched
+# share sends back to its sharer (src/watching/receive_report.rs), which every
+# desktop builds, the Mac included.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The log's stderr half (src/logging.rs). flutter_rust_bridge installs a logger
+# on Android, iOS and macOS, but none on Linux or Windows, and on macOS one
+# that reaches only the unified log, never the app's log file.
+env_logger = { version = "0.11", default-features = false }
+# Velopack installs Rift and replaces it with a newer release (src/updater),
+# on every desktop, the Mac's `Rift.app` included; `public-utils` opens its
+# modules, `bundle`'s manifest among them, to the update source there. ring
+# checks the release key's signature on each release feed (Ed25519), and is
+# already in the build through rustls. ureq is Velopack's own HTTP client,
+# which the update source reads the releases with and the update's pausable
+# download (src/updater/transfer.rs) its packages; semver is Velopack's
+# version type, for leaving out releases not newer.
+velopack = { version = "=1.2.161", features = ["public-utils"] }
+ureq = "3.4"
+semver = "1"
+ring = "0.17"
+base64 = "0.23"
 # nanomp3 decodes Rift's own sounds for the cue player (src/cue), which opens
 # the output device chosen in settings. Pure Rust, no unsafe code; it matched
 # ffmpeg's decode of every cue to within one step of 32768.
-#
+nanomp3 = "0.2.0"
+# A call clip added to the soundboard is MP3 (src/call_clip): LAME, LGPL, built
+# from source by its -sys crate.
+mp3lame-encoder = "0.3.0"
+# A soundboard clip in Ogg (src/clips/sound_ogg.rs), which neither Windows nor
+# the Mac has a reader for: lewton decodes Vorbis, in pure Rust, and ogg reads
+# the pages an Opus clip comes in, for the libopus libwebrtc already has. 0.8,
+# as lewton's.
+lewton = "0.10"
+ogg = "0.8"
 # deep_filter is DeepFilterNet's libDF, for the spectrum DPDFNet works on
 # (DFState in src/dpdfnet): no model and no tract, which Rift dropped with
 # DeepFilterNet itself. Pinned to the commit it was used at.
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "d375b2d8309e0935d165700c91da9de862a99c31", default-features = false }
+# ONNX Runtime, for DPDFNet, the noise model in this library, on a computer
+# Ceva's own runtime for it cannot run on (src/dpdfnet), the Mac included:
+# tract runs its GRU layers too slowly to keep up. Opened at run time from
+# Microsoft's own build, which the app downloads on such a computer only
+# (ModelCatalog). Linked in, it would bring a second protobuf and abseil, and
+# clash with libwebrtc's.
+ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic"] }
+
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 # Opens Rift's FFmpeg library (native/ffenc) for a share's H264 on the GPU
 # (src/screenshare/encoder/ffmpeg.rs), so a computer it cannot load on still
@@ -58,40 +103,8 @@ futures-util = "0.3"
 libloading = "0.9"
 # The share dialog's JPEG thumbnails (src/screenshare/thumbnail.rs): Windows, X11.
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
-env_logger = { version = "0.11", default-features = false }
-nanomp3 = "0.2.0"
-# A call clip added to the soundboard is MP3 (src/call_clip): LAME, LGPL, built
-# from source by its -sys crate.
-mp3lame-encoder = "0.3.0"
-# A soundboard clip in Ogg (src/clips/sound_ogg.rs), which Windows has no
-# reader for: lewton decodes Vorbis, in pure Rust, and ogg reads the pages an
-# Opus clip comes in, for the libopus libwebrtc already has. 0.8, as lewton's.
-lewton = "0.10"
-ogg = "0.8"
-deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "d375b2d8309e0935d165700c91da9de862a99c31", default-features = false }
-# ONNX Runtime, for DPDFNet, the noise model in this library, on a computer
-# Ceva's own runtime for it cannot run on (src/dpdfnet): tract runs its GRU
-# layers too slowly to keep up. Opened at run time from
-# Microsoft's own build, which the app downloads on such a computer only
-# (ModelCatalog). Linked in, it would bring a second protobuf and abseil, and
-# clash with libwebrtc's.
-ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic"] }
-# Velopack installs Rift and replaces it with a newer release (src/updater);
-# `public-utils` opens its modules, `bundle`'s manifest among them, to the
-# update source there. ring checks the release key's signature on each release
-# feed (Ed25519), and is already in the build through rustls. ureq is
-# Velopack's own HTTP client, which the update source reads the releases with
-# and the update's pausable download (src/updater/transfer.rs) its packages;
-# semver is Velopack's version type, for leaving out releases not newer.
-velopack = { version = "=1.2.161", features = ["public-utils"] }
-ureq = "3.4"
-semver = "1"
-ring = "0.17"
-base64 = "0.23"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
 
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))'.dependencies]
 # The crash handler (src/diagnostics/crash_signal.rs): sigaction, dladdr and a
 # raw write, from inside a signal handler. Already in the build through std's
 # neighbours.
@@ -138,12 +151,13 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 # its path (src/screenshare/first_probe.rs); an offer cut off by a room's
 # close is not logged as an error; a published video track offers RTX, so
 # padding goes on the resend stream (late padding froze H265 at viewers);
-# and a closed room lets go of its remote participants,
+# on the Mac, a decoded picture's Objective-C wrappers are drained, so its
+# IOSurface goes with it; and a closed room lets go of its remote participants,
 # so the runtime's threads end with the call (taken from livekit 0.11.0, test:
 # live_watch_leaves_nothing_running_after_the_call). RIFT.md on that branch
 # says why, and when each change can go. Every crate of LiveKit's this
 # library builds comes from the one commit, so they always match.
 [patch.crates-io]
-livekit = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "44f3667f656ea1faf64f4a2bde636285204cff22" }
-livekit-api = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "44f3667f656ea1faf64f4a2bde636285204cff22" }
-webrtc-sys = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "44f3667f656ea1faf64f4a2bde636285204cff22" }
+livekit = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
+livekit-api = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
+webrtc-sys = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }

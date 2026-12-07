@@ -45,6 +45,7 @@ import '../../services/host_platform.dart';
 import '../../services/key_sweep_doorbell.dart';
 import '../../services/keyring_outcome.dart';
 import '../../services/level_throttle.dart';
+import '../../services/mic_access.dart';
 import '../../services/mic_tap_format.dart';
 import '../../services/noise_filter.dart';
 import '../../services/notification_ids.dart';
@@ -732,9 +733,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
   /// roster learns the mic is closed from an attribute instead
   /// ([VoiceAttributes.pushToTalkIdleKey]).
   ///
-  /// Only where the runner can do it (Linux and Windows); elsewhere the key
-  /// mutes the track as before. The attribute goes out either way, so a
-  /// waiting push-to-talk mic is drawn as one and not as a muted one.
+  /// Only where the runner can do it (Linux, Windows and the Mac); elsewhere
+  /// the key mutes the track as before. The attribute goes out either way,
+  /// so a waiting push-to-talk mic is drawn as one and not as a muted one.
   bool _pushToTalkIdle = false;
 
   @override
@@ -763,9 +764,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
   /// and the input device in force.
   ///
   /// The device has to be named here even though it was already selected
-  /// through `Hardware.instance.selectAudioInput`. On the desktop the plugin's
-  /// `getUserMedia` resets WebRTC's device module to the *first* listed input
-  /// whenever a track is made without one, so a track built without the id
+  /// through `Hardware.instance.selectAudioInput`. On Linux and Windows the
+  /// plugin's `getUserMedia` resets WebRTC's device module to the *first*
+  /// listed input whenever a track is made without one, so a track built without the id
   /// quietly moved the call to whatever input enumerated first. On the web
   /// naming it is the only way to choose it: selecting does nothing there.
   @override

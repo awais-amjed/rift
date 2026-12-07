@@ -9,6 +9,7 @@ import 'package:rift/data/classes/server_user.dart';
 import 'package:rift/data/classes/user_permissions.dart';
 import 'package:rift/logic/cubits/livekit/livekit_cubit.dart';
 import 'package:rift/logic/cubits/screenshare/screenshare_cubit.dart';
+import 'package:rift/logic/services/host_platform.dart';
 import 'package:rift/src/rust/api/screenshare/types.dart';
 import 'package:rift/src/rust/frb_generated.dart';
 
@@ -237,8 +238,8 @@ void main() {
   });
 
   group('a desktop picker closed without a choice', () {
-    // Rust's words for it (`capture_pw::open`): the person chose nothing,
-    // and knows it.
+    // Rust's words for it (`picker::PICKER_CLOSED`, the Wayland portal's and
+    // Apple's picker's): the person chose nothing, and knows it.
     const closed = "The desktop's picker was closed without a choice";
 
     test('is no failed start', () async {
@@ -296,7 +297,12 @@ void main() {
       expect(rust.switches, 1);
       expect(rust.starts, 1);
       expect(rust.switchedTo!.captureFullScreen, isTrue);
-      expect(rust.switchedTo!.selectedVideoSourceIndex, 1);
+      // Where the system's picker chooses (a Mac, Wayland) no list index
+      // goes to Rust (ScreenShareSettings.listedSourceIndex).
+      expect(
+        rust.switchedTo!.selectedVideoSourceIndex,
+        HostPlatform.picksShareSourceInApp ? 1 : isNull,
+      );
       expect(cubit.state.isSharing, isTrue);
       expect(cubit.state.settings!.captureFullScreen, isTrue);
       expect(cubit.state.settings!.selectedVideoSourceTitle, 'Screen 2');

@@ -20,16 +20,17 @@ part 'sound_share_state.dart';
 /// the room does with it — a screen share is watched by whoever asks, a shared
 /// track is heard by everyone by default, like a person talking.
 ///
-/// Desktop only. Capturing another application's output needs PulseAudio or
-/// WASAPI, so on a phone and on the web [isSupported] is false and the control
-/// is not offered at all.
+/// Windows and Linux only. Capturing another application's output needs
+/// PulseAudio or WASAPI, so on a phone and on the web [isSupported] is false
+/// and the control is not offered at all; on a Mac too, for now
+/// ([HostPlatform.sharesSoundAlone]).
 class SoundShareCubit extends Cubit<SoundShareState> {
   final LiveKitCubit? _livekitCubit;
 
   StreamSubscription<rust.SoundShareEvent>? _eventSub;
 
   /// Whether this platform can share an application's sound.
-  static bool get isSupported => HostPlatform.capturesSystemAudio;
+  static bool get isSupported => HostPlatform.sharesSoundAlone;
 
   SoundShareCubit({LiveKitCubit? livekitCubit})
     : _livekitCubit = livekitCubit,

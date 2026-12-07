@@ -1,4 +1,5 @@
-//! A soundboard clip in Ogg, decoded here rather than by the system.
+//! A sound in Ogg, decoded here rather than by the system: a soundboard
+//! clip, and on Windows and the Mac a chat sound too (`sound_as_wav`).
 //!
 //! Windows has no Ogg reader for a desktop app: Media Foundation answered
 //! every Ogg clip with no byte stream handler, Vorbis and Opus alike, even with
@@ -10,14 +11,15 @@
 //!
 //! Linux could read these through GStreamer, but takes this path too, so a
 //! clip sounds the same on both and does not depend on the distribution's
-//! plugins.
+//! plugins. The Mac's AVFoundation and Audio File Services read no Ogg
+//! either, so it takes this path too.
 
 use super::Pcm;
 use std::io::Cursor;
 use std::os::raw::{c_int, c_void};
 
 /// Opus decodes at 48 kHz, whatever rate the file says it was made from.
-const OPUS_RATE: u32 = 48_000;
+pub(super) const OPUS_RATE: u32 = 48_000;
 
 /// The longest Opus packet: 120 ms at 48 kHz.
 const OPUS_MOST_FRAMES: usize = 5_760;
@@ -72,15 +74,16 @@ fn vorbis(bytes: &[u8], max_ms: u32) -> Result<Pcm, String> {
     let channels = usize::from(reader.ident_hdr.audio_channels).max(1);
     let rate = reader.ident_hdr.audio_sample_rate;
     check_shape(channels, rate)?;
+    let kept = kept_channels(channels);
     let most = most_frames(rate, max_ms);
     let mut samples = Vec::new();
-    while samples.len() / channels < most {
+    while samples.len() / kept < most {
         match reader.read_dec_packet_itl().map_err(fail)? {
-            Some(packet) => samples.extend(packet),
+            Some(packet) => keep(&mut samples, &packet, channels),
             None => break,
         }
     }
-    finish(samples, channels, rate, most)
+    finish(samples, kept, rate, most)
 }
 
 /// The most channels a sound may say it has: RFC 7845's surround mappings
@@ -94,7 +97,7 @@ const RATES: std::ops::RangeInclusive<u32> = 1_000..=384_000;
 
 /// Refuses a sound whose stated shape would make it cost far more to decode
 /// than its file is long: these files come from other people.
-fn check_shape(channels: usize, rate: u32) -> Result<(), String> {
+pub(super) fn check_shape(channels: usize, rate: u32) -> Result<(), String> {
     if channels == 0 || channels > MOST_CHANNELS {
         return Err(format!("A sound with {channels} channels"));
     }
@@ -104,9 +107,34 @@ fn check_shape(channels: usize, rate: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// What an Opus stream's first packet says about it (RFC 7845, section 5.1).
+/// How many channels are held for a sound of [channels]: more than two are
+/// mixed to one as each packet is decoded, so a surround file never holds
+/// all of its channels at once.
+fn kept_channels(channels: usize) -> usize {
+    if channels > 2 {
+        1
+    } else {
+        channels
+    }
+}
+
+/// Adds [decoded], interleaved in [channels], to [samples], mixed to one
+/// channel if it has more than two.
+fn keep(samples: &mut Vec<i16>, decoded: &[i16], channels: usize) {
+    if channels <= 2 {
+        samples.extend_from_slice(decoded);
+        return;
+    }
+    samples.extend(decoded.chunks_exact(channels).map(|frame| {
+        let sum: i32 = frame.iter().map(|&s| i32::from(s)).sum();
+        (sum / channels as i32) as i16
+    }));
+}
+
+/// What an Opus stream's first packet says about it (RFC 7845, section 5.1),
+/// which WebM keeps as its track's codec data.
 #[derive(Debug, PartialEq)]
-struct OpusHead {
+pub(super) struct OpusHead {
     channels: u8,
     /// Frames at the start that are the encoder's warm-up, not the sound.
     pre_skip: u16,
@@ -118,7 +146,7 @@ struct OpusHead {
 }
 
 impl OpusHead {
-    fn parse(data: &[u8]) -> Result<OpusHead, String> {
+    pub(super) fn parse(data: &[u8]) -> Result<OpusHead, String> {
         let short = || "A damaged Opus header".to_string();
         if data.len() < 19 || data[8] >> 4 != 0 {
             return Err(short());
@@ -208,18 +236,10 @@ fn opus(
     head: &OpusHead,
     max_ms: u32,
 ) -> Result<Pcm, String> {
-    let channels = usize::from(head.channels);
-    let most = most_frames(OPUS_RATE, max_ms);
-    let skip = usize::from(head.pre_skip);
-    let mut decoder = OpusDecoder::new(head)?;
-    let mut out = vec![0i16; OPUS_MOST_FRAMES * channels];
-    let mut samples = Vec::new();
-    // Where the stream says it ends, counted from its start with the
-    // warm-up in: the last packet's frames run past it.
-    let mut ends_at: Option<u64> = None;
+    let mut sound = OpusSound::new(head, max_ms)?;
     // The second packet is the tags.
     let mut tags = true;
-    while samples.len() / channels < most + skip {
+    while !sound.full() {
         let packet = match packets.read_packet() {
             Ok(Some(packet)) => packet,
             Ok(None) => break,
@@ -231,20 +251,84 @@ fn opus(
         if std::mem::take(&mut tags) {
             continue;
         }
-        let frames = decoder.decode(&packet.data, &mut out, channels)?;
-        samples.extend_from_slice(&out[..frames * channels]);
+        sound.decode(&packet.data)?;
         if packet.last_in_stream() {
-            ends_at = Some(packet.absgp_page());
+            // Where the stream says it ends, counted from its start with
+            // the warm-up in: the last packet's frames run past it.
+            sound.end_at(packet.absgp_page());
             break;
         }
     }
-    if let Some(end) = ends_at {
-        let end = usize::try_from(end).unwrap_or(usize::MAX);
-        samples.truncate(end.saturating_mul(channels));
+    sound.finish()
+}
+
+/// An Opus sound being decoded, packet by packet, from whatever holds it:
+/// Ogg here, WebM in `sound_webm`.
+pub(super) struct OpusSound {
+    decoder: OpusDecoder,
+    /// The channels each packet decodes to.
+    channels: usize,
+    /// The channels held in [samples]: more than two are mixed to one.
+    kept: usize,
+    /// The encoder's warm-up, dropped from the start.
+    skip: usize,
+    /// The most frames kept, after the warm-up.
+    most: usize,
+    gain: i16,
+    out: Vec<i16>,
+    samples: Vec<i16>,
+}
+
+impl OpusSound {
+    pub(super) fn new(head: &OpusHead, max_ms: u32) -> Result<OpusSound, String> {
+        let channels = usize::from(head.channels);
+        Ok(OpusSound {
+            decoder: OpusDecoder::new(head)?,
+            channels,
+            kept: kept_channels(channels),
+            skip: usize::from(head.pre_skip),
+            most: most_frames(OPUS_RATE, max_ms),
+            gain: head.gain,
+            out: vec![0i16; OPUS_MOST_FRAMES * channels],
+            samples: Vec::new(),
+        })
     }
-    let samples = samples.split_off((skip * channels).min(samples.len()));
-    let samples = with_gain(samples, head.gain);
-    finish(samples, channels, OPUS_RATE, most)
+
+    /// Whether it holds all that will be kept.
+    pub(super) fn full(&self) -> bool {
+        self.samples.len() / self.kept >= self.most + self.skip
+    }
+
+    pub(super) fn decode(&mut self, packet: &[u8]) -> Result<(), String> {
+        let frames = self.decoder.decode(packet, &mut self.out, self.channels)?;
+        keep(
+            &mut self.samples,
+            &self.out[..frames * self.channels],
+            self.channels,
+        );
+        Ok(())
+    }
+
+    /// Ends the sound [frames] from its start, the warm-up counted.
+    pub(super) fn end_at(&mut self, frames: u64) {
+        let frames = usize::try_from(frames).unwrap_or(usize::MAX);
+        self.samples
+            .truncate(frames.saturating_mul(self.kept));
+    }
+
+    /// Drops [frames] from its end: the last packet's padding.
+    pub(super) fn trim_end(&mut self, frames: usize) {
+        let left = (self.samples.len() / self.kept).saturating_sub(frames);
+        self.samples.truncate(left * self.kept);
+    }
+
+    pub(super) fn finish(mut self) -> Result<Pcm, String> {
+        let samples = self
+            .samples
+            .split_off((self.skip * self.kept).min(self.samples.len()));
+        let samples = with_gain(samples, self.gain);
+        finish(samples, self.kept, OPUS_RATE, self.most)
+    }
 }
 
 /// [samples] turned up or down by [gain], in 1/256 dB.
@@ -263,20 +347,8 @@ fn most_frames(rate: u32, max_ms: u32) -> usize {
     (u64::from(rate) * u64::from(max_ms) / 1000) as usize
 }
 
-/// [samples] cut to [most] frames, with more than two channels mixed to one.
-fn finish(samples: Vec<i16>, channels: usize, rate: u32, most: usize) -> Result<Pcm, String> {
-    let (mut samples, channels) = if channels > 2 {
-        let mixed = samples
-            .chunks_exact(channels)
-            .map(|frame| {
-                let sum: i32 = frame.iter().map(|&s| i32::from(s)).sum();
-                (sum / channels as i32) as i16
-            })
-            .collect();
-        (mixed, 1)
-    } else {
-        (samples, channels)
-    };
+/// [samples], in one or two [channels], cut to [most] frames.
+fn finish(mut samples: Vec<i16>, channels: usize, rate: u32, most: usize) -> Result<Pcm, String> {
     samples.truncate(most * channels);
     if samples.is_empty() {
         return Err("No sound in the file".to_string());
@@ -353,26 +425,46 @@ mod tests {
         assert!(OpusHead::parse(b"OpusHead\x01\x00").is_err());
     }
 
+    /// An Opus header of [channels] in family 1, every channel on one
+    /// uncoupled stream.
+    fn surround_head(channels: u8) -> Vec<u8> {
+        let mut data = b"OpusHead\x01".to_vec();
+        data.push(channels);
+        data.extend(0u16.to_le_bytes());
+        data.extend(48_000u32.to_le_bytes());
+        data.extend(0i16.to_le_bytes());
+        data.extend([1, 1, 0]);
+        data.extend(std::iter::repeat(0).take(usize::from(channels)));
+        data
+    }
+
     #[test]
     fn refuses_a_sound_stating_absurd_channels_or_rate() {
-        // A small file stating 255 channels made a soundboard press hold
-        // every channel of 30 s before mixing down: about 730 MB.
-        let head = |channels: u8| {
-            let mut data = b"OpusHead\x01".to_vec();
-            data.push(channels);
-            data.extend(0u16.to_le_bytes());
-            data.extend(48_000u32.to_le_bytes());
-            data.extend(0i16.to_le_bytes());
-            data.extend([1, 1, 0]);
-            data.extend(std::iter::repeat(0).take(usize::from(channels)));
-            data
-        };
-        assert!(OpusHead::parse(&head(255)).is_err());
-        assert!(OpusHead::parse(&head(9)).is_err());
-        assert!(OpusHead::parse(&head(8)).is_ok());
+        // A small file stating 255 channels once made a chat sound hold
+        // every channel of 15 minutes before mixing down: about 22 GB.
+        assert!(OpusHead::parse(&surround_head(255)).is_err());
+        assert!(OpusHead::parse(&surround_head(9)).is_err());
+        assert!(OpusHead::parse(&surround_head(8)).is_ok());
         assert!(check_shape(2, 44_100).is_ok());
         assert!(check_shape(2, 999).is_err());
         assert!(check_shape(2, 4_000_000_000).is_err());
+    }
+
+    #[test]
+    fn mixes_a_surround_sound_down_as_it_decodes() {
+        let head = OpusHead::parse(&surround_head(8)).unwrap();
+        let mut sound = OpusSound::new(&head, 1_000).unwrap();
+        // One byte: a 20 ms CELT frame with no data, which libopus conceals.
+        for _ in 0..10 {
+            sound.decode(&[0xF8]).unwrap();
+        }
+        // Held as one channel, never eight.
+        assert_eq!(sound.samples.len(), 10 * 960);
+        assert!(!sound.full());
+        for _ in 0..50 {
+            sound.decode(&[0xF8]).unwrap();
+        }
+        assert!(sound.full());
     }
 
     #[test]
@@ -399,8 +491,41 @@ mod tests {
 
     #[test]
     fn mixes_more_than_two_channels_to_one() {
-        let pcm = finish(vec![300, 0, 0, -300, 600, 0], 3, 48_000, 10).unwrap();
-        assert_eq!((pcm.channels, pcm.samples), (1, vec![100, 100]));
+        let mut samples = Vec::new();
+        keep(&mut samples, &[300, 0, 0, -300, 600, 0], 3);
+        assert_eq!(samples, vec![100, 100]);
+        keep(&mut samples, &[5, -5], 2);
+        assert_eq!(samples, vec![100, 100, 5, -5]);
+    }
+
+    #[test]
+    fn makes_a_chat_sound_a_wav_file() {
+        let wav = super::super::sound_as_wav(OPUS_MONO, 60_000).unwrap();
+        let u16_at = |at: usize| u16::from_le_bytes([wav[at], wav[at + 1]]);
+        let u32_at = |at: usize| u32::from_le_bytes(wav[at..at + 4].try_into().unwrap());
+        assert_eq!(
+            (&wav[..4], &wav[8..16], &wav[36..40]),
+            (&b"RIFF"[..], &b"WAVEfmt "[..], &b"data"[..])
+        );
+        assert_eq!(u32_at(4) as usize, wav.len() - 8);
+        // PCM, one channel at 48 kHz, two bytes a frame.
+        assert_eq!(
+            (u16_at(20), u16_at(22), u32_at(24), u16_at(32), u16_at(34)),
+            (1, 1, 48_000, 2, 16)
+        );
+        assert_eq!(u32_at(40) as usize, 100_311 * 2);
+        assert_eq!(wav.len(), 44 + 100_311 * 2);
+    }
+
+    #[test]
+    fn refuses_a_chat_sound_too_long_or_neither_ogg_nor_webm() {
+        // The join sound is 2.09 s.
+        assert!(super::super::sound_as_wav(VORBIS, 2_000).is_err());
+        assert!(super::super::sound_as_wav(VORBIS, 3_000).is_ok());
+        let webm = include_bytes!("../../testdata/join_opus.webm");
+        assert!(super::super::sound_as_wav(webm, 3_000).is_ok());
+        let mp3 = include_bytes!("../../../assets/audio/join.mp3");
+        assert!(super::super::sound_as_wav(mp3, 60_000).is_err());
     }
 
     #[test]

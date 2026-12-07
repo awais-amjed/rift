@@ -60,20 +60,56 @@ class StorageNamespace {
     }
   }
 
-  /// On Windows, keeps this identity's secure storage in its own folder under
-  /// Local AppData rather than the plugin's one file in Roaming AppData (see
-  /// [ProfileSecureStorage]). Elsewhere the plugin's own storage stays. Call
-  /// after [apply] and before anything reads secure storage.
+  /// Where this identity's secrets go ([secretsPlaceFor]): on Windows, sealed
+  /// in a file in its own folder under Local AppData rather than the plugin's
+  /// one file in Roaming AppData (see [ProfileSecureStorage]); in Rift Dev on
+  /// the Mac, a plain file in its folder; elsewhere the plugin's own storage.
+  /// Call after [apply] and before anything reads secure storage.
   static Future<void> useProfileSecureStorage(String suffix) async {
-    if (kIsWeb || !Platform.isWindows) return;
+    if (kIsWeb) return;
+    final place = secretsPlaceFor(
+      _host,
+      // A debug build only: Rift Dev's. A release build never keeps its
+      // secrets unsealed, whatever it was built with.
+      macDevFile:
+          !kReleaseMode &&
+          const bool.fromEnvironment('RIFT_MAC_SECRETS_IN_FILE'),
+    );
+    final file = switch (place) {
+      SecretsPlace.plugin => null,
+      _ => File('${await profileDirectory(suffix)}/secure_storage.dat'),
+    };
+    if (file == null) return;
+    if (place == SecretsPlace.plainFile) {
+      FlutterSecureStoragePlatform.instance = ProfileSecureStorage(
+        file,
+        codec: const UnsealedCodec(),
+      );
+      return;
+    }
     final roaming = (await getApplicationSupportDirectory()).path;
     FlutterSecureStoragePlatform.instance = ProfileSecureStorage(
-      File('${await profileDirectory(suffix)}/secure_storage.dat'),
+      file,
       codec: const DpapiCodec(),
       legacyFile: File('$roaming/flutter_secure_storage.dat'),
       legacyKeys: SecureStorageRepository.namespacedKeys,
     );
   }
+
+  /// Where [platform] keeps the secrets. A Mac's are in the login keychain,
+  /// which without an Apple Team ID asks for the login password after every
+  /// update (Dec 1 2026). People accept that once per update; a developer
+  /// rebuilding all day cannot, so Rift Dev (`scripts/macos/run.sh`, which
+  /// sets `RIFT_MAC_SECRETS_IN_FILE`) keeps them in a file only its user can
+  /// reach, as Linux's keyring and Windows' DPAPI file also allow.
+  static SecretsPlace secretsPlaceFor(
+    TargetPlatform platform, {
+    required bool macDevFile,
+  }) => switch (platform) {
+    TargetPlatform.windows => SecretsPlace.sealedFile,
+    TargetPlatform.macOS when macDevFile => SecretsPlace.plainFile,
+    _ => SecretsPlace.plugin,
+  };
 
   /// Where this identity's files go. Not for web, which has no filesystem —
   /// callers guard on [kIsWeb] and use the browser's own storage instead.
@@ -87,19 +123,51 @@ class StorageNamespace {
   static Future<String> sharedDirectory() async =>
       (await _baseDirectory()).path;
 
-  /// The app's own documents folder on mobile and macOS, which are the
-  /// app's by construction (sandboxed). On Windows and Linux, "documents" is
-  /// the person's own Documents folder. That is somewhere a release build would
-  /// scatter its files among theirs, and on Windows it is often synced to
-  /// OneDrive, which would upload Rift's state and saved conversations.
+  /// Which folder holds Rift's files on [platform].
+  ///
+  /// On phones, the app's own documents folder, which is the app's by
+  /// construction (sandboxed). On a desktop, "documents" is the person's own
+  /// Documents folder: a release build would scatter its files among theirs,
+  /// on Windows it is often synced to OneDrive, which would upload Rift's state
+  /// and saved conversations, and on the Mac, where Rift is not sandboxed,
+  /// macOS asked the person to let Rift into it on the first start.
   ///
   /// So Windows uses Local AppData (`%LOCALAPPDATA%\com.codingfries\rift`),
-  /// which never roams or syncs. path_provider calls it the cache directory,
-  /// but Windows does not clear it. Linux uses the XDG data directory
-  /// (`~/.local/share/com.codingfries.rift`).
-  static Future<Directory> _baseDirectory() {
-    if (Platform.isWindows) return getApplicationCacheDirectory();
-    if (Platform.isLinux) return getApplicationSupportDirectory();
-    return getApplicationDocumentsDirectory();
-  }
+  /// which never roams or syncs (path_provider calls it the cache directory,
+  /// but Windows does not clear it); Linux the XDG data directory
+  /// (`~/.local/share/com.codingfries.rift`); the Mac Application Support
+  /// (`~/Library/Application Support/<bundle id>`, so a dev build's files are
+  /// apart from a real Rift's).
+  static AppFolder baseFolderFor(TargetPlatform platform) => switch (platform) {
+    TargetPlatform.windows => AppFolder.cache,
+    TargetPlatform.linux || TargetPlatform.macOS => AppFolder.support,
+    _ => AppFolder.documents,
+  };
+
+  static Future<Directory> _baseDirectory() => switch (baseFolderFor(_host)) {
+    AppFolder.cache => getApplicationCacheDirectory(),
+    AppFolder.support => getApplicationSupportDirectory(),
+    AppFolder.documents => getApplicationDocumentsDirectory(),
+  };
 }
+
+/// The platform this runs on, from `dart:io`. Not [defaultTargetPlatform],
+/// which a debug build's platform override changes while it runs: a Linux
+/// client pretending to be a phone would move its files into Documents.
+TargetPlatform get _host {
+  if (Platform.isWindows) return TargetPlatform.windows;
+  if (Platform.isMacOS) return TargetPlatform.macOS;
+  if (Platform.isLinux) return TargetPlatform.linux;
+  if (Platform.isIOS) return TargetPlatform.iOS;
+  if (Platform.isFuchsia) return TargetPlatform.fuchsia;
+  return TargetPlatform.android;
+}
+
+/// The path_provider folder a platform keeps Rift's files in
+/// ([StorageNamespace.baseFolderFor]).
+enum AppFolder { documents, support, cache }
+
+/// Where a platform keeps Rift's secrets ([StorageNamespace.secretsPlaceFor]):
+/// flutter_secure_storage's own store, a file sealed for the user, or a plain
+/// file (Rift Dev on the Mac only).
+enum SecretsPlace { plugin, sealedFile, plainFile }

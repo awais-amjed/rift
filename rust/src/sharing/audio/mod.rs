@@ -1,9 +1,11 @@
-//! Capturing an application's sound: what both platforms share.
+//! Capturing an application's sound: what the platforms share.
 //!
 //! Each platform supplies one thing, a thread that produces 16-bit stereo PCM
-//! at 48 kHz. Publishing the track and feeding LiveKit is the same on both
-//! and lives here, so it exists once — for the audio that rides along with a
-//! screen share, and for a sound share, which is only this.
+//! at 48 kHz: PulseAudio monitors on Linux, WASAPI loopback on Windows,
+//! ScreenCaptureKit on the Mac. Publishing the track and feeding LiveKit is
+//! the same on all of them and lives here, so it exists once — for the audio
+//! that rides along with a screen share, and for a sound share, which is only
+//! this.
 use crate::api::screenshare::types::{AudioSource, ScreenShareConfig, ShareSource};
 use crate::api::soundshare::SoundShareConfig;
 use catch_up::CatchUp;
@@ -30,6 +32,10 @@ mod linux_all;
 mod linux_app;
 #[cfg(test)]
 mod live_test;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(any(target_os = "macos", test))]
+mod macos_block;
 #[cfg(any(target_os = "linux", test))]
 mod mixer;
 #[cfg(target_os = "linux")]
@@ -87,6 +93,11 @@ pub(crate) struct AudioSelection {
     pub app: Option<AudioSource>,
     /// Windows: the process whose audio to capture; none means everything but Rift.
     pub pid: Option<u32>,
+    /// Mac: what Apple's picker chose for the share's capture, whose sound
+    /// is captured (`macos.rs`); none when no pick was heard, and then there
+    /// is no sound.
+    #[cfg(target_os = "macos")]
+    pub picked: Option<Arc<macos::PickedContent>>,
 }
 
 impl AudioSelection {
@@ -94,6 +105,10 @@ impl AudioSelection {
     /// another source can keep the sound it has. A program is the same
     /// program whichever of its streams it was listed by.
     pub(crate) fn same_sound(&self, other: &AudioSelection) -> bool {
+        // A Mac's sound is what the picker chose, and every pick is new.
+        #[cfg(target_os = "macos")]
+        return macos::same_pick(&self.picked, &other.picked);
+        #[cfg(not(target_os = "macos"))]
         self.same_sound_where(other, cfg!(target_os = "windows"))
     }
 
@@ -101,6 +116,7 @@ impl AudioSelection {
     /// sound is captured by process (Windows). Linux is told the window's
     /// process too, and captures by program, so a switch to another window
     /// of no new program keeps its sound.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     fn same_sound_where(&self, other: &AudioSelection, by_process: bool) -> bool {
         let program = |app: &Option<AudioSource>| {
             app.as_ref()
@@ -110,11 +126,16 @@ impl AudioSelection {
     }
 }
 
+// A screen share's selection is made once its capture has its picture, so on
+// a Mac after the picker has answered: it takes that answer.
+
 impl From<&ShareSource> for AudioSelection {
     fn from(source: &ShareSource) -> Self {
         Self {
             app: source.selected_audio_source.clone(),
             pid: source.selected_audio_source_pid,
+            #[cfg(target_os = "macos")]
+            picked: macos::newest_pick(),
         }
     }
 }
@@ -124,6 +145,8 @@ impl From<&ScreenShareConfig> for AudioSelection {
         Self {
             app: config.selected_audio_source.clone(),
             pid: config.selected_audio_source_pid,
+            #[cfg(target_os = "macos")]
+            picked: macos::newest_pick(),
         }
     }
 }
@@ -133,8 +156,19 @@ impl From<&SoundShareConfig> for AudioSelection {
         Self {
             app: config.selected_audio_source.clone(),
             pid: config.selected_audio_source_pid,
+            // A sound share has no picture to follow (not offered on a Mac).
+            #[cfg(target_os = "macos")]
+            picked: None,
         }
     }
+}
+
+/// Called before a screen share's capture opens, new or switched to. On a
+/// Mac, where that capture's picker decides the sound, it starts listening to
+/// the picker and forgets the last capture's pick; elsewhere it does nothing.
+pub(crate) fn picking() {
+    #[cfg(target_os = "macos")]
+    macos::picking();
 }
 
 /// A platform's capture thread: reads audio until told to stop or until the
@@ -234,7 +268,11 @@ pub(crate) async fn start(room: &Room, request: AudioCapture) -> Option<AudioCap
     {
         windows::start(room, request).await
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        macos::start(room, request).await
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (room, request);
         log::info!("audio: system audio capture is not available on this platform");
@@ -246,7 +284,8 @@ pub(crate) async fn start(room: &Room, request: AudioCapture) -> Option<AudioCap
 /// followed by the programs in `known` that are running but playing nothing
 /// (`linux_app::quiet`); on Windows each is a process, with its id in `index`
 /// (see [`windows::list_sources`]), and `known` is not needed: any process can
-/// be picked by its id.
+/// be picked by its id. A Mac lists nothing: its sound is what Apple's picker
+/// chose (`macos.rs`).
 pub(crate) fn list_sources(known: &[AudioSource]) -> Vec<AudioSource> {
     #[cfg(target_os = "linux")]
     {
@@ -421,11 +460,17 @@ mod tests {
     }
 
     fn pid(pid: u32) -> AudioSelection {
-        AudioSelection { app: None, pid: Some(pid) }
+        AudioSelection {
+            pid: Some(pid),
+            ..AudioSelection::default()
+        }
     }
 
     fn of(app: AudioSource) -> AudioSelection {
-        AudioSelection { app: Some(app), pid: None }
+        AudioSelection {
+            app: Some(app),
+            ..AudioSelection::default()
+        }
     }
 
     #[test]
@@ -450,9 +495,11 @@ mod tests {
     #[test]
     fn the_same_program_is_the_same_sound_whatever_stream_it_was_listed_by() {
         // A sink-input's index changes with each stream the program opens.
-        assert!(of(app("firefox", 3)).same_sound(&of(app("firefox", 9))));
-        assert!(!of(app("firefox", 3)).same_sound(&of(app("mpv", 3))));
-        assert!(!of(app("firefox", 3)).same_sound(&AudioSelection::default()));
+        // Asked as Linux captures, by program: a Mac's sound is the pick's.
+        let same = |a: &AudioSelection, b: &AudioSelection| a.same_sound_where(b, false);
+        assert!(same(&of(app("firefox", 3)), &of(app("firefox", 9))));
+        assert!(!same(&of(app("firefox", 3)), &of(app("mpv", 3))));
+        assert!(!same(&of(app("firefox", 3)), &AudioSelection::default()));
     }
 
     #[test]

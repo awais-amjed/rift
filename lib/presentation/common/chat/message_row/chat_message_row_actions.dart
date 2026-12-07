@@ -216,9 +216,11 @@ mixin _MessageRowActionsMixin on State<ChatMessageRow> {
     final confirmed = await showConfirmDialog(
       context: context,
       title: 'Delete message?',
-      message: message.text.isNotEmpty
-          ? 'This removes it for everyone. It cannot be undone.'
-          : 'This removes the attachment for everyone. It cannot be undone.',
+      // Only a message that is nothing but its files is "the attachment": a
+      // forwarded message has no text of its own either (Dec 7 2026).
+      message: message.text.isEmpty && message.attachments.isNotEmpty
+          ? 'This removes the attachment for everyone. It cannot be undone.'
+          : 'This removes it for everyone. It cannot be undone.',
       confirmLabel: 'Delete',
       icon: Icons.delete_outline_rounded,
       isDestructive: true,

@@ -21,7 +21,8 @@ class AppState extends Equatable {
   final CallShortcuts callShortcuts;
 
   /// Keeping the last stretch of every call for the clip shortcut, on
-  /// Windows and Linux. The call is told (CALLS.md, *Clipping a call*).
+  /// Windows, Linux and the Mac. The call is told (CALLS.md, *Clipping a
+  /// call*).
   final bool clippingEnabled;
 
   /// How much a clip holds: 30, 60 or 120 seconds.
@@ -322,6 +323,13 @@ class AppState extends Equatable {
   @JsonKey(includeFromJson: false, includeToJson: false)
   final Map<CallShortcut, String> desktopCallShortcuts;
 
+  /// Whether the runner's key hook may hear other apps. Only macOS asks
+  /// (Input Monitoring, `HostPlatform.hookNeedsPermission`); true elsewhere.
+  /// While it is false, push-to-talk and the call shortcuts work only in
+  /// Rift's window, and Settings says how to allow it.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  final bool keyHookAllowed;
+
   /// What the noise filter is busy with while a choice takes effect, for
   /// settings to say so ([NoiseFilter.work]).
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -408,6 +416,7 @@ class AppState extends Equatable {
     this.desktopPushToTalkKey,
     this.desktopPushToTalkPending = false,
     this.desktopCallShortcuts = const {},
+    this.keyHookAllowed = true,
     this.noiseFilterWork = NoiseFilterWork.none,
     this.noiseInEffect = NoiseSuppression.standard,
   });
@@ -513,6 +522,7 @@ class AppState extends Equatable {
     bool clearDesktopPushToTalkKey = false,
     bool? desktopPushToTalkPending,
     Map<CallShortcut, String>? desktopCallShortcuts,
+    bool? keyHookAllowed,
     NoiseFilterWork? noiseFilterWork,
     NoiseSuppression? noiseInEffect,
   }) {
@@ -608,6 +618,7 @@ class AppState extends Equatable {
       desktopPushToTalkPending:
           desktopPushToTalkPending ?? this.desktopPushToTalkPending,
       desktopCallShortcuts: desktopCallShortcuts ?? this.desktopCallShortcuts,
+      keyHookAllowed: keyHookAllowed ?? this.keyHookAllowed,
       noiseFilterWork: noiseFilterWork ?? this.noiseFilterWork,
       noiseInEffect: noiseInEffect ?? this.noiseInEffect,
     );
@@ -721,6 +732,7 @@ class AppState extends Equatable {
     desktopPushToTalkKey,
     desktopPushToTalkPending,
     desktopCallShortcuts,
+    keyHookAllowed,
     noiseFilterWork,
     noiseInEffect,
   ];

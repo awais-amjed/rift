@@ -127,7 +127,8 @@ class ModelRepository {
   /// One the wrong length is deleted and counts as not here, so it is
   /// fetched again: the hash was checked before it took its name, but a
   /// crash soon after can leave it empty or cut short. The whole hash is
-  /// not read again on every start, for files of up to 24 MB.
+  /// not read again on every start, for files of up to 39 MB (the Mac's
+  /// ONNX Runtime); what that leaves open is in `ARCHITECTURE.md` §6.
   Future<File?> present(ModelFile file) async {
     final target = File('${(await _dir()).path}/${file.localName}');
     if (!await target.exists()) return null;

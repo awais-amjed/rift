@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/repositories/secure_storage_repository.dart';
 import 'package:rift/logic/services/storage_namespace.dart';
@@ -91,5 +92,75 @@ void main() {
           ? 'RIFT_PROFILE is set, and wins'
           : false,
     );
+  });
+
+  group('where a profile\'s files go', () {
+    test('desktops keep them out of the person\'s Documents folder', () {
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.linux),
+        AppFolder.support,
+      );
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.windows),
+        AppFolder.cache,
+      );
+      // Not sandboxed, so Documents is the person's own: macOS asked for
+      // access to it on the first start (Dec 1 2026).
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.macOS),
+        AppFolder.support,
+      );
+    });
+
+    test('Windows seals its secrets in a file of its own', () {
+      for (final devFile in [false, true]) {
+        expect(
+          StorageNamespace.secretsPlaceFor(
+            TargetPlatform.windows,
+            macDevFile: devFile,
+          ),
+          SecretsPlace.sealedFile,
+        );
+      }
+    });
+
+    test('a Mac keeps the keychain unless the dev build asks for a file', () {
+      // Without an Apple Team ID every rebuild asks for the login password
+      // before the keychain answers (Dec 1 2026), so Rift Dev keeps a file.
+      expect(
+        StorageNamespace.secretsPlaceFor(
+          TargetPlatform.macOS,
+          macDevFile: false,
+        ),
+        SecretsPlace.plugin,
+      );
+      expect(
+        StorageNamespace.secretsPlaceFor(
+          TargetPlatform.macOS,
+          macDevFile: true,
+        ),
+        SecretsPlace.plainFile,
+      );
+    });
+
+    test('the dev flag means nothing off the Mac', () {
+      for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
+        expect(
+          StorageNamespace.secretsPlaceFor(platform, macDevFile: true),
+          SecretsPlace.plugin,
+        );
+      }
+    });
+
+    test('phones keep the app\'s own documents folder', () {
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.android),
+        AppFolder.documents,
+      );
+      expect(
+        StorageNamespace.baseFolderFor(TargetPlatform.iOS),
+        AppFolder.documents,
+      );
+    });
   });
 }

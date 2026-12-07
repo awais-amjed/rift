@@ -14,6 +14,8 @@
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundleDisplayName</key>
+	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -40,19 +42,23 @@
 	     macOS 14+ gates behind a prompt of its own. -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Rift connects to servers on your local network.</string>
-	<!-- rift://join/… invite links, the app's own scheme, delivered through
-	     app_links. https://joinrift.app/… links need an associated-domains
-	     entitlement and a signed build, so they are not claimed here yet. -->
+	<!-- rift://join#… invite links, the app's own scheme, delivered through
+	     app_links. Only Rift itself claims it (RIFT_URL_SCHEME, in
+	     Configs/AppInfo.xcconfig): one scheme has one handler, and a dev build
+	     claiming it would take the invites the installed Rift should get, as
+	     on Windows (AppBootstrap._claimInviteLinks). https://joinrift.app/…
+	     links need an associated-domains entitlement and a signed build, so
+	     they are not claimed here yet. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>com.codingfries.rift</string>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>rift</string>
+				<string>$(RIFT_URL_SCHEME)</string>
 			</array>
 		</dict>
 	</array>

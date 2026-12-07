@@ -318,7 +318,8 @@ new one's first picture. Under Wayland the desktop's picker comes up only
 after the switch is asked, and viewers keep the old picture while it is
 open. A Stop pressed while that picker waits ends the share at once
 (`screenshare::stops`), and a picker closed without a choice says nothing
-and leaves the share as it was.
+and leaves the share as it was. A Mac's switch goes the same way, through
+Apple's picker (*A Mac's share is picked in Apple's picker*, below).
 
 **What the viewer sees.** A GPU share re-encodes on the same track at the
 new size. A VP9 switch between sources of one size keeps everything, and
@@ -332,8 +333,8 @@ process's, and a screen's is everything but Rift. On Linux a switch to a
 window with sound on asks for its sound the way a new share does (the
 sound step); a switch to a screen keeps the sound already chosen.
 
-**If the new source fails**, Linux still has the old capture running, so
-the share carries on and the sharer is told. On Windows the share ends with
+**If the new source fails**, Linux and the Mac still have the old capture
+running, so the share carries on and the sharer is told. On Windows the share ends with
 the reason, as a failed quality change does.
 
 **Windows 10 lists screens with libwebrtc's DXGI capturer,** which
@@ -358,6 +359,66 @@ VP9 switch of one size; in the Windows 10 VM on its NVIDIA GPU with two
 screens, the shared screen marked in its place while Rift's duplication held
 it, then screen to screen, screen to window and back. Not proven: a real X11 screen (Xwayland films a black
 one), and a Linux window closing after its new capture has started.
+
+## A Mac's share is picked in Apple's picker — [Driven on a Mac Dec 2 2026, libwebrtc's VP9 capture]
+
+ScreenCaptureKit lists only its picker's placeholder, never the screens, and
+capturing without the picker brings back macOS's prompt to allow it, so a
+Mac share is picked in Apple's own picker (`HostPlatform.picksShareSourceInApp`
+is false, as under Wayland). The dialog's Entire screen and A window close it,
+with no list, thumbnail or permission check, and libwebrtc's ScreenCaptureKit
+capturer puts the picker up as it starts: a screen through its screen capturer,
+whose picker offers displays only, and a window through its generic one, which
+offers windows beside displays and opens on displays. The picker grants the
+capture itself, per share, so Rift never asks for Screen Recording.
+
+The picker waits on a person, so the capture says so as it starts
+(`Progress::Picking`) and the share waits up to 10 minutes for a choice, as
+for the Wayland portal; the pick starts the first picture's usual 10 s. libwebrtc
+reports a picker closed without a choice, one that could not open and a
+stream macOS would not start all as the same permanent failure, so Rift
+listens to the picker beside it (`screenshare::picker_mac`, an Objective-C
+observer on the app's `SCContentSharingPicker`) and words the failure by its
+answer (`picker::why_no_picture`): closed without a choice is the portal's
+words exactly, which the app takes as nothing to say, and anything else is a
+failed start with its reason. Only a new capture's picker counts, the one with
+no stream yet; one asked from the menu bar for the running stream is
+libwebrtc's to follow.
+
+A switch starts its new capture beside the old one, as on Linux, so Apple's
+picker comes up while viewers keep the old picture, and a cancel leaves the
+share as it was. libwebrtc's capturers each take only their own picker's
+answer, by stream, so the running one is not moved by the new pick.
+
+The share's capture and processing threads run at user-interactive quality
+of service (`priority::raise_this_thread`), as Windows raises their priority.
+
+Opening the picker on windows for A window needs libwebrtc's window capturer
+to be ScreenCaptureKit's with only the single-window mode, a patch to the
+Mac's libwebrtc build (the LiveKit fork's `rift-mac-picker` branch, not yet
+built); Rift then asks for a window capturer instead of the generic one
+(`sources::window_type`).
+
+Driven on a Mac mini on Dec 2 2026, watched from Linux: a screen picked
+26 s after the picker opened, and a switch picked after 28 s, both started
+(before this the pick had to land within the first picture's 10 s). A
+cancel said nothing, on a new share and on a switch, and the share went on.
+The generic picker, "Share a Window or Entire Screen", picks a window by
+hovering it. Stop Sharing in the menu bar ends the share in Rift. A call
+that ends while the picker is up leaves the picker on screen; a pick in it
+then starts nothing.
+
+The menu bar's own Add Windows… and Change Shared Content (macOS's, while a
+share runs) are not offered: what is shared changes through Rift's Switch,
+which starts a new capture at the new content's size. Offered, libwebrtc's
+capturer followed them into the stream it had, so a window changed for the
+screen went out at the window's size, letterboxed, and choosing the screen
+there made macOS ask for Screen Recording (replayd, not Rift; Dec 2 2026).
+Rift turns them off in the picker's default configuration before each
+capture starts (`picker_mac.m`), which libwebrtc keeps, setting only the
+picker's modes; Rift's own stream turns them off too (`sck_capture.m`).
+Driven Dec 4 2026: the menu bar's panel for a VP9 window share showed only
+the window and Stop Sharing.
 
 ## A phone's share — [Implemented November 2026]
 
@@ -585,17 +646,33 @@ separate outputs: the share's sound moved within a second, the call 0.4 s
 later, and both came back together; the mic moved both ways with the default
 input.
 
+**On the Mac** (built Dec 1 2026; on a Mac mini the same day the cues and the
+mic test outside a call opened the device chosen; on Dec 5 a rate change under the mic
+test ended it with a message, and it ran again at the new rate) the cues, the mic
+test and a watched share's sound open their devices through the Rust
+library's CoreAudio module (`rust/src/coreaudio`), by the id WebRTC's Mac
+module lists each device under, its CoreAudio UID. Like Linux, the call's
+"System default" is WebRTC's own entry (id `"default"`), which keeps its audio
+engine on the system's default route as it moves, so nothing follows by hand;
+Rift's own streams on "System default" use Apple's default output unit, which
+moves by itself. WebRTC's module reports devices added and removed but never
+the default moving, so the changes come from the same Rust watch
+(`device_watch`, CoreAudio's notifications). The fold is on there too, since
+the watch connection plays a share's sound.
+
 The soundboard plays with the call. `audioplayers` cannot pick a device on
 the desktop, so with one chosen a clip is decoded whole by the system's own
 decoders, as a chat video is (GStreamer on Linux, Media Foundation's Source
-Reader on Windows; `clips::decode_sound`), and played by the cue player
+Reader on Windows, Extended Audio File Services on the Mac;
+`clips::decode_sound`), and played by the cue player
 (`play_sound`); the player stays for the system default and for a clip that
 will not decode or a device that will not open. Before this, clips played on
 the system default whatever was chosen. Decoding a two-second clip took
 23–57 ms on Linux in each format uploads allow (mp3, m4a, wav, ogg, opus;
 Nov 16, `live_sound_decodes_to_stereo`).
 
-A clip in Ogg is decoded by Rift itself, on both (`clips/sound_ogg.rs`):
+A clip in Ogg is decoded by Rift itself, on Windows and the Mac
+(`clips/sound_ogg.rs`):
 Vorbis by lewton, Opus by the libopus inside libwebrtc. Windows has no Ogg
 reader for a desktop app, Media Foundation answering every one with no byte
 stream handler, Web Media Extensions or not, and the player goes through
@@ -605,6 +682,32 @@ default. A clip comes from another member, so the decoder refuses one that
 says it has more than eight channels or a rate outside 1 to 384 kHz: a file
 of under 100 KB stating 255 channels made each press hold about 730 MB on
 every listener (found in review Dec 5 2026).
+
+A chat sound in Ogg, and a voice message recorded on the web, which Chrome
+and Firefox make in WebM (Opus in Matroska), are decoded the same way on
+Windows and the Mac before they play, into a WAV file in memory
+(`PlayableChatSound`). AVFoundation reads neither, and a web voice message
+said its format did not play on the Mac (Dec 5 2026). `clips/sound_webm.rs`
+reads the Opus out of the WebM, including a file whose sizes are not yet
+known, which is how a browser writes one while recording. It reads nothing
+else, so on Windows a WebM sound it refuses (Vorbis or AAC in Matroska, a
+laced one, one over the length decoded) still goes to Media Foundation as it
+came, as every one did before, and on Linux to GStreamer; the Mac has nothing
+to hand it to (review, Dec 5 2026).
+These files come from other people, so the decoders refuse a sound that says
+it has more than eight channels or a rate outside 1 to 384 kHz, and mix more
+than two channels to one as each packet decodes. A file of under 100 KB
+stating 255 channels otherwise made a chat sound hold every channel of 15
+minutes before mixing down, about 22 GB (found in review Dec 5 2026).
+
+On the Mac every clip takes the cue player, the system default included.
+The player there is AVFoundation's, which tells a file's format by its name,
+and the soundboard's cache names its files by a hash, so every clip on the
+default device failed to load ("Failed to set source", Dec 1 2026).
+So when the chosen output is not there (a headset switched off), a clip the
+player cannot read is played by the cue player on the default instead, as an
+Ogg clip is on Windows: falling back to the player left it silent (found by
+reading, Dec 5 2026).
 
 ## A phone's main thread while a call starts and ends — [Implemented November 2026]
 
@@ -684,7 +787,10 @@ hides or changes place in that order, and once a second while another app is in
 front or Rift cannot be seen. A game going fullscreen after it took the
 foreground is caught by that last check. Rift partly covered, or beside a
 fullscreen window on another monitor, keeps its pictures. So does a phone's
-floating window.
+floating window. The Mac runner says it from the window's occlusion state,
+which macOS keeps itself: minimised, hidden, closed, on another Space, or
+wholly covered (`RiftWindowSeen.m`; minimised and hidden driven on a Mac mini
+Dec 1 2026, another Space and a covering window not yet).
 
 Measured Oct 26 2026 on a laptop's Windows (Core i7-12700H, Iris Xe), watching
 a CS2 share at 1080p60 in H264, in % of one core, with frames drawn a second
@@ -1049,6 +1155,60 @@ refusal marked the running share as failed: the bar offered Share screen again,
 nothing could stop the share, and it went on sending past Leave. If Rust still
 refuses a start as already sharing, the app shows that share as running, so
 Stop reaches it.
+
+## A Mac share's sound — [Driven on a Mac Dec 1 2026, libwebrtc's VP9 capture]
+
+A Mac picks what to share in Apple's picker, so Rift never knows the window's
+process the way Windows does, and lists nothing to pick a sound from. It does
+not need to: the picker hands back an `SCContentFilter`, and ScreenCaptureKit
+records the sound of a filter as well as its picture, per application. A
+whole screen's filter carries every app's sound and a window's carries its
+app's, from all of that app's windows (Apple's rule, WWDC 2022 *Take
+ScreenCaptureKit to the next level*: audio is filtered by app, never by
+window), which is what Windows does by process.
+
+The picker is one for the whole app and tells every listener what was picked,
+so the sound hears it beside whichever capture put the picker up, libwebrtc's
+or Rift's own stream (`rust/src/sharing/audio/macos.m`). Before a share's
+capture opens, new or switched to, the last pick is forgotten
+(`audio::picking`); the share's selection takes the new one once the capture
+has its first picture, which comes after the pick. The sound is then a second
+ScreenCaptureKit stream on the same filter, audio only (its pictures 2×2 at
+one a second and thrown away), asked for 48 kHz stereo and read in whatever
+shape each block says it has (`macos_block.rs`). It asks macOS for nothing:
+the picker's choice is the permission. `excludesCurrentProcessAudio` leaves
+Rift out, so the call, the soundboard and the cues are never shared back into
+the call, as Windows leaves Rift's process out.
+
+A switch to new content restarts the sound on the new pick (every pick is a
+new filter); a picker closed without a choice keeps the old one. The menu
+bar's sharing item cannot change a running share's pick
+(`allowsChangingSelectedContent` is off, since Dec 4 2026), so the sound and
+the picture keep the same one. With no pick heard there is no sound, and the share says so.
+
+Driven on a Mac mini on Dec 1 2026, watched from Linux, sharing in VP9
+through libwebrtc's capture: a whole screen's sound arrived with no prompt
+beyond the picker; with the Linux client talking, and Rift's cues playing,
+nothing came back through the share; a window carried its own app's sound and
+not another's; a switch moved the sound to the new app, and a picker closed
+on a switch kept the old one; turning the sound off and on mid-share took the
+track away and brought it back.
+
+The second stream shows. macOS lists each stream an app runs in its menu
+bar sharing item, so a share there is two entries: the picture, and a blank
+one for the sound. Either can be stopped from there alone. Stopping the
+picture's ends the share; the sound's ends it too (`share_sound_on_ended` in
+`session.rs`), since that is the person ending the share and not a window
+gone quiet. Left running, the share went on silent while Rift still showed
+its sound on.
+
+Not chosen: Core Audio process taps (macOS 14.2+). A tap needs a second
+permission ("System Audio Recording"), a process to tap that the picker's
+filter does not name before macOS 15.2, and misses an app that plays from a
+helper process, as browsers do. The sound share (an app's sound with no
+picture) has no pick to follow, so it is off on the Mac
+(`HostPlatform.sharesSoundAlone`); its Mac shape would be Apple's picker in
+application mode feeding the same stream.
 
 ## Encoding a share on the GPU — [Implemented October 2026]
 
@@ -1463,14 +1623,17 @@ what was driven are in `TESTING.md`).
   decodes it: libwebrtc lists it everywhere, but there it would decode on the CPU,
   which Rift does not use, so a viewer under X11 or without a GPU decoder brings the
   share down to VP9. On Linux and Windows only the Rust watch connection on a GPU that
-  decodes H265 adds that (`ViewerCodecs`); an Android phone says H265 when its WebRTC
+  decodes H265 adds that (`ViewerCodecs`), and on a Mac the watch connection where
+  VideoToolbox decodes it in hardware (`VTIsHardwareDecodeSupported`; not yet driven
+  on a Mac); an Android phone says H265 when its WebRTC
   lists it, which it does where the phone has a hardware H265 decoder. On Windows this is asked at the first join, before any watch
   has made the runner's device, so the adapter Flutter draws with answers for it
   (`rift_stream_adapter_luid`); until Nov 8 the missing device made every Windows
   viewer say VP9 and VP8 alone. Browsers and iPhones do not say H265, none having been
   tried, and neither does an old Rift, which says nothing and counts as everything but H265. A watch connection
   that gives out in a call takes H264 and H265 off the list until the next room, since
-  the call's own connection has no H265 and decodes H264 on the CPU. Two cases still
+  the call's own connection has no H265 and decodes H264 on the CPU; on a Mac it
+  takes only H265, since Apple's WebRTC decodes the call's H264 with VideoToolbox. Two cases still
   decode H264 on the CPU: a phone's or a browser's share, which does not step down, and an old
   sharer, which does not read `plays`. Only those watching
   count, connection by connection: somebody in the call who has not opened the
@@ -1655,7 +1818,12 @@ what was driven are in `TESTING.md`).
   gate itself still holds the encoder to the target. Proven by unit tests,
   the encoder thread fed half its rate (`half_the_pictures_get_twice_the_rate_each`)
   and a real 60 fps share that kept its scale at one (Nov 18 2026); a real
-  share short of pictures has not been measured yet.
+  share short of pictures has not been measured yet. VideoToolbox, on the
+  Mac, is not scaled (`Session::budgets_by_picture`): its `AverageBitRate`
+  is bits a second over the pictures' own timestamps, so it already spends
+  the whole target at a slower picture rate, and scaled it would have sent up
+  to three times it while the gate left out the excess (found by reading the
+  code and Apple's header, Dec 5 2026; not measured on the Mac).
 - **A GPU share steps down to what its connection carries** (`step_down.rs`).
   WebRTC lowers the size or frame rate of a picture it encodes itself, in the
   Prioritise row's order, but only passes a GPU's through: below what its size
@@ -1798,6 +1966,96 @@ what was driven are in `TESTING.md`).
   keyframes of 36 to 78 KB, while the default one stayed under 2 KB.
   `max_frame_size` and `qmax` changed nothing there. So nothing was changed.
 
+### On the Mac — [Driven on a Mac Dec 2 2026, VideoToolbox on Rift's ScreenCaptureKit stream]
+
+A Mac shares H264 and H265 through **VideoToolbox's hardware encoder**
+(`encoder/videotoolbox.rs`, its C in `rust/native/mac_share/vt_encoder.c`),
+the third backend behind the same encoder thread, rate gate, step-down and
+codec ladder as FFmpeg's. LiveKit's own Mac encoder is VideoToolbox too, but
+it takes raw pictures through libwebrtc's frame dropper, so a share there
+could not be held to WebRTC's target the way the other platforms' are, nor
+step itself down. The session is opened on the hardware encoder only (a Mac
+without one shares in VP9), in real time, with nothing reordered or held back
+(`MaxFrameDelayCount` 0), H264 in Constrained High (plain High where that is
+refused) or H265 Main, and VideoToolbox's low-latency rate control where it
+takes it (it opens again without). Every move of WebRTC's target moves its
+average rate and its cap (`DataRateLimits`): a second's worth of the target
+and the rate gate's allowance, as NVENC's buffer is. A keyframe a viewer asks
+for is forced; one comes unasked once a minute. Pictures are tagged BT.601 in
+limited range, as FFmpeg's are. VideoToolbox hands each picture back as
+length-prefixed NAL units with the parameter sets kept apart; they go out in
+Annex B with four-byte start codes and the sets in front of every keyframe
+(`vt_stream.rs`, tested on Linux), which is what encryption and a late viewer
+need. H265 does not wait for a GPU decoder here: the Mac's libwebrtc decodes
+H265 itself, so the share connection lists it.
+
+**A Mac share in H264 or H265 runs on Rift's own ScreenCaptureKit stream**
+(`capture_sck.rs`, `sck_capture.m`) with GPU capture on, the default. It puts
+Apple's picker (`SCContentSharingPicker`) up itself, since libwebrtc's
+capturer hands out no `SCContentFilter`, then captures what was picked at its
+own pixel size, at twice the share's rate paced down (`pacer.rs`). Each picture
+reaches VideoToolbox as its IOSurface, scaled, put between bars and converted to
+NV12 on the GPU by VideoToolbox's pixel transfer, and never comes to the CPU.
+A still screen sends nothing, so the encoder repeats its last picture
+(`worker.rs`), and a raw feed (VP9 after a fall back or a step down) reads the
+same pictures from memory and is sent the last one again on `still.rs`'s clock.
+A closed picker is no failure, as under Wayland. VP8 and VP9 shares, and every
+share with the switch off, stay on libwebrtc's capturer and its own picker,
+whose pictures reach VideoToolbox from memory. Not done yet: telling viewers a
+shared window is minimised.
+
+Driven Dec 2 2026 on an M-series Mac mini (macOS 27.2, a 75 Hz display),
+watched from Linux on Intel VAAPI. An H265 screen and an H264 screen (High)
+went out on Rift's stream and decoded on the viewer's GPU in the right
+colours, so the share connection does list H265. VideoToolbox refuses two
+properties there, no picture held back and speed over quality (-12900), and
+encodes anyway, about 9 ms a picture. At 120 fps the stream gave the display's
+75; a still screen sends a few pictures a second. A viewer decoding on the CPU
+(Linux under X11) took the share to VP9 on the same stream, picture unbroken. A
+late viewer had its picture 1 s after pressing Watch. With LiveKit's ingress
+policed to 3 Mbit (tc in a container on its network) a noise window stepped
+from 1000x682 to 666x454 within 4 s and the gate held it near 2.2 Mbps, the
+chain never broken. A cancelled picker said nothing; a closed window ended the
+share; the switch off put the share on libwebrtc's capturer and E's picker
+watch, still encoded by VideoToolbox; the share's sound came with both.
+A shared window that changes size is followed. ScreenCaptureKit keeps the
+size the stream was configured with and draws the content into it from its
+corner: scaled down when the window grows, at its own size with black to the
+right and below when it shrinks. So each picture's content rect, its scale to
+fit and the display's pixels per point give the window's own size, and when
+that changes the stream is configured to it (`follow:` in `sck_capture.m`).
+The pictures then come at the window's size and are fitted and centred as on
+every other platform. Driven Dec 4 2026 (Mac mini, Dave watching on Linux):
+1000x732 shrunk to 500x682 went out centred between bars, grown to 1100x792
+filled the picture, and a corner dragged by hand gave six new sizes in 80 ms,
+the last one centred, with VideoToolbox dropping nothing.
+
+Found by reading the code (review, Dec 5 2026), changed since, and not yet
+driven on a Mac:
+- The stream asks for sRGB (`colorSpaceName`). Left to the display, a P3
+  screen's colours went flat when the share stepped to VP9, whose feed reads
+  the bytes as sRGB.
+- A picture VideoToolbox drops after taking it is owed (`Session::dropped`):
+  a still screen repeats it at once, as a keyframe if it was to be one, where
+  it had counted as sent and a viewer's keyframe waited for the next request.
+- A session that VideoToolbox's encoder service took with it
+  (`kVTInvalidSessionErr`, `kVTVideoEncoderMalfunctionErr`) is opened again,
+  at most once a minute, before the share falls back to VP9 for good.
+- Whether pictures are held back is what the session took: a Mac that
+  refuses both `MaxFrameDelayCount` and the low-latency rate control gets the
+  worker's push after a still picture (`holds_one_back`).
+- A picture within 2% of the published shape fills it, as on the other
+  platforms; letterboxed always, a 3024x1964 screen at 1662x1080 got a faint
+  dark row.
+- Each pass of the share's threads (capture, processing, encoder) drains an
+  autorelease pool, as watching does since Dec 4.
+- Apple's picker is an app-wide switch (`active`) that libwebrtc's capturer
+  also keeps on while one of its own runs, so Rift's picker turns it off only
+  if it was off before, and before Rust hears the answer. A start
+  ScreenCaptureKit answers too late is stopped, so it cannot capture beside the
+  capturer Rust falls back to. A size change is logged at most once a second,
+  and a stream that stopped itself is not asked to stop again.
+
 ### H264 in High profile — [Implemented October 2026, off Oct 29 to Nov 7 2026]
 
 A GPU share's H264 goes out in High profile instead of constrained baseline:
@@ -1900,7 +2158,7 @@ never on the timeout; the owner saw it come almost at once. In the fifth no
 keyframe had gone by yet, and the picture came at 0.25 s. Not yet tried on
 the web, a phone or Windows, which run the same code.
 
-## Watching a share through Rust — [Built November 2026, Linux and Windows]
+## Watching a share through Rust — [Built November 2026, Linux and Windows; the Mac December 2026, driven there Dec 1, 4 and 5]
 
 On a desktop, flutter_webrtc turned every decoded picture of a watched share
 into RGBA on the CPU and uploaded that, which is most of what watching cost a
@@ -1917,7 +2175,26 @@ on a device of its own on the adapter Flutter draws with, waits for the GPU,
 and hands Flutter the texture's shared handle, which ANGLE opens
 (`docs/gpu-codecs/STEP3_WINDOWS.md`). Driven in the app Nov 4 (below), when
 libwebrtc still decoded there on the CPU; it now decodes on the GPU through
-D3D11 as well, VP8 aside (below).
+D3D11 as well, VP8 aside (below). On the Mac (December 2026, driven Dec 1, 4
+and 5) libwebrtc's own decoder is the GPU's for H264 and H265: LiveKit's
+Mac build decodes both with VideoToolbox into IOSurface-backed NV12 pixel
+buffers, and the runner (`macos/Runner/Native/RiftStreamTexture.mm`) hands each
+to Flutter as it is, which samples it on the GPU (`watching/decoded/macos.rs`).
+libwebrtc answers each picture's pixel buffer through an Objective-C object it
+autoreleases, and a Rust thread drains no pool of its own, so LiveKit's fork
+asks for it inside one (its `RIFT.md`, item 20). Without it every picture kept
+its IOSurface: after six minutes at 45 a second Rift held 16,661, past macOS's
+16,384 a process, and the decoder could make no more. The picture froze while
+its data still came, Rift asked for keyframes over and over, and the stalls
+were heard as ticks in the share's sound (found Dec 4 2026 watching an H265
+share; with a pool, first in Rift and since Dec 5 in the fork, a minute's
+watch held 10 to 12, three minutes of H264 13 or 14, and an hour of H264
+at 60 a second 13 throughout).
+VP8, VP9 and AV1 decode on the CPU into I420, which the runner copies into a
+pooled NV12 buffer of its own. The last three pictures handed over stay held,
+so no pool writes a buffer Flutter may still be drawing. Flutter's Mac engine
+draws NV12 as BT.601, which is how libwebrtc's pictures are drawn on Linux too.
+Rift has no GPU decoder of its own there, so nothing goes the pass-through way.
 
 - **One connection per call,** `<user>~<device>_watch`, opened with the first
   share watched this way and closed with the last. The server mints it only
@@ -1929,8 +2206,8 @@ D3D11 as well, VP8 aside (below).
   call's copy (found by review Nov 5; `live_watch_takes_only_a_phones_share`).
 - **Which way a share goes** is `LiveKitCubit`'s (`_RustWatchMixin`). A share
   goes through Rust when it can; otherwise it is received in the call's room,
-  as before: on a build without stream textures (every platform but Linux
-  and Windows, for now), with `RIFT_WATCH_PATH=call`, on a server whose answer to `watch`
+  as before: on a build without stream textures (the phones and the
+  browser), with `RIFT_WATCH_PATH=call`, on a server whose answer to `watch`
   names the voice identity (one from before it, where joining with that would
   push this device's own voice connection out of the call, so it is not asked
   again that call), and after anything on the Rust path fails. Then the shares
@@ -1988,6 +2265,14 @@ D3D11 as well, VP8 aside (below).
   and on Windows a WASAPI shared-mode stream, which counts its room from what
   the device still holds, as the mic test's playback does, and puts 30 ms of
   silence ahead when it ran dry. It holds about 30 ms on both once settled.
+  On the Mac the same is a CoreAudio output unit fed through a queue the
+  device empties (`watching/sound/macos.rs`, `hold.rs` shared with Windows),
+  reopened on the default when its device goes; not yet driven on a Mac.
+  Three stalls in a row on a chosen device give the sound back to the call,
+  but the default is only reopened, never given up on: it can go quiet for
+  seconds while it moves (Bluetooth headphones connecting), and given up on,
+  the sound went on through the call's lower-quality path (review, Dec 5
+  2026).
   The sound arrives on the system's clock and the output plays on its own, so
   `Drift` watches what the output holds and, when that wanders more than 8 ms
   from where it settled, stretches or squeezes a frame by one left-and-right
@@ -2022,8 +2307,8 @@ D3D11 as well, VP8 aside (below).
   not been driven yet. The watch
   connection may unsubscribe a sound, which the call's must never do (*Receiving
   a call's audio*): this SDK gives a sound's decryptor the receiver itself,
-  not an id two receivers can share. Where Rust has no player yet
-  (`watchPlaysSound`: it has one on Linux and Windows for now), the sound
+  not an id two receivers can share. Where Rust has no player
+  (`watchPlaysSound`: it has one on Linux, Windows and the Mac), the sound
   stays with the call. Windows does not turn Rust's stream down beside Rift's own call,
   though it does other apps' (*Windows turning other apps down*): it spares
   the process whose call it is. Measured Nov 4 into VB-Cable made the
@@ -2414,6 +2699,116 @@ the DMO's class in its own process with a factory that refuses
 (`windows/runner/echo_canceller.h`), and libwebrtc cancels echo itself at 48 kHz,
 as on Linux. If registering fails, the DMO is used as before.
 
+**On the Mac, the call runs on WebRTC's CoreAudio device module, with Apple's
+voice processing off.** flutter_webrtc builds the Mac's call on WebRTC's
+AVAudioEngine module, chosen upstream for Apple's Voice Processing I/O (VPIO):
+Apple's echo canceller, noise suppressor and gain control, and VPIO turning
+other apps' sound down. Fed speech through a virtual mic (BlackHole, Dec 1
+2026), VPIO took the voice away within 30 s, and bypassing it did not last.
+Turned off, the engine module did badly in two ways. It runs input and output
+through one device unit, so a mic on another device than the speakers never
+opened (-3010; a USB headset's mic beside the Mac mini's speakers, Dec 4
+2026), and steered onto a private aggregate of the two it sent silence
+(Dec 6 2026, the owner's headset mic): AVAudioEngine is reported to follow only the default
+devices on the Mac. And closing a muted mic took its restart mode, which
+stopped everything the Mac played for 0.15 to 0.2 s at each mute and unmute
+(Dec 5 2026), a gap the owner heard and found bothersome.
+
+So flutter_webrtc asks for WebRTC's CoreAudio module instead (patch 7 in
+`third_party/flutter_webrtc/RIFT_PATCHES.md`). It opens the mic and the
+speakers each on its own device; WebRTC's canceller, suppressor and gain
+control run in software, as on Linux and Windows, with Rift's noise filter and
+mic volume after them in the same place; and WebRTC stops recording by itself
+when the call stops sending the mic, so a mute or deafen lets go of the mic
+with nothing more from Rift. Push-to-talk between presses keeps it open, as
+everywhere. The module ran a mic and speakers on one device (a headset)
+through one IOProc, which runs every stream of the device, so muted, the mic
+kept running and macOS's mic indicator stayed on. The Mac's `WebRTC.framework`
+is therefore Rift's own build of webrtc-sdk's (same commit and settings,
+macOS arm64 only) with a patch to the module: each side has its own IOProc,
+running only its own side's streams. Rift's device picks reach the module
+through `RiftCallRoute` (patch 8), which names devices by CoreAudio UID, and
+a pick mid-call restarts only its own side. The route is the only thing that
+moves a side: to its pick, to the default when the pick goes or the default
+changes, and back when the pick returns. Upstream the module also moved a
+side itself, on CoreAudio's thread, when the default changed or its device
+went, and the two could restart one side at once (a review, Dec 6 2026); the
+same patch stops that, and stops a side on a device that has gone without
+waiting 2 s for it. WebRTC sets the module up afresh, both sides on the
+default, with the first peer connection after none, so the route points both
+again after each connection is made (a rejoin, or LiveKit's full reconnect).
+A device another app holds for itself is refused at once: starting a side
+there blocked for about 7 s before failing, with that side silent.
+
+Driven on a Mac mini Dec 6 2026 (a debug build, in #voice with Cara on Linux,
+BlackHole as the mic, macOS's own count of apps using input read every 100 ms,
+the menu bar read by screenshot, what Rift played recorded through
+ScreenCaptureKit, and Cara's output measured):
+
+- BlackHole as both mic and output, the headset case: the mic let go 0.1 to
+  0.3 s after each mute and came back on unmute, and the orange mic indicator
+  was off while muted and on while not. Rift's playback ran through every mute
+  and unmute with no added silence (the speech's own pauses, repeating every
+  5.2 s, were all there and none longer). Cara heard the Mac at −16 to −18
+  dBFS after each unmute and nothing while muted.
+- BlackHole as the mic and the speakers as the output: the same release of the
+  mic, the speakers running throughout, and the voice back after each unmute.
+  This pair was silent on the engine module.
+- Switching the output in settings mid-call, to a virtual output, the HP
+  monitor and back to System default: each landed (CoreAudio showed the device
+  running), the mic did not stop, and Cara heard the Mac steadily throughout.
+- The chosen output unplugged mid-call (a virtual box taken away): the call
+  moved to the default, and back once it returned, within about a second; the
+  mic carried on. The module waited 2 s for the dead device first, so the Mac
+  played nothing for 2 s at an unplug; since the route alone moves the call
+  (the same evening, below), it plays on the default 0.25 s after the device
+  goes.
+- Push-to-talk: heard only while the key was held. A screen share with the mic
+  toggled eight times: no crash, and the mic opened and closed during it (the
+  CoreAudio module crashed in flutter_webrtc's screen-share issue 1990; that
+  crash was not seen). A clip of the last minute held the call's sound.
+
+After the review's fixes (Dec 6 2026, the same rig, the output picked or on
+System default): the default output changed twice under a call on System
+default, and the call followed within 20 ms each time; the picked output
+unplugged, on the speakers 0.25 s later, and back 60 ms after it returned; the
+pick returning and made the default at once, one move onto it, and the
+default moved away after, none; mutes and unmutes let the mic go and took it
+back; a second call in the same run opened the pick straight away, and still
+heard devices come and go (the module's `AudioHardwareUnload` at the end of
+the first call left the route's listener in place); a pick held by another
+app (hog mode), refused with the call left playing. Not driven: LiveKit's full
+reconnect itself, a pick that fails to start for another reason, and any of it
+on the mic side, as the Mac mini's only mic is BlackHole.
+
+The owner drove a real headset on Dec 6 2026 (`TESTING.md`): as both mic and
+output, its mic with the Mac's speakers, and unplugging it mid-call and
+plugging it in again. Not yet driven: a MacBook's own speakers and mics (whether
+WebRTC's echo canceller does as well as Apple's there), a mic unplugged
+mid-call, and the default mic changing mid-call. BlackHole (0.7.1) also goes
+quiet for every reader a few seconds after Rift's playback leaves it; playing
+into it again brings it back. That is BlackHole's buffer, not the call, and a
+person whose mic is a loopback device like it could meet the same.
+
+The module opens the mic before macOS has asked whether Rift may use it, and
+on a person's first call it asked from there: coreaudiod holds the module's
+`AudioDeviceCreateIOProcID` until the prompt is answered, and WebRTC's worker
+thread with it, so the signaling thread, the main thread (in `getStats`) and
+`RiftCallRoute`, all waiting on the worker, stood still too. Answered after
+about 10 s, the call came up without the people already in it (the SDK gives
+a track 10 s to find its participant); after 16 s the connect timed out and
+said a firewall was to blame (Dec 7 2026, the signed release build). So a call
+on the Mac asks first (`MicAccess`, the runner's `rift/mic_access`), after it
+says it is connecting and before anything of the room exists, and the module
+opens a mic whose question is already answered. The runner answers with a
+BOOL, boxed as one: a comparison boxed as it stands is a C int, Dart's
+`invokeMethod<bool>` threw on it, and every join after the first stood on
+"Connecting…" until `MicAccess` caught any failure and went on. Driven the
+same day on Rift Dev with the permission reset: the prompt over
+"Connecting…", Allow after 16 s, and the call up both ways; Don't Allow, the
+call up muted, hearing the others, with the notice that no mic is connected;
+and a rejoin after each.
+
 Without the DMO Windows has Linux's 16 kHz start, so the warm-up runs there too.
 It adds no ducking: the old build already took another app's 17 kHz tone down
 18 dB on joining muted, with nothing recording, and the warm-up build did the
@@ -2458,11 +2853,17 @@ That was done and measured on Oct 12 2026 (the same stereo test sound, Linux:
 left out: the gain is above most people's hearing, and it means building and
 hosting WebRTC for every desktop platform. The copy keeps both channels: a
 stereo share reached a Linux listener with each ear's tone 94 dB below the
-other (earlier notes calling it mono had measured a mono sender). Web,
-Android and macOS use other WebRTC builds and are not affected (not
-measured).
+other (earlier notes calling it mono had measured a mono sender). Web and
+Android use other WebRTC builds and are not affected (not measured). The
+Mac's, WebRTC-SDK, also has a render pre-processor in place (flutter_webrtc's
+`AudioManager`, which the clip tap uses), and its copy is mono: the tap read
+16 kHz from a call joined muted and 32 kHz once the mic had run (Dec 1 2026,
+the clip's format line). Whether the Mac plays that copy, as the other
+desktops do, was not measured, and the warm-up is off there until it is
+(`HostPlatform.playoutFollowsMicRate`). WebRTC-SDK's configuration offers no
+setting for a stereo render.
 
-## Clipping a call — [Built November 2026, Windows and Linux]
+## Clipping a call — [Built November 2026, Windows and Linux; the Mac December 2026]
 
 With clipping on (Settings, Clips), Rift keeps the last 30 seconds,
 1 minute or 2 minutes of the call as you heard it. The clip shortcut (a fourth
@@ -2524,7 +2925,14 @@ desktop*). It sees the call mixed, in both channels, at the processing rate,
 and keeps it in a ring at 48 kHz stereo 16-bit (`ClipStore`): about 23 MB for
 2 minutes. The audio threads only try-lock it; a block that finds it busy is
 dropped, which costs a clip 10 ms rather than the call a glitch. While
-clipping is off nothing is kept and the tap returns at once.
+clipping is off nothing is kept and the tap returns at once. On the Mac the
+same ring and noise filter are built into the Rust library and put on
+flutter_webrtc's `AudioManager`, whose module hands its render pre-processing
+and capture post-processing to objects added to it
+(`native/call_clip/call_clip_mac.mm`, `native/noise_filter/noise_filter_mac.mm`,
+put on by the runner's `rift_audio_processing_install`). Driven on a Mac mini
+Dec 1 2026: the ring kept every block, with no gaps, but the call's side
+arrives mono (above), so a Mac's clip has the same sound in both channels.
 
 **What a clip holds:** voices, a sound share, bots, and a stream watched
 through the call. Not:
@@ -2616,7 +3024,7 @@ attribute is set, the clipper's own included. And two notices:
   clipper's own packet (version 1) is no longer believed.
 
 Every client that joins a call shows the mark and both notices, phones and the
-web included, though only Windows and Linux can clip. **Rift versions from
+web included, though only Windows, Linux and the Mac can clip. **Rift versions from
 before clipping show nothing**, neither the mark nor the notices, and nothing
 on the clipper's side can change that. There is no permission to forbid it,
 by the owner's choice: a call could always be recorded with other software.

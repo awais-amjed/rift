@@ -2,18 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>com.apple.security.app-sandbox</key>
-	<true/>
-	<!-- What a call needs, and nothing else: the sandbox stays on. -->
-	<key>com.apple.security.network.client</key>
-	<true/>
+	<!-- No app sandbox: it would block the event tap push-to-talk needs, the
+	     self-update replacing the app, and the ONNX Runtime library downloaded
+	     for DPDFNet (docs/macos/DESIGN.md). The microphone and camera keep
+	     their entries for the day the hardened runtime is turned on; their
+	     prompts' text is in Info.plist. -->
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
 	<key>com.apple.security.device.camera</key>
 	<true/>
 	<key>com.apple.security.cs.allow-jit</key>
-	<true/>
-	<key>com.apple.security.network.server</key>
 	<true/>
 </dict>
 </plist>

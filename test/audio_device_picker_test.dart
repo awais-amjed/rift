@@ -18,6 +18,7 @@ void main() {
     List<MediaDevice> devices = const [],
     String? selectedDeviceId,
     String? followLabel,
+    bool? defaultListedApart,
   }) async {
     await tester.pumpWidget(
       BlocProvider<ThemeCubit>(
@@ -36,6 +37,7 @@ void main() {
                   selectedDeviceId: selectedDeviceId,
                   loading: loading,
                   followLabel: followLabel,
+                  defaultListedApart: defaultListedApart,
                   onChanged: (_) {},
                 ),
               ),
@@ -93,6 +95,28 @@ void main() {
       );
       expect(find.text('System default'), findsOneWidget);
       expect(find.text('Same as output device'), findsNothing);
+    });
+  });
+
+  // Where WebRTC lists the default as an entry of its own, that entry is
+  // taken out of the list, and on the Mac WebRTC lists no virtual device: a
+  // Mac whose only mic was BlackHole read "No devices found" while its calls
+  // recorded from BlackHole as the system default (Dec 1 2026).
+  group('an empty list', () {
+    testWidgets('still offers the system default where it is listed apart', (
+      tester,
+    ) async {
+      await pickerSize(tester, loading: false, defaultListedApart: true);
+      expect(find.text('System default'), findsOneWidget);
+      expect(find.text('No devices found'), findsNothing);
+    });
+
+    testWidgets('says there are no devices where nothing else would play', (
+      tester,
+    ) async {
+      await pickerSize(tester, loading: false, defaultListedApart: false);
+      expect(find.text('No devices found'), findsOneWidget);
+      expect(find.text('System default'), findsNothing);
     });
   });
 }

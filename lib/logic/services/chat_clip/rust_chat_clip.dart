@@ -11,7 +11,8 @@ import 'chat_clip.dart';
 import 'texture_frame.dart';
 
 /// A chat video played by Rust into a runner texture (`rust/src/clips`):
-/// GStreamer on Linux, the Media Engine on Windows. The player asks for the
+/// GStreamer on Linux, the Media Engine on Windows, AVFoundation on the Mac.
+/// The player asks for the
 /// file a block at a time, on its own thread (`ClipRead`), and is answered
 /// from the clip's [BlobReader].
 class RustChatClip implements ChatClip {
@@ -77,7 +78,7 @@ class RustChatClip implements ChatClip {
   @override
   Stream<ClipEvent> get events => _events.stream;
 
-  /// GStreamer and Media Foundation wait inside a read without a word, so the card watches the clock.
+  /// GStreamer, Media Foundation and AVFoundation wait inside a read without a word, so the card watches the clock.
   @override
   ValueListenable<bool>? get waiting => null;
 

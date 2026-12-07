@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'key_shortcut.dart';
 
 /// What a call shortcut does: the same as the mute, deafen and leave buttons,
-/// and taking a clip of the call (Windows and Linux only: CALLS.md, "Clipping
-/// a call").
+/// and taking a clip of the call (Windows, Linux and the Mac only: CALLS.md,
+/// "Clipping a call").
 enum CallShortcut { mute, deafen, leave, clip }
 
 /// The keys picked for each [CallShortcut], each unset until chosen. Per

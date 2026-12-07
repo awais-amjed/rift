@@ -28,7 +28,7 @@ pub(crate) fn wav(pcm: &[i16], rate: u32, channels: u16) -> Vec<u8> {
 /// `pcm` (interleaved 16-bit, 1 or 2 channels) as a constant-rate MP3 at
 /// `kbps`, by LAME. Constant rather than variable so the size the trim view
 /// shows before encoding is the size it gets.
-#[cfg(any(target_os = "windows", target_os = "linux"))]
+#[cfg(desktop)]
 pub(crate) fn mp3(pcm: &[i16], rate: u32, channels: u16, kbps: u32) -> Result<Vec<u8>, String> {
     use mp3lame_encoder::{Bitrate, Builder, FlushNoGap, InterleavedPcm, MonoPcm, Quality};
 
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(back, pcm);
     }
 
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     #[test]
     fn mp3_decodes_back_to_stereo_at_its_length() {
         let pcm = tone(48_000, 48_000, 2);
@@ -127,7 +127,7 @@ mod tests {
         );
     }
 
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     #[test]
     fn mp3_refuses_nothing_to_encode() {
         assert!(mp3(&[], 48_000, 2, 192).is_err());

@@ -7,16 +7,16 @@ pub fn call_clip_wav(pcm: Vec<i16>, rate: u32, channels: u16) -> Vec<u8> {
 }
 
 /// `pcm` (interleaved 16-bit) as a constant-rate MP3 at `kbps` (128, 160,
-/// 192, 256 or 320), for the soundboard. Windows and Linux only, where clips
-/// are made.
+/// 192, 256 or 320), for the soundboard. Windows, Linux and the Mac only,
+/// where clips are made.
 pub fn call_clip_mp3(pcm: Vec<i16>, rate: u32, channels: u16, kbps: u32) -> Result<Vec<u8>, String> {
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     {
         crate::call_clip::mp3(&pcm, rate, channels, kbps)
     }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    #[cfg(not(desktop))]
     {
         let _ = (pcm, rate, channels, kbps);
-        Err("MP3 clips are made on Windows and Linux".to_string())
+        Err("MP3 clips are made on Windows, Linux and the Mac".to_string())
     }
 }

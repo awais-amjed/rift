@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/constants.dart';
 import '../../logic/cubits/app/app_cubit.dart';
+import '../../logic/services/app_window.dart';
 import '../../logic/services/host_platform.dart';
 import '../../logic/services/open_popover.dart';
 import '../../logic/services/window_fullscreen.dart';
@@ -39,6 +42,49 @@ class _TitleBarOverlayState extends State<TitleBarOverlay> {
     builder: _buildEntry,
   );
 
+  /// What a Mac's traffic lights were last set to, and what moves them.
+  bool? _systemButtons;
+  StreamSubscription<bool>? _appChanges;
+  late final Listenable _barChanges = Listenable.merge([
+    _hovering,
+    WindowFullscreen.active,
+    WindowFullscreen.edgeToEdge,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    if (HostPlatform.drawsSystemWindowButtons) {
+      _barChanges.addListener(_syncSystemButtons);
+      // Only the bar's own setting: the app's state changes with every
+      // speaking flip in a call.
+      _appChanges = context
+          .read<AppCubit>()
+          .stream
+          .map((s) => s.titleBarVisible)
+          .distinct()
+          .listen((_) => _syncSystemButtons());
+      _syncSystemButtons();
+    }
+  }
+
+  /// A Mac's traffic lights come and go with the bar: left on a hidden bar,
+  /// they float over whatever is at the window's top left. Set a turn later,
+  /// never inside a frame: a window call answers at once (AGENTS.md).
+  void _syncSystemButtons() {
+    unawaited(
+      Future<void>.delayed(Duration.zero, () {
+        if (!mounted) return;
+        final shown =
+            !WindowFullscreen.isOn &&
+            (_pinned(context.read<AppCubit>().state) || _hovering.value);
+        if (shown == _systemButtons) return;
+        _systemButtons = shown;
+        AppWindow.systemButtonsVisible = shown;
+      }),
+    );
+  }
+
   @override
   void didUpdateWidget(TitleBarOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -48,6 +94,10 @@ class _TitleBarOverlayState extends State<TitleBarOverlay> {
 
   @override
   void dispose() {
+    if (HostPlatform.drawsSystemWindowButtons) {
+      _barChanges.removeListener(_syncSystemButtons);
+      unawaited(_appChanges?.cancel());
+    }
     _hovering.dispose();
     super.dispose();
   }

@@ -29,11 +29,12 @@ import 'soundboard_play.dart';
 ///     [SoundboardPlay.maxPlayback], whatever the clip claims its length is.
 ///
 /// Clips play with the call, on its device (`AppState.callOutputId`). The
-/// player cannot pick a device on the desktop, so with one chosen, Windows and
-/// Linux decode the clip with the system's decoders and play it through the
-/// Rust library's cue player ([playSound]), and keep the player for when that
-/// fails — the same split as [SoundService]'s cues. A clip in Ogg goes that
-/// way on Windows with no device chosen too: there the player cannot read it.
+/// player cannot pick a device on the desktop, so with one chosen, Windows,
+/// Linux and the Mac decode the clip with the system's decoders and play it
+/// through the Rust library's cue player ([playSound]), and keep the player for
+/// when that fails — the same split as [SoundService]'s cues. A clip in Ogg
+/// goes that way on Windows and the Mac with no device chosen too: there the
+/// player cannot read it.
 class SoundboardPlayer {
   SoundboardPlayer._();
   static final SoundboardPlayer instance = SoundboardPlayer._();
@@ -139,8 +140,9 @@ class SoundboardPlayer {
   }
 
   /// [source] played through the Rust library on [output], or null where
-  /// that is not done — no device named, or not Windows or Linux — or it
-  /// failed, and the player should play it on the system's default instead.
+  /// that is not done — no device named and a clip the player reads there,
+  /// or not a desktop — or it failed, and the player should play it on the
+  /// system's default instead.
   /// A clip on the wrong device is better than none.
   Future<CueStarted?> _playOnOutput(
     Source source,
@@ -152,17 +154,39 @@ class SoundboardPlayer {
     // player already follows.
     final onDefault =
         output == null || output.isEmpty || output.startsWith('default: ');
-    if (onDefault && !HostPlatform.playsOggOnlyThroughRust) return null;
+    // Where the player cannot read the clip, Rust plays it on the default
+    // device too: every clip on the Mac, an Ogg one on Windows.
+    final everything = HostPlatform.playsSoundboardOnlyThroughRust;
+    if (onDefault && !everything && !HostPlatform.playsOggOnlyThroughRust) {
+      return null;
+    }
     try {
-      if (onDefault && !_isOgg(await _headOf(source))) return null;
+      if (onDefault && !everything && !_isOgg(await _headOf(source))) {
+        return null;
+      }
       final bytes = await _bytesOf(source);
       if (bytes == null) return null;
-      return await playSound(
-        deviceId: onDefault ? null : output,
+      Future<CueStarted> on(String? device) => playSound(
+        deviceId: device,
         bytes: bytes,
         volume: volume,
         maxMs: SoundboardPlay.maxPlayback.inMilliseconds,
       );
+      if (onDefault) return await on(null);
+      try {
+        return await on(output);
+      } catch (e) {
+        // The chosen device is not there (a headset switched off). Where the
+        // player cannot read the clip, Rust's default is the only way left
+        // to play it.
+        final playerCannot =
+            everything || (HostPlatform.playsOggOnlyThroughRust && _isOgg(bytes));
+        if (!playerCannot) rethrow;
+        HelperMethods.printDebug(
+          'SoundboardPlayer: on $output failed – $e; playing on the default',
+        );
+        return await on(null);
+      }
     } catch (e) {
       HelperMethods.printDebug('SoundboardPlayer: on $output failed – $e');
       return null;

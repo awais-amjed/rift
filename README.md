@@ -171,7 +171,8 @@ privacy mode keeps your identity on your device alone.
 | **Linux** · x86-64 | [`rift-<version>-linux-x64.AppImage`](https://github.com/awais-amjed/rift/releases/latest) |
 | **Android** · 7 or newer | [Google Play](https://play.google.com/store/apps/details?id=com.codingfries.rift), or [`rift-<version>-android.apk`](https://github.com/awais-amjed/rift/releases/latest) |
 | **Browser** | [web.joinrift.app](https://web.joinrift.app) |
-| **macOS** and **iOS** | On the way |
+| **macOS** · 14 or newer, Apple Silicon | [`rift-<version>-macos-arm64.zip`](https://github.com/awais-amjed/rift/releases/latest), from the first release that has it |
+| **iOS** | On the way |
 
 **Windows** — run the installer. It isn't signed yet, so Windows may say
 *"Windows protected your PC"*: choose **More info**, then **Run anyway**.
@@ -186,8 +187,17 @@ chmod +x rift-*-linux-x64.AppImage
 From its first start Rift is in your app menu, with its icon. It needs Ubuntu
 24.04, Debian 13, Fedora 40, Mint 22 or newer, or any rolling distribution.
 
-Both keep themselves up to date: Rift downloads a new version in the
-background, says so in the title bar, and a restart puts it in place.
+**macOS** — open the zip, drag Rift into Applications, and open it from
+there. Rift is not notarized by Apple, so the first time macOS says it cannot
+check it: close that message (not **Move to Trash**), open System Settings →
+Privacy & Security, choose **Open Anyway** where it names Rift, and confirm.
+After that it opens like any other app.
+
+All three keep themselves up to date: Rift downloads a new version in the
+background, says so in the title bar, and a restart puts it in place. On a Mac,
+macOS then asks once for your login password so the new version can read your
+keys: choose **Always Allow**. A Mac copy opened anywhere but where Finder put
+it cannot update itself until it is moved into Applications.
 
 **Android** — install it from Google Play, which keeps it up to date. Without
 Google Play, open the APK once it has downloaded and allow installs from your
@@ -393,7 +403,7 @@ released yet; there is no iPhone app yet.
 
 | | Windows | Linux | Android | Web | macOS |
 |:--|:--|:--|:--|:--|:--|
-| Install | Installer (`.exe`) | AppImage, or `.tar.gz` | Google Play, or APK | [web.joinrift.app](https://web.joinrift.app) | Coming: Apple Silicon, macOS 14+ |
+| Install | Installer (`.exe`) | AppImage, or `.tar.gz` | Google Play, or APK | [web.joinrift.app](https://web.joinrift.app) | Coming: Apple Silicon, macOS 15+ |
 | Updates itself | Yes | The AppImage does | Through Google Play | Always current | Coming |
 | Tray, start minimized, start at login | Yes | Yes (GNOME needs the AppIndicator extension for the tray) | — | — | Coming |
 | Blurs sensitive pictures and videos on your device | Yes | Yes | Yes | Pictures; videos not yet verified | Coming |
@@ -440,7 +450,11 @@ flutter run -d linux        # or windows, android, chrome
 The Rust crate builds itself through `flutter_rust_bridge` and Cargokit on the
 first run; `build_rust_local.sh` builds it by hand.
 `scripts/package_linux.sh` builds the release archive the way the release
-workflow does.
+workflow does. A Mac build is different: its Rust library is cross-compiled
+on Linux and the Mac only runs Flutter and Xcode (`scripts/macos/README.md`),
+while a release's is built on CI's Mac (`scripts/build_macos.sh`) and signed
+with Rift's own certificate on the release manager's machine
+([`RELEASING.md`](RELEASING.md), *The Mac app*).
 
 <details>
 <summary><b>Linux build dependencies</b></summary>
@@ -487,6 +501,7 @@ checked and how to drive each client.
 | [`TESTING.md`](TESTING.md) | what has been verified live, what has not, and how to drive the app |
 | [`AGENTS.md`](AGENTS.md) | the conventions this codebase follows |
 | [`CODE_STYLE.md`](CODE_STYLE.md) | size budgets, one widget per file, where constants live |
+| [`RELEASING.md`](RELEASING.md) | how a release is made, signed and published, the Mac's included |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | reporting a bug, and sending a change |
 
 What a client may call on a server, and over which transport, is `API.md` in

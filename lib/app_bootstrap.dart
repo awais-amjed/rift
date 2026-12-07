@@ -36,6 +36,7 @@ import 'logic/services/preferences_file.dart';
 import 'logic/services/profile_auth_storage.dart';
 import 'logic/services/push_service.dart';
 import 'logic/services/push_wake/wake_central_reader.dart';
+import 'logic/services/rust_library.dart';
 import 'logic/services/sound_service.dart';
 import 'logic/services/storage_namespace.dart';
 import 'logic/services/text_safety.dart';
@@ -73,7 +74,9 @@ class AppBootstrap {
           '${await StorageNamespace.profileDirectory(storageSuffix)}/device_id',
         ),
       );
-      await RustLib.init();
+      await RustLib.init(
+        externalLibrary: rustLibraryFor(defaultTargetPlatform),
+      );
       await AppLog.start(storageSuffix);
       // Before anything connects anywhere: Windows may not have fetched
       // the root a server's certificate needs, and Dart never makes it.
@@ -125,7 +128,9 @@ class AppBootstrap {
       _restoreWindow(appCubit);
       await TrayService.instance.init();
       // The runner left the window hidden for a start at sign-in. With no
-      // tray to come back from, it waits on the taskbar instead.
+      // tray to come back from, it waits on the taskbar instead. Only the
+      // Mac's runner knows a start at login from its arguments.
+      if (Platform.isMacOS) await LoginLaunch.askRunnerOnMac();
       if (LoginLaunch.startedMinimized) {
         // Out of sight either way, and nothing says so until it is shown,
         // when its focus sets this back: left at focused, a call rang with
@@ -136,7 +141,7 @@ class AppBootstrap {
     }
     // Rewritten at every start, so the entry follows the program if it
     // moves. Not awaited: nothing here waits on it.
-    unawaited(appCubit.applyLoginLaunch());
+    unawaited(appCubit.applyLoginLaunch(atStart: true));
     // Nothing installs Rift on Linux, so it keeps its own app-menu entry:
     // the AppImage always, a folder copy once the person said yes (asked on
     // the home screen). Not awaited: nothing here waits on the menu.
@@ -201,7 +206,9 @@ class AppBootstrap {
   /// a PC with a file of zeros that ended every start (see
   /// [PreferencesFile]); this one is written to a temporary file and renamed.
   /// Android and iOS keep the plugin's storage, which the push wake reads
-  /// ([WakeCentralReader]).
+  /// ([WakeCentralReader]), and so does the Mac's release default: there the
+  /// plugin's storage is the bundle's own preferences, which macOS writes
+  /// whole.
   static Future<void> _initSupabase(String storageSuffix) async {
     final legacyKey = WakeCentralReader.sessionKey(storageSuffix);
     final ownFile =

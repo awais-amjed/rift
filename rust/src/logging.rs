@@ -2,6 +2,9 @@
 //!
 //! flutter_rust_bridge installs a logger for Android, iOS and macOS but has
 //! none for Linux or Windows, where it would otherwise be silently dropped.
+//! On macOS its logger writes to the unified log only, which a bug report
+//! never carries, so there Rift's own takes its place, as on Linux and
+//! Windows.
 //!
 //! Every line is also kept in a file, so that someone whose share stopped or
 //! whose app closed can send what happened (`api::logs`). Rust owns the file
@@ -66,8 +69,12 @@ fn note_fd(file: Option<&File>) {
 }
 
 pub fn init() {
+    #[cfg(not(target_os = "macos"))]
     flutter_rust_bridge::setup_default_user_utils();
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    // Its backtraces without its logger, which would take the place below.
+    #[cfg(target_os = "macos")]
+    flutter_rust_bridge::setup_backtrace();
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     {
         let stderr = stderr_logger();
         let level = stderr.filter();
@@ -108,7 +115,7 @@ fn take_runner_early_lines() {
 }
 
 /// `info` and up, as `RUST_LOG` can change.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn stderr_logger() -> env_logger::Logger {
     env_logger::Builder::new()
         .filter_level(log::LevelFilter::Info)
@@ -117,12 +124,12 @@ fn stderr_logger() -> env_logger::Logger {
 }
 
 /// Sends each record to stderr as before, and the same records to the file.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 struct Tee {
     stderr: env_logger::Logger,
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 impl log::Log for Tee {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
         log::Log::enabled(&self.stderr, metadata)

@@ -42,7 +42,11 @@ identical output, and a file cut short was refused.
 
 `native/noise_filter/CMakeLists.txt` builds it as plain C with no SIMD flags,
 so it takes the SSE2 path, which every x64 compiler but MSVC turns on by
-itself; MSVC is told to. A 10 ms frame takes under 0.2 ms.
+itself; MSVC is told to. A 10 ms frame takes under 0.2 ms. On the Mac the
+Rust library builds it instead (`rust/build.rs`), with the same defines, and
+on Apple Silicon it takes the NEON path, which every arm64 compiler turns on
+(not yet timed on a Mac). Its symbols are all `rnnoise_` or `rnn_`, so none
+clashes with the libwebrtc in the same library (checked Dec 1 2026).
 
 Measured against 0.2 before the update (Oct 5 2026, offline, 48 kHz, noise at
 −30 dBFS under speech at −21):

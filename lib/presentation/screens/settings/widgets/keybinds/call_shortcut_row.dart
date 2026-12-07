@@ -92,8 +92,11 @@ class _CallShortcutRowState extends State<CallShortcutRow> {
     }
     if (!keys.isUsable) {
       setState(
-        () => _refusal =
-            'That key is for typing. Add Ctrl or Alt, or pick a key like F9.',
+        () => _refusal = _mac
+            ? 'That key is for typing. Add ⌃, ⌥ or ⌘, or pick a key '
+                  'like F9.'
+            : 'That key is for typing. Add Ctrl or Alt, or pick a key '
+                  'like F9.',
       );
       return KeyEventResult.handled;
     }
@@ -109,12 +112,14 @@ class _CallShortcutRowState extends State<CallShortcutRow> {
 
   String get _title => callShortcutTitle(widget.action);
 
+  static bool get _mac => !kIsWeb && Platform.isMacOS;
+
   /// Whether [keys] work with Rift in the background, as the section says
-  /// they do: on Windows a key the hook can name, on Linux one the desktop
-  /// holds (none where there is no portal, or it said no).
+  /// they do: on Windows and macOS a key the hook can name, on Linux one the
+  /// desktop holds (none where there is no portal, or it said no).
   bool _heardAnywhere(KeyShortcut keys) {
     if (kIsWeb || !HostPlatform.hearsShortcutsAnywhere) return true;
-    if (Platform.isWindows) return HookKeyState.hears(keys);
+    if (HostPlatform.hooksKeys) return HookKeyState.hears(keys);
     if (Platform.isLinux) return _desktopHolds;
     return true;
   }
@@ -147,7 +152,10 @@ class _CallShortcutRowState extends State<CallShortcutRow> {
                 const SizedBox(height: 3),
                 if (_capturing)
                   Text(
-                    _refusal ?? 'Press the keys together, like Ctrl+Shift+M.',
+                    _refusal ??
+                        (_mac
+                            ? 'Press the keys together, like ⌃⇧M.'
+                            : 'Press the keys together, like Ctrl+Shift+M.'),
                     style: hint,
                   )
                 else if (keys != null) ...[

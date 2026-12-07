@@ -101,7 +101,11 @@ mixin _VaultBackupMixin on Cubit<VaultState> {
       return (success: true, content: backup.toJsonString(), error: null);
     } catch (e) {
       HelperMethods.printDebug('[Vault] exportBackup error: $e');
-      return (success: false, content: null, error: e.toString());
+      return (
+        success: false,
+        content: null,
+        error: SecureStorageRepository.describeReadFailure(e),
+      );
     }
   }
 

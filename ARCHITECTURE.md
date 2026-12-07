@@ -101,7 +101,11 @@ These properties are load-bearing:
   storage — never in HydratedBloc state. On Windows that is a DPAPI-sealed file
   in the profile's folder under Local AppData (`ProfileSecureStorage`), not the
   plugin's own file in Roaming AppData, which a domain copies to every PC the
-  person signs in to.
+  person signs in to. On the Mac it is the login keychain; the Mac's dev build
+  (Rift Dev) keeps its own in a plain file in its folder instead, since without
+  an Apple Team ID the keychain asks for the password after every rebuild, and
+  a release build never keeps them unsealed
+  (`StorageNamespace.secretsPlaceFor`).
 - **Storage that cannot be read is not "no vault".** A locked keyring, or a
   keystore error, is `AuthStatus.unreadable`: a screen that says so and tries
   again, never onboarding, which would make a new identity over the one there.
@@ -669,13 +673,19 @@ was drawn with the first one's "safe" verdict (Nov 22 review). Attachments never
 message content. The one copy outside memory is a chat sound playing on Linux,
 where the system player takes only a file: it is written under
 `$XDG_RUNTIME_DIR` (memory-backed, the user's alone) and deleted when the card
-lets go (`ChatAudioSource`). A chat video never leaves memory: the system's own player
-(GStreamer on Linux, the Media Engine on Windows, with whatever decoders the
-system has: Rift ships none) asks Rust for it a block at a time, Rust asks the
+lets go (`ChatAudioSource`). On the Mac that player would write it to the
+temporary folder, so a chat sound plays through the chat video player instead,
+from memory (`ChatSoundPlayer`; driven on a Mac Dec 1, 4 and 5 2026, `TESTING.md`). A chat video never leaves memory: the system's own player
+(GStreamer on Linux, the Media Engine on Windows, AVFoundation on the Mac, with whatever
+decoders the system has: Rift ships none) asks Rust for it a block at a time, Rust asks the
 app, which fetches it as it plays (above, *Played as it downloads*), and Rust
 draws its pictures into a runner texture, as a
 watched share's are (on Windows on the runner's own GPU device, where it decodes video)
-(`ChatClip`, `rust/src/clips`). On Android ExoPlayer plays it with the phone's own
+(`ChatClip`, `rust/src/clips`). AVFoundation reads it through a resource loader that
+answers from those blocks (`rust/src/clips/macos`), told the file's type from its first
+bytes, having no name to go by; its pictures stay on the GPU as IOSurface pixel buffers
+(driven on a Mac Dec 1 2026). It asks only as far ahead as it plays: a 600 MB video
+was fetched at about twice its playing rate, and not at all while paused (Dec 5 2026). On Android ExoPlayer plays it with the phone's own
 decoders into a Flutter texture, asking the app for each 512 KB block over a channel and
 keeping the last few (`ChatClips.kt`, `AndroidChatClip`). While a playing video waits for the file — most often a seek past what has been fetched — the card shows the loading dots: ExoPlayer says so as it starts waiting (`ChatClip.waiting`), and elsewhere the card takes a clock that stands still for half a second as the sign. On a phone a playing video pauses when Rift goes out of sight (Home, another app, the screen off), as other chat apps' do; on a desktop or the web it plays on. Starting one never pauses other apps' sound. On the web the browser's own `<video>` plays it from a
 URL the page itself answers, through Rift's service worker (`web/clip-sw.js`,
@@ -695,7 +705,7 @@ the video as a small JPEG attachment of its own (`Attachment.poster`, `WIRE.md` 
 preview's picture is. So a reader's card fetches that picture and not a byte of the video
 until play is pressed; before Nov 11 each reader read the video's index and first picture
 for one, about 3 MB of a 58 MB file. A video sent before posters, or from a device whose
-build cannot play video (macOS and iOS for now), has none and stays dark until played, and a
+build cannot play video (iOS for now), has none and stays dark until played, and a
 forward carries the poster it came with. In the app's cache folder, which the OS may empty and Android
 and iOS leave out of backups; not on the web.
 
@@ -831,7 +841,10 @@ finished frames (`rust/src/screenshare/encoder/`): through FFmpeg's GPU
 encoders — NVENC, AMF and Quick Sync on Windows, NVENC and VAAPI on Linux —
 built into a library of its own (`native/ffenc`), since libwebrtc carries
 Chromium's FFmpeg under the same symbol names. Media Foundation, which ran past
-WebRTC's target whenever the picture cost more, was dropped on Oct 28 2026.
+WebRTC's target whenever the picture cost more, was dropped on Oct 28 2026. On
+the Mac the same path runs on VideoToolbox's hardware encoder, its pictures
+taken on the GPU from ScreenCaptureKit (`encoder/videotoolbox.rs`,
+`capture_sck.rs`); built, not yet driven on a Mac (`CALLS.md`, *On the Mac*).
 
 - **H264 is only ever encoded by the GPU, never by Rift.**
   The reason is patents: H264 is licensed through a pool the GPU makers belong
@@ -912,7 +925,7 @@ rather than a request. The cooldown and length cutoff are applied by the
 
 `CALLS.md` holds the rest, with the measurements and bugs behind each choice:
 what a share sends and to whom (dynacast, and one picture rather than
-simulcast), how a shared window's sound is found on Linux, the GPU encoders
+simulcast), how a shared window's sound is found on Linux and the Mac, the GPU encoders
 maker by maker, how the desktop plays a call out and its 15 kHz ceiling, why
 audio and stream pictures this client is not using are held rather than unsubscribed, Windows
 turning other apps down, and the speaking indicator.
@@ -934,9 +947,22 @@ turning other apps down, and the speaking indicator.
 
 An update is code that runs with everything above, so it has its own guard
 (§8): the GitHub releases it comes from are not trusted, only the release
-key's signature. A downloaded model is pinned by its SHA-256 in
+key's signature. On the Mac the release certificate is a second key of the
+same weight: whoever holds it can sign an app macOS gives Rift's microphone,
+camera and screen-recording permissions, and whose keychain prompt for Rift's
+seed looks like the one after any update, so it is kept like the release key,
+and a release signed with any other is refused (§8, *The Mac app's signature
+is its identity*). A downloaded model is pinned by its SHA-256 in
 the app instead (§8, *Downloaded models*), so it is exactly as trusted as the
-app that asked for it.
+app that asked for it when it lands. After that a file already on the device
+is checked by its length only (`ModelRepository.present`), and ONNX Runtime
+is code: another program of the same account could put a library of the
+same length in its place and run inside Rift. On Linux and Windows that
+program could already read what Rift can. On the Mac it could not, since the
+microphone, camera, Input Monitoring and keychain grants are Rift's own; but
+the Mac app is not hardened (§8), so `DYLD_INSERT_LIBRARIES` gives such a
+program the same, and hashing the library before each load would not close
+it alone (review, Dec 5 2026).
 
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches
@@ -1088,14 +1114,17 @@ what central already holds about an account; nothing is collected for it.
 
 ## 8. Updates — [Implemented October 2026]
 
-The Windows and Linux apps replace themselves with a newer release through
-Velopack (`rust/src/updater`). The release workflow packs each platform with
-`vpk`: an installer that puts Rift in the person's own folder (no administrator
-prompt to install or update), an AppImage, and for each a full package, a
-delta from the release before, and a feed, `releases.<channel>.json`, listing
-every package with its size and SHA-256. Installed copies list the last hundred
-GitHub releases and read the feeds of only those newer than themselves (the
-deltas from here to the newest), so a check that finds nothing is one request.
+The Windows, Linux and Mac apps replace themselves with a newer release
+through Velopack (`rust/src/updater`). The release workflow packs each
+platform with `vpk`: an installer that puts Rift in the person's own folder
+(no administrator prompt to install or update), an AppImage, a `Rift.app`
+carrying Velopack's `UpdateMac`, and for each a full package, a delta from the
+release before, and a feed, `releases.<channel>.json`, listing every package
+with its size and SHA-256 (the Mac's driven on a Mac Dec 2 2026, from a
+local feed). Installed
+copies list the last hundred GitHub releases and read the feeds of only those
+newer than themselves (the deltas from here to the newest), so a check that
+finds nothing is one request.
 The whole check has a minute; a GitHub too slow for that, or erring, fails it,
 since passing over a release it could not read could answer "up to date" with
 a newer one out (verified Nov 10 2026: local slow and failing servers in the
@@ -1135,10 +1164,32 @@ without a reinstall, so it has an offline, passphrase-sealed backup
 `RELEASE_KEYS` beside the old one, and only used once enough copies carry it.
 
 A copy not installed by Velopack — a build run from its folder, the
-`.tar.gz`, the Program Files copy the old Inno Setup installer made — cannot
-update itself and says so in Settings. On Windows the first start of a
+`.tar.gz`, the Program Files copy the old Inno Setup installer made, a Mac dev
+build — cannot update itself and says so in Settings. Neither can a Mac copy
+opened where it was unzipped from a browser's download: macOS runs it from a
+read-only copy at a new path each time (App Translocation), so Rift asks for it
+to be moved into Applications first (`rust/src/updater/mac.rs`). On the Mac the
+packages are Velopack's own `~/Library/Caches/velopack/<id>/packages`, the
+person's own. On Windows the first start of a
 Velopack copy offers to remove that old copy, behind one administrator
 prompt (`windows/runner/velopack_hooks.cpp`).
+
+**The Mac app's signature is its identity.** macOS ties Rift's keychain items
+and its microphone, camera and screen-recording permissions to the app's
+designated requirement, so every Mac release is signed with the same
+certificate of Rift's own (`scripts/mac_release_cert.sh`), kept in the release
+manager's keyring beside the release key, never in CI, and its requirement
+names that certificate: `identifier "com.codingfries.rift" and certificate
+leaf = H"<its SHA-1>"`. Signed with another, an update would be a new app to
+macOS, without the permissions and unable to read the seed. So the
+certificate's SHA-256 is pinned in the repository
+(`macos/release_certificate.sha256`), and `scripts/sign_release.sh` refuses
+to sign a release's Mac app with any other, as it does for the release key.
+Whoever holds the certificate can make an app macOS treats as Rift, so it is
+a secret like the release key. CI packs the app unsigned and the release
+manager's machine signs it, then makes its package, delta and feed
+(`RELEASING.md`, *The Mac app*). The certificate is not Apple's: Gatekeeper
+warns on first open, and joinrift.app says how to open it anyway.
 
 ### Downloaded models — [Implemented November 2026]
 
@@ -1157,11 +1208,15 @@ DPDFNet's weights for Ceva's runtime come next on a desktop, since DPDFNet is
 the default noise model: `NoiseFilter` asks for them the first time it puts
 DPDFNet on, and hands them to the Rust library, which hands them to Ceva's
 (`native/dpdfnet`). A computer where Ceva's
-runtime cannot run (no AVX2 and FMA) fetches ONNX Runtime and the models as
-ONNX files in their place, which the Rust library opens from where they
-landed; nothing of ONNX Runtime is in the app. It is the one file fetched that
-is code, so it is fetched on Linux and Windows alone (`ModelCatalog.onnxRuntime`):
-a phone downloads only data, as Google Play requires. RNNoise's weights are not in
+runtime cannot run (no AVX2 and FMA, or any Mac: Ceva's is x86 only) fetches
+ONNX Runtime and the models as ONNX files in their place, which the Rust
+library opens from where they landed; nothing of ONNX Runtime is in the app.
+It is the one file fetched that is code, so it is fetched on the desktops alone,
+each its own build (`ModelCatalog.onnxRuntime`; the Mac's is Microsoft's
+`osx-arm64` library from its NuGet package, driven on a Mac Dec 1 2026 from a
+local copy, and on the `models` release since Dec 5 2026): a phone
+downloads only data, as Google Play requires. The Mac app is neither sandboxed
+nor hardened, so it loads a library it did not ship. RNNoise's weights are not in
 the runner either: they are fetched the first time RNNoise is put on, or when
 it stands in for a DPDFNet that cannot load, and handed to the runner
 (`rift_noise_filter_set_rnnoise`). While a model's files download, or after
@@ -1231,7 +1286,9 @@ session after it, so the one before has to survive a restart. A file past
 8 MB is moved to `.old.log` and started again, keeping a long session's
 latest lines. The web has no file: its last lines stay in memory for the tab.
 Rust's own lines on Android go to logcat only, because flutter_rust_bridge's
-logger there is not ours to tee.
+logger there is not ours to tee. On macOS its logger reached only the unified
+log, so Rift's own takes its place there, as on Linux and Windows (not yet
+driven on a Mac).
 
 **A native crash writes nothing of its own, so Rift writes it down**
 (`rust/src/diagnostics/`). A crash in a GPU driver, FFmpeg or libwebrtc ends
@@ -1252,14 +1309,21 @@ person to dig it out.
   context with the unwind tables every x64 module carries, MinGW's FFmpeg
   included. Then it hands the crash to the filter before it, and Windows
   records it as before.
-- **Linux and Android** keep nothing every system has, so a signal handler
-  writes the crash into the crashing session's own log: the signal, the
+- **Linux, Android and macOS**: Linux keeps nothing every system has, and
+  macOS keeps its report where the person would have to find it
+  (`~/Library/Logs/DiagnosticReports`), so a signal handler writes the crash
+  into the crashing session's own log, which the next session's bug report
+  carries: the signal, the
   faulting address, and the stack as far as it unwinds, each frame a library
   and an offset. Inside a handler it may take no lock and allocate nothing, so
   each line is made on the stack and written straight to the file's
   descriptor, with an alarm in case the unwinder hangs. Then the signal goes
   on to what had it before: the default action, which ends the process as
-  before, or Android's debuggerd, which still writes its tombstone. ART's own
+  before (macOS then writes its own report), or Android's debuggerd, which
+  still writes its tombstone. On a Mac mini (Dec 1 2026), `kill -SEGV`
+  ended the app with the lines in its log, the handler's frames and
+  `_sigtramp` first; macOS writes no report of a signal another process sent,
+  so its own report after a real fault is not yet seen. ART's own
   faults (its null checks) never reach it. It runs on the thread's own
   stack, not an alternate one: those are a few kilobytes, and formatting a
   line overflowed one. So a stack overflow still ends the process unwritten.
@@ -1277,7 +1341,8 @@ maps and PDB with the run (`RELEASING.md`).
   happened to.
 
 The same start logs each GPU with its driver: from DXGI on Windows (with
-NVIDIA's own version number), from sysfs on Linux.
+NVIDIA's own version number), from sysfs on Linux, from Metal on macOS (the
+chip's name and its working set, seen on an M2 Mac mini Dec 1 2026).
 
 **What is in it is what a log line says**, and the log is something people
 send. So a line never carries a secret or anything from a sealed message — a

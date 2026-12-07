@@ -11,7 +11,7 @@ import 'control_button.dart';
 
 /// Clips in the call's control bar: a way to clip without the shortcut, and
 /// the clips this device keeps ([ClipsCard], hanging above the button).
-/// Windows and Linux only, where calls are clipped
+/// Windows, Linux and the Mac only, where calls are clipped
 /// ([HostPlatform.clipsCalls]).
 class ClipsButton extends StatefulWidget {
   const ClipsButton({super.key});

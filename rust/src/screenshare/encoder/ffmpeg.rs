@@ -22,8 +22,7 @@
 use super::gpu_choice::{self, DmabufTarget};
 use super::timings::EncodeTimes;
 use super::worker::{self, EncodeError, Session, SharedSink, GOP_SECONDS};
-use super::{h264, h265};
-use super::{Encoded, EncoderInput, EncoderSettings, GpuCodec};
+use super::{Encoded, EncoderInput, EncoderSettings, GpuCodec, Parameters};
 #[cfg(target_os = "windows")]
 use crate::screenshare::capture_wgc;
 #[cfg(target_os = "linux")]
@@ -683,35 +682,6 @@ pub(super) fn open(
     ))
 }
 
-/// The parameter sets kept for a share, in its codec's own form.
-enum Parameters {
-    H264(h264::ParameterSets),
-    H265(h265::ParameterSets),
-}
-
-impl Parameters {
-    fn for_codec(codec: GpuCodec) -> Parameters {
-        match codec {
-            GpuCodec::H264 => Parameters::H264(h264::ParameterSets::default()),
-            GpuCodec::H265 => Parameters::H265(h265::ParameterSets::default()),
-        }
-    }
-
-    fn is_keyframe(&self, payload: &[u8]) -> bool {
-        match self {
-            Parameters::H264(_) => h264::is_idr(payload),
-            Parameters::H265(_) => h265::is_keyframe(payload),
-        }
-    }
-
-    fn complete(&mut self, payload: Vec<u8>) -> Vec<u8> {
-        match self {
-            Parameters::H264(sets) => sets.complete(payload),
-            Parameters::H265(sets) => sets.complete(payload),
-        }
-    }
-}
-
 impl Session for FfmpegSession {
     fn set_bitrate(&mut self, bps: u32, buffer_bits: u32) -> Result<(), String> {
         // SAFETY: `raw` is live until the session drops.
@@ -769,6 +739,10 @@ impl Session for FfmpegSession {
     fn holds_one_back(&self) -> bool {
         // Only NVENC reads the delay (`ffenc.c`), and holds one from 2 up.
         self.candidate.encoder == c"h264_nvenc" && delay_frames(self.settings.fps) > 1
+    }
+
+    fn budgets_by_picture(&self) -> bool {
+        true
     }
 
     #[cfg(target_os = "linux")]

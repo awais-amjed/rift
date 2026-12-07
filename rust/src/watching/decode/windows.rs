@@ -221,6 +221,12 @@ fn luid_of(luid: LUID) -> i64 {
     (i64::from(luid.HighPart) << 32) | i64::from(luid.LowPart)
 }
 
+/// Whether libwebrtc's own decoder on the watch connection decodes `codec` on
+/// the GPU: never here, where it decodes on the CPU.
+pub(super) fn libwebrtc_plays_on_gpu(_codec: super::Codec) -> bool {
+    false
+}
+
 /// Adapter 0 and its video decoder's profiles; an error when it has none Rift
 /// decodes, or the library is not there to decode with.
 pub(super) fn device() -> Result<Gpu, String> {

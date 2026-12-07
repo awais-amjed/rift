@@ -10,6 +10,7 @@ use super::frames::{now_us, Converter};
 use super::gpu_feed::{GpuFeed, Picture};
 use super::latest::{self, Taker};
 use super::pacer::{self, Pacer};
+use super::picker::PICKER_CLOSED;
 use super::portal::{self, PortalError, PortalKind, PortalSession};
 use super::pw_stream::{self, PwBuffers, PwEvent, PwPicture, PwStream};
 use super::resolution::Size;
@@ -272,9 +273,7 @@ pub(super) fn run(
         // Word for word what the app takes as no failure
         // (`ScreenshareCubit.pickerClosed`).
         Err(PortalError::Cancelled) => {
-            let _ = progress.send(Progress::Failed(
-                "The desktop's picker was closed without a choice".to_string(),
-            ));
+            let _ = progress.send(Progress::Failed(PICKER_CLOSED.to_string()));
             return Handoff::Done;
         }
         Err(PortalError::Unavailable(reason)) => {

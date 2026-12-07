@@ -38,6 +38,18 @@ class NoiseSuppressionChoice extends StatelessWidget {
     NoiseSuppression.dpdfnet => 'Best for a natural voice in a noisy room.',
   };
 
+  /// The lines still fading out, the newest of each key only. A line can go
+  /// and come back twice inside one fade (loading, done, loading, done as
+  /// RNNoise's weights land), and AnimatedSwitcher then fades two with the
+  /// same key, which a debug build stops on.
+  static List<Widget> _newestOfEach(List<Widget> previous, Widget? current) {
+    final seen = <Key?>{current?.key};
+    return [
+      for (final line in previous.reversed)
+        if (seen.add(line.key)) line,
+    ].reversed.toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -75,7 +87,7 @@ class NoiseSuppressionChoice extends StatelessWidget {
           switchOutCurve: AppMotion.settle,
           layoutBuilder: (current, previous) => Stack(
             alignment: Alignment.centerLeft,
-            children: [...previous, ?current],
+            children: [..._newestOfEach(previous, current), ?current],
           ),
           child: work == NoiseFilterWork.none
               ? Text(

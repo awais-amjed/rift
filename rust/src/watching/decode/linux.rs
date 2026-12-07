@@ -184,6 +184,12 @@ impl Gpu {
     }
 }
 
+/// Whether libwebrtc's own decoder on the watch connection decodes `codec` on
+/// the GPU: never here, where it decodes on the CPU.
+pub(super) fn libwebrtc_plays_on_gpu(_codec: super::Codec) -> bool {
+    false
+}
+
 /// The GPU a watched share decodes on, or why none does: the card that draws
 /// the screen (`gpu_choice::watch_decoder`), under Wayland, where GTK draws
 /// with EGL on that card. GTK 3 draws with GLX under X11, which imports no

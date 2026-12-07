@@ -188,6 +188,11 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
       ),
     );
 
+    // A Mac's first call asks for the mic, and a connect begun under the
+    // question stood still until it was answered ([MicAccess]). Asked after
+    // the emit, so the call says it is connecting meanwhile; a press while
+    // it waits makes this turn stale, as any wait here does.
+    if (MicAccess.mustAsk) await MicAccess.askOnMac();
     await _callSteps.run(
       () => _joinChannel(
         turn,

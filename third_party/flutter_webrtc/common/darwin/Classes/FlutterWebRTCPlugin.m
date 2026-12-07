@@ -1,3 +1,4 @@
+#import "RiftCallRoute.h"
 #import "FlutterWebRTCPlugin.h"
 #import "AudioUtils.h"
 #import "CameraUtils.h"
@@ -462,6 +463,15 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // The AudioEngine ADM can expose a zero-rate input on the iOS Simulator.
         audioDeviceModuleType = RTCAudioDeviceModuleTypePlatformDefault;
 #endif
+#if TARGET_OS_OSX
+        // RIFT PATCH 7: the CoreAudio ADM on the Mac, which opens the mic and
+        // the speakers each on its own device. The AVAudioEngine ADM has one
+        // device unit for both: a mic on another device than the speakers
+        // sent silence, and closing the mic restarted the whole engine, a
+        // cut in what the call played. Apple's voice processing, which the
+        // AVAudioEngine ADM was chosen for, Rift turns off.
+        audioDeviceModuleType = RTCAudioDeviceModuleTypePlatformDefault;
+#endif
         _peerConnectionFactory =
             [[RTCPeerConnectionFactory alloc] initWithAudioDeviceModuleType:audioDeviceModuleType
                                                       bypassVoiceProcessing:bypassVoiceProcessing
@@ -488,18 +498,8 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         // CoreAudio ADM requires explicit device initialization on macOS
         RTCAudioDeviceModule* audioDeviceModule = [_peerConnectionFactory audioDeviceModule];
         if (audioDeviceModule) {
-            NSArray* inputDevices = [audioDeviceModule inputDevices];
-            if (inputDevices.count > 0) {
-                RTCIODevice* defaultInput = inputDevices[0];
-                [audioDeviceModule setInputDevice:defaultInput];
-                NSLog(@"CoreAudio ADM: Selected input device: %@", defaultInput.name);
-            }
-            NSArray* outputDevices = [audioDeviceModule outputDevices];
-            if (outputDevices.count > 0) {
-                RTCIODevice* defaultOutput = outputDevices[0];
-                [audioDeviceModule setOutputDevice:defaultOutput];
-                NSLog(@"CoreAudio ADM: Selected output device: %@", defaultOutput.name);
-            }
+            // RIFT PATCH 8: the call's devices go through RiftCallRoute.
+            [[RiftCallRoute shared] attach:audioDeviceModule];
         }
 #endif
 
@@ -577,6 +577,12 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         peerConnectionWithConfiguration:[self RTCConfiguration:configuration]
                             constraints:[self parseMediaConstraints:constraints]
                                delegate:self];
+
+#if TARGET_OS_OSX
+    // RIFT PATCH 8: the first peer connection after none sets the device
+    // module up afresh, on the defaults; the call route points it back.
+    [[RiftCallRoute shared] callConnectionMade];
+#endif
 
     peerConnection.remoteStreams = [NSMutableDictionary new];
     peerConnection.remoteTracks = [NSMutableDictionary new];
@@ -1944,6 +1950,14 @@ static void FlutterWebRTCApplyFieldTrials(void) {
                                    details:nil]);
         return;
       }
+#if TARGET_OS_OSX
+      // RIFT PATCH 8: the CoreAudio ADM's own mute is the device's hardware
+      // mute, for every app on the Mac, and leaves the mic open. Rift never
+      // wants it: WebRTC stops recording itself once the call stops sending
+      // the mic, so a mute here does nothing.
+      result(nil);
+      return;
+#endif
       // With mode restartEngine muting rebuilds the audio engine, so keep
       // this off the platform thread like the recording APIs.
       dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{

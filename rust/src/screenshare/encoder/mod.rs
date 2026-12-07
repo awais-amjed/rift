@@ -2,27 +2,32 @@
 //! encoders would spend the CPU a game needs (`ARCHITECTURE.md`, "Encoding a
 //! share on the GPU").
 //!
-//! All through FFmpeg (`ffmpeg.rs`). On Windows, where LiveKit has no
-//! hardware encoder, its NVENC, Quick Sync and AMF encoders on NVIDIA's,
-//! Intel's and AMD's GPUs. On Linux its NVENC on NVIDIA's, since LiveKit's own
-//! NVENC carries code the GPL client cannot, and its VAAPI encoder on Intel's
-//! and AMD's, since LiveKit's own VAAPI encoder stalls. H264 is only ever
-//! encoded by the GPU, never by Rift itself, and so is H265 where the GPU has an
-//! encoder for it.
+//! Through FFmpeg (`ffmpeg.rs`) on Windows and Linux. On Windows, where
+//! LiveKit has no hardware encoder, its NVENC, Quick Sync and AMF encoders on
+//! NVIDIA's, Intel's and AMD's GPUs. On Linux its NVENC on NVIDIA's, since
+//! LiveKit's own NVENC carries code the GPL client cannot, and its VAAPI
+//! encoder on Intel's and AMD's, since LiveKit's own VAAPI encoder stalls. On
+//! the Mac through VideoToolbox (`videotoolbox.rs`), whose pictures reach it
+//! on the GPU from ScreenCaptureKit. H264 is only ever encoded by the GPU,
+//! never by Rift itself, and so is H265 where the GPU has an encoder for it.
 #![cfg_attr(not(gpu_encoder), allow(dead_code))]
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod ffmpeg;
+#[cfg(gpu_encoder)]
+mod frame_rate;
 #[cfg(target_os = "linux")]
 pub(crate) mod gpu_choice;
 pub(crate) mod h264;
 pub(crate) mod h265;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-mod frame_rate;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(gpu_encoder)]
 mod key_pacing;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(gpu_encoder)]
 mod timings;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(target_os = "macos")]
+mod videotoolbox;
+#[cfg(any(target_os = "macos", test))]
+pub(crate) mod vt_stream;
+#[cfg(gpu_encoder)]
 mod worker;
 #[cfg(target_os = "windows")]
 pub(crate) use ffmpeg::takes_textures;
@@ -30,16 +35,18 @@ pub(crate) use ffmpeg::takes_textures;
 pub(crate) use ffmpeg::{dmabuf_target, library, symbol};
 #[cfg(target_os = "linux")]
 pub(crate) use gpu_choice::DmabufTarget;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(gpu_encoder)]
 pub(crate) use worker::GpuEncoder;
 
 #[cfg(target_os = "windows")]
 use super::capture_wgc::WgcPicture;
+#[cfg(target_os = "macos")]
+use super::mac_share::SckPicture;
 #[cfg(target_os = "linux")]
 use super::pw_stream::PwPicture;
 use super::resolution::Size;
 use crate::api::screenshare::types::VideoCodec;
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(gpu_encoder)]
 use std::sync::Arc;
 
 /// What the GPU encoder can be asked to make.
@@ -71,7 +78,8 @@ impl std::fmt::Display for GpuCodec {
 }
 
 /// The codecs this computer's GPU can make a share in: each where FFmpeg opens
-/// one of its GPU encoders (`ffmpeg::opens`, asked once). Without one LiveKit
+/// one of its GPU encoders (`ffmpeg::opens`, asked once), or on the Mac
+/// VideoToolbox its hardware one (`videotoolbox::opens`). Without one LiveKit
 /// would make H264 with OpenH264 on the CPU, which Rift never does. H265 is
 /// only asked of the GPU that makes the H264, so it needs that too.
 pub(crate) fn gpu_codecs() -> Vec<VideoCodec> {
@@ -86,30 +94,32 @@ pub(crate) fn gpu_codecs() -> Vec<VideoCodec> {
 }
 
 /// Whether a share in `codec` is encoded by Rift's own GPU encoder here:
-/// where FFmpeg opens one, asked once.
+/// where FFmpeg opens one, asked once, or on the Mac VideoToolbox.
 ///
 /// H265 also needs watched shares to decode on the GPU, though sending decodes
 /// nothing. The server settles a connection's codecs from its first video
-/// section, a receiving one, and only the pass-through decoder lists H265
-/// there. Without it the track goes out as VP8 and nobody sees a picture
-/// (under X11, Nov 7 2026).
+/// section, a receiving one, and on Linux and Windows only the pass-through
+/// decoder lists H265 there. Without it the track goes out as VP8 and nobody
+/// sees a picture (under X11, Nov 7 2026). The Mac's libwebrtc decodes H265
+/// itself (`RTCVideoDecoderH265`, the LK build is made with `rtc_use_h265`),
+/// so its receiving section lists H265 either way (a Windows PC's H265 share
+/// watched on the Mac, Dec 4 2026).
 pub(crate) fn encodes_itself(codec: GpuCodec) -> bool {
     #[cfg(any(target_os = "linux", target_os = "windows"))]
     {
         ffmpeg::opens(codec)
             && (codec != GpuCodec::H265 || crate::watching::decode::gpu().is_some())
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
     {
-        let _ = codec;
-        false
+        videotoolbox::opens(codec)
     }
 }
 
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(gpu_encoder)]
 impl GpuEncoder {
-    /// Open FFmpeg's encoder for these settings, the first that opened
-    /// (`ffmpeg::opens`), and start feeding `sink`.
+    /// Open this system's encoder for these settings, FFmpeg's first that
+    /// opened (`ffmpeg::opens`) or VideoToolbox's, and start feeding `sink`.
     pub(crate) fn open(
         settings: EncoderSettings,
         sink: Box<dyn EncodedSink>,
@@ -125,7 +135,10 @@ impl GpuEncoder {
                 (GpuCodec::H264, false) => "H264 in baseline",
             }
         );
-        GpuEncoder::start(settings, sink, ffmpeg::open)
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        return GpuEncoder::start(settings, sink, ffmpeg::open);
+        #[cfg(target_os = "macos")]
+        return GpuEncoder::start(settings, sink, videotoolbox::open);
     }
 }
 
@@ -163,6 +176,39 @@ pub(crate) const MAX_SIZE: Size = Size {
     width: 4096,
     height: 2304,
 };
+
+/// The parameter sets kept for a share, in its codec's own form: a keyframe an
+/// encoder sends without them gets the last ones put back in front, since a
+/// viewer can only start from one that has them.
+#[cfg(gpu_encoder)]
+pub(super) enum Parameters {
+    H264(h264::ParameterSets),
+    H265(h265::ParameterSets),
+}
+
+#[cfg(gpu_encoder)]
+impl Parameters {
+    pub(super) fn for_codec(codec: GpuCodec) -> Parameters {
+        match codec {
+            GpuCodec::H264 => Parameters::H264(h264::ParameterSets::default()),
+            GpuCodec::H265 => Parameters::H265(h265::ParameterSets::default()),
+        }
+    }
+
+    pub(super) fn is_keyframe(&self, payload: &[u8]) -> bool {
+        match self {
+            Parameters::H264(_) => h264::is_idr(payload),
+            Parameters::H265(_) => h265::is_keyframe(payload),
+        }
+    }
+
+    pub(super) fn complete(&mut self, payload: Vec<u8>) -> Vec<u8> {
+        match self {
+            Parameters::H264(sets) => sets.complete(payload),
+            Parameters::H265(sets) => sets.complete(payload),
+        }
+    }
+}
 
 /// The lowest bitrate the encoder is held to, whatever the connection asks
 /// for: below this a 1080p picture is mush, and WebRTC's estimate climbs back
@@ -241,6 +287,16 @@ pub(crate) struct WgcFrame {
     pub timestamp_us: i64,
 }
 
+/// A Mac share's picture still on the GPU, ScreenCaptureKit's IOSurface. The
+/// encoder scales and converts it there (`vt_encoder.c`), and the buffer goes
+/// back to the stream once a newer picture has come (`capture_sck.rs`).
+#[cfg(target_os = "macos")]
+pub(crate) struct SurfaceFrame {
+    pub picture: Arc<SckPicture>,
+    /// On the same clock as an [`Nv12Frame`]'s.
+    pub timestamp_us: i64,
+}
+
 /// What the encoder is handed: a picture in memory, or one on the GPU.
 pub(crate) enum EncoderInput {
     Nv12(Nv12Frame),
@@ -248,6 +304,8 @@ pub(crate) enum EncoderInput {
     DmaBuf(DmaBufFrame),
     #[cfg(target_os = "windows")]
     Wgc(WgcFrame),
+    #[cfg(target_os = "macos")]
+    Surface(SurfaceFrame),
 }
 
 impl EncoderInput {
@@ -258,6 +316,8 @@ impl EncoderInput {
             EncoderInput::DmaBuf(frame) => frame.timestamp_us,
             #[cfg(target_os = "windows")]
             EncoderInput::Wgc(frame) => frame.timestamp_us,
+            #[cfg(target_os = "macos")]
+            EncoderInput::Surface(frame) => frame.timestamp_us,
         }
     }
 
@@ -268,6 +328,8 @@ impl EncoderInput {
             EncoderInput::DmaBuf(frame) => frame.timestamp_us = timestamp_us,
             #[cfg(target_os = "windows")]
             EncoderInput::Wgc(frame) => frame.timestamp_us = timestamp_us,
+            #[cfg(target_os = "macos")]
+            EncoderInput::Surface(frame) => frame.timestamp_us = timestamp_us,
         }
     }
 }

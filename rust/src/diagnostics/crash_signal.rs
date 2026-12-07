@@ -1,8 +1,12 @@
-//! Linux and Android: a crash in native code, written into the log as it
-//! happens.
+//! Linux, Android and macOS: a crash in native code, written into the log as
+//! it happens.
 //!
 //! Linux keeps no record of a crash that every distribution has (systemd's
 //! coredumps, Ubuntu's apport, or nothing), so Rift catches the signal itself.
+//! macOS does keep one (`~/Library/Logs/DiagnosticReports`), but in a file the
+//! person would have to find and send; caught here, the crash is in the log
+//! a bug report from the next session already carries, and Apple's report is
+//! still written once the signal is passed on.
 //! The handler writes the signal, the address it faulted on, and the stack as
 //! far as it unwinds, each frame as a library and an offset, then passes the
 //! signal on to whoever had it before: the default action, which ends the
@@ -21,6 +25,15 @@ use std::fmt::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::crash_line::Line;
+
+// What differs between the systems: the thread's id and name, and where the
+// kernel saved the faulting instruction.
+#[cfg(target_os = "macos")]
+#[path = "crash_signal/darwin.rs"]
+mod os;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[path = "crash_signal/linux.rs"]
+mod os;
 
 const SIGNALS: [c_int; 6] = [
     libc::SIGSEGV,
@@ -105,7 +118,7 @@ unsafe fn pass_on(signal: c_int, info: *mut libc::siginfo_t, context: *mut c_voi
         let mut default: libc::sigaction = std::mem::zeroed();
         default.sa_sigaction = libc::SIG_DFL;
         libc::sigaction(signal, &default, std::ptr::null_mut());
-        if info.is_null() || (*info).si_code <= 0 {
+        if info.is_null() || os::raise_again(info) {
             libc::raise(signal);
         }
         return;
@@ -138,16 +151,16 @@ unsafe fn write_crash(signal: c_int, info: *mut libc::siginfo_t, context: *mut c
             (*info).si_addr() as usize
         );
     }
-    let _ = write!(line, ") on thread {}", libc::syscall(libc::SYS_gettid));
-    let mut name = [0u8; 16];
-    if libc::prctl(libc::PR_GET_NAME, name.as_mut_ptr()) == 0 {
+    let _ = write!(line, ") on thread {}", os::thread_id());
+    let mut name = [0u8; 64];
+    if os::thread_name(&mut name) {
         line.text(" \"");
         line.bytes(until_nul(&name));
         line.text("\"");
     }
     line.end();
 
-    let pc = program_counter(context);
+    let pc = os::program_counter(context);
     if pc != 0 {
         let mut line = Line::start();
         line.text("  at ");
@@ -227,38 +240,12 @@ const URC_END_OF_STACK: c_int = 5;
 
 extern "C" {
     // The unwinder std already links: libgcc_s on Linux, LLVM's libunwind on
-    // Android.
+    // Android, the system's libunwind (in libSystem) on macOS.
     fn _Unwind_Backtrace(
         trace: extern "C" fn(*mut c_void, *mut c_void) -> c_int,
         data: *mut c_void,
     ) -> c_int;
     fn _Unwind_GetIP(context: *mut c_void) -> usize;
-}
-
-/// The faulting instruction, from the context the kernel saved.
-unsafe fn program_counter(context: *mut c_void) -> usize {
-    if context.is_null() {
-        return 0;
-    }
-    let context = &*context.cast::<libc::ucontext_t>();
-    #[cfg(target_arch = "x86_64")]
-    return context.uc_mcontext.gregs[libc::REG_RIP as usize] as usize;
-    #[cfg(target_arch = "x86")]
-    return context.uc_mcontext.gregs[libc::REG_EIP as usize] as usize;
-    #[cfg(target_arch = "aarch64")]
-    return context.uc_mcontext.pc as usize;
-    #[cfg(target_arch = "arm")]
-    return context.uc_mcontext.arm_pc as usize;
-    #[cfg(not(any(
-        target_arch = "x86_64",
-        target_arch = "x86",
-        target_arch = "aarch64",
-        target_arch = "arm"
-    )))]
-    {
-        let _ = context;
-        0
-    }
 }
 
 fn signal_name(signal: c_int) -> &'static str {
