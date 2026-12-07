@@ -234,8 +234,10 @@ and **Open Anyway** in System Settings → Privacy & Security lets it in once.
 Rift must be moved into Applications before it is opened, or macOS runs it
 from a read-only copy that cannot update itself (Settings says so). An update
 is downloaded by Rift, not a browser, so Gatekeeper does not ask again; with
-no Apple team the keychain asks for the login password once after each
-update, before Rift reads the seed (`docs/macos/DESIGN.md`).
+no Apple team the keychain asks for the login password after each update,
+once for each item Rift reads: at the start, for the seed, and again the first
+time it reads another, as a backup export does (seen Dec 7 2026;
+`docs/macos/DESIGN.md`). Cancelled, Rift says it needs the password.
 
 Tried on Linux (Dec 1 2026): the signing, repacking, zip, delta and feed, on
 a throwaway app holding a framework with its symlinks and a throwaway

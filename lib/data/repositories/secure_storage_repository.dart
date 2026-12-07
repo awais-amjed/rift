@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kReleaseMode;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../classes/encrypted_seed.dart';
@@ -33,6 +34,20 @@ MacOsOptions secureStorageMacOptions({
 /// none, debug = `dev.`) but is overridden at startup by `RIFT_PROFILE` (see
 /// `main.dart`) so multiple same-mode instances can each be isolated.
 class SecureStorageRepository {
+  /// Whether [error] is the Mac's keychain prompt being cancelled
+  /// (`errSecUserCanceled`, -128): a build the keychain has not seen yet asks
+  /// for the login password the first time it reads each item.
+  static bool keychainPromptCancelled(Object error) =>
+      error is PlatformException &&
+      (error.details == -128 || (error.message ?? '').contains('-128'));
+
+  /// What to tell the person when reading the keychain failed with [error].
+  static String describeReadFailure(Object error) =>
+      keychainPromptCancelled(error)
+      ? 'Rift needs your Mac password to read your vault from the keychain. '
+            'Try again and allow it.'
+      : error.toString();
+
   /// Key namespace prefix (e.g. `''`, `'dev.'`, `'a.'`). Set once at startup
   /// before any storage access; defaults to the build-flavor value so behaviour
   /// is unchanged when `RIFT_PROFILE` is unset.

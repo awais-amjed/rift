@@ -136,7 +136,9 @@ decides and the owner can overrule.
   no Team ID the keychain ties an item to the exact build, so after an update
   macOS asks for the login password before Rift reads its seed (seen in Phase 0,
   stop-check 5); "Always Allow" quiets it until the next update (seen again
-  Dec 2 2026, on two updates in a row). Rift Dev
+  Dec 2 2026, on two updates in a row). It is once per item, not per update:
+  a new build asked at the start for the seed and again at the first backup
+  export, for the items the start had not read (Dec 7 2026). Rift Dev
   instead keeps its secrets in a file in its own folder
   (`RIFT_MAC_SECRETS_IN_FILE`, set by `scripts/macos/run.sh`), since it is
   rebuilt all day. The Apple account would end the prompt; that stays a later
