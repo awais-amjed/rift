@@ -32,6 +32,7 @@ import 'main_content/widgets/call_resumer.dart';
 import 'main_content/widgets/voice_connection_listener.dart';
 import 'members_sidebar/members_sidebar.dart';
 import 'mobile/mobile_shell.dart';
+import 'quick_switcher_shortcut.dart';
 import 'servers/add_server/add_server_dialog.dart';
 import 'sidebar/sidebar.dart';
 import 'sidebar/sidebar_peek.dart';
@@ -304,8 +305,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     // the list is the screen and everything else is pushed
                     // over it.
                     child: context.layoutMode.isCompact
-                        ? _QuickSwitcherShortcut(child: _buildPhone())
-                        : _QuickSwitcherShortcut(child: _buildDesktop(context)),
+                        ? QuickSwitcherShortcut(
+                            open: openQuickSwitcher,
+                            child: _buildPhone(),
+                          )
+                        : QuickSwitcherShortcut(
+                            open: openQuickSwitcher,
+                            child: _buildDesktop(context),
+                          ),
                   ),
                 ),
               ),
@@ -446,30 +453,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-/// Binds Ctrl/⌘+K to the quick switcher across the whole home screen.
-///
-/// Both modifiers are bound on every platform rather than branching: a user
-/// coming from a Mac will reach for ⌘ on Linux, and nothing else in the app
-/// claims either combination.
-class _QuickSwitcherShortcut extends StatelessWidget {
-  final Widget child;
-
-  const _QuickSwitcherShortcut({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
-            openQuickSwitcher(context),
-        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
-            openQuickSwitcher(context),
-      },
-      child: child,
     );
   }
 }
