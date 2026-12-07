@@ -31,7 +31,7 @@ for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
 done
 
 # iOS masks its own corners, so it gets the square; macOS wants the shape.
-for set in ios/Runner/Assets.xcassets/AppIcon.appiconset:$square macos/Runner/AppIcon.appiconset:$tile; do
+for set in ios/Runner/Assets.xcassets/AppIcon.appiconset:$square macos/Runner/Assets.xcassets/AppIcon.appiconset:$tile; do
   dir=${set%%:*}; src=${set#*:}
   for png in "$dir"/*.png; do
     size=$(basename "$png" .png)
