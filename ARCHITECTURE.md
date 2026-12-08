@@ -956,6 +956,16 @@ Each listener's Rift lowers or mutes dead players by its own choice and the
 sender's, quieter winning (`deadVolume`), as a hold of their voice like your
 own mute of them. How it travels is in `CALLS.md`, *CS2's dead players*.
 
+**What a share shows** (#24): a whole screen, an app's window or a game
+("Playing …"), its icon, and whether it has sound, on the share's tile, in the
+voice list and in a "started sharing" toast; never a window's title. The
+sharer seals it under a key derived from the channel's
+(`VoiceKeys.forShareAbout`) and it rides the share's connection as an
+attribute, the `here` broadcast and the server's roster read, so channel
+members read it before joining and the server and LiveKit carry ciphertext.
+A switch in the share dialog turns it off. How it is named, sealed and opened
+is in `CALLS.md`, *What a share says it shows*.
+
 ### In depth
 
 `CALLS.md` holds the rest, with the measurements and bugs behind each choice:
@@ -1008,6 +1018,16 @@ the file Rift wrote; another program of the same account could read that file
 and have your own Rift say you are dead, which only makes you quieter to
 others, as you could yourself. What the call learns is when you die and come
 back; the game, the map and everything else CS2 sends stay on the computer.
+
+What a share shows (§5) is readable by every member of its channel, in the
+call or not, as the share itself is not: someone allowed in the channel can
+see "Playing Counter-Strike 2" without watching. The server and its LiveKit
+see an opaque string, whose length says only roughly how long the name is
+and whether an icon came with it; the server's admin, a member, reads it as
+they read the channel. The text is bound to the
+connection it was sealed for (`who`), so a member cannot put their own
+description on somebody else's share; one who holds the key can still say
+anything about their own, as they could by naming the window.
 
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches
