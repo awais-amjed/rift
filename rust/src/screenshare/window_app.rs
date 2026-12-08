@@ -4,6 +4,7 @@
 //! can name what is open in it.
 
 /// An app: its name ("Google Chrome") and its icon as a PNG.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub(crate) struct App {
     pub(crate) name: String,
     pub(crate) icon_png: Option<Vec<u8>>,

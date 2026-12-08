@@ -119,6 +119,11 @@ class VoiceAttributes {
   static bool isSharePaused(Map<String, String> attributes) =>
       attributes[sharePausedKey] == 'true';
 
+  /// What a share shows (#24), sealed under the channel's key
+  /// (`ShareAboutSeal`): set by a desktop share's own connection, and by a
+  /// phone's or a browser's voice connection, which carries its share.
+  static const aboutKey = 'about';
+
   /// Set by a desktop screen share's own connection each time it publishes its
   /// picture: the size it sends (`1920x1080`) and the rate it was asked for.
   /// Viewers show these rather than the rate they measure, which falls

@@ -196,6 +196,56 @@ async fn live_share_is_decoded_by_a_viewer_then_stops_cleanly() {
     viewer.close().await.unwrap();
 }
 
+/// Waits until [viewer] sees the sharer's `about` at [want].
+async fn wait_about(
+    viewer: &Room,
+    events: &mut tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
+    want: Option<&str>,
+) {
+    let about = |viewer: &Room| {
+        viewer
+            .remote_participants()
+            .values()
+            .find(|p| p.identity().to_string() == "sharer")
+            .and_then(|p| p.attributes().get("about").cloned())
+    };
+    timeout(WAIT, async {
+        while about(viewer).as_deref() != want {
+            let _ = events.recv().await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("the viewer sees about = {want:?}"));
+}
+
+/// What a share says it shows (#24) reaches a viewer as the share's `about`
+/// attribute, set before or after the share is up, and goes when cleared.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a LiveKit server and a display"]
+async fn live_share_about_reaches_viewers() {
+    let server = Server::from_env();
+    let room = fresh_room();
+    let (viewer, mut events) = viewer(&server, &room).await;
+
+    // No share yet: nothing to tell, and no error.
+    session::set_about("a1.1.early".to_string()).await.expect("no share is fine");
+
+    session::start(config(&server, &room)).await.expect("share starts");
+    session::set_about("a1.1.first".to_string()).await.expect("set");
+
+    wait_about(&viewer, &mut events, Some("a1.1.first")).await;
+
+    session::set_about("a1.2.second".to_string()).await.expect("set again");
+    wait_about(&viewer, &mut events, Some("a1.2.second")).await;
+
+    // LiveKit drops an attribute set to the empty string.
+    session::set_about(String::new()).await.expect("clear");
+    wait_about(&viewer, &mut events, None).await;
+
+    session::stop().await.unwrap();
+    viewer.close().await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a LiveKit server"]
 async fn live_bad_token_fails_and_leaves_nothing_running() {

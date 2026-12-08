@@ -31,6 +31,12 @@ Future<String> startScreenshare({required ScreenShareConfig config}) =>
 Future<ShareQuality> updateScreenshare({required ShareQuality quality}) =>
     RustLib.instance.api.crateApiScreenshareUpdateScreenshare(quality: quality);
 
+/// Say what the running share shows (#24): [about] is sealed already, by
+/// Dart, under the channel's key; empty clears it. With no share running,
+/// nothing happens.
+Future<void> setScreenshareAbout({required String about}) =>
+    RustLib.instance.api.crateApiScreenshareSetScreenshareAbout(about: about);
+
 /// Take the running share into the room its call reconnected to, keeping the
 /// capture: a region change or a rejoin leaves the share's own connection in
 /// a room nobody is in any more. A desktop portal is not asked again; viewers

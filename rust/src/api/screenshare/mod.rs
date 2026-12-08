@@ -72,6 +72,21 @@ pub async fn update_screenshare(quality: ShareQuality) -> Result<ShareQuality, S
     }
 }
 
+/// Say what the running share shows (#24): [about] is sealed already, by
+/// Dart, under the channel's key; empty clears it. With no share running,
+/// nothing happens.
+pub async fn set_screenshare_about(about: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        session::set_about(about).await
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = about;
+        Ok(())
+    }
+}
+
 /// Take the running share into the room its call reconnected to, keeping the
 /// capture: a region change or a rejoin leaves the share's own connection in
 /// a room nobody is in any more. A desktop portal is not asked again; viewers

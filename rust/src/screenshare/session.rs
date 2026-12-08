@@ -57,6 +57,11 @@ const PAUSED_ATTRIBUTE: &str = "paused";
 const SIZE_ATTRIBUTE: &str = "size";
 const FPS_ATTRIBUTE: &str = "fps";
 
+/// The participant attribute saying what the share shows (#24): sealed by
+/// Dart under the channel's key (`ShareAboutSeal`), so LiveKit holds it and
+/// reads none of it. Empty clears it.
+const ABOUT_ATTRIBUTE: &str = "about";
+
 /// Where LiveKit starts WebRTC's estimate for a new track at most
 /// (`x-google-start-bitrate`), for every codec, and lower after a slow
 /// connection setup. Rift's fork caps a share's as a camera's (its `RIFT.md`):
@@ -1605,6 +1610,29 @@ fn encoder_settings(
         h264_high: encoder::SEND_H264_HIGH,
         gpu_capture: settings.gpu_capture,
     }
+}
+
+/// Says what the running share shows, as [`ABOUT_ATTRIBUTE`]; an empty
+/// [about] clears it. Noted like every attribute, so a move or a rejoin tells
+/// it again, and before the room is joined only noted. With no share running
+/// there is nothing to tell.
+pub(crate) async fn set_about(about: String) -> Result<(), String> {
+    let participant = {
+        let slot = SESSION.lock().await;
+        match slot.as_ref() {
+            Some(session) => session.participant.clone(),
+            None => return Ok(()),
+        }
+    };
+    let attributes = HashMap::from([(ABOUT_ATTRIBUTE.to_string(), about)]);
+    participant.note(&attributes);
+    let Some(current) = participant.get() else {
+        return Ok(());
+    };
+    current
+        .set_attributes(attributes)
+        .await
+        .map_err(|e| format!("telling viewers what the share shows: {e:?}"))
 }
 
 /// Tells the room the size and rate a newly published picture goes out at.
