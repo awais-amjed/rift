@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/dead_player_settings.dart';
+import 'package:rift/logic/services/call_volume.dart';
 import 'package:rift/logic/services/cs2/dead_volume.dart';
 
 void main() {
@@ -34,20 +35,24 @@ void main() {
   test('Mute mutes', () => expect(volume(mute), 0.0));
 
   test('the quieter of the two wins', () {
-    expect(volume(lower30, sender: 50), 0.3);
-    expect(volume(lower50, sender: 20), 0.2);
+    expect(volume(lower30, sender: 50), closeTo(0.027, 1e-9));
+    expect(volume(lower50, sender: 20), closeTo(0.008, 1e-9));
   });
 
   test('a listener on Normal gets the sender\'s own lowering', () {
-    expect(volume(normal, sender: 50), 0.5);
+    expect(volume(normal, sender: 50), closeTo(0.125, 1e-9));
   });
 
   test('a listener\'s lowering with nothing from the sender', () {
-    expect(volume(lower50), 0.5);
+    expect(volume(lower50), closeTo(0.125, 1e-9));
   });
 
   test('Mute beats the sender\'s lowering', () {
     expect(volume(mute, sender: 50), 0.0);
+  });
+
+  test('a percent sounds as the volume sliders do: 50% is 18 dB down', () {
+    expect(volume(lower50), closeTo(CallVolume.personGain(0.5), 1e-9));
   });
 
   test('Normal both ways is unchanged', () {
