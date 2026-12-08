@@ -306,6 +306,39 @@ class MembersApi {
     return _session.members.remember(server.id, found);
   }
 
+  /// The sign-in keys of [ids] (base64 Ed25519), by id; null when a read
+  /// failed, so a caller does not take "could not ask" for "has none".
+  Future<Map<String, String>?> signingKeys(List<String> ids) async {
+    final server = _target.server;
+    if (server == null) return null;
+    final found = <String, String>{};
+    for (var start = 0; start < ids.length; start += _idsPerCall) {
+      final end = start + _idsPerCall;
+      final response = await _session.callFor(
+        server,
+        (token) => _repository.signingKeys(
+          server.supabaseUrl,
+          anonKey: server.supabaseKey ?? '',
+          bearerToken: token,
+          ids: ids.sublist(start, end < ids.length ? end : ids.length),
+        ),
+      );
+      if (!response.success) return null;
+      final keys = (response.data as Map?)?['keys'];
+      if (keys is Map) {
+        for (final entry in keys.entries) {
+          if ((entry.key, entry.value) case (
+            final String id,
+            final String key,
+          )) {
+            found[id] = key;
+          }
+        }
+      }
+    }
+    return found;
+  }
+
   /// Resolve `@names` to the members a message in [channelId] can reach — the
   /// same set `validate_message_mentions` keeps.
   Future<List<ServerMember>> membersByUsernames(

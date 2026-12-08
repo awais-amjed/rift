@@ -110,7 +110,14 @@ class ServerMembersCubit extends Cubit<ServerMembersState>
       emit(ServerMembersState());
       return;
     }
-    emit(ServerMembersState(serverId: server.id, loading: true));
+    emit(
+      ServerMembersState(
+        serverId: server.id,
+        loading: true,
+        // A key never changes, so a reload of the same server keeps them.
+        signingKeys: server.id == state.serverId ? state.signingKeys : const {},
+      ),
+    );
     unawaited(_loadFirst(first: true));
   }
 
@@ -226,6 +233,14 @@ class ServerMembersCubit extends Cubit<ServerMembersState>
   Future<void> resolve(Iterable<String> userIds) async {
     final serverId = _watcher.serverId;
     if (serverId == null) return;
+    final ids = userIds.toSet();
+    await Future.wait([
+      _resolveRows(serverId, ids),
+      _resolveKeys(serverId, ids),
+    ]);
+  }
+
+  Future<void> _resolveRows(String serverId, Set<String> userIds) async {
     final wanted = [
       for (final id in userIds)
         if (!state.byId.containsKey(id)) id,
@@ -242,6 +257,26 @@ class ServerMembersCubit extends Cubit<ServerMembersState>
     );
     await _loadRoles([for (final member in found) member.id]);
   }
+
+  /// The sign-in keys of [userIds] we do not hold yet. Separate from the rows:
+  /// a member a page brought in has a row and no key.
+  Future<void> _resolveKeys(String serverId, Set<String> userIds) async {
+    final wanted = keysWanted(userIds, state.signingKeys);
+    if (wanted.isEmpty) return;
+    final found = await _membersOn(serverId).signingKeys(wanted);
+    if (isClosed || serverId != _watcher.serverId) return;
+    if (found == null || found.isEmpty) return;
+    _emitLoaded(state.copyWith(signingKeys: {...state.signingKeys, ...found}));
+  }
+
+  /// The ids in [ids] without a key in [held], each once.
+  static List<String> keysWanted(
+    Iterable<String> ids,
+    Map<String, String> held,
+  ) => [
+    for (final id in {...ids})
+      if (!held.containsKey(id)) id,
+  ];
 
   /// Whether a load that started as [loadId] is still the one we want.
   @override

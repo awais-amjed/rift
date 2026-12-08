@@ -77,6 +77,12 @@ class ServerMembersState extends Equatable {
   final bool loading;
   final String? error;
 
+  /// Each member's sign-in key (base64 Ed25519, `users.public_key`), by user
+  /// id: what a signed game or voice place of theirs is checked against
+  /// (`ClaimSignature`). Filled by [ServerMembersCubit.resolve] alongside the
+  /// rows, and only ever added to, since a key never changes.
+  final Map<String, String> signingKeys;
+
   ServerMembersState({
     this.serverId,
     this.bots = const [],
@@ -92,6 +98,7 @@ class ServerMembersState extends Equatable {
     this.loaded = false,
     this.loading = false,
     this.error,
+    this.signingKeys = const {},
   });
 
   /// Everybody we can name, by user id.
@@ -163,6 +170,7 @@ class ServerMembersState extends Equatable {
     bool? loaded,
     bool? loading,
     String? error,
+    Map<String, String>? signingKeys,
   }) => ServerMembersState(
     serverId: serverId,
     bots: bots ?? this.bots,
@@ -178,6 +186,7 @@ class ServerMembersState extends Equatable {
     loaded: loaded ?? this.loaded,
     loading: loading ?? this.loading,
     error: error,
+    signingKeys: signingKeys ?? this.signingKeys,
   );
 
   @override
@@ -196,6 +205,7 @@ class ServerMembersState extends Equatable {
     loaded,
     loading,
     error,
+    signingKeys,
     byId,
   ];
 }

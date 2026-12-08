@@ -117,6 +117,36 @@ mixin _MemberApiMixin {
     });
   }
 
+  /// The sign-in keys of [ids] (`users.public_key`, base64 Ed25519), as
+  /// `{'keys': {id: key}}`: what a member's signed game or voice place is
+  /// checked against. A member may read any member's row on their server
+  /// (`users_select_members`), so this needs nothing from the server's API.
+  Future<APIResponse> signingKeys(
+    String supabaseUrl, {
+    required String anonKey,
+    String? bearerToken,
+    required List<String> ids,
+  }) {
+    return ServerDb.run(() async {
+      if (ids.isEmpty) return {'keys': <String, String>{}};
+      final db = _db.client(supabaseUrl, anonKey, bearerToken);
+      final rows = await db
+          .from('users')
+          .select('id, public_key')
+          .inFilter('id', ids);
+      return {
+        'keys': {
+          for (final row in rows)
+            if ((row['id'], row['public_key']) case (
+              final String id,
+              final String key,
+            ))
+              id: key,
+        },
+      };
+    });
+  }
+
   /// Resolve `@names` to the members a message in [channelId] can reach.
   ///
   /// Channel-scoped because that is the question: `validate_message_mentions`
