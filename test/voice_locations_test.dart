@@ -22,6 +22,44 @@ void main() {
       expect(delta?.channelId, isNull);
     });
 
+    test('encode carries t and sig', () {
+      final message = VoiceLocations.encode(
+        userId: 'u1',
+        channelId: 'general',
+        at: 42,
+        sig: 'c2ln',
+      );
+      expect(message['t'], 42);
+      expect(message['sig'], 'c2ln');
+      expect(message['v'], 1);
+    });
+
+    test('decode reads them, and a message without them still decodes', () {
+      final signed = VoiceLocations.decode(
+        VoiceLocations.encode(
+          userId: 'u1',
+          channelId: 'general',
+          at: 42,
+          sig: 'c2ln',
+        ),
+      );
+      expect(signed?.at, 42);
+      expect(signed?.sig, 'c2ln');
+      final plain = VoiceLocations.decode(
+        VoiceLocations.encode(userId: 'u1', channelId: 'general'),
+      );
+      expect(plain?.at, isNull);
+      expect(plain?.sig, isNull);
+      expect(plain?.channelId, 'general');
+      final odd = VoiceLocations.decode({
+        ...VoiceLocations.encode(userId: 'u1', channelId: 'general'),
+        't': 'soon',
+        'sig': 7,
+      });
+      expect(odd?.at, isNull);
+      expect(odd?.sig, isNull);
+    });
+
     test('unwraps the envelope Realtime puts around a broadcast', () {
       final delta = VoiceLocations.decode({
         'event': VoiceLocations.event,
@@ -217,10 +255,9 @@ void main() {
     // announce it a second before its 30 s read, took the read, and drew the
     // channel empty for as long as they stayed.
     test('someone heard just before the read was asked', () {
-      final heard = VoiceLocations.heardSince(
-        const {'u1': Duration(seconds: 59)},
-        asked: const Duration(seconds: 60),
-      );
+      final heard = VoiceLocations.heardSince(const {
+        'u1': Duration(seconds: 59),
+      }, asked: const Duration(seconds: 60));
 
       expect(heard, {'u1'});
       final next = VoiceLocations.mergeSnapshot(
@@ -233,10 +270,9 @@ void main() {
 
     test('someone heard while the read was out', () {
       expect(
-        VoiceLocations.heardSince(
-          const {'u1': Duration(seconds: 61)},
-          asked: const Duration(seconds: 60),
-        ),
+        VoiceLocations.heardSince(const {
+          'u1': Duration(seconds: 61),
+        }, asked: const Duration(seconds: 60)),
         {'u1'},
       );
     });
@@ -245,10 +281,9 @@ void main() {
       // A ghost is somebody whose last word was long ago; the read is what
       // takes them away.
       expect(
-        VoiceLocations.heardSince(
-          const {'u1': Duration(seconds: 40)},
-          asked: const Duration(seconds: 60),
-        ),
+        VoiceLocations.heardSince(const {
+          'u1': Duration(seconds: 40),
+        }, asked: const Duration(seconds: 60)),
         isEmpty,
       );
     });
@@ -436,32 +471,35 @@ void main() {
       }
     });
 
-    test('applyAbout keeps it with sharing and drops it when sharing stops', () {
-      var abouts = VoiceLocations.applyAbout(
-        const {},
-        userId: 'u1',
-        channelId: 'c1',
-        sharing: true,
-        about: 'a1.1.x.y',
-      );
-      expect(abouts, {'u1': 'a1.1.x.y'});
-      abouts = VoiceLocations.applyAbout(
-        abouts,
-        userId: 'u1',
-        channelId: 'c1',
-        sharing: true,
-        about: null,
-      );
-      expect(abouts, isEmpty);
-      abouts = VoiceLocations.applyAbout(
-        {'u1': 'a1.1.x.y'},
-        userId: 'u1',
-        channelId: null,
-        sharing: true,
-        about: 'a1.1.x.y',
-      );
-      expect(abouts, isEmpty);
-    });
+    test(
+      'applyAbout keeps it with sharing and drops it when sharing stops',
+      () {
+        var abouts = VoiceLocations.applyAbout(
+          const {},
+          userId: 'u1',
+          channelId: 'c1',
+          sharing: true,
+          about: 'a1.1.x.y',
+        );
+        expect(abouts, {'u1': 'a1.1.x.y'});
+        abouts = VoiceLocations.applyAbout(
+          abouts,
+          userId: 'u1',
+          channelId: 'c1',
+          sharing: true,
+          about: null,
+        );
+        expect(abouts, isEmpty);
+        abouts = VoiceLocations.applyAbout(
+          {'u1': 'a1.1.x.y'},
+          userId: 'u1',
+          channelId: null,
+          sharing: true,
+          about: 'a1.1.x.y',
+        );
+        expect(abouts, isEmpty);
+      },
+    );
   });
 
   group('reading the roster', () {

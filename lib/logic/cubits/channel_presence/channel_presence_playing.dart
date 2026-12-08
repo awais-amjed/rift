@@ -12,6 +12,7 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
   void _ensureTracked();
   void _emit();
   void _syncPresence();
+  VoiceBroadcast? get _voice;
 
   /// What ours should say: the game while the setting is on. Fed by
   /// [watchPlaying].
@@ -27,8 +28,8 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
   /// redraws only for a change.
   Map<String, String> _playingById = const {};
 
-  /// Everybody's sign-in key, from the member list: what their game is
-  /// checked against. Fed by [watchKeys].
+  /// Everybody's sign-in key, from the member list: what their game and
+  /// their `here`s are checked against. Fed by [watchKeys].
   Map<String, String> _keys = const {};
   StreamSubscription<Map<String, String>>? _keysSub;
 
@@ -82,6 +83,7 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
     _keysSub = keys.listen((next) {
       if (identical(next, _keys)) return;
       _keys = next;
+      _voice?.keys = next;
       _syncPresence();
     });
   }

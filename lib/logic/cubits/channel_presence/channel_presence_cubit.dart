@@ -237,6 +237,8 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
         initial: locations,
         initialSharing: sharing,
         initialAbouts: abouts,
+        signer: _signer,
+        keys: _keys,
       );
       _announceLocation();
     }

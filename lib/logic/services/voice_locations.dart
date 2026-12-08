@@ -8,6 +8,18 @@ typedef VoiceRosterRead = ({
   Map<String, String>? abouts,
 });
 
+/// One `here`: where [userId] says they are, and, from an app or SDK that
+/// signs, when by the server's clock ([at]) and their signature ([sig]) over
+/// it (`ClaimSignature.here`, `HereTrust`).
+typedef HereDelta = ({
+  String userId,
+  String? channelId,
+  bool sharing,
+  String? about,
+  int? at,
+  String? sig,
+});
+
 /// Who is in which voice channel, and the wire format members tell each other
 /// with.
 ///
@@ -42,11 +54,17 @@ class VoiceLocations {
   ///
   /// [about] is what the share shows, sealed under the channel's key (#24,
   /// `ShareAboutSeal`): written only beside `sharing`, and read only there.
+  ///
+  /// [at] and [sig] are the sender's signature over all of it
+  /// (`ClaimSignature.here`, `WIRE.md` §9). Still version 1: an older reader
+  /// ignores them, and an unsigned message is what an older app sends.
   static Map<String, dynamic> encode({
     required String userId,
     required String? channelId,
     bool sharing = false,
     String? about,
+    int? at,
+    String? sig,
   }) => {
     'v': version,
     'userId': userId,
@@ -54,6 +72,8 @@ class VoiceLocations {
     if (sharing && channelId != null) 'sharing': true,
     if (sharing && channelId != null && about != null && about.isNotEmpty)
       'about': about,
+    if (at != null && sig != null) 't': at,
+    if (at != null && sig != null) 'sig': sig,
   };
 
   /// The longest sealed `about` kept (`ShareAboutSeal.maxLength`).
@@ -67,8 +87,7 @@ class VoiceLocations {
   /// A null `channelId` is a real value — it means *left voice* — so "absent"
   /// and "null" have to stay distinguishable, hence the record rather than a
   /// bare string.
-  static ({String userId, String? channelId, bool sharing, String? about})?
-  decode(Map<String, dynamic> message) {
+  static HereDelta? decode(Map<String, dynamic> message) {
     final payload = (message['payload'] ?? message) as Map<String, dynamic>?;
     if (payload == null) return null;
     if (payload['v'] != version) return null;
@@ -91,6 +110,8 @@ class VoiceLocations {
               about.length <= maxAboutLength
           ? about
           : null,
+      at: payload['t'] is int ? payload['t'] as int : null,
+      sig: payload['sig'] is String ? payload['sig'] as String : null,
     );
   }
 

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:supabase/supabase.dart';
 
 import '../../data/classes/server.dart';
+import 'claim_signer.dart';
+import 'here_trust.dart';
 import 'server_realtime.dart';
 import 'voice_locations.dart';
 
@@ -39,6 +41,8 @@ class VoiceBroadcast {
   final void Function() onChanged;
 
   RealtimeLease? _topic;
+  late final HereOutbox _outbox;
+  late final HereInbox _inbox;
   Map<String, String> _locations;
   Set<String> _sharing;
 
@@ -108,9 +112,38 @@ class VoiceBroadcast {
     Map<String, String> initial = const {},
     Set<String> initialSharing = const {},
     Map<String, String> initialAbouts = const {},
+    ClaimSigner? signer,
+    Map<String, String> keys = const {},
   }) : _locations = initial,
        _sharing = initialSharing,
        _abouts = initialAbouts {
+    int nowMs() => signer?.nowMs() ?? DateTime.now().millisecondsSinceEpoch;
+    _outbox = HereOutbox(
+      serverId: server.id,
+      userId: userId,
+      nowMs: nowMs,
+      sign: (payload) async => signer?.sign(payload),
+      // Not stopped by [dispose]: the "nowhere" said on the way out is
+      // signed after it starts, and [dispose] waits for it.
+      send: (message) {
+        if (!_subscribed) return;
+        _topic?.send(VoiceLocations.event, message);
+      },
+    );
+    _inbox = HereInbox(
+      serverId: server.id,
+      // With nothing to check against, nothing signed is believed.
+      verify:
+          signer?.verify ??
+          ({
+            required String payload,
+            required String signature,
+            required String publicKey,
+          }) async => false,
+      nowMs: nowMs,
+      onTake: _apply,
+    );
+    unawaited(_inbox.setKeys(keys));
     _topic = realtime.join(
       server,
       VoiceLocations.topic(server.id),
@@ -206,21 +239,30 @@ class VoiceBroadcast {
     // POST. It would work, but the subscribe callback is a few milliseconds
     // away and re-sends this anyway.
     if (!_subscribed) return;
-    _topic?.send(
-      VoiceLocations.event,
-      VoiceLocations.encode(
-        userId: userId,
-        channelId: _announced,
-        sharing: _announcedSharing,
-        about: _announcedAbout,
-      ),
+    // Signed, in order, each later than the last (`HereOutbox`).
+    _outbox.say(
+      channelId: _announced,
+      sharing: _announcedSharing,
+      about: _announcedAbout,
     );
   }
+
+  /// Everybody's sign-in key, from the member list: what a `here` is checked
+  /// against. One that was waiting for its sender's key is judged again.
+  set keys(Map<String, String> keys) => unawaited(_inbox.setKeys(keys));
 
   void _onDelta(Map<String, dynamic> message) {
     if (_disposed) return;
     final delta = VoiceLocations.decode(message);
     if (delta == null) return;
+    // Believed only with its sender's signature (`HereTrust`).
+    unawaited(_inbox.receive(delta));
+  }
+
+  /// A `here` the inbox took. [withAbout] is false for an unsigned one, whose
+  /// share description nothing vouches for.
+  void _apply(HereDelta delta, {required bool withAbout}) {
+    if (_disposed) return;
     _heardAt[delta.userId] = _clock.elapsed;
     _locations = VoiceLocations.applyDelta(
       _locations,
@@ -238,7 +280,7 @@ class VoiceBroadcast {
       userId: delta.userId,
       channelId: delta.channelId,
       sharing: delta.sharing,
-      about: delta.about,
+      about: withAbout ? delta.about : null,
     );
     onChanged();
   }
@@ -288,6 +330,9 @@ class VoiceBroadcast {
     _disposed = true;
     _recheck?.cancel();
     _soon?.cancel();
+    // What was said last — "nowhere", when the server's context closes — is
+    // still being signed; let it go before the topic does.
+    await _outbox.idle.timeout(const Duration(seconds: 2), onTimeout: () {});
     final topic = _topic;
     _topic = null;
     await topic?.release();

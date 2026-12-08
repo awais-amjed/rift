@@ -1050,13 +1050,15 @@ and whether an icon came with it; the server's admin, a member, reads it as
 they read the channel. The text is bound to the
 connection it was sealed for (`who`), so a member cannot copy one share's
 description onto another's, and in a call only what a person's own
-connections carry is read for them. It is not signed, though: the `here`
-broadcast names its sender in its payload, as it always has for where people
-are, so a member who holds the key can seal a description for somebody else
-and broadcast it, and whoever is not in that call sees it in their voice
-list until the person's next broadcast. A member
-without the key can replay one the person sent before. A signature under the
-sharer's chat identity would end both; it would be format `a2`.
+connections carry is read for them. Outside the call it arrives in the `here`
+broadcast, which names its sender in its payload, so the broadcast is **signed**
+with the sender's sign-in key and dated by the server's clock (`HereTrust`,
+`WIRE.md` §9): a description shows only from a signed `here` no more than two
+minutes old and newer than the last one taken from that person. A member who
+holds the key can no longer put one under somebody else's name, and one replayed
+after the person moved changes nothing. An unsigned `here` from an older app or
+SDK still places its sender, never with a description. Not yet driven between
+two clients.
 
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches
