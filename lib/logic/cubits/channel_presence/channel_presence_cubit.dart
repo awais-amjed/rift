@@ -108,10 +108,12 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
   @override
   bool _subscribed = false;
 
-  /// Display names by user id, straight from the presence payload. The only
-  /// place a name for someone in a voice channel comes from, and the reason
-  /// "online" and "named" are the same set.
+  /// Display names by user id, from the member list ([watchNames]), never
+  /// from a presence entry: anybody can write any name under anybody's id
+  /// there. Someone the list has not resolved yet is not drawn in voice
+  /// until it has.
   Map<String, String> _names = const {};
+  StreamSubscription<Map<String, String>>? _namesSub;
   Set<String> _online = const {};
 
   /// What has answered since the server was opened — see
@@ -156,6 +158,23 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     _returnSub = session.realtime.returned.listen((_) => _rebuildNow());
     // Bootstrap with current state
     _onServerChanged();
+  }
+
+  // ── Names ────────────────────────────────────────────────────────────────
+
+  /// Takes the names people are drawn with in voice from [names] (the member
+  /// list's, `MemberNames`), starting from [initial].
+  void watchNames(
+    Stream<Map<String, String>> names, {
+    required Map<String, String> initial,
+  }) {
+    _names = initial;
+    unawaited(_namesSub?.cancel());
+    _namesSub = names.listen((next) {
+      if (identical(next, _names)) return;
+      _names = next;
+      _emit();
+    });
   }
 
   // ── Server changes ───────────────────────────────────────────────────────
@@ -260,7 +279,6 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     await topic?.release();
     _tearingDown = false;
     if (!isClosed && !keepState) {
-      _names = const {};
       _online = const {};
       _playingById = const {};
       _onlineKnown = false;
@@ -306,19 +324,17 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     if (isClosed) return;
     final entries = _channel?.presenceState() ?? <SinglePresenceState>[];
 
-    final names = <String, String>{};
+    final ids = <String>{};
     final payloads = <Map<String, dynamic>>[];
     for (final entry in entries) {
       for (final presence in entry.presences) {
         final payload = presence.payload;
-        final userId = payload['userId'] as String?;
-        final displayName = payload['displayName'] as String?;
-        if (userId == null || displayName == null) continue;
-        names[userId] = displayName;
-        payloads.add(payload);
+        if (payload['userId'] case final String userId) {
+          ids.add(userId);
+          payloads.add(payload);
+        }
       }
     }
-    _names = names;
     unawaited(_readPlaying(payloads));
     if (!_onlineKnown && _openedAt != null) {
       // The wait the member list shows dots for, from opening the server to
@@ -330,7 +346,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     // The same set when nobody came or went, so a reader can select it by
     // identity: the member list does, and every move between voice channels
     // would otherwise redraw it.
-    final online = names.keys.toSet();
+    final online = ids;
     if (!setEquals(online, _online)) _online = online;
     _emit();
     _healTracking(_online);
@@ -366,6 +382,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     await _lkSub?.cancel();
     await _returnSub?.cancel();
     await _closePlaying();
+    await _namesSub?.cancel();
     _rebuildTimer?.cancel();
     // Held by a call that has just ended, the context can close before the
     // call's own "nowhere" reaches us, and everybody here would see us in

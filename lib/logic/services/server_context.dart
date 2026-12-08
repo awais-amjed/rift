@@ -23,6 +23,7 @@ import '../cubits/vault/vault_cubit.dart';
 import '../cubits/voice_listeners/voice_listeners_cubit.dart';
 import 'activity_status.dart';
 import 'claim_signer.dart';
+import 'member_names.dart';
 import 'share_about_keys.dart';
 import 'share_about_offers.dart';
 
@@ -109,6 +110,15 @@ class ServerContext {
     // no page has reached. Resolving them is what keeps the sidebar's Online
     // group from being "the online people who sort early in the alphabet".
     members.watchPresence(presence.stream.map((state) => state.onlineUserIds));
+    // What people in voice are called: the member list's names, never the
+    // ones presence entries give.
+    var names = MemberNames.of(members.state);
+    presence.watchNames(
+      members.stream
+          .map((state) => names = MemberNames.of(state, previous: names))
+          .distinct(identical),
+      initial: names,
+    );
     // Their sign-in keys, which a game in presence is checked against.
     presence.watchKeys(
       members.stream.map((state) => state.signingKeys).distinct(identical),
