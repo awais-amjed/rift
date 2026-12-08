@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
-import 'package:livekit_client/livekit_client.dart' show Room;
+import 'package:livekit_client/livekit_client.dart' show Room, TrackSource;
 import 'package:rift_crypto/rift_crypto.dart' show CryptoRepository;
 
 import '../../../data/classes/notice.dart';
@@ -31,6 +31,7 @@ import '../../services/share_about_describe.dart';
 import '../../services/share_about_send.dart';
 import '../../services/share_icon.dart';
 import '../../services/share_rung_follow.dart';
+import '../../services/share_surface.dart';
 import '../../services/voice_attributes.dart';
 import '../../services/web_share_publish.dart';
 import '../livekit/livekit_cubit.dart';
@@ -316,8 +317,8 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       ),
     );
     if (HostPlatform.isAndroid) _watchPhoneEncoder(_livekitCubit);
-    // A phone's share carries no sound; a browser's may.
-    unawaited(_describeShare(settings, sound: kIsWeb && settings.shareAudio));
+    // A phone's share carries no sound; a browser's says for itself.
+    unawaited(_describeShare(settings, sound: false));
     await _endIfCallGone(channelId);
   }
 

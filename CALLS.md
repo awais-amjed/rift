@@ -3081,8 +3081,8 @@ running and they are in the call (`Cs2DeadListener`).
 ## What a share says it shows — [Implemented December 2026]
 
 A share says what it shows (#24): a whole screen, an app's window ("Google
-Chrome") or a game ("Playing Counter-Strike 2"), the app's or game's icon,
-and whether it carries sound. Never a window's title, which can name what is
+Chrome"), a game ("Playing Counter-Strike 2") or a browser's tab, the app's
+or game's icon, and whether it carries sound. Never a window's title, which can name what is
 open in it.
 
 - **Who can read it:** whoever holds the channel's key, which is its members:
@@ -3115,15 +3115,29 @@ open in it.
   runs, as GNOME matches them (`LinuxAppIdentity`; PNG icons only),
   on the Mac nothing yet ("A window"). A Wayland window share without sound
   is picked by libwebrtc's own picker, which tells Rift nothing, so it is
-  "A window" too. A phone's share is always the whole screen.
+  "A window" too, and an app named by an earlier pick and kept in settings is
+  never read where the system's picker chose (`ShareAboutDescribe.pickedWindow`).
+  A phone's share is always the whole screen. A browser's is what the
+  browser's own picker chose, as its screen track reports it
+  (`displaySurface`: a screen, a window, or a tab, "A browser tab"), with no
+  name, and has sound when a share's sound track went out; neither is the
+  dialog's to say. An app from before tabs reads one as "A window".
 - **When it changes:** described when the share starts and when it switches,
   the sound mark follows a change of sound, and it is sealed again when the
-  call's key rotates (`retellAbout`).
+  call's key rotates and after the share follows its call into a new room
+  (`retellAbout`). A browser's or phone's share ended by the browser or by
+  Android clears it too.
 - **The sharer's switch:** "Show what I share" in the share dialog, on by
   default (`ScreenShareSettings.showWhatIShare`). Off, nothing is sent.
 - **Who opens it:** each server's `ShareAboutCubit`, by person. The call's
   connections feed it for the call this device is in, the voice list's
-  broadcasts for every other channel; the call's wins for a person in both.
+  broadcasts for every other channel (`ShareAboutOffers`). For a person in
+  this device's call only their connections count, and one carrying none says
+  nothing: a `here` broadcast names its sender in its payload, so the list
+  could speak for somebody else (`ARCHITECTURE.md` §6). A connection's text
+  counts only while it shares: a desktop's share connection, or a voice
+  connection with a screen published (`LiveKitState.shareAbouts`), as on the
+  server.
   A text opens only for a `who` of the person it is offered under, so a copy
   put on somebody else's share opens to nothing. The call's channel opens
   with the call's own ring; another channel with a read-only ring of its own

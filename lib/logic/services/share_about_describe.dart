@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
+import '../../data/classes/screen_share_settings.dart';
 import '../../data/classes/share_about.dart';
+import '../../data/classes/shared_window.dart';
 
 /// An app as Rift can name it: its display name and its icon (PNG), either
 /// of which may be missing.
@@ -13,6 +15,40 @@ typedef GameNow = ({String key, String name, List<int> pids});
 /// (#24).
 class ShareAboutDescribe {
   const ShareAboutDescribe._();
+
+  /// A browser's share, by what the browser says its own picker chose
+  /// ([surface], the track's `displaySurface`): never with a name, since the
+  /// browser does not say whose window it is. A window when it does not say.
+  static ShareAbout ofBrowser(String? surface, {bool sound = false}) =>
+      ShareAbout(
+        kind: switch (surface) {
+          'monitor' => ShareAboutKind.screen,
+          'browser' => ShareAboutKind.tab,
+          _ => ShareAboutKind.window,
+        },
+        sound: sound,
+      );
+
+  /// Which window a window share shows: what the desktop said about it
+  /// ([window]: GNOME and KDE under Wayland, X11), or the source Rift listed
+  /// and saved in [settings] where Rift lists them ([picksInApp]). Where the
+  /// system's picker chose and said nothing, the saved fields are an earlier
+  /// pick's, so the window is unknown.
+  static ({String appId, int? pid, String? title}) pickedWindow({
+    required ScreenShareSettings settings,
+    SharedWindow? window,
+    required bool picksInApp,
+  }) {
+    if (window != null) {
+      return (appId: window.appId, pid: window.pid, title: window.title);
+    }
+    if (!picksInApp) return (appId: '', pid: null, title: null);
+    return (
+      appId: settings.selectedVideoSourceAppId ?? '',
+      pid: settings.selectedVideoSourcePid,
+      title: settings.selectedVideoSourceTitle,
+    );
+  }
 
   /// A whole screen is just that. A window is the game it belongs to when it
   /// is one of [games] — by process where the platform says which process

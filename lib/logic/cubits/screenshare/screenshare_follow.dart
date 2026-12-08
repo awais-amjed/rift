@@ -7,6 +7,8 @@ mixin _ScreenshareFollowMixin on Cubit<ScreenshareState> {
   LiveKitCubit? get _livekitCubit;
 
   Future<void> stopScreenShare();
+  void _forgetAbout();
+  Future<void> retellAbout();
 
   /// Keeps this device's share with its call, which has just connected.
   ///
@@ -59,8 +61,11 @@ mixin _ScreenshareFollowMixin on Cubit<ScreenshareState> {
         ),
       );
     } catch (e) {
-      await _endUnmoved('$e');
+      return _endUnmoved('$e');
     }
+    // Rust tells the new room the text it held; the call's key may have
+    // moved while it reconnected.
+    await retellAbout();
   }
 
   /// A desktop share still starting when its call was left. Under Wayland
@@ -154,6 +159,7 @@ mixin _ScreenshareFollowMixin on Cubit<ScreenshareState> {
   /// nothing to stop — [stopScreenShare] would toggle the new room's share
   /// *on*. Only the state and the foreground service are put back.
   Future<void> _forgetSdkShare({required bool tell}) async {
+    _forgetAbout();
     await CallForegroundService.screenShareStopped();
     emit(
       state.copyWith(

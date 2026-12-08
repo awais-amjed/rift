@@ -36,11 +36,13 @@ mixin _ScreenshareAboutMixin on Cubit<ScreenshareState> {
     final epoch = ++_aboutEpoch;
     ShareAbout about;
     try {
-      about = await _ShareDescriber.describe(
-        settings,
-        window: window,
-        sound: sound,
-      );
+      about = kIsWeb
+          ? _browserShare()
+          : await _ShareDescriber.describe(
+              settings,
+              window: window,
+              sound: sound,
+            );
     } catch (e) {
       HelperMethods.printDebug('ShareAbout: describing – $e');
       about = ShareAbout(
@@ -55,6 +57,27 @@ mixin _ScreenshareAboutMixin on Cubit<ScreenshareState> {
     await _tellAbout(epoch);
   }
 
+  /// A browser's share as it went out: what the browser's own picker chose,
+  /// and whether a tab's or the system's sound came with it. Neither is the
+  /// dialog's to say: the picker can pick otherwise, and untick the sound.
+  ShareAbout _browserShare() {
+    final local = _livekitCubit?.state.room?.localParticipant;
+    final screen = local?.videoTrackPublications
+        .where((t) => t.source == TrackSource.screenShareVideo)
+        .firstOrNull
+        ?.track
+        ?.mediaStreamTrack;
+    final sound =
+        local?.audioTrackPublications.any(
+          (t) => t.source == TrackSource.screenShareAudio,
+        ) ??
+        false;
+    return ShareAboutDescribe.ofBrowser(
+      screen == null ? null : displaySurfaceOf(screen),
+      sound: sound,
+    );
+  }
+
   /// The call's key moved: what the share shows is sealed again under the
   /// new version. Called by `LiveKitCubit` after a rotation.
   Future<void> retellAbout() async {
@@ -64,7 +87,7 @@ mixin _ScreenshareAboutMixin on Cubit<ScreenshareState> {
 
   Future<void> _tellAbout(int epoch) async {
     final livekit = _livekitCubit;
-    final local = livekit?.state.room?.localParticipant?.identity;
+    final local = livekit?.localIdentity;
     final sdk = ScreenshareCubit._sdkCapturesScreen;
     final sealed = await ShareAboutSend.sealFor(
       _crypto,
@@ -139,20 +162,18 @@ class _ShareDescriber {
     SharedWindow? window,
     required bool sound,
   }) async {
-    if (kIsWeb || HostPlatform.isMobile) {
-      return ShareAbout(
-        kind: kIsWeb && !settings.captureFullScreen
-            ? ShareAboutKind.window
-            : ShareAboutKind.screen,
-        sound: sound,
-      );
+    // A phone shares its whole screen, and no sound.
+    if (HostPlatform.isMobile) {
+      return ShareAbout(kind: ShareAboutKind.screen, sound: sound);
     }
     if (settings.captureFullScreen) {
       return ShareAbout(kind: ShareAboutKind.screen, sound: sound);
     }
-    final appId = window?.appId ?? settings.selectedVideoSourceAppId ?? '';
-    final pid = window != null ? window.pid : settings.selectedVideoSourcePid;
-    final title = window?.title ?? settings.selectedVideoSourceTitle;
+    final (:appId, :pid, :title) = ShareAboutDescribe.pickedWindow(
+      settings: settings,
+      window: window,
+      picksInApp: HostPlatform.picksShareSourceInApp,
+    );
 
     final games = await RunningGames.scan();
     final about = ShareAboutDescribe.of(

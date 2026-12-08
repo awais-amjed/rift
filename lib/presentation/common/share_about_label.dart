@@ -39,6 +39,7 @@ class ShareAboutLabel extends StatelessWidget {
     ShareAboutKind.screen => Icons.monitor_outlined,
     ShareAboutKind.game => Icons.sports_esports_outlined,
     ShareAboutKind.window => Icons.web_asset_rounded,
+    ShareAboutKind.tab => Icons.tab_outlined,
   };
 
   @override

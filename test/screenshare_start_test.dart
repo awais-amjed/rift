@@ -55,6 +55,20 @@ class _Rust implements RustLibApi {
     return holdSwitch == null ? switchSound : holdSwitch!.future;
   }
 
+  /// What the share's connection was told it shows, in order (#24).
+  final List<String> abouts = [];
+  int moves = 0;
+
+  @override
+  Future<void> crateApiScreenshareSetScreenshareAbout({
+    required String about,
+  }) async => abouts.add(about);
+
+  @override
+  Future<void> crateApiScreenshareMoveScreenshare({
+    required ShareRoom room,
+  }) async => moves++;
+
   @override
   Future<String> crateApiScreenshareStopScreenshare() async {
     stops++;
@@ -112,9 +126,16 @@ class _Call implements LiveKitCubit {
   ({Uint8List key, int index})? get callEncryption =>
       (key: Uint8List(32), index: 0);
 
-  /// No room in this fake, so nothing is said about the share (#24).
+  /// The call's key and this device's identity in it, which a share's
+  /// description is sealed under and for (#24). None unless a test sets them.
+  ({Uint8List key, int version})? aboutKey;
+  String? identity;
+
   @override
-  ({Uint8List key, int version})? get callShareAboutKey => null;
+  ({Uint8List key, int version})? get callShareAboutKey => aboutKey;
+
+  @override
+  String? get localIdentity => identity;
 
   @override
   Future<APIResponse> shareToken({
@@ -147,7 +168,9 @@ void main() {
       ..switchedTo = null
       ..switches = 0
       ..updates.clear()
-      ..holdUpdate = null;
+      ..holdUpdate = null
+      ..abouts.clear()
+      ..moves = 0;
   });
 
   late _Call call;
@@ -484,6 +507,41 @@ void main() {
       expect(rust.updates.last.shareAudio, isFalse);
       expect(cubit.state.settings!.shareAudio, isFalse);
       expect(cubit.state.codec, VideoCodec.vp8);
+    });
+  });
+
+  group('what the share says it shows (#24)', () {
+    ScreenshareCubit describedCubit() {
+      final cubit = newCubit();
+      call
+        ..aboutKey = (key: Uint8List(32), version: 1)
+        ..identity = 'me~dev';
+      return cubit;
+    }
+
+    int versionOf(String sealed) => int.parse(sealed.split('.')[1]);
+
+    test('is sealed again under the call\'s new key', () async {
+      final cubit = describedCubit();
+      await start(cubit);
+      await pumpEventQueue();
+      expect(rust.abouts.map(versionOf), [1]);
+
+      call.aboutKey = (key: Uint8List(32)..[0] = 1, version: 2);
+      await cubit.retellAbout();
+      expect(rust.abouts.map(versionOf), [1, 2]);
+    });
+
+    test('is sealed again after following the call into a new room, '
+        'if the key moved meanwhile', () async {
+      final cubit = describedCubit();
+      await start(cubit);
+      await pumpEventQueue();
+
+      call.aboutKey = (key: Uint8List(32)..[0] = 1, version: 2);
+      await cubit.followCall();
+      expect(rust.moves, 1);
+      expect(rust.abouts.map(versionOf).last, 2);
     });
   });
 }

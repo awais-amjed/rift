@@ -23,7 +23,9 @@ typedef ShareAboutOffer = ({String channelId, String sealed});
 /// Two places carry the sealed text: the call's own participants, for the
 /// call this device is in, and the voice list's broadcasts, for every other
 /// channel. Both are fed in ([fromCall], [fromList]); the call's wins for a
-/// person in both, since it is read straight off their share's connection.
+/// person in both, since it is read straight off their share's connection,
+/// and for a person in the call it is the only word: anybody on the server
+/// can send a broadcast naming somebody else.
 ///
 /// Each text is opened once. One sealed under a key version this device does
 /// not hold yet is tried again every [retryEvery] until it opens or is
@@ -88,8 +90,14 @@ class ShareAboutCubit extends Cubit<ShareAboutState> {
     return _reconcile();
   }
 
+  /// An empty text is the call saying a person in it shares nothing
+  /// (`ShareAboutOffers.ofCall`), which the list cannot overrule.
   Future<void> _reconcile() async {
-    final offers = {..._list, ..._call};
+    final offers = {
+      for (final MapEntry(key: userId, value: offer)
+          in {..._list, ..._call}.entries)
+        if (offer.sealed.isNotEmpty) userId: offer,
+    };
     for (final userId in [..._offered.keys]) {
       if (!offers.containsKey(userId)) forget(userId);
     }

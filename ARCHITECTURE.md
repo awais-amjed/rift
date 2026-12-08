@@ -1025,9 +1025,15 @@ see "Playing Counter-Strike 2" without watching. The server and its LiveKit
 see an opaque string, whose length says only roughly how long the name is
 and whether an icon came with it; the server's admin, a member, reads it as
 they read the channel. The text is bound to the
-connection it was sealed for (`who`), so a member cannot put their own
-description on somebody else's share; one who holds the key can still say
-anything about their own, as they could by naming the window.
+connection it was sealed for (`who`), so a member cannot copy one share's
+description onto another's, and in a call only what a person's own
+connections carry is read for them. It is not signed, though: the `here`
+broadcast names its sender in its payload, as it always has for where people
+are, so a member who holds the key can seal a description for somebody else
+and broadcast it, and whoever is not in that call sees it in their voice
+list until the person's next broadcast. A member
+without the key can replay one the person sent before. A signature under the
+sharer's chat identity would end both; it would be format `a2`.
 
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches

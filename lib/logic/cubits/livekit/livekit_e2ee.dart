@@ -260,6 +260,10 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
     return key == null || version == null ? null : (key: key, version: version);
   }
 
+  /// This device's identity in the call's room; a share's description is
+  /// sealed for its connection (#24).
+  String? get localIdentity => state.room?.localParticipant?.identity;
+
   /// The call's channel key at [version], when [channelId] is the call's
   /// channel and the ring holds it: what a share in this call was sealed
   /// under (#24). The ring follows the call's rotations, so this answers

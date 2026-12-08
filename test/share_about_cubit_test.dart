@@ -153,4 +153,14 @@ void main() {
     await cubit.fromList(const {});
     expect(cubit.state.byUser, isEmpty);
   });
+
+  test('the call saying a person shares nothing keeps the list\'s text out, '
+      'and opens nothing', () async {
+    await cubit.fromCall({'user-1': (channelId: 'chan-1', sealed: '')});
+    await cubit.fromList({
+      'user-1': (channelId: 'chan-1', sealed: await sealed(chrome)),
+    });
+    expect(cubit.state.byUser, isEmpty);
+    expect(asked, isEmpty);
+  });
 }

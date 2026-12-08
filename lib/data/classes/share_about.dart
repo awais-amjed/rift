@@ -3,17 +3,20 @@ import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 
-/// What a share shows: the whole screen, an app's window, or a game.
-/// [fromString] reads any value it does not know as [window], which names
-/// nothing it cannot back up.
+/// What a share shows: the whole screen, an app's window, a game, or a
+/// browser's tab. [fromString] reads any value it does not know as [window],
+/// which names nothing it cannot back up; an app from before [tab] reads one
+/// that way.
 enum ShareAboutKind {
   screen,
   window,
-  game;
+  game,
+  tab;
 
   static ShareAboutKind fromString(String value) => switch (value) {
     'screen' => ShareAboutKind.screen,
     'game' => ShareAboutKind.game,
+    'tab' => ShareAboutKind.tab,
     _ => ShareAboutKind.window,
   };
 
@@ -53,6 +56,7 @@ class ShareAbout extends Equatable {
     ShareAboutKind.screen => 'Entire Screen',
     ShareAboutKind.game => 'Playing ${name ?? 'a game'}',
     ShareAboutKind.window => name ?? 'A window',
+    ShareAboutKind.tab => 'A browser tab',
   };
 
   /// [who] is the identity of the connection the share goes out on, sealed

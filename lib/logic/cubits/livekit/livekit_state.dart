@@ -44,6 +44,11 @@ class LiveKitState extends Equatable {
   /// desktop share sets it a moment after joining, on the same participant
   /// object, and a state that did not hold it compared equal and was dropped.
   /// The call's tiles and the sharer's `here` broadcast read it here.
+  ///
+  /// Only a connection that is sharing counts, as on the server
+  /// (`voice_roster`): a desktop's share connection, or a voice connection
+  /// with a screen published. A browser's or phone's share ended by the
+  /// browser or by Android can leave the attribute on the voice connection.
   final Map<String, String> shareAbouts;
 
   /// **The user's own mic toggle, and nothing else.** Not whether the mic is
@@ -406,7 +411,7 @@ class LiveKitState extends Equatable {
           : {
               for (final p in participants)
                 if (p.attributes[VoiceAttributes.aboutKey] case final about?
-                    when about.isNotEmpty)
+                    when about.isNotEmpty && _sharesAScreen(p))
                   p.identity: about,
             },
       isMicEnabled: isMicEnabled ?? this.isMicEnabled,
@@ -452,6 +457,12 @@ class LiveKitState extends Equatable {
       cs2Self: cs2Self ?? this.cs2Self,
     );
   }
+
+  static bool _sharesAScreen(Participant p) =>
+      ParticipantIdentity.isScreenshare(p.identity) ||
+      p.videoTrackPublications.any(
+        (t) => t.source == TrackSource.screenShareVideo,
+      );
 
   @override
   List<Object?> get props => [

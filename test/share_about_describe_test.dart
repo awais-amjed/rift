@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rift/data/classes/screen_share_settings.dart';
 import 'package:rift/data/classes/share_about.dart';
+import 'package:rift/data/classes/shared_window.dart';
 import 'package:rift/logic/services/share_about_describe.dart';
 
 /// What a sharer's Rift says its share shows (#24): a screen, an app or a
@@ -122,5 +124,74 @@ void main() {
       );
       expect(about.sound, sound);
     }
+  });
+
+  group('the window picked', () {
+    const saved = ScreenShareSettings(
+      captureFullScreen: false,
+      selectedVideoSourceAppId: 'firefox',
+      selectedVideoSourcePid: 42,
+      selectedVideoSourceTitle: 'Inbox',
+    );
+
+    test('is the one Rift listed, where Rift lists them', () {
+      final picked = ShareAboutDescribe.pickedWindow(
+        settings: saved,
+        picksInApp: true,
+      );
+      expect(picked, (appId: 'firefox', pid: 42, title: 'Inbox'));
+    });
+
+    test('is what the desktop said, where it said', () {
+      final picked = ShareAboutDescribe.pickedWindow(
+        settings: saved,
+        window: const SharedWindow(appId: 'org.gnome.Calculator', title: 'C'),
+        picksInApp: false,
+      );
+      expect(picked, (appId: 'org.gnome.Calculator', pid: null, title: 'C'));
+    });
+
+    test('is unknown where the system picked and said nothing, whatever an '
+        'earlier pick left in settings', () {
+      // A profile last used under X11 kept Firefox; under Wayland a window
+      // share without sound goes through the system's picker, and the
+      // channel was told "Firefox" whatever was picked (review, Dec 8 2026).
+      final picked = ShareAboutDescribe.pickedWindow(
+        settings: saved,
+        picksInApp: false,
+      );
+      expect(picked, (appId: '', pid: null, title: null));
+    });
+  });
+
+  group('a browser\'s share', () {
+    // The browser's own picker chooses, and the track says what was picked;
+    // every browser share was told as "Entire Screen" (review, Dec 8 2026).
+    test('is what the browser says it picked', () {
+      expect(ShareAboutDescribe.ofBrowser('monitor').kind, ShareAboutKind.screen);
+      expect(ShareAboutDescribe.ofBrowser('window').kind, ShareAboutKind.window);
+      expect(ShareAboutDescribe.ofBrowser('browser').kind, ShareAboutKind.tab);
+    });
+
+    test('names nothing, and says a tab is one', () {
+      final tab = ShareAboutDescribe.ofBrowser('browser');
+      expect(tab.name, isNull);
+      expect(tab.words, 'A browser tab');
+    });
+
+    test('a tab reads back as one, and as a window in an older app', () {
+      expect(ShareAboutKind.fromString('tab'), ShareAboutKind.tab);
+      expect(ShareAboutKind.tab.toJson(), 'tab');
+    });
+
+    test('is a window when the browser does not say', () {
+      expect(ShareAboutDescribe.ofBrowser(null).kind, ShareAboutKind.window);
+      expect(ShareAboutDescribe.ofBrowser('').kind, ShareAboutKind.window);
+    });
+
+    test('carries its sound', () {
+      expect(ShareAboutDescribe.ofBrowser('monitor', sound: true).sound, isTrue);
+      expect(ShareAboutDescribe.ofBrowser('monitor').sound, isFalse);
+    });
   });
 }
