@@ -748,6 +748,41 @@ void main() {
       games.release();
     });
 
+    testWidgets('finds the window of a game process that started after it '
+        'opened', (tester) async {
+      final running = [game];
+      final games = await playing(tester, running);
+      const launched = CaptureSource(
+        index: 6,
+        title: 'Counter-Strike 2',
+        audioSourcePid: 41,
+        appId: '',
+        minimised: false,
+        shared: false,
+      );
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        windows: [launched],
+      );
+      expect(find.text('Its window isn\'t open yet'), findsOneWidget);
+
+      // The launcher has started the game itself, a process of its own.
+      running[0] = const PlayedGame(
+        key: 'steam:730',
+        name: 'Counter-Strike 2',
+        pids: [40, 41],
+      );
+      await games.refresh();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.tap(shareButton());
+      await tester.pumpAndSettle();
+      expect(answers.single?.selectedVideoSourceIndex, 6);
+      games.release();
+    });
+
     testWidgets('closes when the game stops', (tester) async {
       final running = [game];
       final games = await playing(tester, running);

@@ -163,7 +163,10 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
   /// Lists the windows and picks the game's, with a picture of it where one
   /// can be taken; looks again every [_lookAgain] while it is not open.
   Future<void> _findGameWindow() async {
-    final game = widget.game!;
+    // Its processes as they are now: a launcher can start the game itself,
+    // and the window with it, after the dialog opened.
+    final now = context.read<RunningGameCubit>().state.game;
+    final game = now?.key == widget.game!.key ? now! : widget.game!;
     final look = ++_gameListing;
     final windows = await widget.listSources(captureFullScreen: false);
     if (!mounted || look != _gameListing) return;
