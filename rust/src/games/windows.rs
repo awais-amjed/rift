@@ -1,4 +1,4 @@
-//! A Windows program's own icon.
+//! A Windows program's own icon, and where a program runs from.
 
 use std::ffi::c_void;
 
@@ -9,6 +9,35 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::Shell::SHDefExtractIconW;
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
+
+/// Where the process runs from, asked with the least rights Windows has for
+/// it. `sysinfo` asks with more, which a game run as administrator or behind
+/// an anti-cheat refuses, and then has no path at all.
+pub(super) fn image_path(pid: u32) -> Option<String> {
+    use windows::core::PWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+        PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: the handle is closed below; the buffer outlives the call and
+    // `size` is its length in characters.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buffer = [0u16; 1024];
+        let mut size = buffer.len() as u32;
+        let read = QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            PWSTR(buffer.as_mut_ptr()),
+            &mut size,
+        );
+        let _ = CloseHandle(process);
+        read.ok()?;
+        let path = String::from_utf16_lossy(&buffer[..size as usize]);
+        (!path.is_empty()).then_some(path)
+    }
+}
 
 /// The program's own icon at 64 pixels, as a PNG.
 pub(super) fn exe_icon(exe: &str) -> Option<Vec<u8>> {

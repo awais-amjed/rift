@@ -1,7 +1,8 @@
 //! Which games are running on this computer, and what each is called (#23).
 //!
-//! Only the running programs are read: their executable paths, and a
-//! Wine program's command line. Nothing here sends anything anywhere; each
+//! What is read: the running programs (their executable paths, and a Wine
+//! program's command line), and what Steam and the other launchers record
+//! about the games they installed. Nothing here sends anything anywhere; each
 //! feature that uses the answer says what it shares, and with whom.
 //!
 //! A Steam game runs from a library's `steamapps/common/<folder>`, and the
@@ -13,7 +14,7 @@
 //! to Steam by hand ([shortcuts]). The Xbox app's games are found by their
 //! folder, as Steam's are ([xbox]). A few games no launcher
 //! records are matched by file name from a short list ([listed]). The
-//! processes come from `sysinfo`, which opens each one once.
+//! processes come from `sysinfo`; a new one is looked at once.
 //!
 //! Discord's list of detectable games was looked at and left out: it is
 //! Discord's data, behind terms that forbid taking it.
@@ -34,7 +35,7 @@ mod xbox;
 mod windows;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -64,8 +65,9 @@ struct Found {
 struct Seen {
     system: System,
     /// What each process was found to be, by pid, with the executable it had
-    /// then: a pid used again by another program is looked at again.
-    processes: HashMap<u32, (String, Option<Found>)>,
+    /// then: a pid used again by another program is looked at again. And
+    /// when it started, in seconds.
+    processes: HashMap<u32, (String, u64, Option<Found>)>,
     /// The last game found under each key, for its icon.
     games: HashMap<String, Found>,
     /// Icons already read, by key; `None` when the game has none.
@@ -81,9 +83,9 @@ const STALE: Duration = Duration::from_secs(60);
 
 static SEEN: Mutex<Option<(Seen, Instant)>> = Mutex::new(None);
 
-/// The games running now, the most recently started first (by its newest
-/// process). Each new process is looked at once; after that a scan reads only
-/// the list of processes.
+/// The games running now, the most recently started first (by when its
+/// first process started). Each new process is looked at once; after that a
+/// scan reads only the list of processes.
 pub(crate) fn running() -> Vec<Game> {
     let mut guard = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     let Some((seen, read_at)) = seen(&mut guard) else {
@@ -101,23 +103,36 @@ pub(crate) fn running() -> Vec<Game> {
     for (pid, process) in seen.system.processes() {
         let pid = pid.as_u32();
         alive.insert(pid);
-        let exe = match process.exe() {
-            Some(exe) => exe.to_string_lossy().into_owned(),
-            // A process with more rights than Rift's will not say where it
-            // runs from; its name still finds a listed game.
-            None => process.name().to_string_lossy().into_owned(),
-        };
+        let path = exe_path(process.exe());
+        // A process with more rights than Rift's will not say where it runs
+        // from; its name still finds a listed game.
+        let exe = path
+            .clone()
+            .unwrap_or_else(|| process.name().to_string_lossy().into_owned());
         let known = seen
             .processes
             .get(&pid)
-            .is_some_and(|(before, _)| *before == exe);
+            .is_some_and(|(before, _, _)| *before == exe);
         if !known {
-            let mut paths = vec![exe.clone()];
+            let mut paths = Vec::new();
+            #[cfg(target_os = "windows")]
+            if path.is_none() {
+                paths.extend(windows::image_path(pid));
+            }
+            paths.push(exe.clone());
             if wine::is_wine(&exe) {
                 let program = process.cmd().first().map(|arg| arg.to_string_lossy());
                 paths.extend(program.and_then(|program| wine::windows_program(&program)));
             }
-            fresh.push((pid, exe, paths));
+            let parents = std::iter::successors(process.parent(), |parent| {
+                seen.system.process(*parent).and_then(|process| process.parent())
+            })
+            .take(32)
+            .filter_map(|parent| seen.system.process(parent))
+            .map(|parent| parent.name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+            let from_steam = started_by_steam(parents.iter().map(String::as_str));
+            fresh.push((pid, exe, process.start_time(), paths, from_steam));
         }
     }
     seen.processes.retain(|pid, _| alive.contains(pid));
@@ -126,42 +141,67 @@ pub(crate) fn running() -> Vec<Game> {
         seen.installs = launcher_installs(&seen.roots);
         *read_at = Instant::now();
     }
-    for (pid, exe, paths) in fresh {
-        let found = paths.iter().find_map(|path| identify(path, seen));
-        seen.processes.insert(pid, (exe, found));
+    for (pid, exe, start, paths, from_steam) in fresh {
+        let found = paths.iter().find_map(|path| identify(path, from_steam, seen));
+        seen.processes.insert(pid, (exe, start, found));
     }
     gather(seen)
 }
 
+/// A process's executable path; none when it gave an empty one, as
+/// `sysinfo` does on Windows for a process it may not read.
+fn exe_path(exe: Option<&Path>) -> Option<String> {
+    exe.map(|exe| exe.to_string_lossy().into_owned())
+        .filter(|exe| !exe.is_empty())
+}
+
+/// Whether Steam started a process, from the names of its parents, nearest
+/// first: Steam itself, or on Linux its `reaper`, which every game it starts
+/// runs under.
+fn started_by_steam<'a>(mut parents: impl Iterator<Item = &'a str>) -> bool {
+    parents.any(|name| matches!(name.to_ascii_lowercase().as_str(), "steam" | "steam.exe" | "reaper"))
+}
+
 /// The games among the processes, each with all of its processes.
 fn gather(seen: &mut Seen) -> Vec<Game> {
-    let mut found: Vec<(u32, &Found)> = seen
+    let found: Vec<(u32, u64, &Found)> = seen
         .processes
         .iter()
-        .filter_map(|(pid, (_, found))| found.as_ref().map(|found| (*pid, found)))
+        .filter_map(|(pid, (_, start, found))| found.as_ref().map(|found| (*pid, *start, found)))
         .collect();
-    found.sort_by_key(|(pid, _)| *pid);
-    let mut games: Vec<Game> = Vec::new();
-    let mut newest: HashMap<String, u32> = HashMap::new();
-    for (pid, found) in found {
-        newest.insert(found.key.clone(), pid);
-        match games.iter_mut().find(|game| game.key == found.key) {
-            Some(game) => game.pids.push(pid),
-            None => {
-                games.push(Game {
+    let games = order(&found);
+    for (_, _, found) in found {
+        seen.games.entry(found.key.clone()).or_insert_with(|| found.clone());
+    }
+    games
+}
+
+/// The games among `(pid, started, found)`, the one started last first: by
+/// when each game's first process started, since a game's helpers start
+/// after it, and pids say nothing of order on Windows.
+fn order(found: &[(u32, u64, &Found)]) -> Vec<Game> {
+    let mut games: Vec<(u64, Game)> = Vec::new();
+    for (pid, start, found) in found {
+        match games.iter_mut().find(|(_, game)| game.key == found.key) {
+            Some((first, game)) => {
+                *first = (*first).min(*start);
+                game.pids.push(*pid);
+            }
+            None => games.push((
+                *start,
+                Game {
                     key: found.key.clone(),
                     name: found.name.clone(),
-                    pids: vec![pid],
-                });
-                seen.games.insert(found.key.clone(), found.clone());
-            }
+                    pids: vec![*pid],
+                },
+            )),
         }
     }
-    // A pid says little about when a process started on Windows, but a game
-    // started after another one is newer than all of its processes almost
-    // always, and two games at once are rare.
-    games.sort_by_key(|game| std::cmp::Reverse(newest.get(&game.key).copied()));
-    games
+    for (_, game) in &mut games {
+        game.pids.sort_unstable();
+    }
+    games.sort_by(|(a, x), (b, y)| b.cmp(a).then_with(|| y.pids.last().cmp(&x.pids.last())));
+    games.into_iter().map(|(_, game)| game).collect()
 }
 
 /// The icon of the game last found under `key`, JPEG or PNG, read once.
@@ -207,14 +247,20 @@ fn read_icon(found: &Found, roots: &[PathBuf]) -> Option<Vec<u8>> {
     found.appid.and_then(|appid| steam::icon(appid, roots))
 }
 
-/// Which game, if any, the program at `path` is.
-fn identify(path: &str, seen: &Seen) -> Option<Found> {
-    identify_in(path, &seen.roots, &seen.installs)
+/// Which game, if any, the program at `path` is; `from_steam`, whether
+/// Steam started it.
+fn identify(path: &str, from_steam: bool, seen: &Seen) -> Option<Found> {
+    identify_in(path, &seen.roots, &seen.installs, from_steam)
 }
 
 /// [identify], given the Steam installs and the other launchers' games. Steam
 /// first: its folder rule is exact, and a Steam game is in no other list.
-fn identify_in(path: &str, roots: &[PathBuf], installs: &installs::Installs) -> Option<Found> {
+fn identify_in(
+    path: &str,
+    roots: &[PathBuf],
+    installs: &installs::Installs,
+    from_steam: bool,
+) -> Option<Found> {
     let found = |key: String, name: String, appid: Option<u32>| Found {
         key,
         name,
@@ -238,7 +284,7 @@ fn identify_in(path: &str, roots: &[PathBuf], installs: &installs::Installs) -> 
     if let Some((key, name)) = xbox::game(path) {
         return Some(found(key, name, None));
     }
-    if let Some(install) = installs.game(path) {
+    if let Some(install) = installs.game(path, from_steam) {
         return Some(found(install.key.clone(), install.name.clone(), None));
     }
     // A Windows program under Wine, from GOG however it was installed.
@@ -282,7 +328,7 @@ mod tests {
                 .into_iter()
                 .collect(),
         );
-        let found = identify_in(r"C:\Games\Witcher 3\bin\witcher3.exe", &[], &installs).unwrap();
+        let found = identify_in(r"C:\Games\Witcher 3\bin\witcher3.exe", &[], &installs, false).unwrap();
         assert_eq!((found.key.as_str(), found.name.as_str()), ("gog:1", "The Witcher 3"));
     }
 
@@ -292,7 +338,8 @@ mod tests {
             identify_in(
                 "/home/u/.local/share/Steam/steamapps/common/Proton 9.0/files/bin/wine64-preloader",
                 &[],
-                &none()
+                &none(),
+                false
             ),
             None
         );
@@ -300,20 +347,61 @@ mod tests {
 
     #[test]
     fn a_steam_game_with_no_manifest_is_named_by_its_folder() {
-        let found = identify_in("/nowhere/steamapps/common/Some Game/bin/game", &[], &none()).unwrap();
+        let found = identify_in("/nowhere/steamapps/common/Some Game/bin/game", &[], &none(), false).unwrap();
         assert_eq!(found.key, "steamdir:some game");
         assert_eq!(found.name, "Some Game");
     }
 
     #[test]
     fn a_listed_game_is_found_by_file_name() {
-        let found = identify_in(r"C:\Games\Roblox\RobloxPlayerBeta.exe", &[], &none()).unwrap();
+        let found = identify_in(r"C:\Games\Roblox\RobloxPlayerBeta.exe", &[], &none(), false).unwrap();
         assert_eq!(found.key, "list:roblox");
         assert_eq!(found.name, "Roblox");
     }
 
+    fn found(key: &str) -> Found {
+        Found { key: key.into(), name: key.into(), exe: String::new(), appid: None }
+    }
+
+    #[test]
+    fn the_game_started_last_comes_first_whatever_its_pids() {
+        let (a, b) = (found("steam:730"), found("list:roblox"));
+        // A started first, at 100, and a helper of its started later with a
+        // low pid; B started in between with a pid between A's.
+        let games = order(&[(900, 100, &a), (50, 300, &a), (500, 200, &b)]);
+        let keys: Vec<&str> = games.iter().map(|game| game.key.as_str()).collect();
+        assert_eq!(keys, ["list:roblox", "steam:730"]);
+        assert_eq!(games[1].pids, [50, 900]);
+    }
+
+    #[test]
+    fn an_empty_executable_path_is_none() {
+        assert_eq!(exe_path(Some(std::path::Path::new(""))), None);
+        assert_eq!(exe_path(None), None);
+        assert_eq!(exe_path(Some(std::path::Path::new("/a/b"))).as_deref(), Some("/a/b"));
+    }
+
+    #[test]
+    fn started_by_steam_is_read_from_the_parents() {
+        assert!(started_by_steam(["wine64-preloader", "reaper", "steam"].into_iter()));
+        assert!(started_by_steam(["Game.exe", "steam.exe", "explorer.exe"].into_iter()));
+        assert!(!started_by_steam(["chrome", "gnome-shell", "systemd"].into_iter()));
+    }
+
+    #[test]
+    fn a_game_added_to_steam_counts_only_when_steam_started_it() {
+        let installs = installs::Installs(
+            installs::Install::new(r"C:\Apps\Chrome", "steamshortcut:9".into(), "Chrome")
+                .map(installs::Install::only_from_steam)
+                .into_iter()
+                .collect(),
+        );
+        assert_eq!(identify_in(r"C:\Apps\Chrome\chrome.exe", &[], &installs, false), None);
+        assert!(identify_in(r"C:\Apps\Chrome\chrome.exe", &[], &installs, true).is_some());
+    }
+
     #[test]
     fn a_browser_is_no_game() {
-        assert_eq!(identify_in("/usr/lib/chromium/chromium", &[], &none()), None);
+        assert_eq!(identify_in("/usr/lib/chromium/chromium", &[], &none(), false), None);
     }
 }

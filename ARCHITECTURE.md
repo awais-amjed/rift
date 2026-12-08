@@ -929,10 +929,13 @@ runs from, named by the library's app manifest; another launcher's game by the
 folder that launcher records for it (on Windows Epic's manifests, and Windows'
 list of installed programs for GOG, Battle.net, Ubisoft, EA, Riot, Rockstar
 and Amazon, read the way Playnite reads it; on Linux Heroic's lists, and a GOG
-game's own info file; anywhere, games added to Steam by hand); an Xbox app
-game by its `XboxGames` folder; a few others by program name. It reads only the
-list of running programs, and only while you are in a call. Nothing about it
-leaves the computer by itself: each feature built on it (what a share shows,
+game's own info file; anywhere, games added to Steam by hand, counted only
+when Steam started them, since anything can be added); an Xbox app game by its
+`XboxGames` folder; a few others by program name. It reads the running
+programs and what the launchers record, and only while you are in a call. With
+several games running, all are known, the one started last first. Nothing about
+it leaves the computer by itself, nor goes in the app's log: each feature built
+on it (what a share shows,
 an activity status, a "Share this game" button, CS2's dead players) says what
 it sends and to whom. Windows, Linux and the Mac; Linux sees Proton and Wine
 games through the Windows program Wine runs. Discord's list of detectable games

@@ -94,4 +94,19 @@ void main() {
       games.close();
     });
   });
+
+  test('every game running is known, not only the newest', () {
+    fakeAsync((async) {
+      const other = PlayedGame(key: 'list:roblox', name: 'Roblox', pids: [9]);
+      running = [other];
+      final games = cubit()..hold();
+      async.flushMicrotasks();
+      expect(games.state.isRunning('steam:730'), isFalse);
+      running = [other, cs2];
+      async.elapse(RunningGameCubit.every);
+      expect(games.state.game, other);
+      expect(games.state.isRunning('steam:730'), isTrue);
+      games.close();
+    });
+  });
 }

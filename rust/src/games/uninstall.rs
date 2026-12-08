@@ -52,6 +52,10 @@ pub(super) fn install(entry: &Entry, ubisoft_dir: impl Fn(&str) -> Option<String
     } else if let Some(product) =
         argument(&uninstall, "--uninstall-product=").filter(|_| uninstall.contains("riotclientservices"))
     {
+        // The Riot Client records itself as a product too.
+        if product.starts_with("riot_client") || product.starts_with("riot-client") {
+            return None;
+        }
         format!("riot:{product}")
     } else if let Some(id) = argument(&uninstall, "-p ").filter(|_| uninstall.contains("amazon game remover")) {
         format!("amazon:{id}")
@@ -228,6 +232,18 @@ mod tests {
             r"C:\Riot Games\VALORANT\live",
         );
         assert_eq!(found(&valorant), Some(("riot:valorant".into(), "VALORANT".into())));
+    }
+
+    #[test]
+    fn the_riot_client_is_not_a_game() {
+        let client = entry(
+            "Riot Game Riot_Client.",
+            "Riot Client",
+            "Riot Games, Inc",
+            r#""C:\Riot Games\Riot Client\RiotClientServices.exe" --uninstall-product=Riot_Client"#,
+            r"C:\Riot Games\Riot Client",
+        );
+        assert_eq!(found(&client), None);
     }
 
     #[test]

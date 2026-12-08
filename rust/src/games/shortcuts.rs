@@ -1,7 +1,8 @@
 //! Games added to Steam by hand ("Add a Non-Steam Game"), common on Linux
 //! and the Steam Deck for a game from another store run through Proton, or
 //! an emulator. Steam keeps each one's name and program (read by
-//! `steamlocate`); a program in that program's folder is that game.
+//! `steamlocate`); a program in that program's folder is that game, when
+//! Steam started it: anything can be added, a browser as well as a game.
 
 use std::path::PathBuf;
 
@@ -70,7 +71,7 @@ fn install(app_id: u32, name: &str, executable: &str) -> Option<Install> {
     {
         return None;
     }
-    Install::new(folder, format!("steamshortcut:{app_id}"), name)
+    Install::new(folder, format!("steamshortcut:{app_id}"), name).map(Install::only_from_steam)
 }
 
 #[cfg(test)]

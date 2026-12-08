@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn a_program_inside_a_games_folder_is_that_game() {
         let found = installed()
-            .game(r"C:\Program Files\Epic Games\rocketleague\Binaries\Win64\RocketLeague.exe")
+            .game(r"C:\Program Files\Epic Games\rocketleague\Binaries\Win64\RocketLeague.exe", false)
             .cloned()
             .unwrap();
         assert_eq!(found.key, "epic:Sugar");
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn an_engine_or_a_half_installed_game_is_no_game() {
-        assert!(installed().game(r"C:\Program Files\Epic Games\UE_5.4\Engine\x.exe").is_none());
-        assert!(installed().game(r"D:\Epic\Half\x.exe").is_none());
+        assert!(installed().game(r"C:\Program Files\Epic Games\UE_5.4\Engine\x.exe", false).is_none());
+        assert!(installed().game(r"D:\Epic\Half\x.exe", false).is_none());
     }
 }

@@ -153,11 +153,11 @@ mod tests {
             }"#,
         ));
         let found = installs
-            .game("/home/u/Games/Heroic/rocketleague/Binaries/Win64/RocketLeague.exe")
+            .game("/home/u/Games/Heroic/rocketleague/Binaries/Win64/RocketLeague.exe", false)
             .unwrap();
         assert_eq!(found.key, "epic:Sugar");
         assert_eq!(found.name, "Rocket League");
-        assert!(installs.game("/home/u/Games/Heroic/extra/x.exe").is_none());
+        assert!(installs.game("/home/u/Games/Heroic/extra/x.exe", false).is_none());
     }
 
     #[test]

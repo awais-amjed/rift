@@ -64,18 +64,28 @@ class RunningGameCubit extends Cubit<RunningGameState> {
       final games = await _scan();
       if (isClosed || _holds == 0) return;
       final game = games.isEmpty ? null : games.first;
-      if (game == state.game) return;
+      final keys = [for (final game in games) game.key];
+      if (game == state.game && listEquals(keys, state.keys)) return;
       final sameGame = game != null && game.key == state.game?.key;
-      if (!sameGame) {
+      // Which game, never its name: the log goes with a bug report.
+      if ((game == null) != (state.game == null)) {
         HelperMethods.printDebug(
-          'RunningGame: ${game == null ? 'no game' : 'playing ${game.key}'}',
+          'RunningGame: ${game == null ? 'no game' : 'a game'}',
         );
       }
-      emit(RunningGameState(game: game, icon: sameGame ? state.icon : null));
+      emit(
+        RunningGameState(
+          game: game,
+          icon: sameGame ? state.icon : null,
+          keys: keys,
+        ),
+      );
       if (game != null && !sameGame) {
         final icon = await _icon(game.key);
         if (!isClosed && icon != null && state.game?.key == game.key) {
-          emit(RunningGameState(game: state.game, icon: icon));
+          emit(
+            RunningGameState(game: state.game, icon: icon, keys: state.keys),
+          );
         }
       }
     } finally {
