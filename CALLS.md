@@ -3078,6 +3078,34 @@ running and they are in the call (`Cs2DeadListener`).
   deleted by hand, or CS2 reinstalled or moved to another library. A CS2
   already running reads it the next time it starts.
 
+## Sharing the game being played — [Implemented December 2026, driven on Linux X11 Dec 8]
+
+While you are in a call and `RunningGameCubit` has a game, the call bar
+offers "Share <game>" beside Share (`ShareGameButton`; the icon alone, its
+words as a tooltip, where the bar hides Leave's label). It is gone while a
+share runs or is on its way, when the game closes, and where the channel
+takes sharing away. The dock's small call controls do not have it: no room.
+
+A press never starts a share. It opens the share dialog
+(`ShareStarter.start` with the game, the same path as Share) on a game form:
+the game's card in place of Entire screen and A window, the usual quality,
+sound, Advanced and Show what I share below, and a Share button. The dialog
+closes if the game stops while it is open.
+
+- **Windows and X11**, where Rift lists the windows itself: the dialog lists
+  them and takes the game's (`GameWindow.pick`): one a process of the game
+  owns, the one titled like the game first (a launcher can be open beside
+  it), then one not minimised. Share is off, with "Its window isn't open
+  yet", until there is one; the dialog looks again every 3 s. The card shows
+  a picture of the window where one can be taken. Sound is a window
+  share's: on Windows the game's own.
+- **Wayland and the Mac:** no app may name a window there, so Share closes
+  the dialog and the desktop's or Apple's picker asks, then Wayland's sound
+  choice, as for A window.
+
+The share is an ordinary window share: what it says it shows is the game's
+"Playing", found by the window's process as below.
+
 ## What a share says it shows — [Implemented December 2026]
 
 A share says what it shows (#24): a whole screen, an app's window ("Google
