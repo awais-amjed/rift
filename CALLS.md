@@ -3096,7 +3096,9 @@ closes if the game stops while it is open.
   them and takes the game's (`GameWindow.pick`): one a process of the game
   owns, the one titled like the game first (a launcher can be open beside
   it), then one not minimised. Share is off, with "Its window isn't open
-  yet", until there is one; the dialog looks again every 3 s. The card shows
+  yet", until there is one; the dialog looks again every 3 s, with the
+  processes the game has by then, since a launcher can start the game
+  itself after the dialog opened. The card shows
   a picture of the window where one can be taken. Sound is a window
   share's: on Windows the game's own.
 - **Wayland and the Mac:** no app may name a window there, so Share closes
