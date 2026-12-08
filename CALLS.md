@@ -3078,7 +3078,7 @@ running and they are in the call (`Cs2DeadListener`).
   deleted by hand, or CS2 reinstalled or moved to another library. A CS2
   already running reads it the next time it starts.
 
-## What a share says it shows — [Built December 2026; not yet driven]
+## What a share says it shows — [Implemented December 2026]
 
 A share says what it shows (#24): a whole screen, an app's window ("Google
 Chrome") or a game ("Playing Counter-Strike 2"), the app's or game's icon,
@@ -3138,6 +3138,10 @@ open in it.
   and in a "<name> started sharing" toast for a screen share starting in
   this device's call (`shareStartedNotice`), which waits up to 2 s for the
   description and says "Their screen" if none comes. Never for your own.
+- **Proven:** driven Dec 8 2026 on Linux under X11 with two clients on the
+  local stack (`TESTING.md`): an app's window, a game's, the entire screen,
+  sound turned on mid-share, the switch off, and a client opening the server
+  mid-share. Not yet on Windows, the Mac, Wayland, phones or the browser.
 
 ## Receiving a call's audio — [Implemented October 2026]
 
