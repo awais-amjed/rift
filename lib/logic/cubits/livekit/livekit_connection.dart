@@ -21,6 +21,7 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
   CallSteps get _callSteps;
   void _forgetDmMediaKey();
   void _applyStoredSettings();
+  void _announceCs2();
   bool _mutedHere(Room room, Participant participant, TrackPublication pub);
   bool _hearsAudio(
     Room room,
@@ -414,6 +415,8 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
       // Saved mutes and volumes on whoever is here, now there is a room to
       // find them in: their tracks arrived while there was none.
       _applyStoredSettings();
+      // Already reporting CS2 (#27): the people here hear where you stand.
+      _announceCs2();
 
       // Only now can the saved devices be applied — see
       // [_applySavedAudioDevices]. If the input moved, the mic track the

@@ -136,6 +136,15 @@ class LiveKitState extends Equatable {
   /// of the same call, dropped with the call.
   final List<CallClipAudio> pendingClips;
 
+  /// What each person in the call reports about themselves in CS2 (#27),
+  /// by user id: only those reporting. Dropped with the call.
+  final Map<String, DeadReport> deadReports;
+
+  /// What this computer reports about you in CS2, sent to the call. Not
+  /// the call's: the game goes on across a move to another channel, and
+  /// `Cs2DeadListener` sets it.
+  final DeadReport cs2Self;
+
   const LiveKitState({
     this.connectionState = LiveKitConnectionState.disconnected,
     this.room,
@@ -164,6 +173,8 @@ class LiveKitState extends Equatable {
     this.voiceOnlyFor,
     this.notice,
     this.pendingClips = const [],
+    this.deadReports = const {},
+    this.cs2Self = const DeadReport(),
   });
 
   /// In a call of either kind, connected or on the way.
@@ -344,6 +355,8 @@ class LiveKitState extends Equatable {
     bool clearVoiceOnlyFor = false,
     Notice? notice,
     List<CallClipAudio>? pendingClips,
+    Map<String, DeadReport>? deadReports,
+    DeadReport? cs2Self,
     bool clearStreamToOpen = false,
     bool clearRoom = false,
     bool clearChannelId = false,
@@ -418,6 +431,8 @@ class LiveKitState extends Equatable {
           : null,
       notice: notice ?? this.notice,
       pendingClips: sameCall ? (pendingClips ?? this.pendingClips) : const [],
+      deadReports: sameCall ? (deadReports ?? this.deadReports) : const {},
+      cs2Self: cs2Self ?? this.cs2Self,
     );
   }
 
@@ -450,5 +465,7 @@ class LiveKitState extends Equatable {
     voiceOnlyFor,
     notice,
     pendingClips,
+    deadReports,
+    cs2Self,
   ];
 }

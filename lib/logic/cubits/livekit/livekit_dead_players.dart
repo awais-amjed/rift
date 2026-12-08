@@ -1,0 +1,149 @@
+part of 'livekit_cubit.dart';
+
+/// CS2's dead players (#27): what this computer says about you, what the
+/// others say about themselves, and how loud that leaves each of them.
+///
+/// Each person's own Rift reports them, since CS2 tells a player about
+/// nobody else. The report travels sealed on the data channel
+/// ([DeadSignal]), and is sent again to everyone who joins, so somebody
+/// arriving mid-round hears a dead player lowered at once. What it does to a
+/// voice is a factor beside the listener's own volume for that person
+/// ([deadVolume]), applied with it in `_applyAudioSetting`: a mute is the
+/// track held here, never an unsubscribe.
+mixin _DeadPlayersMixin on Cubit<LiveKitState> {
+  AppCubit get _appCubit;
+  void _applyStoredSettings();
+  void _syncParticipants();
+
+  /// Says what this computer now knows of you in CS2: [reporting] while CS2
+  /// is set up and running beside the call, [dead] while you are dead in a
+  /// round being played. Sent to the call when it changes.
+  void reportCs2({required bool reporting, required bool dead}) {
+    final next = _selfReport(reporting: reporting, dead: dead);
+    if (next == state.cs2Self) return;
+    emit(state.copyWith(cs2Self: next));
+    HelperMethods.printDebug(
+      'Cs2: reporting ${next.reporting}, dead ${next.dead}',
+    );
+    _cs2Changed();
+    unawaited(_publishCs2());
+  }
+
+  DeadReport _selfReport({required bool reporting, required bool dead}) {
+    if (!reporting) return const DeadReport();
+    final settings = _appCubit.state.deadPlayers;
+    return DeadReport(
+      reporting: true,
+      dead: dead,
+      lowerTo: settings.lowerMine ? settings.lowerMinePercent : null,
+    );
+  }
+
+  /// The settings changed: your own "Lower my voice" goes out again, and
+  /// everyone is heard by the new choice.
+  void _deadSettingsChanged() {
+    final self = state.cs2Self;
+    final next = _selfReport(reporting: self.reporting, dead: self.dead);
+    if (next != self) {
+      emit(state.copyWith(cs2Self: next));
+      unawaited(_publishCs2());
+    }
+    _applyStoredSettings();
+  }
+
+  /// Somebody's report arrived.
+  // Called from the other parts through their abstract declarations, which
+  // the unused-element check can't follow.
+  // ignore: unused_element
+  void _hearCs2(String identity, DeadReport report) {
+    final userId = ParticipantIdentity.userIdOf(identity);
+    final reports = applyDeadReport(state.deadReports, userId, report);
+    if (mapEquals(reports, state.deadReports)) return;
+    emit(state.copyWith(deadReports: reports));
+    _cs2Changed();
+  }
+
+  /// [identity] left the call: their report goes with them, unless another
+  /// of their devices is still here.
+  // Called from the other parts through their abstract declarations, which
+  // the unused-element check can't follow.
+  // ignore: unused_element
+  void _forgetCs2(String identity) {
+    if (ParticipantIdentity.isShare(identity)) return;
+    final userId = ParticipantIdentity.userIdOf(identity);
+    if (!state.deadReports.containsKey(userId)) return;
+    final stillHere = state.room?.remoteParticipants.keys.any(
+      (other) =>
+          other != identity &&
+          !ParticipantIdentity.isShare(other) &&
+          !ParticipantIdentity.isWatch(other) &&
+          ParticipantIdentity.userIdOf(other) == userId,
+    );
+    if (stillHere ?? false) return;
+    emit(
+      state.copyWith(
+        deadReports: applyDeadReport(state.deadReports, userId, null),
+      ),
+    );
+    _cs2Changed();
+  }
+
+  /// [identity] joined: they were not there for the last report.
+  // Called from the other parts through their abstract declarations, which
+  // the unused-element check can't follow.
+  // ignore: unused_element
+  void _tellJoinerCs2(String identity) {
+    if (ParticipantIdentity.isShare(identity)) return;
+    if (!sendsToJoiner(state.cs2Self)) return;
+    unawaited(_publishCs2(to: [identity]));
+  }
+
+  /// This connection is in the call: the others hear where you stand.
+  // Called from the other parts through their abstract declarations, which
+  // the unused-element check can't follow.
+  // ignore: unused_element
+  void _announceCs2() {
+    if (!sendsToJoiner(state.cs2Self)) return;
+    unawaited(_publishCs2());
+  }
+
+  void _cs2Changed() {
+    _applyStoredSettings();
+    _syncParticipants();
+  }
+
+  Future<void> _publishCs2({List<String>? to}) async {
+    if (state.connectionState != LiveKitConnectionState.connected) return;
+    final local = state.room?.localParticipant;
+    if (local == null) return;
+    try {
+      await local.publishData(
+        DeadSignal.encode(state.cs2Self),
+        reliable: true,
+        destinationIdentities: to,
+        topic: DeadSignal.topic,
+      );
+    } catch (e) {
+      HelperMethods.printDebug('Cs2: could not send the report – $e');
+    }
+  }
+
+  /// How loud [participant]'s [publication] is for CS2's sake: a voice of
+  /// someone dead, by the rule in [deadVolume]; anything else unchanged.
+  // Called from the cubit and `_ParticipantMixin` through their abstract
+  // declarations, which the unused-element check can't follow.
+  // ignore: unused_element
+  double _deadFactor(Participant participant, TrackPublication publication) {
+    if (publication.source != TrackSource.microphone) return 1.0;
+    final identity = participant.identity;
+    if (ParticipantIdentity.isShare(identity)) return 1.0;
+    final report = state.deadReports[ParticipantIdentity.userIdOf(identity)];
+    if (report == null) return 1.0;
+    return deadVolume(
+      listener: _appCubit.state.deadPlayers,
+      senderLowerTo: report.lowerTo,
+      senderDead: report.dead,
+      listenerDead: state.cs2Self.dead,
+    );
+  }
+}

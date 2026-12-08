@@ -7,6 +7,9 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
   Map<String, Set<String>> get _watchingSeen;
   WatchResume get _watchResume;
   SoundboardCubit? get _soundboardCubit;
+  void _hearCs2(String identity, DeadReport report);
+  void _forgetCs2(String identity);
+  void _tellJoinerCs2(String identity);
   ScreenshareCubit? get _screenshareCubit;
   void _syncParticipants({bool speakingOnly});
   Future<void> _publishSelfState();
@@ -112,6 +115,7 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
         _syncParticipants();
         _applyStoredSettings();
         _noticeClippers();
+        _tellJoinerCs2(identity);
       })
       ..on<ParticipantDisconnectedEvent>((e) {
         final identity = e.participant.identity;
@@ -123,6 +127,7 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
           _watchResume.remember([identity], DateTime.now());
         }
         _forgetStream(identity);
+        _forgetCs2(identity);
         _onRemoteAudioMayHaveGone();
         if (ParticipantIdentity.isShare(identity)) {
           SoundService.instance.play(AppSound.stream, ending: true);
@@ -340,6 +345,18 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
             userId: ParticipantIdentity.userIdOf(e.participant!.identity),
             soundId: soundId,
           );
+          return;
+        }
+
+        // Somebody's own Rift saying they died in CS2, or are alive again
+        // (#27). Only a person can say it, and only of themselves.
+        final dead = DeadSignal.read(
+          data: e.data,
+          topic: e.topic,
+          fromParticipant: e.participant != null,
+        );
+        if (dead != null) {
+          _hearCs2(e.participant!.identity, dead);
           return;
         }
 

@@ -3036,6 +3036,33 @@ clips' sealing and limit, the Clips card). Driven live on Linux on Nov 21
 (`TESTING.md`), the right channel's place in libwebrtc's buffer included,
 checked with a tone in one ear at a time.
 
+## CS2's dead players — [Built December 2026, Windows and Linux; not yet driven with CS2]
+
+CS2 tells a program about one player only: the one on that computer's screen
+(Game State Integration; others' state goes only to spectators and casters).
+So each person's own Rift reports them, and only while it is set up, CS2 is
+running and they are in the call (`Cs2DeadListener`).
+
+- **What is sent:** `DeadReport` on the topic `rift.cs2`, reliable, sealed by
+  the call's encryption like every data packet: whether this Rift reports,
+  whether you are dead, and your own "Lower my voice to" percent (1–99) or
+  none. Sent when it changes, to everyone once this connection is in the call,
+  and to each person who joins (`destinationIdentities`), since a packet
+  reaches only who is there. A packet with no sender, another version or a
+  percent outside 1–99 is dropped.
+- **Dead** counts only while the map and the round are both `live`. Once you
+  die, CS2 shows the player you spectate, so spectating counts as dead only
+  after you were seen alive in that round; Rift starting mid-round, or a
+  spectator, is never muted by mistake. Thirty seconds without a post (CS2's
+  heartbeat is ten) is alive again: CS2 closed while you were dead.
+- **What a listener does** with a dead player's voice, never a share's:
+  Normal, Lower to a percent, or Mute; the quieter of theirs and the sender's
+  wins, Mute beats both, and it multiplies the listener's own volume for that
+  person (`_applyAudioSetting`). A mute holds the track here
+  (`enabled = false`), never an unsubscribe. A listener who is dead too hears
+  everyone as usual. Reports are dropped with the call, and with the person
+  when their last device leaves.
+
 ## Receiving a call's audio — [Implemented October 2026]
 
 **Audio this client should not hear is held, never unsubscribed.** Deafened,

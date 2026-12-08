@@ -13,6 +13,7 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
     Participant participant,
     TrackPublication publication,
   );
+  double _deadFactor(Participant participant, TrackPublication publication);
 
   /// Mutes/unmutes a participant for everyone in the room (requires is_channel_manager).
   /// Server-side moderation: persistently mute/deafen a user for everyone.
@@ -51,7 +52,9 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
   /// Only those heard: a setting would turn a held one on, an unwatched
   /// stream or one whose owner has left. It is put on when it comes back
   /// ([_syncAudioReception]).
-  Iterable<rtc.MediaStreamTrack> _audioTracksFor(String key) sync* {
+  Iterable<({rtc.MediaStreamTrack track, double dead})> _audioTracksFor(
+    String key,
+  ) sync* {
     final room = state.room;
     if (room == null) return;
     for (final participant in room.remoteParticipants.values) {
@@ -64,7 +67,12 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
           screenAudio: pub.source == TrackSource.screenShareAudio,
           localIdentity: room.localParticipant?.identity,
         );
-        if (trackKey == key) yield track.mediaStreamTrack;
+        if (trackKey == key) {
+          yield (
+            track: track.mediaStreamTrack,
+            dead: _deadFactor(participant, pub),
+          );
+        }
       }
     }
   }
@@ -100,8 +108,8 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
     if (state.isDeafenedEffective) return;
     final app = _appCubit.state;
     final setting = app.settingFor(key);
-    for (final track in _audioTracksFor(key)) {
-      _applyAudioSetting(track, setting, app.outputVolume);
+    for (final (:track, :dead) in _audioTracksFor(key)) {
+      _applyAudioSetting(track, setting, app.outputVolume, dead: dead);
     }
   }
 
@@ -314,13 +322,17 @@ mixin _ParticipantMixin on Cubit<LiveKitState> {
 /// joining is opening the phone's call output (~300 ms on a Samsung); a new
 /// track already plays at 100%, and setting it again froze the Connecting
 /// screen for a third of a second.
+///
+/// [dead] is CS2's part, a factor from `deadVolume` (#27): 0 holds the track
+/// like a mute of yours, and anything else scales your own volume.
 void _applyAudioSetting(
   rtc.MediaStreamTrack track,
   ParticipantSetting setting,
-  double output,
-) {
-  track.enabled = !setting.muted;
-  final volume = CallVolume.of(setting, output);
+  double output, {
+  double dead = 1.0,
+}) {
+  track.enabled = !setting.muted && dead > 0;
+  final volume = CallVolume.of(setting, output) * dead;
   if ((_volumeSet[track] ?? 1.0) == volume) return;
   _volumeSet[track] = volume;
   rtc.Helper.setVolume(volume, track).catchError((Object e) {

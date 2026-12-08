@@ -938,6 +938,16 @@ it sends and to whom. Windows, Linux and the Mac; Linux sees Proton and Wine
 games through the Windows program Wine runs. Discord's list of detectable games
 is not used: it is Discord's data, behind terms that forbid taking it.
 
+**CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in
+CS2" on, Rift writes a Game State Integration file into CS2's `cfg` folder, and
+CS2 then posts the state of the player on your screen to Rift, on this computer
+only (`Cs2Receiver`, which listens only while you are in a call with CS2
+running). Rift turns that into dead or alive (`Cs2DeathWatch`) and tells the
+call in a sealed data packet; nothing else from the game leaves the computer.
+Each listener's Rift lowers or mutes dead players by its own choice and the
+sender's, quieter winning (`deadVolume`), as a hold of their voice like your
+own mute of them. How it travels is in `CALLS.md`, *CS2's dead players*.
+
 ### In depth
 
 `CALLS.md` holds the rest, with the measurements and bugs behind each choice:

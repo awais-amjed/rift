@@ -41,6 +41,8 @@ import '../../services/call_steps.dart';
 import '../../services/call_volume.dart';
 import '../../services/channel_keyring.dart';
 import '../../services/connection_failure.dart';
+import '../../services/cs2/dead_signal.dart';
+import '../../services/cs2/dead_volume.dart';
 import '../../services/host_platform.dart';
 import '../../services/key_sweep_doorbell.dart';
 import '../../services/keyring_outcome.dart';
@@ -86,6 +88,7 @@ part 'livekit_capture_revive.dart';
 part 'livekit_clipping.dart';
 part 'livekit_connection.dart';
 part 'livekit_default_devices.dart';
+part 'livekit_dead_players.dart';
 part 'livekit_dm_call.dart';
 part 'livekit_e2ee.dart';
 part 'livekit_leave.dart';
@@ -112,6 +115,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
         _LiveKitConnectionMixin,
         _LiveKitLeaveMixin,
         _MediaControlsMixin,
+        _DeadPlayersMixin,
         _ParticipantMixin,
         _ScreenshareMixin,
         _AudioReceptionMixin,
@@ -418,6 +422,12 @@ class LiveKitCubit extends Cubit<LiveKitState>
         watching: p is LocalParticipant
             ? state.subscribedScreenshares
             : VoiceAttributes.watchingOf(p.attributes),
+        reportsCs2: p is LocalParticipant
+            ? state.cs2Self.reporting
+            : state.deadReports.containsKey(userId),
+        cs2Dead: p is LocalParticipant
+            ? state.cs2Self.dead
+            : state.deadReports[userId]?.dead ?? false,
       );
     }).toList();
 
@@ -520,6 +530,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
 
     if (previous.outputVolume != appState.outputVolume) {
       _applyStoredSettings();
+    }
+    if (previous.deadPlayers != appState.deadPlayers) {
+      _deadSettingsChanged();
     }
     // The call's playback is moved by the picker in settings, which applies
     // it; a share Rust plays is told here.
@@ -974,7 +987,12 @@ class LiveKitCubit extends Cubit<LiveKitState>
             localIdentity: room.localParticipant?.identity,
           ),
         );
-        _applyAudioSetting(track.mediaStreamTrack, setting, app.outputVolume);
+        _applyAudioSetting(
+          track.mediaStreamTrack,
+          setting,
+          app.outputVolume,
+          dead: _deadFactor(participant, pub),
+        );
       }
     }
   }

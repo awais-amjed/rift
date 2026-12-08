@@ -71,6 +71,11 @@ class ParticipantInfo {
   /// way round, to show who is in front of it.
   final Set<String> watching;
 
+  /// Their Rift reports their CS2 deaths to the call (#27), so a CS2 mark
+  /// shows they are covered; [cs2Dead] while they are dead in this round.
+  final bool reportsCs2;
+  final bool cs2Dead;
+
   const ParticipantInfo({
     required this.identity,
     required this.userId,
@@ -92,6 +97,8 @@ class ParticipantInfo {
     this.isSharePaused = false,
     this.shareQuality,
     this.watching = const {},
+    this.reportsCs2 = false,
+    this.cs2Dead = false,
   });
 
   /// The same connection, watching [watching] instead. For folding several
@@ -117,6 +124,8 @@ class ParticipantInfo {
     isSharePaused: isSharePaused,
     shareQuality: shareQuality,
     watching: watching,
+    reportsCs2: reportsCs2,
+    cs2Dead: cs2Dead,
   );
 
   /// Everything but [isSpeaking] is the same as [other]'s.
@@ -143,6 +152,8 @@ class ParticipantInfo {
       isClipping == other.isClipping &&
       isSharePaused == other.isSharePaused &&
       shareQuality == other.shareQuality &&
+      reportsCs2 == other.reportsCs2 &&
+      cs2Dead == other.cs2Dead &&
       setEquals(watching, other.watching);
 
   @override
