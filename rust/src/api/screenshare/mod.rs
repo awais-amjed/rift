@@ -19,7 +19,7 @@ use crate::frb_generated::StreamSink;
 use std::sync::Mutex;
 use types::{
     AudioSource, CaptureSource, ScreenShareConfig, ScreenshareEvent, ShareQuality, ShareRoom,
-    ShareSource, VideoCodec,
+    ShareSource, VideoCodec, WindowApp,
 };
 
 // Set once when Flutter subscribes; replaced if it subscribes again.
@@ -131,6 +131,24 @@ pub fn list_capture_sources(capture_full_screen: bool) -> Vec<CaptureSource> {
     {
         let _ = capture_full_screen;
         Vec::new()
+    }
+}
+
+/// The app process [pid] runs, named by the program's own description and
+/// with its icon. Windows only; elsewhere `None`, and the app is named from
+/// what the desktop says.
+pub fn window_app(pid: u32) -> Option<WindowApp> {
+    #[cfg(target_os = "windows")]
+    {
+        crate::screenshare::window_app::of_pid(pid).map(|app| WindowApp {
+            name: app.name,
+            icon_png: app.icon_png,
+        })
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = pid;
+        None
     }
 }
 

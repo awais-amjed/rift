@@ -154,6 +154,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WatchStats dco_decode_box_autoadd_watch_stats(dynamic raw);
 
   @protected
+  WindowApp dco_decode_box_autoadd_window_app(dynamic raw);
+
+  @protected
   CaptureSource dco_decode_capture_source(dynamic raw);
 
   @protected
@@ -256,6 +259,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WatchStats? dco_decode_opt_box_autoadd_watch_stats(dynamic raw);
 
   @protected
+  WindowApp? dco_decode_opt_box_autoadd_window_app(dynamic raw);
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -326,6 +332,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WatchStats dco_decode_watch_stats(dynamic raw);
+
+  @protected
+  WindowApp dco_decode_window_app(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -459,6 +468,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   WatchStats sse_decode_box_autoadd_watch_stats(SseDeserializer deserializer);
 
   @protected
+  WindowApp sse_decode_box_autoadd_window_app(SseDeserializer deserializer);
+
+  @protected
   CaptureSource sse_decode_capture_source(SseDeserializer deserializer);
 
   @protected
@@ -573,6 +585,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WindowApp? sse_decode_opt_box_autoadd_window_app(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -647,6 +664,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   WatchStats sse_decode_watch_stats(SseDeserializer deserializer);
+
+  @protected
+  WindowApp sse_decode_window_app(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -817,6 +837,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_window_app(
+    WindowApp self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_capture_source(CaptureSource self, SseSerializer serializer);
 
   @protected
@@ -967,6 +993,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_window_app(
+    WindowApp? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -1061,6 +1093,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_watch_stats(WatchStats self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_window_app(WindowApp self, SseSerializer serializer);
 }
 
 // Section: wire_class

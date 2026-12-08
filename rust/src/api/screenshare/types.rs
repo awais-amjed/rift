@@ -132,6 +132,14 @@ impl From<&ScreenShareConfig> for ShareSource {
     }
 }
 
+/// The app a window belongs to, as a person knows it (#24): its name
+/// ("Google Chrome") and its icon as a PNG. Never the window's title.
+#[derive(Clone, Debug)]
+pub struct WindowApp {
+    pub name: String,
+    pub icon_png: Option<Vec<u8>>,
+}
+
 /// A screen or window that can be captured.
 #[derive(Clone, Debug)]
 pub struct CaptureSource {

@@ -84,7 +84,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1568514091;
+  int get rustContentHash => -1027525278;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -414,6 +414,8 @@ abstract class RustLibApi extends BaseApi {
   Future<WatchStats?> crateApiWatchingWatchShareStats({
     required String shareIdentity,
   });
+
+  Future<WindowApp?> crateApiScreenshareWindowApp({required int pid});
 
   void crateApiLogsWriteLogLine({required String source, required String line});
 
@@ -3287,6 +3289,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  Future<WindowApp?> crateApiScreenshareWindowApp({required int pid}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_32(pid, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 94,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_window_app,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiScreenshareWindowAppConstMeta,
+        argValues: [pid],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiScreenshareWindowAppConstMeta =>
+      const TaskConstMeta(debugName: 'window_app', argNames: ['pid']);
+
+  @override
   void crateApiLogsWriteLogLine({
     required String source,
     required String line,
@@ -3297,7 +3327,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(source, serializer);
           sse_encode_String(line, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 94)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 95)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -3555,6 +3585,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WatchStats dco_decode_box_autoadd_watch_stats(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_watch_stats(raw);
+  }
+
+  @protected
+  WindowApp dco_decode_box_autoadd_window_app(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_window_app(raw);
   }
 
   @protected
@@ -3820,6 +3856,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WindowApp? dco_decode_opt_box_autoadd_window_app(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_window_app(raw);
+  }
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_list_prim_u_8_strict(raw);
@@ -4072,6 +4114,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       jitterMs: dco_decode_f_64(arr[9]),
       codec: dco_decode_String(arr[10]),
       rttMs: dco_decode_opt_box_autoadd_f_64(arr[11]),
+    );
+  }
+
+  @protected
+  WindowApp dco_decode_window_app(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return WindowApp(
+      name: dco_decode_String(arr[0]),
+      iconPng: dco_decode_opt_list_prim_u_8_strict(arr[1]),
     );
   }
 
@@ -4347,6 +4401,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   WatchStats sse_decode_box_autoadd_watch_stats(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_watch_stats(deserializer));
+  }
+
+  @protected
+  WindowApp sse_decode_box_autoadd_window_app(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_window_app(deserializer));
   }
 
   @protected
@@ -4688,6 +4748,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  WindowApp? sse_decode_opt_box_autoadd_window_app(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_window_app(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -4999,6 +5072,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       codec: var_codec,
       rttMs: var_rttMs,
     );
+  }
+
+  @protected
+  WindowApp sse_decode_window_app(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_name = sse_decode_String(deserializer);
+    var var_iconPng = sse_decode_opt_list_prim_u_8_strict(deserializer);
+    return WindowApp(name: var_name, iconPng: var_iconPng);
   }
 
   @protected
@@ -5357,6 +5438,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_window_app(
+    WindowApp self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_window_app(self, serializer);
+  }
+
+  @protected
   void sse_encode_capture_source(CaptureSource self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.index, serializer);
@@ -5689,6 +5779,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_window_app(
+    WindowApp? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_window_app(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -5923,6 +6026,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_f_64(self.jitterMs, serializer);
     sse_encode_String(self.codec, serializer);
     sse_encode_opt_box_autoadd_f_64(self.rttMs, serializer);
+  }
+
+  @protected
+  void sse_encode_window_app(WindowApp self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.name, serializer);
+    sse_encode_opt_list_prim_u_8_strict(self.iconPng, serializer);
   }
 }
 

@@ -42,6 +42,8 @@ mod priority;
 pub(crate) mod portal;
 #[cfg(target_os = "linux")]
 pub(crate) mod pw_stream;
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod window_app;
 #[cfg(gpu_encoder)]
 mod rate_gate;
 pub(crate) mod resolution;

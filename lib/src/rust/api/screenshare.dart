@@ -61,6 +61,12 @@ Future<List<CaptureSource>> listCaptureSources({
   captureFullScreen: captureFullScreen,
 );
 
+/// The app process [pid] runs, named by the program's own description and
+/// with its icon. Windows only; elsewhere `None`, and the app is named from
+/// what the desktop says.
+Future<WindowApp?> windowApp({required int pid}) =>
+    RustLib.instance.api.crateApiScreenshareWindowApp(pid: pid);
+
 /// A small JPEG preview of one source, at most 320 px wide. On Windows and
 /// Linux; elsewhere `None`, which the picker renders as a plain tile.
 Future<Uint8List?> getCaptureSourceThumbnail({

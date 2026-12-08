@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../../frb_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `check_picture`, `check_quality`, `check_room`, `check`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`
 
 /// A PulseAudio sink-input: one application's playback stream. Linux only;
 /// Windows picks audio by process id from [`CaptureSource`] instead.
@@ -406,3 +406,23 @@ class ShareSource {
 /// Codec for the published video track. The Dart settings store these same
 /// names as strings, so the mapping there is by name.
 enum VideoCodec { h264, h265, vp8, vp9 }
+
+/// The app a window belongs to, as a person knows it (#24): its name
+/// ("Google Chrome") and its icon as a PNG. Never the window's title.
+class WindowApp {
+  final String name;
+  final Uint8List? iconPng;
+
+  const WindowApp({required this.name, this.iconPng});
+
+  @override
+  int get hashCode => name.hashCode ^ iconPng.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WindowApp &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          iconPng == other.iconPng;
+}
