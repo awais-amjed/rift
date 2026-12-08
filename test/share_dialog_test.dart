@@ -6,8 +6,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rift/data/classes/played_game.dart';
 import 'package:rift/data/classes/screen_share_settings.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
+import 'package:rift/logic/cubits/running_game/running_game_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/app_button.dart';
 import 'package:rift/presentation/common/selectable_surface.dart';
@@ -62,6 +64,8 @@ void main() {
     String? font,
     double textScale = 1,
     List<bool>? listings,
+    PlayedGame? game,
+    RunningGameCubit? games,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -74,6 +78,9 @@ void main() {
         providers: [
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
           BlocProvider<AppCubit>.value(value: app),
+          BlocProvider<RunningGameCubit>.value(
+            value: games ?? RunningGameCubit(),
+          ),
         ],
         child: MaterialApp(
           theme: ThemeData(fontFamily: font),
@@ -94,6 +101,7 @@ void main() {
                         maxShareMbps: maxShareMbps,
                         picksSourceInApp: picksSourceInApp,
                         switching: switching,
+                        game: game,
                         listSources: ({required captureFullScreen}) async {
                           listings?.add(captureFullScreen);
                           return captureFullScreen ? screens : windows;
@@ -103,13 +111,13 @@ void main() {
                   ),
                 );
               },
-              child: const Text('Share'),
+              child: const Text('Open'),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Share'));
+    await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     return answers;
   }
@@ -624,6 +632,156 @@ void main() {
       await tester.tap(find.text('A window'));
       await tester.pumpAndSettle();
       expect(find.text('Sharing now'), findsNothing);
+    });
+  });
+
+  group('a game (#26)', () {
+    const game = PlayedGame(
+      key: 'steam:730',
+      name: 'Counter-Strike 2',
+      pids: [40],
+    );
+    const gameWindow = CaptureSource(
+      index: 4,
+      title: 'Counter-Strike 2',
+      audioSourcePid: 40,
+      appId: '',
+      minimised: false,
+      shared: false,
+    );
+
+    /// The game cubit as a call holds it, finding [running]; released by
+    /// the test once it is done, or its timer outlives it.
+    Future<RunningGameCubit> playing(
+      WidgetTester tester,
+      List<PlayedGame> running,
+    ) async {
+      final games = RunningGameCubit(
+        scan: () async => running,
+        icon: (_) async => null,
+        forget: () async {},
+      );
+      games.hold();
+      await tester.pump();
+      return games;
+    }
+
+    Finder shareButton() => find.widgetWithText(AppButton, 'Share');
+
+    testWidgets('shows the game, not the two cards', (tester) async {
+      final games = await playing(tester, [game]);
+      await open(tester, game: game, games: games, windows: [gameWindow]);
+      expect(find.text('Share Counter-Strike 2'), findsOneWidget);
+      expect(find.text('Counter-Strike 2'), findsOneWidget);
+      expect(find.text('Entire screen'), findsNothing);
+      expect(find.text('A window'), findsNothing);
+      games.release();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Share answers with the game\'s window and the saved quality', (
+      tester,
+    ) async {
+      final games = await playing(tester, [game]);
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        settings: const ScreenShareSettings(resolution: 1440, fps: 120),
+        windows: [window, gameWindow],
+      );
+      await tester.tap(shareButton());
+      await tester.pumpAndSettle();
+      final answer = answers.single!;
+      expect(answer.captureFullScreen, isFalse);
+      expect(answer.selectedVideoSourcePid, 40);
+      expect(answer.selectedVideoSourceIndex, 4);
+      expect(answer.resolution, 1440);
+      expect(answer.fps, 120);
+      games.release();
+    });
+
+    testWidgets('with no window yet says so and Share is off, then turns on '
+        'when it opens', (tester) async {
+      final games = await playing(tester, [game]);
+      final windows = <CaptureSource>[window];
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        windows: windows,
+      );
+      expect(find.text('Its window isn\'t open yet'), findsOneWidget);
+      expect(tester.widget<AppButton>(shareButton()).onPressed, isNull);
+
+      windows.add(gameWindow);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Its window isn\'t open yet'), findsNothing);
+      await tester.tap(shareButton());
+      await tester.pumpAndSettle();
+      expect(answers.single?.selectedVideoSourceIndex, 4);
+      games.release();
+    });
+
+    testWidgets('where the desktop asks, Share answers a window share with no '
+        'source and lists nothing', (tester) async {
+      final games = await playing(tester, [game]);
+      final listings = <bool>[];
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        picksSourceInApp: false,
+        listings: listings,
+        settings: const ScreenShareSettings(
+          captureFullScreen: false,
+          selectedVideoSourceTitle: 'Notes',
+        ),
+      );
+      expect(find.text('Its window isn\'t open yet'), findsNothing);
+      await tester.tap(shareButton());
+      await tester.pumpAndSettle();
+      expect(listings, isEmpty);
+      expect(answers.single?.captureFullScreen, isFalse);
+      expect(answers.single?.selectedVideoSourceTitle, isNull);
+      games.release();
+    });
+
+    testWidgets('closes when the game stops', (tester) async {
+      final running = [game];
+      final games = await playing(tester, running);
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        windows: [gameWindow],
+      );
+      running.clear();
+      await games.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Share Counter-Strike 2'), findsNothing);
+      expect(answers, [null]);
+      games.release();
+    });
+
+    testWidgets('Advanced and back keeps the game form', (tester) async {
+      final games = await playing(tester, [game]);
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        windows: [gameWindow],
+      );
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share Counter-Strike 2'), findsOneWidget);
+      await tester.tap(shareButton());
+      await tester.pumpAndSettle();
+      expect(answers.single?.selectedVideoSourceIndex, 4);
+      games.release();
     });
   });
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/screen_share_settings.dart';
 import '../../../../../logic/services/host_platform.dart';
+import '../../../../common/app_button.dart';
 import '../../../../common/scroll_lane.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
@@ -31,6 +32,16 @@ class ShareStartPage extends StatelessWidget {
   /// share is asked, since its quality is changed from its own menu.
   final bool switching;
 
+  /// What is shared, in place of the two cards: a game (#26). The page then
+  /// ends in a Share button, since there is no card to press.
+  final Widget? sourceCard;
+
+  /// Share, with [sourceCard]; null while there is nothing to share yet.
+  final VoidCallback? onShare;
+
+  /// The header, when not the usual.
+  final String? title;
+
   const ShareStartPage({
     super.key,
     required this.settings,
@@ -41,6 +52,9 @@ class ShareStartPage extends StatelessWidget {
     required this.onAdvanced,
     required this.onClose,
     this.switching = false,
+    this.sourceCard,
+    this.onShare,
+    this.title,
   });
 
   static const _sideBySideWidth = 420.0;
@@ -55,7 +69,7 @@ class ShareStartPage extends StatelessWidget {
       spacing: 20,
       children: [
         ShareDialogHeader(
-          title: switching ? 'Switch to' : 'Share your screen',
+          title: title ?? (switching ? 'Switch to' : 'Share your screen'),
           onClose: onClose,
         ),
         Flexible(
@@ -68,25 +82,28 @@ class ShareStartPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 20,
                 children: [
-                  Row(
-                    spacing: 12,
-                    children: [
-                      Expanded(
-                        child: ShareKindCard(
-                          icon: Icons.desktop_windows_outlined,
-                          label: 'Entire screen',
-                          onTap: picked == null ? null : () => picked(true),
-                        ),
+                  sourceCard ??
+                      Row(
+                        spacing: 12,
+                        children: [
+                          Expanded(
+                            child: ShareKindCard(
+                              icon: Icons.desktop_windows_outlined,
+                              label: 'Entire screen',
+                              onTap: picked == null ? null : () => picked(true),
+                            ),
+                          ),
+                          Expanded(
+                            child: ShareKindCard(
+                              icon: Icons.web_asset,
+                              label: 'A window',
+                              onTap: picked == null
+                                  ? null
+                                  : () => picked(false),
+                            ),
+                          ),
+                        ],
                       ),
-                      Expanded(
-                        child: ShareKindCard(
-                          icon: Icons.web_asset,
-                          label: 'A window',
-                          onTap: picked == null ? null : () => picked(false),
-                        ),
-                      ),
-                    ],
-                  ),
                   if (!switching) ...[
                     SettingsSection(
                       label: 'Quality',
@@ -132,6 +149,11 @@ class ShareStartPage extends StatelessWidget {
                       },
                     ),
                     _ShowWhatIShare(settings: settings, onChanged: onChanged),
+                    if (sourceCard != null)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: AppButton(label: 'Share', onPressed: onShare),
+                      ),
                   ],
                 ],
               ),
@@ -165,7 +187,9 @@ class _ShowWhatIShare extends StatelessWidget {
           padding: const EdgeInsets.only(left: 4),
           child: Text(
             ShareSoundSwitch.aboutHint,
-            style: AppText.secondary.copyWith(color: context.theme.textTertiary),
+            style: AppText.secondary.copyWith(
+              color: context.theme.textTertiary,
+            ),
           ),
         ),
       ],

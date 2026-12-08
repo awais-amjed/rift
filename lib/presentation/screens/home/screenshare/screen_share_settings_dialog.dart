@@ -5,10 +5,13 @@ import 'dart:typed_data';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../data/classes/played_game.dart';
 import '../../../../data/classes/screen_share_settings.dart';
 import '../../../../data/classes/server_limits.dart';
 import '../../../../data/constants.dart';
 import '../../../../logic/cubits/app/app_cubit.dart';
+import '../../../../logic/cubits/running_game/running_game_cubit.dart';
+import '../../../../logic/services/game_window.dart';
 import '../../../../logic/services/host_platform.dart';
 import '../../../../logic/services/screen_share_sources.dart';
 import '../../../../src/rust/api/screenshare/types.dart';
@@ -16,6 +19,7 @@ import '../../../theme/app_motion.dart';
 import '../../../theme/theme_context.dart';
 import 'widgets/share_advanced_page.dart';
 import 'widgets/share_choose_page.dart';
+import 'widgets/share_game_card.dart';
 import 'widgets/share_start_page.dart';
 
 enum _Page { start, choose, advanced }
@@ -34,6 +38,11 @@ enum _Page { start, choose, advanced }
 ///
 /// Holds a draft [ScreenShareSettings] that only reaches [AppCubit] when the
 /// user confirms. The pages themselves only show it and report edits.
+///
+/// Given a [game], from the call bar's "Share game" button (#26), the first
+/// page shows that game instead of the two cards, and its Share shares the
+/// game's window: found here where the app lists windows, picked in the
+/// desktop's picker where it asks.
 class ScreenShareSettingsDialog extends StatefulWidget {
   /// What the server this call is on allows a share to use, or
   /// [ServerLimits.unlimited]. Passed in rather than read
@@ -53,12 +62,17 @@ class ScreenShareSettingsDialog extends StatefulWidget {
   /// what to share, and nothing about how.
   final bool switching;
 
+  /// The game to share, in place of asking what (#26). The dialog closes if
+  /// it stops running.
+  final PlayedGame? game;
+
   const ScreenShareSettingsDialog({
     super.key,
     this.maxShareMbps = ServerLimits.unlimited,
     this.picksSourceInApp,
     this.listSources = ScreenShareSources.listCapture,
     this.switching = false,
+    this.game,
   });
 
   @override
@@ -91,6 +105,23 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
   /// source index → JPEG bytes; only populated on Windows.
   final Map<int, Uint8List> _thumbnails = {};
 
+  /// How often a game's window is looked for while it is not open yet.
+  static const _lookAgain = Duration(seconds: 3);
+
+  /// Looks for the game's window again until it is open.
+  Timer? _gameLook;
+
+  /// Which look for the game's window is the latest. Its own count, since
+  /// going back from Advanced moves [_listing] on.
+  int _gameListing = 0;
+
+  /// The game's window was looked for and is not open.
+  bool _gameWindowMissing = false;
+  Uint8List? _gameThumbnail;
+
+  /// Closed already: the game stopping is heard again on every look after.
+  bool _closed = false;
+
   List<AudioSource>? _audioSources;
   bool _loadingAudioSources = false;
 
@@ -112,7 +143,49 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
   void initState() {
     super.initState();
     _draft = context.read<AppCubit>().state.screenShareSettings;
+    if (widget.game != null) {
+      // A window, which the app finds below or the desktop's picker asks.
+      _draft = _draft.copyWith(
+        captureFullScreen: false,
+        clearVideoSource: true,
+      );
+      if (_picksSourceInApp) unawaited(_findGameWindow());
+    }
     if (_needsAudioSources) _loadAudioSources();
+  }
+
+  @override
+  void dispose() {
+    _gameLook?.cancel();
+    super.dispose();
+  }
+
+  /// Lists the windows and picks the game's, with a picture of it where one
+  /// can be taken; looks again every [_lookAgain] while it is not open.
+  Future<void> _findGameWindow() async {
+    final game = widget.game!;
+    final look = ++_gameListing;
+    final windows = await widget.listSources(captureFullScreen: false);
+    if (!mounted || look != _gameListing) return;
+    final found = GameWindow.pick(windows, game);
+    if (found == null) {
+      setState(() => _gameWindowMissing = true);
+      _gameLook ??= Timer.periodic(_lookAgain, (_) => _findGameWindow());
+      return;
+    }
+    _gameLook?.cancel();
+    _gameLook = null;
+    setState(() {
+      _gameWindowMissing = false;
+      _draft = _draft.withVideoSource(found);
+    });
+    if (!HostPlatform.hasShareThumbnails) return;
+    final bytes = await ScreenShareSources.thumbnail(
+      captureFullScreen: false,
+      sourceIndex: found.index,
+    );
+    if (!mounted || look != _gameListing || bytes == null) return;
+    setState(() => _gameThumbnail = bytes);
   }
 
   /// Lists the sources of the kind in the draft, and picks one. False if a
@@ -241,15 +314,42 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
   void _onChanged(ScreenShareSettings settings) =>
       setState(() => _draft = settings);
 
-  void _close() => Navigator.of(context).pop();
+  void _close() {
+    if (_closed) return;
+    _closed = true;
+    Navigator.of(context).pop();
+  }
 
   void _confirm() {
+    if (_closed) return;
+    _closed = true;
     final settings = _dropsAudioSource(_draft.captureFullScreen)
         ? _draft.copyWith(clearAudioSource: true)
         : _draft;
     context.read<AppCubit>().setScreenShareSettings(settings);
     Navigator.of(context).pop(settings);
   }
+
+  /// The game's card, for a dialog opened on one.
+  Widget? _gameCard() {
+    final game = widget.game;
+    if (game == null) return null;
+    final icon = context.select<RunningGameCubit, Uint8List?>(
+      (c) => c.state.game?.key == game.key ? c.state.icon : null,
+    );
+    return ShareGameCard(
+      game: game,
+      icon: icon,
+      thumbnail: _gameThumbnail,
+      windowMissing: _gameWindowMissing,
+    );
+  }
+
+  /// Share can go: the game's window is found, or the desktop's picker will
+  /// ask for it.
+  bool get _sharesGame =>
+      widget.game != null &&
+      (!_picksSourceInApp || _draft.selectedVideoSourceIndex != null);
 
   Widget _pageWidget() => switch (_page) {
     _Page.start => ShareStartPage(
@@ -261,6 +361,12 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
       onAdvanced: () => setState(() => _page = _Page.advanced),
       onClose: _close,
       switching: widget.switching,
+      sourceCard: _gameCard(),
+      onShare: _sharesGame ? _confirm : null,
+      title: switch (widget.game) {
+        final game? => 'Share ${game.name}',
+        null => null,
+      },
     ),
     _Page.choose => ShareChoosePage(
       settings: _draft,
@@ -294,7 +400,8 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
       choosing ? _chooseWidth : _pageWidth,
       window.width - _inset * 2,
     );
-    return PopScope(
+    final game = widget.game;
+    final dialog = PopScope(
       // Escape and a click outside go back a page first (`closeOnEscape`).
       canPop: _page == _Page.start,
       onPopInvokedWithResult: (didPop, _) {
@@ -322,6 +429,13 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
           ),
         ),
       ),
+    );
+    if (game == null) return dialog;
+    // A game that stops leaves nothing to share.
+    return BlocListener<RunningGameCubit, RunningGameState>(
+      listenWhen: (_, now) => !now.isRunning(game.key),
+      listener: (_, _) => _close(),
+      child: dialog,
     );
   }
 }
