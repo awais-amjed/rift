@@ -958,7 +958,8 @@ is not sealed, as presence is not: the server reads it too, which the setting
 says. Nothing keeps it: the entry lives in Realtime's memory and goes when the
 game closes, the setting goes off, or the app does. A change is one more
 rationed presence publish (`PresenceRation`); games start and stop too
-seldom for that to matter. What another app says is cut to 64 characters.
+seldom for that to matter. What another app says is cut to 64 characters. Driven on Linux
+Dec 8 2026 with two clients (`TESTING.md`).
 
 **CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in
 CS2" on, Rift writes a Game State Integration file into CS2's `cfg` folder, and
