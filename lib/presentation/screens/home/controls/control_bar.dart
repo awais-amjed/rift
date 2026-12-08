@@ -14,6 +14,7 @@ import '../../../theme/app_shadows.dart';
 import '../../../theme/theme_context.dart';
 import '../soundboard/soundboard_button.dart';
 import 'screen_share/screen_share_control.dart';
+import 'screen_share/share_game_button.dart';
 import 'widgets/clips_button.dart';
 import 'widgets/control_button.dart';
 import 'widgets/leave_button.dart';
@@ -219,6 +220,8 @@ class _ControlBarContent extends StatelessWidget {
                   const SoundShareButton(),
                   const SizedBox(width: 4),
                 ],
+                // Beside Share, while a game runs (#26).
+                ShareGameButton(showLabel: showLabel),
                 const ScreenShareControl(),
                 const SizedBox(width: 4),
                 // Camera
