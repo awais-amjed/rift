@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/watched_picture.dart';
 import '../../../../../data/constants.dart';
+import '../../../../../logic/services/voice_status_icons.dart';
 import '../../../../common/shared_backdrop.dart';
 import '../../../../common/speaking_ring.dart';
 import '../../../../theme/app_motion.dart';
@@ -44,6 +45,9 @@ class CollapsedParticipantTile extends StatelessWidget {
 
   /// See [ParticipantNameBadge.isClipping].
   final bool isClipping;
+
+  /// See [ParticipantNameBadge.cs2Mark].
+  final VoiceStatusIcon? cs2Mark;
   final bool isDeafened;
   final bool isScreenshare;
 
@@ -86,6 +90,7 @@ class CollapsedParticipantTile extends StatelessWidget {
     required this.isMuted,
     this.isPushToTalkIdle = false,
     this.isClipping = false,
+    this.cs2Mark,
     this.isDeafened = false,
     required this.isScreenshare,
     this.shareIdentity,
@@ -197,6 +202,7 @@ class CollapsedParticipantTile extends StatelessWidget {
                               isMuted: isMuted,
                               isPushToTalkIdle: isPushToTalkIdle,
                               isClipping: isClipping,
+                              cs2Mark: cs2Mark,
                               isDeafened: isDeafened,
                               isScreenshare: isScreenshare,
                             ),

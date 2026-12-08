@@ -1,0 +1,57 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../../data/classes/dead_player_settings.dart';
+import '../../../../../../logic/cubits/app/app_cubit.dart';
+import '../../section_title.dart';
+import 'cs2_report_toggle.dart';
+import 'dead_choice.dart';
+
+/// CS2's dead players (#27): whether your Rift tells the call when you die,
+/// how dead players sound to you, and what you ask of others while you are
+/// dead. Windows and Linux, where CS2 runs.
+class Cs2Section extends StatelessWidget {
+  const Cs2Section({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.select<AppCubit, DeadPlayerSettings>(
+      (app) => app.state.deadPlayers,
+    );
+    final app = context.read<AppCubit>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SectionTitle(label: 'CS2'),
+        const SizedBox(height: 12),
+        const Cs2ReportToggle(),
+        const SizedBox(height: 14),
+        DeadChoice(
+          title: 'When a player is dead',
+          description: 'For players whose Rift tells the call.',
+          choices: DeadHearing.values,
+          value: settings.hearing,
+          percent: settings.hearingPercent,
+          onChanged: (hearing) =>
+              app.setDeadPlayers(settings.copyWith(hearing: hearing)),
+          onPercent: (percent) =>
+              app.setDeadPlayers(settings.copyWith(hearingPercent: percent)),
+        ),
+        const SizedBox(height: 14),
+        DeadChoice(
+          title: "When I'm dead",
+          description: 'Lower my voice for the living.',
+          choices: const [DeadHearing.normal, DeadHearing.lower],
+          value: settings.lowerMine ? DeadHearing.lower : DeadHearing.normal,
+          percent: settings.lowerMinePercent,
+          onChanged: (choice) => app.setDeadPlayers(
+            settings.copyWith(lowerMine: choice == DeadHearing.lower),
+          ),
+          onPercent: (percent) =>
+              app.setDeadPlayers(settings.copyWith(lowerMinePercent: percent)),
+        ),
+      ],
+    );
+  }
+}

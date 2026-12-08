@@ -135,6 +135,8 @@ class MemberCardAbout extends StatelessWidget {
     VoiceStatusIcon.sharingScreen => 'Sharing their screen',
     VoiceStatusIcon.sharingSound => 'Sharing sound',
     VoiceStatusIcon.clipping => 'Clipping on',
+    VoiceStatusIcon.cs2 => 'Tells the call when they die in CS2',
+    VoiceStatusIcon.cs2Dead => 'Dead in CS2',
   };
 
   static Widget _line(

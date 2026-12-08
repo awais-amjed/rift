@@ -131,4 +131,25 @@ void main() {
       VoiceStatusIcon.muted,
     ]);
   });
+
+  test('somebody reporting CS2 is marked, and marked dead while dead', () {
+    const reporting = ParticipantInfo(
+      identity: 'alice~dev1',
+      userId: 'alice',
+      name: 'Alice',
+      isMicrophoneEnabled: true,
+      reportsCs2: true,
+    );
+    const dead = ParticipantInfo(
+      identity: 'alice~dev1',
+      userId: 'alice',
+      name: 'Alice',
+      isMicrophoneEnabled: true,
+      reportsCs2: true,
+      cs2Dead: true,
+    );
+    expect(icons(reporting), [VoiceStatusIcon.cs2]);
+    expect(icons(dead), [VoiceStatusIcon.cs2Dead]);
+    expect(icons(person()), isEmpty);
+  });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../logic/cubits/app/app_cubit.dart';
+import '../../../../logic/services/cs2/cs2_config.dart';
 import '../../../../logic/services/host_platform.dart';
 import '../../../../logic/services/mic_volume.dart';
 import 'audio_device_section.dart';
@@ -11,6 +12,7 @@ import 'section_title.dart';
 import 'settings_tab.dart';
 import 'voice_audio/audio_ducking_section.dart';
 import 'voice_audio/audio_processing_section.dart';
+import 'voice_audio/cs2/cs2_section.dart';
 import 'voice_audio/mic_volume_control.dart';
 import 'voice_audio/output_volume_section.dart';
 import 'voice_audio/soundboard_section.dart';
@@ -18,7 +20,7 @@ import 'voice_audio/sounds/sounds_section.dart';
 
 /// The Voice & Audio settings tab: devices, the mic with its volume and test
 /// and how it is cleaned up, call volume and on Windows other apps' volume
-/// during calls, then the soundboard and Rift's own sounds as this device
+/// during calls, CS2's dead players where CS2 runs, then the soundboard and Rift's own sounds as this device
 /// hears them. The keys for push-to-talk, mute and deafen are Keybinds', and
 /// clipping the call has a tab of its own.
 class VoiceAudioContent extends StatelessWidget {
@@ -71,6 +73,10 @@ class VoiceAudioContent extends StatelessWidget {
             if (HostPlatform.ducksOtherApps) ...[
               const SectionDivider(),
               AudioDuckingSection(highlight: focus == SettingsSection.ducking),
+            ],
+            if (Cs2Config.supported) ...[
+              const SectionDivider(),
+              const Cs2Section(),
             ],
             const SectionDivider(),
             SoundboardSection(appState: appState),

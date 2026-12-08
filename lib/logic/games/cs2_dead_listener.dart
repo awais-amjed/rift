@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -40,8 +38,7 @@ class Cs2DeadListener extends StatefulWidget {
     required String? gameKey,
   }) => supported && inCall && report && token != null && gameKey == cs2Key;
 
-  static bool get _supported =>
-      !kIsWeb && (Platform.isWindows || Platform.isLinux);
+  static bool get _supported => Cs2Config.supported;
 
   @override
   State<Cs2DeadListener> createState() => _Cs2DeadListenerState();

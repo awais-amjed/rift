@@ -13,6 +13,7 @@ import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../../logic/services/participant_roster.dart';
 import '../../../../../logic/services/participant_video.dart';
 import '../../../../../logic/services/voice_attributes.dart';
+import '../../../../../logic/services/voice_status_icons.dart';
 import '../../../../common/context_menu/context_menu_watcher.dart';
 import '../../../../common/context_menu_region.dart';
 import '../../../../theme/theme_context.dart';
@@ -305,6 +306,14 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
           ),
         );
 
+        // The sidebar's CS2 mark (#27), from the same roster.
+        final cs2Mark = context.select<AppCubit, VoiceStatusIcon?>(
+          (cubit) => ParticipantRoster.cs2Mark(
+            cubit.state.participants,
+            widget.participant.identity,
+          ),
+        );
+
         final sentQuality = context.select<AppCubit, String?>(
           (cubit) => ParticipantRoster.shareQuality(
             cubit.state.participants,
@@ -375,6 +384,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
                         isClipping: VoiceAttributes.isClipping(
                           widget.participant.attributes,
                         ),
+                        cs2Mark: cs2Mark,
                         isDeafened: isDeafened,
                         isScreenshare: _isScreenshare,
                         shareIdentity: _isScreenshare
@@ -404,6 +414,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
                         name: name,
                         userId: userId,
                         isDeafened: isDeafened,
+                        cs2Mark: cs2Mark,
                         isPaused: isPaused,
                         sentQuality: sentQuality,
                         isSubscribed: isSubscribed,
@@ -457,6 +468,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
     required String name,
     required String userId,
     required bool isDeafened,
+    required VoiceStatusIcon? cs2Mark,
     required bool isPaused,
     required String? sentQuality,
     required bool isSubscribed,
@@ -483,6 +495,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
             widget.participant.attributes,
           ),
           isClipping: VoiceAttributes.isClipping(widget.participant.attributes),
+          cs2Mark: cs2Mark,
           isDeafened: isDeafened,
           isScreenshare: _isScreenshare,
           shareIdentity: _isScreenshare ? widget.participant.identity : null,

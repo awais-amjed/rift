@@ -51,6 +51,10 @@ class VoiceStatusRowIcons extends StatelessWidget {
   /// Shared with the call's tiles, which mark it by the name.
   static const clippingTooltip = 'Clipping on';
 
+  /// Shared with the call's tiles, like [clippingTooltip].
+  static const cs2Tooltip = 'Tells the call when they die in CS2';
+  static const cs2DeadTooltip = 'Dead in CS2';
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -81,7 +85,7 @@ class VoiceStatusRowIcons extends StatelessWidget {
         children: [
           for (final icon in icons)
             Tooltip(
-              message: _tooltip(icon),
+              message: tooltipOf(icon),
               child: Icon(
                 iconOf(icon),
                 size: size,
@@ -101,7 +105,9 @@ class VoiceStatusRowIcons extends StatelessWidget {
         VoiceStatusIcon.sharingSound => theme.accentBright,
         VoiceStatusIcon.cannotHear ||
         VoiceStatusIcon.waitingToTalk ||
-        VoiceStatusIcon.clipping => theme.textTertiary,
+        VoiceStatusIcon.clipping ||
+        VoiceStatusIcon.cs2 => theme.textTertiary,
+        VoiceStatusIcon.cs2Dead => theme.textSecondary,
         VoiceStatusIcon.mutedForYou || VoiceStatusIcon.hiddenFromThem =>
           CustomColors.error.withValues(alpha: 0.7),
         VoiceStatusIcon.deafenedByModerator ||
@@ -118,6 +124,10 @@ class VoiceStatusRowIcons extends StatelessWidget {
     VoiceStatusIcon.sharingSound => Icons.graphic_eq_rounded,
     // Scissors: what is kept is a clip of the call, not a recording of it.
     VoiceStatusIcon.clipping => Icons.content_cut_rounded,
+    // A controller: the game says this, not the person. Filled while they
+    // are dead, outlined while they play.
+    VoiceStatusIcon.cs2 => Icons.sports_esports_outlined,
+    VoiceStatusIcon.cs2Dead => Icons.sports_esports,
     VoiceStatusIcon.deafened ||
     VoiceStatusIcon.deafenedByModerator ||
     VoiceStatusIcon.cannotHear => Icons.headset_off,
@@ -131,10 +141,13 @@ class VoiceStatusRowIcons extends StatelessWidget {
     VoiceStatusIcon.hiddenFromThem => Icons.voice_over_off_rounded,
   };
 
-  String _tooltip(VoiceStatusIcon icon) => switch (icon) {
+  /// The words for [icon], shared with the call's tiles.
+  static String tooltipOf(VoiceStatusIcon icon) => switch (icon) {
     VoiceStatusIcon.sharingScreen => 'Sharing their screen',
     VoiceStatusIcon.sharingSound => 'Sharing sound',
     VoiceStatusIcon.clipping => clippingTooltip,
+    VoiceStatusIcon.cs2 => cs2Tooltip,
+    VoiceStatusIcon.cs2Dead => cs2DeadTooltip,
     VoiceStatusIcon.deafened => 'Deafened — they can’t hear the call',
     VoiceStatusIcon.deafenedByModerator => 'Deafened by a moderator',
     VoiceStatusIcon.cannotHear => cannotHearTooltip,

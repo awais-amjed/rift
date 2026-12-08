@@ -29,6 +29,10 @@ class ParticipantNameBadge extends StatelessWidget {
   /// so it reads the same in both places.
   final bool isClipping;
 
+  /// Their CS2 mark (#27), [VoiceStatusIcon.cs2] or [VoiceStatusIcon.cs2Dead]
+  /// as the sidebar draws it; null for none.
+  final VoiceStatusIcon? cs2Mark;
+
   /// Shown before the name. Defaults to the screen icon for a screen share;
   /// a shared track passes its own, having no picture to put a screen on.
   final IconData? leadingIcon;
@@ -42,6 +46,7 @@ class ParticipantNameBadge extends StatelessWidget {
     this.isScreenshare = false,
     this.isPushToTalkIdle = false,
     this.isClipping = false,
+    this.cs2Mark,
     this.leadingIcon,
   });
 
@@ -86,6 +91,15 @@ class ParticipantNameBadge extends StatelessWidget {
                     VoiceStatusRowIcons.iconOf(VoiceStatusIcon.clipping),
                     size: K.iconInline,
                     color: themeState.textTertiary,
+                  ),
+                ),
+              if (cs2Mark case final mark? when !isScreenshare)
+                Tooltip(
+                  message: VoiceStatusRowIcons.tooltipOf(mark),
+                  child: Icon(
+                    VoiceStatusRowIcons.iconOf(mark),
+                    size: K.iconInline,
+                    color: VoiceStatusRowIcons.colorOf(mark, themeState),
                   ),
                 ),
               if (!isScreenshare && isDeafened)

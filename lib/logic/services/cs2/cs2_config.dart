@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import '../../../data/repositories/secure_storage_repository.dart';
 import '../running_games.dart';
 
@@ -12,6 +14,10 @@ import '../running_games.dart';
 /// on one computer each hear CS2 rather than one taking the other's posts.
 class Cs2Config {
   const Cs2Config._();
+
+  /// Whether CS2 can run here at all: Windows and Linux.
+  static bool get supported =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   /// The default profile's port. Others are just above it.
   static const int basePort = 47290;

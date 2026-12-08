@@ -1,5 +1,6 @@
 import '../../data/classes/participant_info.dart';
 import '../../data/participant_identity.dart';
+import 'voice_status_icons.dart';
 
 /// Collapses the LiveKit roster into one row per person.
 class ParticipantRoster {
@@ -99,6 +100,23 @@ class ParticipantRoster {
       }
     }
     return false;
+  }
+
+  /// The CS2 mark for whoever [identity] is (#27): the same as their sidebar
+  /// row's, by person rather than device, since the roster keeps one device
+  /// each. None for a share.
+  static VoiceStatusIcon? cs2Mark(
+    List<ParticipantInfo> roster,
+    String identity,
+  ) {
+    if (ParticipantIdentity.isShare(identity)) return null;
+    final userId = ParticipantIdentity.userIdOf(identity);
+    for (final info in roster) {
+      if (info.isShare || info.userId != userId) continue;
+      if (info.cs2Dead) return VoiceStatusIcon.cs2Dead;
+      return info.reportsCs2 ? VoiceStatusIcon.cs2 : null;
+    }
+    return null;
   }
 
   /// Whether the screen share with [identity] says its window is minimised or
