@@ -8,8 +8,9 @@ class GameWindow {
 
   /// One of [windows] that [game]'s processes own, or null if none is open
   /// yet. A game can own more than one, a launcher beside the game: the one
-  /// titled like the game comes first, then one on screen, since a minimised
-  /// window has no picture until it is opened.
+  /// titled like the game comes first, even minimised (alt-tabbing out of a
+  /// full-screen game minimises it, and a minimised window is shared paused
+  /// until it is opened); then one on screen.
   static CaptureSource? pick(List<CaptureSource> windows, PlayedGame game) {
     final owned = [
       for (final window in windows)
@@ -18,11 +19,11 @@ class GameWindow {
           window,
     ];
     final name = game.name.toLowerCase();
-    final onScreen = owned.where((w) => !w.minimised);
-    return onScreen
-            .where((w) => w.title.toLowerCase().contains(name))
-            .firstOrNull ??
-        onScreen.firstOrNull ??
+    final titled = owned.where((w) => w.title.toLowerCase().contains(name));
+    bool onScreen(CaptureSource w) => !w.minimised;
+    return titled.where(onScreen).firstOrNull ??
+        titled.firstOrNull ??
+        owned.where(onScreen).firstOrNull ??
         owned.firstOrNull;
   }
 }

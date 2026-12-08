@@ -40,10 +40,7 @@ void main() {
   });
 
   test('a window with no process is never the game\'s', () {
-    expect(
-      GameWindow.pick([window(0, 'Counter-Strike 2')], game),
-      isNull,
-    );
+    expect(GameWindow.pick([window(0, 'Counter-Strike 2')], game), isNull);
   });
 
   test('prefers the one titled like the game over a launcher', () {
@@ -54,9 +51,9 @@ void main() {
     expect(picked?.index, 1);
   });
 
-  test('prefers one on screen to a minimised one', () {
+  test('among windows not titled like it, prefers one on screen', () {
     final picked = GameWindow.pick([
-      window(0, 'Counter-Strike 2', pid: 40, minimised: true),
+      window(0, 'Updater', pid: 40, minimised: true),
       window(1, 'Launcher', pid: 41),
     ], game);
     expect(picked?.index, 1);
@@ -67,5 +64,15 @@ void main() {
       window(3, 'Launcher', pid: 40, minimised: true),
     ], game);
     expect(picked?.index, 3);
+  });
+
+  test('a minimised game beats a launcher on screen', () {
+    // Alt-tabbing out of a full-screen game minimises it on Windows; a
+    // minimised window is shared paused and starts when opened.
+    final picked = GameWindow.pick([
+      window(0, 'Launcher', pid: 40),
+      window(1, 'Counter-Strike 2', pid: 41, minimised: true),
+    ], game);
+    expect(picked?.index, 1);
   });
 }
