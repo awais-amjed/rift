@@ -20,6 +20,7 @@ library;
 
 export 'src/blob_cipher.dart';
 export 'src/chat_identity.dart';
+export 'src/claim_signature.dart';
 export 'src/crypto_repository.dart';
 export 'src/message_envelope.dart';
 export 'src/safety_code.dart';

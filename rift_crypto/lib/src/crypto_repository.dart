@@ -24,6 +24,7 @@ export 'signature_verifier.dart';
 export 'wrapped_key.dart';
 
 part 'crypto_repository_chat.dart';
+part 'crypto_repository_claim.dart';
 part 'crypto_repository_command.dart';
 part 'crypto_repository_identity.dart';
 part 'crypto_repository_recovery.dart';
@@ -44,6 +45,7 @@ class CryptoRepository
         _IdentityCryptoMixin,
         _ChatCryptoMixin,
         _CommandCryptoMixin,
+        _ClaimCryptoMixin,
         _RecoveryCryptoMixin {
   /// The derivation version of the X25519 chat identity, everywhere.
   ///

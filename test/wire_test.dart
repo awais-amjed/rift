@@ -327,4 +327,66 @@ void main() {
       );
     });
   });
+
+  group('signed claims', () {
+    Future<ServerIdentity> signer() {
+      final v = section('server_identity');
+      return crypto.deriveServerIdentity(
+        masterSeed: seed,
+        host: v['host'] as String,
+        serverId: v['server_id'] as String,
+      );
+    }
+
+    final claims = section('signed_claims');
+    final serverId = claims['server_id'] as String;
+    final userId = claims['user_id'] as String;
+    Map<String, dynamic> claim(String name) =>
+        claims[name] as Map<String, dynamic>;
+
+    final payloads = {
+      'playing': ClaimSignature.playing(
+        serverId: serverId,
+        userId: userId,
+        at: claim('playing')['at'] as int,
+        game: claim('playing')['game'] as String,
+      ),
+      'here': ClaimSignature.here(
+        serverId: serverId,
+        userId: userId,
+        at: claim('here')['at'] as int,
+        channelId: claim('here')['channel_id'] as String,
+        sharing: claim('here')['sharing'] as bool,
+        about: claim('here')['about'] as String,
+      ),
+      'here_in_none': ClaimSignature.here(
+        serverId: serverId,
+        userId: userId,
+        at: claim('here_in_none')['at'] as int,
+        channelId: null,
+        sharing: false,
+        about: null,
+      ),
+    };
+
+    for (final name in payloads.keys) {
+      test('$name: the payload, its signature, and it verifies', () async {
+        final payload = payloads[name]!;
+        expect(payload, claim(name)['payload']);
+        final identity = await signer();
+        expect(
+          await crypto.signClaim(payload, identity.keyPair),
+          claim(name)['signature'],
+        );
+        expect(
+          await crypto.verifyClaim(
+            payload: payload,
+            signature: claim(name)['signature'] as String,
+            publicKey: identity.publicKeyBase64,
+          ),
+          isTrue,
+        );
+      });
+    }
+  });
 }
