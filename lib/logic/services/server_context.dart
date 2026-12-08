@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rift_crypto/rift_crypto.dart';
 
 import '../../data/participant_identity.dart';
 import '../../data/repositories/server_session.dart';
@@ -15,9 +16,12 @@ import '../cubits/reports/reports_cubit.dart';
 import '../cubits/server/server_cubit.dart';
 import '../cubits/server_events/server_events_cubit.dart';
 import '../cubits/server_members/server_members_cubit.dart';
+import '../cubits/share_about/share_about_cubit.dart';
 import '../cubits/soundboard/soundboard_cubit.dart';
 import '../cubits/vault/vault_cubit.dart';
 import '../cubits/voice_listeners/voice_listeners_cubit.dart';
+import 'share_about_keys.dart';
+import 'voice_attributes.dart';
 
 /// Everything the app keeps live about one server: its roster, who is online
 /// there and in which voice channel, its soundboard, which bots hear which
@@ -40,6 +44,7 @@ class ServerContext {
   final ReportsCubit reports;
   final ServerEventsCubit events;
   final CallPanelsCubit callPanels;
+  final ShareAboutCubit shareAbout;
 
   /// Calls to this server, for the scope that provides it.
   final ServerSession session;
@@ -54,6 +59,7 @@ class ServerContext {
     required this.reports,
     required this.events,
     required this.callPanels,
+    required this.shareAbout,
   });
 
   /// Builds [serverId]'s cubits, wired to each other and to the app's.
@@ -108,6 +114,49 @@ class ServerContext {
         livekitCubit.stream.map(inCall),
         initial: inCall(livekitCubit.state),
       );
+    // What each member's share says it shows (#24): from the call's
+    // connections for the call here, from the voice list for the rest.
+    final crypto = CryptoRepository();
+    final keys = ShareAboutKeys(
+      serverId: serverId,
+      session: session,
+      vaultCubit: vaultCubit,
+      livekitCubit: livekitCubit,
+      crypto: crypto,
+    );
+    Map<String, ShareAboutOffer> callAbouts(LiveKitState state) {
+      final channelId = state.currentChannelId;
+      if (state.callServerId != serverId ||
+          state.dmCall != null ||
+          channelId == null) {
+        return const {};
+      }
+      return {
+        for (final participant in state.participants)
+          if (participant.attributes[VoiceAttributes.aboutKey]
+              case final sealed? when sealed.isNotEmpty)
+            ParticipantIdentity.userIdOf(participant.identity): (
+              channelId: channelId,
+              sealed: sealed,
+            ),
+      };
+    }
+
+    Map<String, ShareAboutOffer> listAbouts(ChannelPresenceState state) => {
+      for (final MapEntry(key: userId, value: sealed) in state.abouts.entries)
+        if (state.channelOf(userId) case final channelId?)
+          userId: (channelId: channelId, sealed: sealed),
+    };
+    final shareAbout =
+        ShareAboutCubit(crypto: crypto, keyFor: keys.keyFor)
+          ..watchCall(
+            livekitCubit.stream.map(callAbouts),
+            initial: callAbouts(livekitCubit.state),
+          )
+          ..watchList(
+            presence.stream.map(listAbouts),
+            initial: listAbouts(presence.state),
+          );
     return ServerContext(
       serverId: serverId,
       session: session.on(serverId),
@@ -133,6 +182,7 @@ class ServerContext {
         serverId: serverId,
       ),
       callPanels: callPanels,
+      shareAbout: shareAbout,
     );
   }
 
@@ -146,6 +196,7 @@ class ServerContext {
       BlocProvider.value(value: reports),
       BlocProvider.value(value: events),
       BlocProvider.value(value: callPanels),
+      BlocProvider.value(value: shareAbout),
     ],
     child: child,
   );
@@ -158,5 +209,6 @@ class ServerContext {
     await reports.close();
     await events.close();
     await callPanels.close();
+    await shareAbout.close();
   }
 }

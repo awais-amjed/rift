@@ -260,6 +260,17 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
     return key == null || version == null ? null : (key: key, version: version);
   }
 
+  /// The call's channel key at [version], when [channelId] is the call's
+  /// channel and the ring holds it: what a share in this call was sealed
+  /// under (#24). The ring follows the call's rotations, so this answers
+  /// without asking the server.
+  Uint8List? callKeyAt(String channelId, int version) {
+    if (state.dmCall != null || state.currentChannelId != channelId) {
+      return null;
+    }
+    return _keyringOrNull?.keys[version];
+  }
+
   /// Listen for rotations for as long as [channelId]'s call lasts.
   void _watchKeyRotations(Server server, String channelId) {
     final realtime = _session?.realtime;

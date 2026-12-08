@@ -57,6 +57,11 @@ class ChannelPresenceState extends Equatable {
   /// one we have not heard about.
   final bool voiceKnown;
 
+  /// userId → what their share says it shows, sealed under their channel's
+  /// key (#24), for each person in [channelPresence] who has a screen up and
+  /// said. `ShareAboutCubit` opens them.
+  final Map<String, String> abouts;
+
   const ChannelPresenceState({
     this.channelPresence = const {},
     this.onlineUserIds = const {},
@@ -64,6 +69,7 @@ class ChannelPresenceState extends Equatable {
     this.regionLoad = const {},
     this.onlineKnown = false,
     this.voiceKnown = false,
+    this.abouts = const {},
   });
 
   List<PresenceUser> usersIn(String channelId) =>
@@ -107,5 +113,6 @@ class ChannelPresenceState extends Equatable {
     regionLoad,
     onlineKnown,
     voiceKnown,
+    abouts,
   ];
 }

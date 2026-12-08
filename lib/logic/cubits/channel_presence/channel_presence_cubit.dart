@@ -357,6 +357,8 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     if (_voice?.rosterRead ?? false) _rosterRead = true;
 
     final sharing = _voice?.sharing ?? const <String>{};
+    final sealedAbouts = _voice?.abouts ?? const <String, String>{};
+    final abouts = <String, String>{};
     final rosters = <String, List<PresenceUser>>{};
     for (final entry in byChannel.entries) {
       rosters[entry.key] = [
@@ -368,6 +370,11 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
               isSharingScreen: sharing.contains(userId),
             ),
       ]..sort((a, b) => a.displayName.compareTo(b.displayName));
+      for (final user in rosters[entry.key]!) {
+        if (sealedAbouts[user.userId] case final about?) {
+          abouts[user.userId] = about;
+        }
+      }
     }
 
     emit(
@@ -378,6 +385,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
         regionLoad: _regionLoad,
         onlineKnown: _onlineKnown,
         voiceKnown: _onlineKnown && _rosterRead,
+        abouts: abouts,
       ),
     );
   }

@@ -3115,6 +3115,16 @@ open in it.
   call's key rotates (`retellAbout`).
 - **The sharer's switch:** "Show what I share" in the share dialog, on by
   default (`ScreenShareSettings.showWhatIShare`). Off, nothing is sent.
+- **Who opens it:** each server's `ShareAboutCubit`, by person. The call's
+  connections feed it for the call this device is in, the voice list's
+  broadcasts for every other channel; the call's wins for a person in both.
+  A text opens only for a `who` of the person it is offered under, so a copy
+  put on somebody else's share opens to nothing. The call's channel opens
+  with the call's own ring; another channel with a read-only ring of its own
+  (`ShareAboutKeys`), as a reviewer's reports do. A text under a version this
+  device lacks is tried again once a minute until it opens or is replaced,
+  since a rotation in a channel this device is not in rings no doorbell
+  here. One that does not open is not shown: the share is drawn as before.
 
 ## Receiving a call's audio — [Implemented October 2026]
 

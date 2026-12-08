@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:rift_crypto/rift_crypto.dart';
 
 import '../../data/classes/share_about.dart';
+import '../../data/participant_identity.dart';
 import 'voice_keys.dart';
 
 /// Seals a [ShareAbout] for a call's channel, and opens one.
@@ -61,6 +62,35 @@ class ShareAboutSeal {
     required String sealed,
     required String who,
     required Uint8List? Function(int version) keyFor,
+  }) => _open(
+    crypto,
+    sealed: sealed,
+    keyFor: keyFor,
+    sealedFor: (sealedWho) => sealedWho == who,
+  );
+
+  /// [sealed] opened as [open] does, but for whichever of [userId]'s
+  /// connections it was sealed for: the voice list knows the person, not
+  /// the connection, and a phone's or browser's share rides the person's
+  /// own connection rather than a `_screenshare` one. Copying it onto
+  /// anybody else's share still fails.
+  static Future<ShareAbout?> openFor(
+    CryptoRepository crypto, {
+    required String sealed,
+    required String userId,
+    required Uint8List? Function(int version) keyFor,
+  }) => _open(
+    crypto,
+    sealed: sealed,
+    keyFor: keyFor,
+    sealedFor: (sealedWho) => ParticipantIdentity.userIdOf(sealedWho) == userId,
+  );
+
+  static Future<ShareAbout?> _open(
+    CryptoRepository crypto, {
+    required String sealed,
+    required Uint8List? Function(int version) keyFor,
+    required bool Function(String who) sealedFor,
   }) async {
     if (sealed.length > maxLength) return null;
     final version = versionOf(sealed);
@@ -83,6 +113,8 @@ class ShareAboutSeal {
       );
       final json = jsonDecode(utf8.decode(plain));
       if (json is! Map<String, dynamic>) return null;
+      final who = json['who'];
+      if (who is! String || !sealedFor(who)) return null;
       return ShareAbout.fromJson(json, who: who);
     } catch (_) {
       return null;
