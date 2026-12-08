@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:rift/logic/cubits/livekit/livekit_cubit.dart';
@@ -23,6 +25,10 @@ class _Connection extends Fake implements Participant {
 
   @override
   List<TrackPublication> get videoTrackPublications => publications;
+
+  @override
+  UnmodifiableMapView<String, String> get attributes =>
+      UnmodifiableMapView(const {});
 }
 
 class _Publication extends Fake implements TrackPublication {

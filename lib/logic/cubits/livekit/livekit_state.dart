@@ -39,6 +39,13 @@ class LiveKitState extends Equatable {
   /// follows its own participant for everything else.
   final List<String> cells;
 
+  /// Each connection's sealed `about` (#24), by identity, taken when
+  /// [participants] were set, as [cells] are and for the same reason: a
+  /// desktop share sets it a moment after joining, on the same participant
+  /// object, and a state that did not hold it compared equal and was dropped.
+  /// The call's tiles and the sharer's `here` broadcast read it here.
+  final Map<String, String> shareAbouts;
+
   /// **The user's own mic toggle, and nothing else.** Not whether the mic is
   /// actually live — deafening yourself and being muted by a moderator both
   /// stop transmission without touching this, so that lifting either one
@@ -155,6 +162,7 @@ class LiveKitState extends Equatable {
     this.failure,
     this.participants = const [],
     this.cells = const [],
+    this.shareAbouts = const {},
     this.isMicEnabled = true,
     this.isCameraEnabled = false,
     this.isScreenSharing = false,
@@ -393,6 +401,14 @@ class LiveKitState extends Equatable {
               for (final tile in roomVoiceTiles(participants))
                 roomTileKey(tile),
             ],
+      shareAbouts: participants == null
+          ? shareAbouts
+          : {
+              for (final p in participants)
+                if (p.attributes[VoiceAttributes.aboutKey] case final about?
+                    when about.isNotEmpty)
+                  p.identity: about,
+            },
       isMicEnabled: isMicEnabled ?? this.isMicEnabled,
       isCameraEnabled: isCameraEnabled ?? this.isCameraEnabled,
       isScreenSharing: isScreenSharing ?? this.isScreenSharing,
@@ -447,6 +463,7 @@ class LiveKitState extends Equatable {
     failure,
     participants,
     cells,
+    shareAbouts,
     isMicEnabled,
     isCameraEnabled,
     isScreenSharing,

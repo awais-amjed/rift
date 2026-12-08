@@ -21,7 +21,6 @@ import '../cubits/soundboard/soundboard_cubit.dart';
 import '../cubits/vault/vault_cubit.dart';
 import '../cubits/voice_listeners/voice_listeners_cubit.dart';
 import 'share_about_keys.dart';
-import 'voice_attributes.dart';
 
 /// Everything the app keeps live about one server: its roster, who is online
 /// there and in which voice channel, its soundboard, which bots hear which
@@ -132,13 +131,12 @@ class ServerContext {
         return const {};
       }
       return {
-        for (final participant in state.participants)
-          if (participant.attributes[VoiceAttributes.aboutKey]
-              case final sealed? when sealed.isNotEmpty)
-            ParticipantIdentity.userIdOf(participant.identity): (
-              channelId: channelId,
-              sealed: sealed,
-            ),
+        for (final MapEntry(key: identity, value: sealed)
+            in state.shareAbouts.entries)
+          ParticipantIdentity.userIdOf(identity): (
+            channelId: channelId,
+            sealed: sealed,
+          ),
       };
     }
 
@@ -147,16 +145,15 @@ class ServerContext {
         if (state.channelOf(userId) case final channelId?)
           userId: (channelId: channelId, sealed: sealed),
     };
-    final shareAbout =
-        ShareAboutCubit(crypto: crypto, keyFor: keys.keyFor)
-          ..watchCall(
-            livekitCubit.stream.map(callAbouts),
-            initial: callAbouts(livekitCubit.state),
-          )
-          ..watchList(
-            presence.stream.map(listAbouts),
-            initial: listAbouts(presence.state),
-          );
+    final shareAbout = ShareAboutCubit(crypto: crypto, keyFor: keys.keyFor)
+      ..watchCall(
+        livekitCubit.stream.map(callAbouts),
+        initial: callAbouts(livekitCubit.state),
+      )
+      ..watchList(
+        presence.stream.map(listAbouts),
+        initial: listAbouts(presence.state),
+      );
     return ServerContext(
       serverId: serverId,
       session: session.on(serverId),

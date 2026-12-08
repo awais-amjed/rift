@@ -95,13 +95,15 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
       // What our share says it shows (#24), as its connection carries it:
       // our own desktop share comes back to us like anybody's, and a phone's
       // or a browser's rides our own voice connection.
-      about: sharing ? _ownShareAbout(lkState.participants, userId) : null,
+      about: sharing ? _ownShareAbout(lkState, userId) : null,
     );
   }
 
   /// The `about` our share's connection carries, sealed; null for none.
-  String? _ownShareAbout(List<Participant> participants, String userId) {
-    for (final p in participants) {
+  /// Read from [LiveKitState.shareAbouts], which a later attribute change
+  /// emits, so the broadcast follows it.
+  String? _ownShareAbout(LiveKitState lkState, String userId) {
+    for (final p in lkState.participants) {
       if (ParticipantIdentity.userIdOf(p.identity) != userId) continue;
       final shares =
           ParticipantIdentity.isScreenshare(p.identity) ||
@@ -109,8 +111,7 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
             (pub) => pub.source == TrackSource.screenShareVideo,
           );
       if (!shares) continue;
-      final about = p.attributes[VoiceAttributes.aboutKey];
-      if (about != null && about.isNotEmpty) return about;
+      if (lkState.shareAbouts[p.identity] case final about?) return about;
     }
     return null;
   }

@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show Participant, RemoteParticipant, TrackSource;
+    show RemoteParticipant, TrackSource;
 import 'package:supabase/supabase.dart';
 
 import '../../../data/apis/voice_api.dart';
@@ -20,7 +20,6 @@ import '../../services/presence_ration.dart';
 import '../../services/server_realtime.dart';
 import '../../services/share_presence.dart';
 import '../../services/steady_clock.dart';
-import '../../services/voice_attributes.dart';
 import '../../services/voice_broadcast.dart';
 import '../../services/voice_locations.dart';
 import '../livekit/livekit_cubit.dart';
