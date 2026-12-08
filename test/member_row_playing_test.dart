@@ -2,12 +2,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rift/data/classes/role.dart';
 import 'package:rift/data/classes/server_member.dart';
 import 'package:rift/data/classes/user_permissions.dart';
 import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/activity_status.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/member_row.dart';
+import 'package:rift/presentation/screens/home/members_sidebar/widgets/role_chip.dart';
 
 import 'support/memory_storage.dart';
 import 'support/stub_members_cubit.dart';
@@ -23,7 +25,12 @@ void main() {
     permissions: UserPermissions(),
   );
 
-  Future<void> pump(WidgetTester tester, String? playing) => tester.pumpWidget(
+  Future<void> pump(
+    WidgetTester tester,
+    String? playing, {
+    Role? role,
+    double width = 240,
+  }) => tester.pumpWidget(
     MultiBlocProvider(
       providers: [
         BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
@@ -33,11 +40,12 @@ void main() {
         home: Scaffold(
           body: Center(
             child: SizedBox(
-              width: 240,
+              width: width,
               child: MemberRow(
                 member: member,
                 isOnline: true,
                 playing: playing,
+                role: role,
               ),
             ),
           ),
@@ -63,5 +71,23 @@ void main() {
     final text = tester.widget<Text>(find.textContaining('Playing'));
     expect(text.maxLines, 1);
     expect(text.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets("the game has the row's width, not what the chip leaves", (
+    tester,
+  ) async {
+    // The sidebar's row, with a role chip beside the name: the chip used to
+    // squeeze the game too, and "Counter-Strike 2" came out "Counte…".
+    await pump(
+      tester,
+      'Counter-Strike 2',
+      role: const Role(id: 'r', name: 'Owner', position: 1, permissions: 0),
+      width: 220,
+    );
+    // The test font draws each letter a square, so measure the room it is
+    // given: it runs on under the chip.
+    final line = tester.getRect(find.text('Playing Counter-Strike 2'));
+    final chip = tester.getRect(find.byType(RoleChip));
+    expect(line.right, greaterThan(chip.left));
   });
 }

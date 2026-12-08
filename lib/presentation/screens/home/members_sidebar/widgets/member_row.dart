@@ -120,24 +120,35 @@ class MemberRow extends StatelessWidget {
             spacing: 9,
             children: [
               _avatar(context),
+              // The game goes under the name and the chips both, so a role
+              // chip does not cut "Counter-Strike 2" down to "Counte…".
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      member.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.rowQuiet.copyWith(
-                        // A role's colour is the point of giving it one, and
-                        // the name is the only thing on this row long enough
-                        // to carry it. Uncoloured roles leave the name alone.
-                        color:
-                            (colourRole?.displayColor ??
-                                    themeState.textSecondary)
-                                .faded(dim),
-                      ),
+                    Row(
+                      spacing: 9,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            member.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.rowQuiet.copyWith(
+                              // A role's colour is the point of giving it
+                              // one, and the name is the only thing on this
+                              // row long enough to carry it. Uncoloured
+                              // roles leave the name alone.
+                              color:
+                                  (colourRole?.displayColor ??
+                                          themeState.textSecondary)
+                                      .faded(dim),
+                            ),
+                          ),
+                        ),
+                        ..._badges(locallyMuted, dim),
+                      ],
                     ),
                     if (playing case final game?)
                       Text(
@@ -151,7 +162,6 @@ class MemberRow extends StatelessWidget {
                   ],
                 ),
               ),
-              ..._badges(locallyMuted, dim),
             ],
           ),
         ),
