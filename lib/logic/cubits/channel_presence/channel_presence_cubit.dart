@@ -4,7 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show RemoteParticipant, TrackSource;
+    show Participant, RemoteParticipant, TrackSource;
 import 'package:supabase/supabase.dart';
 
 import '../../../data/apis/voice_api.dart';
@@ -20,6 +20,7 @@ import '../../services/presence_ration.dart';
 import '../../services/server_realtime.dart';
 import '../../services/share_presence.dart';
 import '../../services/steady_clock.dart';
+import '../../services/voice_attributes.dart';
 import '../../services/voice_broadcast.dart';
 import '../../services/voice_locations.dart';
 import '../livekit/livekit_cubit.dart';
@@ -167,6 +168,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     Server server, {
     Map<String, String> locations = const {},
     Set<String> sharing = const {},
+    Map<String, String> abouts = const {},
   }) {
     _currentServerId = server.id;
     _currentUserId = server.user?.id;
@@ -195,6 +197,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
         onChanged: _emit,
         initial: locations,
         initialSharing: sharing,
+        initialAbouts: abouts,
       );
       _announceLocation();
     }
@@ -265,10 +268,16 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
 
     final locations = _voice?.locations ?? const <String, String>{};
     final sharing = _voice?.sharing ?? const <String>{};
+    final abouts = _voice?.abouts ?? const <String, String>{};
     final epoch = ++_connectEpoch;
     await _disconnectPresence(keepState: true);
     if (isClosed || epoch != _connectEpoch) return;
-    _connectPresence(server, locations: locations, sharing: sharing);
+    _connectPresence(
+      server,
+      locations: locations,
+      sharing: sharing,
+      abouts: abouts,
+    );
   }
 
   void _syncPresence() {

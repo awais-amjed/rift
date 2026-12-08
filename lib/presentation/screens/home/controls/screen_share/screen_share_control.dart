@@ -7,6 +7,7 @@ import 'package:toastification/toastification.dart';
 
 import '../../../../../data/classes/screen_share_settings.dart';
 import '../../../../../data/classes/server_limits.dart';
+import '../../../../../data/classes/shared_window.dart';
 import '../../../../../data/enums/server_permission.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
@@ -124,12 +125,13 @@ class _ScreenShareControlState extends State<ScreenShareControl> {
     }
 
     String? portalChoice;
+    SharedWindow? window;
     final soundPicked = WindowSoundStep.appliesTo(settings);
     if (soundPicked) {
       if (!mounted) return;
       final share = await WindowSoundStep.run(context, settings, attempt);
       if (share == null) return;
-      (:settings, :portalChoice) = share;
+      (:settings, :portalChoice, :window) = share;
     }
 
     if (livekitCubit.state.inCall) {
@@ -137,6 +139,7 @@ class _ScreenShareControlState extends State<ScreenShareControl> {
         settings: settings,
         gpuCapture: appCubit.state.gpuScreenCapture,
         portalChoice: portalChoice,
+        window: window,
       );
     }
     // Used by the share, the desktop has deleted it already; one the share
@@ -160,6 +163,7 @@ class _ScreenShareControlState extends State<ScreenShareControl> {
       shareAudio: screenshareCubit.state.settings?.shareAudio ?? false,
     );
     String? portalChoice;
+    SharedWindow? window;
     final soundPicked = WindowSoundStep.appliesTo(settings);
     if (soundPicked) {
       final share = await WindowSoundStep.run(
@@ -168,12 +172,13 @@ class _ScreenShareControlState extends State<ScreenShareControl> {
         ShareAttempt(),
       );
       if (share == null) return;
-      (:settings, :portalChoice) = share;
+      (:settings, :portalChoice, :window) = share;
     }
     await screenshareCubit.switchSource(
       settings: settings,
       portalChoice: portalChoice,
       soundPicked: soundPicked,
+      window: window,
     );
     if (portalChoice != null) unawaited(WindowSharePortal.forget(portalChoice));
   }

@@ -109,6 +109,14 @@ class SdkShareOptions extends StatelessWidget {
           if (settings.shareAudio)
             Text('Tick Share audio in the browser\'s picker too.', style: hint),
         ],
+        const SizedBox(height: 8),
+        ShareSoundSwitch.about(
+          on: settings.showWhatIShare,
+          onTap: () => onChanged(
+            settings.copyWith(showWhatIShare: !settings.showWhatIShare),
+          ),
+        ),
+        Text(ShareSoundSwitch.aboutHint, style: hint),
         const SizedBox(height: 12),
         AdvancedSettings(
           open: settings.showsAdvanced,

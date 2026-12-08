@@ -3078,6 +3078,44 @@ running and they are in the call (`Cs2DeadListener`).
   deleted by hand, or CS2 reinstalled or moved to another library. A CS2
   already running reads it the next time it starts.
 
+## What a share says it shows — [Built December 2026; not yet driven]
+
+A share says what it shows (#24): a whole screen, an app's window ("Google
+Chrome") or a game ("Playing Counter-Strike 2"), the app's or game's icon,
+and whether it carries sound. Never a window's title, which can name what is
+open in it.
+
+- **Who can read it:** whoever holds the channel's key, which is its members:
+  the voice list shows it before joining. It is sealed under
+  `HMAC-SHA256(channelKey, "share-about:v1")` (`VoiceKeys.forShareAbout`),
+  AES-256-GCM, as `a1.<keyVersion>.<iv>.<ciphertext>` in base64url
+  (`ShareAboutSeal`). The plaintext is
+  `{v:1, who, kind, name?, icon?, sound}`; `who` is the identity of the
+  connection the share goes out on, so the text cannot be copied onto
+  somebody else's share. The server and LiveKit carry it and can read none
+  of it. 12 000 characters at most; an icon is a PNG of 48 px at most
+  (`ShareIcon`). A DM call sends none: it has no voice list, and its key is
+  no channel's.
+- **Where it goes:** a desktop share's own connection carries it as the
+  `about` attribute (`set_screenshare_about`, told again after a move or a
+  rejoin, like `paused`); a phone's or a browser's rides the voice connection
+  that carries its share. The sharer's `here` broadcast repeats it beside
+  `sharing`, so the voice list of a member outside the call has it too.
+- **How the window is named:** a window that belongs to a game #23 sees
+  running is that game: by its process on Windows and X11, and on Wayland,
+  where only the title is known for a game, by the title being the game's
+  name, compared on the sharer's computer only. Otherwise the app: on Windows
+  the program's own description and icon (`window_app`), on Linux its menu
+  entry by the app id the desktop gave (`LinuxAppIdentity`; PNG icons only),
+  on the Mac nothing yet ("A window"). A Wayland window share without sound
+  is picked by libwebrtc's own picker, which tells Rift nothing, so it is
+  "A window" too. A phone's share is always the whole screen.
+- **When it changes:** described when the share starts and when it switches,
+  the sound mark follows a change of sound, and it is sealed again when the
+  call's key rotates (`retellAbout`).
+- **The sharer's switch:** "Show what I share" in the share dialog, on by
+  default (`ScreenShareSettings.showWhatIShare`). Off, nothing is sent.
+
 ## Receiving a call's audio — [Implemented October 2026]
 
 **Audio this client should not hear is held, never unsubscribed.** Deafened,

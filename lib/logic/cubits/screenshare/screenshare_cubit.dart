@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
@@ -6,26 +7,37 @@ import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:livekit_client/livekit_client.dart' show Room;
+import 'package:rift_crypto/rift_crypto.dart' show CryptoRepository;
 
 import '../../../data/classes/notice.dart';
 import '../../../data/classes/screen_share_settings.dart';
 import '../../../data/classes/server_limits.dart';
+import '../../../data/classes/share_about.dart';
 import '../../../data/classes/share_ladder.dart';
+import '../../../data/classes/shared_window.dart';
+import '../../../data/participant_identity.dart';
 import '../../../src/rust/api/screenshare.dart';
 import '../../../src/rust/api/screenshare/types.dart';
 import '../../helper_methods.dart';
 import '../../services/call_foreground_service.dart';
 import '../../services/gpu_codecs.dart';
 import '../../services/host_platform.dart';
+import '../../services/linux_app_identity.dart';
 import '../../services/phone_encoder_watch.dart';
 import '../../services/phone_encoders.dart';
 import '../../services/phone_share_publish.dart';
+import '../../services/running_games.dart';
+import '../../services/share_about_describe.dart';
+import '../../services/share_about_send.dart';
+import '../../services/share_icon.dart';
 import '../../services/share_rung_follow.dart';
+import '../../services/voice_attributes.dart';
 import '../../services/web_share_publish.dart';
 import '../livekit/livekit_cubit.dart';
 import 'share_attempt.dart';
 import 'stream_change_notice.dart';
 
+part 'screenshare_about.dart';
 part 'screenshare_follow.dart';
 part 'screenshare_ladder.dart';
 part 'screenshare_state.dart';
@@ -45,7 +57,8 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
     with
         _ScreenshareFollowMixin,
         _ScreenshareLadderMixin,
-        _ScreenshareSwitchMixin {
+        _ScreenshareSwitchMixin,
+        _ScreenshareAboutMixin {
   /// Whether the LiveKit SDK captures the screen here, rather than Rust.
   static bool get _sdkCapturesScreen => kIsWeb || HostPlatform.isMobile;
 
@@ -185,6 +198,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
     required ScreenShareSettings settings,
     required bool gpuCapture,
     String? portalChoice,
+    SharedWindow? window,
   }) async {
     // Not a failure: marked as one, the running share lost its stop button
     // while Rust went on sending it.
@@ -199,7 +213,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       // the only way in — the Rust pipeline below captures a *desktop*, and
       // libwebrtc does not build its capturer for Android at all.
       if (_sdkCapturesScreen) return await _startSdkShare(settings);
-      await _startRustShare(settings, portalChoice, gpuCapture);
+      await _startRustShare(settings, portalChoice, gpuCapture, window);
     } catch (e) {
       HelperMethods.printDebug('✗ Screen share error: $e');
       if (e == _alreadySharing) return _keepRunningShare();
@@ -302,6 +316,8 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       ),
     );
     if (HostPlatform.isAndroid) _watchPhoneEncoder(_livekitCubit);
+    // A phone's share carries no sound; a browser's may.
+    unawaited(_describeShare(settings, sound: kIsWeb && settings.shareAudio));
     await _endIfCallGone(channelId);
   }
 
@@ -333,6 +349,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
     ScreenShareSettings settings,
     String? portalChoice,
     bool gpuCapture,
+    SharedWindow? window,
   ) async {
     // The call's server, not the selected one: the person may be reading
     // another while the call runs.
@@ -471,6 +488,9 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
       ),
     );
     if (_closedWhileStarting) return stopScreenShare();
+    unawaited(
+      _describeShare(settings, window: window, sound: config.shareAudio),
+    );
     _followRung();
     await _endIfCallGone(channelId);
   }
@@ -505,6 +525,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
     );
     // Watchers who came or went while it changed.
     _followRung();
+    if (now != null) _aboutSoundIs(now.shareAudio);
     return now;
   }
 
@@ -619,6 +640,7 @@ class ScreenshareCubit extends Cubit<ScreenshareState>
     if (state.status != ScreenshareStatus.sharing) return;
 
     _rungFollow.cancel();
+    _forgetAbout();
     emit(state.copyWith(status: ScreenshareStatus.stopping));
 
     try {

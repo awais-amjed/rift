@@ -18,8 +18,13 @@ import '../../screenshare/share_sound/share_sound_dialog.dart';
 
 /// A window share to start, once its window and sound are known: the
 /// settings, and on GNOME and KDE the desktop's pick to share
-/// (`ScreenShareConfig.portalChoice`).
-typedef WindowShare = ({ScreenShareSettings settings, String? portalChoice});
+/// (`ScreenShareConfig.portalChoice`), and the window as the desktop named
+/// it, for saying what the share shows (#24).
+typedef WindowShare = ({
+  ScreenShareSettings settings,
+  String? portalChoice,
+  SharedWindow? window,
+});
 
 /// Linux: what starting a window share with sound asks after the share
 /// dialog. First the window — on GNOME and KDE the desktop's own picker, run
@@ -105,7 +110,7 @@ class WindowSoundStep {
         '$_tag: kept ${answer.source?.appName ?? 'every app'} for it',
       );
     }
-    return (settings: chosen, portalChoice: token);
+    return (settings: chosen, portalChoice: token, window: window);
   }
 
   static const _tag = 'WindowSoundStep';

@@ -5,12 +5,30 @@ import '../../../../common/app_switch.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 
-/// Whether a share carries sound, pressed anywhere on the row.
+/// A share's on/off choice, pressed anywhere on the row: whether it carries
+/// sound, or whether the call is told what it shows ([ShareSoundSwitch.about]).
 class ShareSoundSwitch extends StatelessWidget {
   final bool on;
   final VoidCallback onTap;
+  final String label;
 
-  const ShareSoundSwitch({super.key, required this.on, required this.onTap});
+  const ShareSoundSwitch({
+    super.key,
+    required this.on,
+    required this.onTap,
+    this.label = 'Share sound',
+  });
+
+  /// "Show what I share" (#24): the app or game and its icon, sealed for the
+  /// channel's members.
+  const ShareSoundSwitch.about({
+    super.key,
+    required this.on,
+    required this.onTap,
+  }) : label = 'Show what I share';
+
+  /// The hint under [ShareSoundSwitch.about].
+  static const aboutHint = 'Only people in this channel can see it.';
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +43,11 @@ class ShareSoundSwitch extends StatelessWidget {
           spacing: 10,
           children: [
             AppSwitch(value: on, onChanged: (_) => onTap()),
-            Text(
-              'Share sound',
-              style: AppText.body.copyWith(color: context.theme.textPrimary),
+            Flexible(
+              child: Text(
+                label,
+                style: AppText.body.copyWith(color: context.theme.textPrimary),
+              ),
             ),
           ],
         ),

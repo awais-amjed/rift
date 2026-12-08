@@ -7,6 +7,13 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
   /// at a time, and the menu that asked has closed.
   bool _switching = false;
 
+  /// Says what the share now shows (`_ScreenshareAboutMixin`).
+  Future<void> _describeShare(
+    ScreenShareSettings settings, {
+    SharedWindow? window,
+    required bool sound,
+  });
+
   /// Switches the running share to the source picked in [settings], keeping
   /// its quality. [portalChoice] is a window already picked in the desktop's
   /// own picker, as for a start. The sound is ticked as it came out: a window
@@ -24,6 +31,7 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
     required ScreenShareSettings settings,
     String? portalChoice,
     bool soundPicked = false,
+    SharedWindow? window,
   }) async {
     final current = state.settings;
     if (!state.isSharing ||
@@ -63,6 +71,7 @@ mixin _ScreenshareSwitchMixin on Cubit<ScreenshareState> {
           ),
         ),
       );
+      unawaited(_describeShare(now, window: window, sound: soundOn));
     } catch (e) {
       HelperMethods.printDebug('✗ Screen share switch error: $e');
       // Stopped while it waited on the desktop's picker, or the picker was

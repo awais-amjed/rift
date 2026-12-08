@@ -42,6 +42,10 @@ class VoiceBroadcast {
   RealtimeLease? _topic;
   Map<String, String> _locations;
   Set<String> _sharing;
+
+  /// Each sharer's sealed description of what their share shows (#24), as
+  /// their own `here` said it. Opened by `ShareAboutCubit`, never here.
+  Map<String, String> _abouts;
   bool _subscribed = false;
 
   /// Where we last told everyone we are. Held separately from the map because
@@ -49,6 +53,7 @@ class VoiceBroadcast {
   /// "we've said nothing yet" is not the same as "we said we're nowhere".
   String? _announced;
   bool _announcedSharing = false;
+  String? _announcedAbout;
   bool _hasAnnounced = false;
 
   /// When each person's own broadcast last reached us, on [_clock]. Whoever
@@ -103,8 +108,10 @@ class VoiceBroadcast {
     required this.onChanged,
     Map<String, String> initial = const {},
     Set<String> initialSharing = const {},
+    Map<String, String> initialAbouts = const {},
   }) : _locations = initial,
-       _sharing = initialSharing {
+       _sharing = initialSharing,
+       _abouts = initialAbouts {
     _topic = realtime.join(
       server,
       VoiceLocations.topic(server.id),
@@ -160,26 +167,37 @@ class VoiceBroadcast {
   /// Who has a screen up, by user id.
   Set<String> get sharing => _sharing;
 
+  /// Each sharer's sealed share description, by user id.
+  Map<String, String> get abouts => _abouts;
+
   /// Where we last told everyone we are, null for nowhere or nothing yet.
   String? get announced => _announced;
 
   /// Tell everyone we're now in [channelId], or nowhere when it's null, and
-  /// whether we have a screen up there.
+  /// whether we have a screen up there, and what it shows ([about], sealed).
   ///
   /// Repeating ourselves is dropped: LiveKit emits state far more often than it
   /// changes rooms, and every one of those would otherwise be a message to the
   /// whole server. [again] says it anyway, for a place everyone may have
   /// stopped believing: we have just come back into a room we never left.
-  void announce(String? channelId, {bool sharing = false, bool again = false}) {
+  void announce(
+    String? channelId, {
+    bool sharing = false,
+    String? about,
+    bool again = false,
+  }) {
     sharing = sharing && channelId != null;
+    if (!sharing) about = null;
     if (!again &&
         _hasAnnounced &&
         channelId == _announced &&
-        sharing == _announcedSharing) {
+        sharing == _announcedSharing &&
+        about == _announcedAbout) {
       return;
     }
     _announced = channelId;
     _announcedSharing = sharing;
+    _announcedAbout = about;
     _hasAnnounced = true;
     _send();
   }
@@ -195,6 +213,7 @@ class VoiceBroadcast {
         userId: userId,
         channelId: _announced,
         sharing: _announcedSharing,
+        about: _announcedAbout,
       ),
     );
   }
@@ -214,6 +233,13 @@ class VoiceBroadcast {
       userId: delta.userId,
       channelId: delta.channelId,
       sharing: delta.sharing,
+    );
+    _abouts = VoiceLocations.applyAbout(
+      _abouts,
+      userId: delta.userId,
+      channelId: delta.channelId,
+      sharing: delta.sharing,
+      about: delta.about,
     );
     onChanged();
   }
@@ -247,6 +273,13 @@ class VoiceBroadcast {
       heard: heard,
       locations: _locations,
     );
+    // A share the read no longer finds takes what it said it showed along.
+    if (_abouts.keys.any((userId) => !_sharing.contains(userId))) {
+      _abouts = {
+        for (final entry in _abouts.entries)
+          if (_sharing.contains(entry.key)) entry.key: entry.value,
+      };
+    }
     onChanged();
   }
 

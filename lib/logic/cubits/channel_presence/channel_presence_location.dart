@@ -50,10 +50,18 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
             LiveKitConnectionState.connected &&
         arrivals != _announcedArrivals;
     if (arrived) _announcedArrivals = arrivals;
-    _voice?.announce(place.channelId, sharing: place.sharing, again: arrived);
+    _voice?.announce(
+      place.channelId,
+      sharing: place.sharing,
+      about: place.about,
+      again: arrived,
+    );
   }
 
-  ({String? channelId, bool sharing}) _placeOn(String serverId, String userId) {
+  ({String? channelId, bool sharing, String? about}) _placeOn(
+    String serverId,
+    String userId,
+  ) {
     final lkState = _livekitCubit.state;
     // Only the call's own server hears where it is. Read on another, its
     // channel is one that server does not have.
@@ -69,21 +77,42 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
                 lkState.connectionState == LiveKitConnectionState.connected,
             said: _voice?.announced,
           );
+    // A desktop's screen is a connection of its own, which comes back to us
+    // like anybody else's; a phone's rides our own. The sweep the roster
+    // rows use finds either.
+    final sharing =
+        channelId != null &&
+        sharePresenceOf(
+          lkState.participants,
+          identityOf: (p) => p.identity,
+          publishesScreenshare: (p) => p.videoTrackPublications.any(
+            (pub) => pub.source == TrackSource.screenShareVideo,
+          ),
+        ).sharesScreen(userId);
     return (
       channelId: channelId,
-      // A desktop's screen is a connection of its own, which comes back to
-      // us like anybody else's; a phone's rides our own. The sweep the
-      // roster rows use finds either.
-      sharing:
-          channelId != null &&
-          sharePresenceOf(
-            lkState.participants,
-            identityOf: (p) => p.identity,
-            publishesScreenshare: (p) => p.videoTrackPublications.any(
-              (pub) => pub.source == TrackSource.screenShareVideo,
-            ),
-          ).sharesScreen(userId),
+      sharing: sharing,
+      // What our share says it shows (#24), as its connection carries it:
+      // our own desktop share comes back to us like anybody's, and a phone's
+      // or a browser's rides our own voice connection.
+      about: sharing ? _ownShareAbout(lkState.participants, userId) : null,
     );
+  }
+
+  /// The `about` our share's connection carries, sealed; null for none.
+  String? _ownShareAbout(List<Participant> participants, String userId) {
+    for (final p in participants) {
+      if (ParticipantIdentity.userIdOf(p.identity) != userId) continue;
+      final shares =
+          ParticipantIdentity.isScreenshare(p.identity) ||
+          p.videoTrackPublications.any(
+            (pub) => pub.source == TrackSource.screenShareVideo,
+          );
+      if (!shares) continue;
+      final about = p.attributes[VoiceAttributes.aboutKey];
+      if (about != null && about.isNotEmpty) return about;
+    }
+    return null;
   }
 
   /// The authoritative roster from LiveKit, or null when it can't be had.

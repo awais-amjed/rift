@@ -27,6 +27,10 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
   /// Tells the Rust watch connection, which keeps a key ring of its own.
   void _rustWatchKeyMoved();
 
+  /// Tells this device's share, whose description is sealed under the key
+  /// (#24), that the key moved.
+  void _shareKeyMoved();
+
   CryptoRepository get _crypto;
   VaultCubit get _vaultCubit;
   SessionRepository? get _session;
@@ -69,6 +73,10 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
   BaseKeyProvider? _keyProvider;
   Uint8List? _callChannelKey;
   int _callKeyIndex = 0;
+
+  /// The channel key's version, which a share's description is sealed under
+  /// (#24); null in a DM call, whose key is no channel's.
+  int? _callKeyVersion;
 
   /// Every key version this call has held, oldest first: the one it joined on
   /// and each it moved to. The ring keeps them all (see [_onKeyDoorbell]),
@@ -171,6 +179,7 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
 
     _callChannelKey = key;
     _callKeyIndex = VoiceKeys.keyIndex(keyring.currentVersion);
+    _callKeyVersion = keyring.currentVersion;
     _callKeysHeld
       ..clear()
       ..add((key: key, index: _callKeyIndex));
@@ -189,6 +198,7 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
   Future<E2EEOptions> _prepareFixedKey(Uint8List key) async {
     _callChannelKey = key;
     _callKeyIndex = VoiceKeys.dmCallKeyIndex;
+    _callKeyVersion = null;
     _callKeysHeld
       ..clear()
       ..add((key: key, index: _callKeyIndex));
@@ -242,6 +252,14 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
     return key == null ? null : (key: key, index: _callKeyIndex);
   }
 
+  /// The channel key and version a share's description is sealed under
+  /// (`ShareAboutSend`); null in a DM call and outside a call.
+  ({Uint8List key, int version})? get callShareAboutKey {
+    final key = _callChannelKey;
+    final version = _callKeyVersion;
+    return key == null || version == null ? null : (key: key, version: version);
+  }
+
   /// Listen for rotations for as long as [channelId]'s call lasts.
   void _watchKeyRotations(Server server, String channelId) {
     final realtime = _session?.realtime;
@@ -266,6 +284,7 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
     _keyProvider = null;
     _callChannelKey = null;
     _callKeyIndex = 0;
+    _callKeyVersion = null;
     _callKeysHeld.clear();
     _callListeningBots = const {};
   }
@@ -366,6 +385,7 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
 
     _callChannelKey = key;
     _callKeyIndex = VoiceKeys.keyIndex(after);
+    _callKeyVersion = after;
     _callKeysHeld.add((key: key, index: _callKeyIndex));
     // A grant can have changed in the same breath as the rotation — revoking
     // one is what rotates the key — so which bot gets which kind is re-read
@@ -382,6 +402,8 @@ mixin _E2EEMixin on Cubit<LiveKitState> {
     // another.
     await room.e2eeManager?.setKeyIndex(_callKeyIndex);
     _rustWatchKeyMoved();
+    // What our share says it shows is sealed under the version just left.
+    _shareKeyMoved();
     HelperMethods.printDebug(
       '[LiveKit] moved the call from key v$before to v$after',
     );

@@ -398,4 +398,69 @@ void main() {
       );
     });
   });
+
+  group('what a share shows (#24)', () {
+    test('a sharing here carries its sealed about', () {
+      final message = VoiceLocations.encode(
+        userId: 'u1',
+        channelId: 'c1',
+        sharing: true,
+        about: 'a1.3.iv.ct',
+      );
+      expect(message['about'], 'a1.3.iv.ct');
+      expect(VoiceLocations.decode(message)?.about, 'a1.3.iv.ct');
+    });
+
+    test('no about is written or read when not sharing', () {
+      final message = VoiceLocations.encode(
+        userId: 'u1',
+        channelId: 'c1',
+        about: 'a1.3.iv.ct',
+      );
+      expect(message.containsKey('about'), isFalse);
+      final forged = {...message, 'about': 'a1.3.iv.ct'};
+      expect(VoiceLocations.decode(forged)?.about, isNull);
+    });
+
+    test('an about that is not a string or is too long is dropped', () {
+      for (final about in [42, '', 'x' * 12001]) {
+        final delta = VoiceLocations.decode({
+          'v': 1,
+          'userId': 'u1',
+          'channelId': 'c1',
+          'sharing': true,
+          'about': about,
+        });
+        expect(delta?.sharing, isTrue);
+        expect(delta?.about, isNull, reason: '$about');
+      }
+    });
+
+    test('applyAbout keeps it with sharing and drops it when sharing stops', () {
+      var abouts = VoiceLocations.applyAbout(
+        const {},
+        userId: 'u1',
+        channelId: 'c1',
+        sharing: true,
+        about: 'a1.1.x.y',
+      );
+      expect(abouts, {'u1': 'a1.1.x.y'});
+      abouts = VoiceLocations.applyAbout(
+        abouts,
+        userId: 'u1',
+        channelId: 'c1',
+        sharing: true,
+        about: null,
+      );
+      expect(abouts, isEmpty);
+      abouts = VoiceLocations.applyAbout(
+        {'u1': 'a1.1.x.y'},
+        userId: 'u1',
+        channelId: null,
+        sharing: true,
+        about: 'a1.1.x.y',
+      );
+      expect(abouts, isEmpty);
+    });
+  });
 }

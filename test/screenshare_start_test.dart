@@ -112,6 +112,10 @@ class _Call implements LiveKitCubit {
   ({Uint8List key, int index})? get callEncryption =>
       (key: Uint8List(32), index: 0);
 
+  /// No room in this fake, so nothing is said about the share (#24).
+  @override
+  ({Uint8List key, int version})? get callShareAboutKey => null;
+
   @override
   Future<APIResponse> shareToken({
     bool screenShare = false,

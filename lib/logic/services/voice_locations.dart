@@ -29,16 +29,25 @@ class VoiceLocations {
   /// without it — every bot's, and an older app's — means nothing is shared,
   /// which is what it always meant. Still version 1, since an older reader
   /// ignores a key it does not know.
+  ///
+  /// [about] is what the share shows, sealed under the channel's key (#24,
+  /// `ShareAboutSeal`): written only beside `sharing`, and read only there.
   static Map<String, dynamic> encode({
     required String userId,
     required String? channelId,
     bool sharing = false,
+    String? about,
   }) => {
     'v': version,
     'userId': userId,
     'channelId': channelId,
     if (sharing && channelId != null) 'sharing': true,
+    if (sharing && channelId != null && about != null && about.isNotEmpty)
+      'about': about,
   };
+
+  /// The longest sealed `about` kept (`ShareAboutSeal.maxLength`).
+  static const int maxAboutLength = 12000;
 
   /// The delta in a broadcast [message], or null if it isn't one we understand.
   ///
@@ -48,7 +57,8 @@ class VoiceLocations {
   /// A null `channelId` is a real value — it means *left voice* — so "absent"
   /// and "null" have to stay distinguishable, hence the record rather than a
   /// bare string.
-  static ({String userId, String? channelId, bool sharing})? decode(
+  static ({String userId, String? channelId, bool sharing, String? about})?
+  decode(
     Map<String, dynamic> message,
   ) {
     final payload = (message['payload'] ?? message) as Map<String, dynamic>?;
@@ -60,10 +70,19 @@ class VoiceLocations {
     if (channelId != null && (channelId is! String || channelId.isEmpty)) {
       return null;
     }
+    final sharing = channelId != null && payload['sharing'] == true;
+    final about = payload['about'];
     return (
       userId: userId,
       channelId: channelId as String?,
-      sharing: channelId != null && payload['sharing'] == true,
+      sharing: sharing,
+      about:
+          sharing &&
+              about is String &&
+              about.isNotEmpty &&
+              about.length <= maxAboutLength
+          ? about
+          : null,
     );
   }
 
@@ -78,6 +97,23 @@ class VoiceLocations {
     final on = sharing && channelId != null;
     if (on == current.contains(userId)) return current;
     return on ? {...current, userId} : ({...current}..remove(userId));
+  }
+
+  /// [current] with [userId]'s sealed share description as a `here` said
+  /// it: kept while they share and say one, gone otherwise.
+  static Map<String, String> applyAbout(
+    Map<String, String> current, {
+    required String userId,
+    required String? channelId,
+    required bool sharing,
+    required String? about,
+  }) {
+    final keep = sharing && channelId != null && about != null;
+    if (keep && current[userId] == about) return current;
+    if (!keep && !current.containsKey(userId)) return current;
+    return keep
+        ? {...current, userId: about}
+        : ({...current}..remove(userId));
   }
 
   /// Folds the sharers a roster read reported into what we already have,

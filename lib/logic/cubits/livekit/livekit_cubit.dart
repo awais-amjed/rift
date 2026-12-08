@@ -159,6 +159,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
   @override
   SoundShareCubit? _soundShareCubit;
 
+  @override
+  void _shareKeyMoved() => unawaited(_screenshareCubit?.retellAbout());
+
   /// The call's server's soundboard: the ear on the data channel for presses,
   /// and the thing that stops a clip when the call ends. Asked for each time,
   /// because it belongs to that server's context (`ServerContext`) and the
