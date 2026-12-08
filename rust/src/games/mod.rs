@@ -5,18 +5,23 @@
 //! feature that uses the answer says what it shares, and with whom.
 //!
 //! A Steam game runs from a library's `steamapps/common/<folder>`, and the
-//! library's app manifest names it ([steam]); an Epic game runs from the
-//! folder its launcher's manifest gives ([epic], Windows). Other stores'
-//! games are matched by file name from a short list ([listed]). The processes
-//! come from `sysinfo`, which opens each one once.
+//! library's app manifest names it ([steam]). Other launchers record each
+//! game's folder and name too ([installs]): Epic's manifests ([epic]) and
+//! Windows' list of installed programs for GOG, Battle.net, Ubisoft, EA, Riot
+//! and Rockstar ([uninstall]) on Windows, Heroic's lists on Linux, and a GOG
+//! game's own info file under Wine ([heroic]). A few games no launcher
+//! records are matched by file name from a short list ([listed]). The
+//! processes come from `sysinfo`, which opens each one once.
 //!
 //! Discord's list of detectable games was looked at and left out: it is
 //! Discord's data, behind terms that forbid taking it.
 
-#[cfg(target_os = "windows")]
 mod epic;
+mod heroic;
+mod installs;
 mod listed;
 mod steam;
+mod uninstall;
 mod wine;
 #[cfg(target_os = "windows")]
 mod windows;
@@ -32,7 +37,8 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Game {
     /// `steam:<appid>`, `steamdir:<folder>` for a Steam game no manifest
-    /// names, `epic:<app>`, or `list:<key>`.
+    /// names, `<launcher>:<id>` for another launcher's (`epic:Sugar`,
+    /// `gog:1207664663`, `battlenet:prometheus`), or `list:<key>`.
     pub key: String,
     pub name: String,
     pub pids: Vec<u32>,
@@ -58,13 +64,12 @@ struct Seen {
     /// Icons already read, by key; `None` when the game has none.
     icons: HashMap<String, Option<Vec<u8>>>,
     roots: Vec<PathBuf>,
-    #[cfg(target_os = "windows")]
-    epic: epic::Installed,
+    installs: installs::Installs,
 }
 
-/// How long the list of Steam installs and Epic's games is trusted before it
-/// is read again for a new process, so a game installed while Rift runs is
-/// found without reading them for every program started.
+/// How long the Steam installs and other launchers' games are trusted before
+/// they are read again for a new process, so a game installed while Rift
+/// runs is found without reading them for every program started.
 const STALE: Duration = Duration::from_secs(60);
 
 static SEEN: Mutex<Option<(Seen, Instant)>> = Mutex::new(None);
@@ -77,15 +82,6 @@ pub(crate) fn running() -> Vec<Game> {
     let Some((seen, read_at)) = seen(&mut guard) else {
         return Vec::new();
     };
-    if read_at.elapsed() > STALE {
-        seen.roots = steam::roots();
-        #[cfg(target_os = "windows")]
-        {
-            seen.epic = epic::Installed::read();
-        }
-        *read_at = Instant::now();
-    }
-
     let mut kind = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
     if cfg!(not(target_os = "windows")) {
         kind = kind.with_cmd(UpdateKind::OnlyIfNotSet);
@@ -118,6 +114,11 @@ pub(crate) fn running() -> Vec<Game> {
         }
     }
     seen.processes.retain(|pid, _| alive.contains(pid));
+    if !fresh.is_empty() && read_at.elapsed() > STALE {
+        seen.roots = steam::roots();
+        seen.installs = launcher_installs();
+        *read_at = Instant::now();
+    }
     for (pid, exe, paths) in fresh {
         let found = paths.iter().find_map(|path| identify(path, seen));
         seen.processes.insert(pid, (exe, found));
@@ -179,8 +180,7 @@ fn seen(guard: &mut Option<(Seen, Instant)>) -> Option<&mut (Seen, Instant)> {
                 games: HashMap::new(),
                 icons: HashMap::new(),
                 roots: steam::roots(),
-                #[cfg(target_os = "windows")]
-                epic: epic::Installed::read(),
+                installs: launcher_installs(),
             },
             Instant::now(),
         ));
@@ -201,20 +201,18 @@ fn read_icon(found: &Found, roots: &[PathBuf]) -> Option<Vec<u8>> {
 
 /// Which game, if any, the program at `path` is.
 fn identify(path: &str, seen: &Seen) -> Option<Found> {
-    #[cfg(target_os = "windows")]
-    if let Some((app, name)) = seen.epic.game(path) {
-        return Some(Found {
-            key: format!("epic:{app}"),
-            name,
-            exe: path.to_string(),
-            appid: None,
-        });
-    }
-    identify_in(path, &seen.roots)
+    identify_in(path, &seen.roots, &seen.installs)
 }
 
-/// [identify] for Steam and the list alone.
-fn identify_in(path: &str, roots: &[PathBuf]) -> Option<Found> {
+/// [identify], given the Steam installs and the other launchers' games. Steam
+/// first: its folder rule is exact, and a Steam game is in no other list.
+fn identify_in(path: &str, roots: &[PathBuf], installs: &installs::Installs) -> Option<Found> {
+    let found = |key: String, name: String, appid: Option<u32>| Found {
+        key,
+        name,
+        exe: path.to_string(),
+        appid,
+    };
     if let Some((library, folder)) = steam::in_library(path) {
         if steam::is_tool_folder(&folder) {
             return None;
@@ -227,19 +225,32 @@ fn identify_in(path: &str, roots: &[PathBuf]) -> Option<Found> {
             Some(appid) => format!("steam:{appid}"),
             None => format!("steamdir:{}", folder.to_lowercase()),
         };
-        return Some(Found {
-            key,
-            name: game.name,
-            exe: path.to_string(),
-            appid: game.appid,
-        });
+        return Some(found(key, game.name, game.appid));
     }
-    listed::game(path).map(|(key, name)| Found {
-        key: format!("list:{key}"),
-        name: name.to_string(),
-        exe: path.to_string(),
-        appid: None,
-    })
+    if let Some(install) = installs.game(path) {
+        return Some(found(install.key.clone(), install.name.clone(), None));
+    }
+    // A Windows program under Wine, from GOG however it was installed.
+    if cfg!(not(target_os = "windows")) && path.to_ascii_lowercase().ends_with(".exe") {
+        if let Some((key, name)) = heroic::gog_above(path) {
+            return Some(found(key, name, None));
+        }
+    }
+    listed::game(path).map(|(key, name)| found(format!("list:{key}"), name.to_string(), None))
+}
+
+/// Every game another launcher than Steam has installed here.
+fn launcher_installs() -> installs::Installs {
+    #[allow(unused_mut)]
+    let mut all = Vec::new();
+    #[cfg(target_os = "windows")]
+    {
+        all.extend(epic::installs());
+        all.extend(uninstall::installs());
+    }
+    #[cfg(target_os = "linux")]
+    all.extend(heroic::installs());
+    installs::Installs(all)
 }
 
 #[cfg(test)]
@@ -249,12 +260,28 @@ mod live_test;
 mod tests {
     use super::*;
 
+    fn none() -> installs::Installs {
+        installs::Installs::default()
+    }
+
+    #[test]
+    fn a_launchers_game_is_found_by_its_folder() {
+        let installs = installs::Installs(
+            installs::Install::new(r"C:\Games\Witcher 3", "gog:1".into(), "The Witcher 3")
+                .into_iter()
+                .collect(),
+        );
+        let found = identify_in(r"C:\Games\Witcher 3\bin\witcher3.exe", &[], &installs).unwrap();
+        assert_eq!((found.key.as_str(), found.name.as_str()), ("gog:1", "The Witcher 3"));
+    }
+
     #[test]
     fn proton_is_not_the_game_it_runs() {
         assert_eq!(
             identify_in(
                 "/home/u/.local/share/Steam/steamapps/common/Proton 9.0/files/bin/wine64-preloader",
-                &[]
+                &[],
+                &none()
             ),
             None
         );
@@ -262,20 +289,20 @@ mod tests {
 
     #[test]
     fn a_steam_game_with_no_manifest_is_named_by_its_folder() {
-        let found = identify_in("/nowhere/steamapps/common/Some Game/bin/game", &[]).unwrap();
+        let found = identify_in("/nowhere/steamapps/common/Some Game/bin/game", &[], &none()).unwrap();
         assert_eq!(found.key, "steamdir:some game");
         assert_eq!(found.name, "Some Game");
     }
 
     #[test]
     fn a_listed_game_is_found_by_file_name() {
-        let found = identify_in(r"C:\Games\Roblox\RobloxPlayerBeta.exe", &[]).unwrap();
+        let found = identify_in(r"C:\Games\Roblox\RobloxPlayerBeta.exe", &[], &none()).unwrap();
         assert_eq!(found.key, "list:roblox");
         assert_eq!(found.name, "Roblox");
     }
 
     #[test]
     fn a_browser_is_no_game() {
-        assert_eq!(identify_in("/usr/lib/chromium/chromium", &[]), None);
+        assert_eq!(identify_in("/usr/lib/chromium/chromium", &[], &none()), None);
     }
 }

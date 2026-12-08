@@ -50,8 +50,9 @@ lib/
   src/rust/       # GENERATED flutter_rust_bridge bindings — never edit by hand
 rust/src/api/     # Rust API surface exposed to Flutter — bridge functions and types only
 rust/src/screenshare/  # What those functions call: session, capture, audio/ per platform
-rust/src/games/   # Which game is running: Steam games by library folder (steamlocate), Epic's
-                  # by its manifests, others from a short list; processes from sysinfo
+rust/src/games/   # Which game is running: Steam games by library folder (steamlocate), other
+                  # launchers' by the folders they record (Epic, GOG, Battle.net, Ubisoft, EA,
+                  # Riot, Rockstar, Heroic), a few from a short list; processes from sysinfo
 third_party/      # Code kept here: packages to patch, and RNNoise — each says why in its RIFT_PATCHES.md
                   # (LiveKit's Rust SDKs are patched in a fork instead, pinned in rust/Cargo.toml)
 native/noise_filter/  # C++ the Linux and Windows runners link in (on the Mac the Rust

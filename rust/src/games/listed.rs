@@ -1,6 +1,9 @@
-//! Games from other stores (Riot, Epic, Battle.net, EA, …), which leave no
-//! manifest to read: a short list matched by the program's file name. On
-//! Linux they run under Wine, which still names the Windows program.
+//! Games no launcher record finds: a short list matched by the program's
+//! file name. Most launchers' games are found by their folders
+//! ([super::installs]); this catches the rest, and a game whose launcher's
+//! record is missing or somewhere Rift does not read (Lutris, a copy moved by
+//! hand). On Linux they run under Wine, which still names the Windows
+//! program.
 
 /// `(file name in lower case, key, name)`. The key is what the rest of Rift
 /// knows the game by, `list:` before it. A name too common to be one game

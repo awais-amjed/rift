@@ -925,8 +925,11 @@ rather than a request. The cooldown and length cutoff are applied by the
 
 Rift can tell which game is running on the computer, and what it is called
 (`rust/src/games`, `RunningGameCubit`): a Steam game by the library folder it
-runs from, named by the library's app manifest; an Epic game by the folder its
-launcher's manifest gives; a few others by program name. It reads only the
+runs from, named by the library's app manifest; another launcher's game by the
+folder that launcher records for it (on Windows Epic's manifests, and Windows'
+list of installed programs for GOG, Battle.net, Ubisoft, EA, Riot and
+Rockstar, read the way Playnite reads it; on Linux Heroic's lists, and a GOG
+game's own info file); a few others by program name. It reads only the
 list of running programs, and only while you are in a call. Nothing about it
 leaves the computer by itself: each feature built on it (what a share shows,
 an activity status, a "Share this game" button, CS2's dead players) says what
