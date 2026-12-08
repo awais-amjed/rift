@@ -38,22 +38,63 @@ void main() {
   });
 
   test('finds by StartupWMClass, ignoring case', () async {
-    entry('google-chrome', 'Name=Google Chrome\nStartupWMClass=Google-chrome\n');
-    final found = await LinuxAppIdentity.find('google-chrome-beta', dataDirs: [data]);
+    entry(
+      'google-chrome',
+      'Name=Google Chrome\nStartupWMClass=Google-chrome\n',
+    );
+    final found = await LinuxAppIdentity.find(
+      'google-chrome-beta',
+      dataDirs: [data],
+    );
     expect(found, isNull);
-    final byClass = await LinuxAppIdentity.find('GOOGLE-CHROME', dataDirs: [data]);
+    final byClass = await LinuxAppIdentity.find(
+      'GOOGLE-CHROME',
+      dataDirs: [data],
+    );
     expect(byClass?.name, 'Google Chrome');
   });
 
-  test('reads Name from the Desktop Entry group only, not a translation', () async {
-    write(
-      'applications/kitty.desktop',
-      '[Desktop Entry]\nName[de]=Katze\nName=kitty\n[Desktop Action new]\nName=New window\n'
-          .codeUnits,
+  test('finds by the program its Exec runs, the way GNOME does', () async {
+    // GNOME's Calculator: the window's class is `gnome-calculator`, its
+    // entry is org.gnome.Calculator.desktop and names no StartupWMClass
+    // (found driving #24, Dec 8 2026).
+    entry(
+      'org.gnome.Calculator',
+      'Name=Calculator\nExec=gnome-calculator\nIcon=org.gnome.Calculator\n',
     );
-    final found = await LinuxAppIdentity.find('kitty', dataDirs: [data]);
-    expect(found?.name, 'kitty');
+    entry(
+      'org.example.Viewer',
+      'Name=Viewer\nExec=env GDK_BACKEND=x11 /usr/bin/viewer %U\n',
+    );
+    entry(
+      'org.example.Flat',
+      'Name=Flat\nExec=/usr/bin/flatpak run org.example.Flat\n',
+    );
+
+    final calc = await LinuxAppIdentity.find(
+      'gnome-calculator',
+      dataDirs: [data],
+    );
+    expect(calc?.name, 'Calculator');
+    final viewer = await LinuxAppIdentity.find('viewer', dataDirs: [data]);
+    expect(viewer?.name, 'Viewer');
+    // flatpak runs every Flatpak app: it names none of them.
+    final flatpak = await LinuxAppIdentity.find('flatpak', dataDirs: [data]);
+    expect(flatpak, isNull);
   });
+
+  test(
+    'reads Name from the Desktop Entry group only, not a translation',
+    () async {
+      write(
+        'applications/kitty.desktop',
+        '[Desktop Entry]\nName[de]=Katze\nName=kitty\n[Desktop Action new]\nName=New window\n'
+            .codeUnits,
+      );
+      final found = await LinuxAppIdentity.find('kitty', dataDirs: [data]);
+      expect(found?.name, 'kitty');
+    },
+  );
 
   test('prefers 48x48 over larger sizes', () async {
     entry('app', 'Name=App\nIcon=app\n');
@@ -68,7 +109,10 @@ void main() {
     write('icons/hicolor/256x256/apps/big.png', png256);
     entry('old', 'Name=Old\nIcon=old\n');
     write('pixmaps/old.png', png48);
-    expect((await LinuxAppIdentity.find('big', dataDirs: [data]))?.icon, png256);
+    expect(
+      (await LinuxAppIdentity.find('big', dataDirs: [data]))?.icon,
+      png256,
+    );
     expect((await LinuxAppIdentity.find('old', dataDirs: [data]))?.icon, png48);
   });
 
@@ -103,7 +147,11 @@ void main() {
   test('no match, an empty id or a GNOME window id is null', () async {
     entry('app', 'Name=App\n');
     for (final id in ['nothing', '', 'window:12']) {
-      expect(await LinuxAppIdentity.find(id, dataDirs: [data]), isNull, reason: id);
+      expect(
+        await LinuxAppIdentity.find(id, dataDirs: [data]),
+        isNull,
+        reason: id,
+      );
     }
   });
 }

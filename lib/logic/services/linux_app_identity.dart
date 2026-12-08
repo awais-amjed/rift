@@ -30,7 +30,10 @@ class LinuxAppIdentity {
   /// `StartupWMClass` is [appId], ignoring case; null when none is found.
   /// [dataDirs] defaults to the XDG data folders and Flatpak's and Snap's
   /// exports, in the order the desktop searches them.
-  static Future<AppIdentity?> find(String appId, {List<String>? dataDirs}) async {
+  static Future<AppIdentity?> find(
+    String appId, {
+    List<String>? dataDirs,
+  }) async {
     final id = appId.trim();
     if (id.isEmpty || id.startsWith('window:')) return null;
     final bare = id.toLowerCase().endsWith('.desktop')
@@ -63,6 +66,9 @@ class LinuxAppIdentity {
       if (await file.exists()) return _parse(await file.readAsString());
     }
     final wanted = id.toLowerCase();
+    // An entry whose Exec runs a program of that name, kept until no entry
+    // matches by its file name or StartupWMClass, which say more.
+    Map<String, String>? byProgram;
     for (final dir in dirs) {
       final folder = Directory(p.join(dir, 'applications'));
       if (!await folder.exists()) continue;
@@ -79,7 +85,28 @@ class LinuxAppIdentity {
             entry['StartupWMClass']?.trim().toLowerCase() == wanted) {
           return entry;
         }
+        if (byProgram == null && _programOf(entry['Exec']) == wanted) {
+          byProgram = entry;
+        }
       }
+    }
+    return byProgram;
+  }
+
+  /// Programs that start other apps, so name none of them.
+  static const _launchers = {'env', 'flatpak', 'snap', 'sh', 'bash', 'gio'};
+
+  /// The program an entry's [exec] line runs, lower-cased, past any `env`
+  /// and its settings: GNOME names a window by it when its class matches no
+  /// entry's file name or StartupWMClass (GNOME's Calculator: class
+  /// `gnome-calculator`, entry `org.gnome.Calculator`). Null for a launcher.
+  static String? _programOf(String? exec) {
+    final words = (exec ?? '').trim().split(RegExp(r'\s+'));
+    for (final word in words) {
+      final bare = word.replaceAll('"', '').replaceAll("'", '');
+      if (bare.isEmpty || bare == 'env' || bare.contains('=')) continue;
+      final program = p.basename(bare).toLowerCase();
+      return _launchers.contains(program) ? null : program;
     }
     return null;
   }

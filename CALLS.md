@@ -3111,7 +3111,8 @@ open in it.
   where only the title is known for a game, by the title being the game's
   name, compared on the sharer's computer only. Otherwise the app: on Windows
   the program's own description and icon (`window_app`), on Linux its menu
-  entry by the app id the desktop gave (`LinuxAppIdentity`; PNG icons only),
+  entry by the app id the desktop gave, or else by the program its `Exec`
+  runs, as GNOME matches them (`LinuxAppIdentity`; PNG icons only),
   on the Mac nothing yet ("A window"). A Wayland window share without sound
   is picked by libwebrtc's own picker, which tells Rift nothing, so it is
   "A window" too. A phone's share is always the whole screen.
