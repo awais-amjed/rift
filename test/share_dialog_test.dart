@@ -783,6 +783,102 @@ void main() {
       games.release();
     });
 
+    testWidgets('keeps looking: drops a window that closed and takes the '
+        'game\'s new one', (tester) async {
+      final games = await playing(tester, [game]);
+      const launcher = CaptureSource(
+        index: 2,
+        title: 'Launcher',
+        audioSourcePid: 40,
+        appId: '',
+        minimised: false,
+        shared: false,
+      );
+      final windows = <CaptureSource>[launcher];
+      final answers = await open(
+        tester,
+        game: game,
+        games: games,
+        windows: windows,
+      );
+      expect(tester.widget<AppButton>(shareButton()).onPressed, isNotNull);
+
+      // Play pressed: the launcher closes, and the game is not up yet.
+      windows.clear();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Its window isn\'t open yet'), findsOneWidget);
+      expect(tester.widget<AppButton>(shareButton()).onPressed, isNull);
+
+      windows.add(gameWindow);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      await tester.tap(shareButton());
+      await tester.pumpAndSettle();
+      expect(answers.single?.selectedVideoSourceIndex, 4);
+      games.release();
+    });
+
+    testWidgets('a game stopping as the dialog closes pops nothing else', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1180, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final running = [game];
+      final games = await playing(tester, running);
+      final app = AppCubit();
+      addTearDown(app.close);
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+            BlocProvider<AppCubit>.value(value: app),
+            BlocProvider<RunningGameCubit>.value(value: games),
+          ],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (context) => Scaffold(
+                      body: TextButton(
+                        onPressed: () => showCustomDialog<ScreenShareSettings>(
+                          context: context,
+                          build: (_) => ScreenShareSettingsDialog(
+                            game: game,
+                            listSources: ({required captureFullScreen}) async =>
+                                [gameWindow],
+                          ),
+                        ),
+                        child: const Text('Open'),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Page'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Page'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share Counter-Strike 2'), findsOneWidget);
+
+      // Escape closes it; the game stops while it fades out.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      running.clear();
+      await games.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Share Counter-Strike 2'), findsNothing);
+      expect(find.text('Open'), findsOneWidget);
+      games.release();
+    });
+
     testWidgets('closes when the game stops', (tester) async {
       final running = [game];
       final games = await playing(tester, running);

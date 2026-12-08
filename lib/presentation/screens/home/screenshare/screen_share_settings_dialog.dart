@@ -105,14 +105,21 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
   /// source index → JPEG bytes; only populated on Windows.
   final Map<int, Uint8List> _thumbnails = {};
 
-  /// How often a game's window is looked for while it is not open yet.
+  /// How often the game's window is looked for while the dialog is open.
   static const _lookAgain = Duration(seconds: 3);
 
-  /// Looks for the game's window again until it is open.
+  /// Looks for the game's window again for as long as the dialog is open: a
+  /// launcher picked first can close when the game starts.
   Timer? _gameLook;
 
-  /// Which look for the game's window is the latest. Its own count, since
-  /// going back from Advanced moves [_listing] on.
+  /// A look is on its way. One at a time: each listing replaces the one
+  /// Rust picks a window from by its index.
+  bool _looking = false;
+
+  /// The game's window last found, null while there is none.
+  CaptureSource? _gameSource;
+
+  /// Which picture of the game's window is the latest.
   int _gameListing = 0;
 
   /// The game's window was looked for and is not open.
@@ -149,7 +156,13 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
         captureFullScreen: false,
         clearVideoSource: true,
       );
-      if (_picksSourceInApp) unawaited(_findGameWindow());
+      if (_picksSourceInApp) {
+        unawaited(_findGameWindow());
+        _gameLook = Timer.periodic(
+          _lookAgain,
+          (_) => unawaited(_findGameWindow()),
+        );
+      }
     }
     if (_needsAudioSources) _loadAudioSources();
   }
@@ -161,33 +174,43 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
   }
 
   /// Lists the windows and picks the game's, with a picture of it where one
-  /// can be taken; looks again every [_lookAgain] while it is not open.
+  /// can be taken. A window gone since the last look is dropped, so Share is
+  /// never left on one that closed.
   Future<void> _findGameWindow() async {
+    if (_looking) return;
+    _looking = true;
+    try {
+      await _lookForGameWindow();
+    } finally {
+      _looking = false;
+    }
+  }
+
+  Future<void> _lookForGameWindow() async {
     // Its processes as they are now: a launcher can start the game itself,
     // and the window with it, after the dialog opened.
     final now = context.read<RunningGameCubit>().state.game;
     final game = now?.key == widget.game!.key ? now! : widget.game!;
-    final look = ++_gameListing;
     final windows = await widget.listSources(captureFullScreen: false);
-    if (!mounted || look != _gameListing) return;
+    if (!mounted) return;
     final found = GameWindow.pick(windows, game);
-    if (found == null) {
-      setState(() => _gameWindowMissing = true);
-      _gameLook ??= Timer.periodic(_lookAgain, (_) => _findGameWindow());
-      return;
-    }
-    _gameLook?.cancel();
-    _gameLook = null;
+    final changed = found != _gameSource;
+    // In the same turn as the listing, so the index matches Rust's list.
     setState(() {
-      _gameWindowMissing = false;
-      _draft = _draft.withVideoSource(found);
+      _gameSource = found;
+      _gameWindowMissing = found == null;
+      if (changed) _gameThumbnail = null;
+      _draft = found == null
+          ? _draft.copyWith(clearVideoSource: true)
+          : _draft.withVideoSource(found);
     });
-    if (!HostPlatform.hasShareThumbnails) return;
+    if (found == null || !changed || !HostPlatform.hasShareThumbnails) return;
+    final picture = ++_gameListing;
     final bytes = await ScreenShareSources.thumbnail(
       captureFullScreen: false,
       sourceIndex: found.index,
     );
-    if (!mounted || look != _gameListing || bytes == null) return;
+    if (!mounted || picture != _gameListing || bytes == null) return;
     setState(() => _gameThumbnail = bytes);
   }
 
@@ -408,6 +431,9 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
       // Escape and a click outside go back a page first (`closeOnEscape`).
       canPop: _page == _Page.start,
       onPopInvokedWithResult: (didPop, _) {
+        // Going, by Escape or a click outside: a game stopping while it
+        // fades out must not pop what is under it.
+        if (didPop) _closed = true;
         if (!didPop) _goBack();
       },
       child: Dialog(
@@ -437,7 +463,10 @@ class _ScreenShareSettingsDialogState extends State<ScreenShareSettingsDialog> {
     // A game that stops leaves nothing to share.
     return BlocListener<RunningGameCubit, RunningGameState>(
       listenWhen: (_, now) => !now.isRunning(game.key),
-      listener: (_, _) => _close(),
+      // Only while on top: under another route, a pop would take that one.
+      listener: (context, _) {
+        if (ModalRoute.of(context)?.isCurrent ?? false) _close();
+      },
       child: dialog,
     );
   }
