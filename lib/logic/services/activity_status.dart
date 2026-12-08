@@ -40,18 +40,14 @@ class ActivityStatus {
     required String userId,
     required String displayName,
     String? playing,
-  }) => {'userId': userId, 'displayName': displayName, key: ?playing};
-
-  /// userId → game, for each entry in [payloads] that says one.
-  static Map<String, String> playingIn(
-    Iterable<Map<String, dynamic>> payloads,
-  ) => {
-    for (final payload in payloads)
-      if ((payload['userId'], read(payload[key])) case (
-        final String userId,
-        final String game,
-      ))
-        userId: game,
+    int? playingAt,
+    String? playingSig,
+  }) => {
+    'userId': userId,
+    'displayName': displayName,
+    key: ?playing,
+    if (playing != null) 'playingAt': ?playingAt,
+    if (playing != null) 'playingSig': ?playingSig,
   };
 
   /// What to publish, each time it changes: when the setting is turned on or

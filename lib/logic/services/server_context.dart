@@ -22,6 +22,7 @@ import '../cubits/soundboard/soundboard_cubit.dart';
 import '../cubits/vault/vault_cubit.dart';
 import '../cubits/voice_listeners/voice_listeners_cubit.dart';
 import 'activity_status.dart';
+import 'claim_signer.dart';
 import 'share_about_keys.dart';
 import 'share_about_offers.dart';
 
@@ -77,11 +78,20 @@ class ServerContext {
   }) {
     // What our entry here says we are playing (#25), from the setting and
     // the game.
+    final crypto = CryptoRepository();
+    // Signs our game and voice place here, and checks everybody else's.
+    final signer = ClaimSigner(
+      serverId: serverId,
+      session: session,
+      vaultCubit: vaultCubit,
+      crypto: crypto,
+    );
     final presence =
         ChannelPresenceCubit(
           livekitCubit: livekitCubit,
           session: session,
           serverId: serverId,
+          signer: signer,
         )..watchPlaying(
           ActivityStatus.changes(
             on: appCubit.stream.map((state) => state.showPlaying),
@@ -99,6 +109,11 @@ class ServerContext {
     // no page has reached. Resolving them is what keeps the sidebar's Online
     // group from being "the online people who sort early in the alphabet".
     members.watchPresence(presence.stream.map((state) => state.onlineUserIds));
+    // Their sign-in keys, which a game in presence is checked against.
+    presence.watchKeys(
+      members.stream.map((state) => state.signingKeys).distinct(identical),
+      initial: members.state.signingKeys,
+    );
     // And everybody in a call here, named and pictured — including a bot,
     // which is told apart by its row before its sound can be read.
     members.watchPresence(
@@ -133,7 +148,6 @@ class ServerContext {
       );
     // What each member's share says it shows (#24): from the call's
     // connections for the call here, from the voice list for the rest.
-    final crypto = CryptoRepository();
     final keys = ShareAboutKeys(
       serverId: serverId,
       session: session,

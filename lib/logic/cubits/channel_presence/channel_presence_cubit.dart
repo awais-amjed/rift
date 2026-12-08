@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart'
     show RemoteParticipant, TrackSource;
+import 'package:rift_crypto/rift_crypto.dart' show ClaimSignature;
 import 'package:supabase/supabase.dart';
 
 import '../../../data/apis/voice_api.dart';
@@ -17,15 +18,19 @@ import '../../../data/repositories/voice_region_probe.dart';
 import '../../helper_methods.dart';
 import '../../services/activity_status.dart';
 import '../../services/call_start_times.dart';
+import '../../services/claim_signer.dart';
 import '../../services/presence_ration.dart';
 import '../../services/server_realtime.dart';
 import '../../services/share_presence.dart';
+import '../../services/signed_game.dart';
 import '../../services/steady_clock.dart';
 import '../../services/voice_broadcast.dart';
 import '../../services/voice_locations.dart';
 import '../livekit/livekit_cubit.dart';
 
 part 'channel_presence_location.dart';
+part 'channel_presence_picture.dart';
+part 'channel_presence_playing.dart';
 part 'channel_presence_room.dart';
 part 'channel_presence_state.dart';
 part 'channel_presence_tracking.dart';
@@ -46,9 +51,12 @@ part 'channel_presence_tracking.dart';
 /// publishes per 30 seconds and kills the channel on the sixth (see
 /// [_PresenceTrackingMixin] for what that failure looks like from in here). A
 /// budget that small is only safe for something that doesn't move, so the entry
-/// says `{userId, displayName}` and is published once per connection. What it
-/// buys in return is the thing nothing else here can do: **when the socket dies
-/// the entry dies with it**, and every other member is told.
+/// says `{userId, displayName}` and is published once per connection, and again
+/// only when the game we are playing changes (#25, signed by us:
+/// [_PlayingMixin]). Nothing else in it is signed, so anybody can make anybody
+/// look online; what a name or a game says is taken from elsewhere or checked.
+/// What presence buys in return is the thing nothing else here can do: **when
+/// the socket dies the entry dies with it**, and every other member is told.
 ///
 /// **Location** rides an ordinary broadcast on `voice:<serverId>`, one message
 /// per hop, because people change voice channels constantly and broadcast has
@@ -59,14 +67,24 @@ part 'channel_presence_tracking.dart';
 /// gets to say it left, and doesn't have to — it drops off presence, and its
 /// last known location stops being believed.
 class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
-    with _PresenceTrackingMixin, _RoomPeopleMixin, _VoiceLocationMixin {
+    with
+        _PlayingMixin,
+        _PresenceTrackingMixin,
+        _RoomPeopleMixin,
+        _VoiceLocationMixin {
   @override
   final SessionRepository _session;
   @override
   final LiveKitCubit _livekitCubit;
 
   /// The server this is about.
+  @override
   final String _serverId;
+
+  /// Signs our game and checks everybody else's; null signs nothing, and
+  /// shows nobody's game.
+  @override
+  final ClaimSigner? _signer;
   @override
   final VoiceRegionProbe _probe;
 
@@ -96,16 +114,6 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
   Map<String, String> _names = const {};
   Set<String> _online = const {};
 
-  /// What each entry says its member is playing, kept as the same map while
-  /// nobody's changes, so a reader selecting it redraws only for a change.
-  Map<String, String> _playingById = const {};
-
-  /// What ours should say (#25): the game while the setting is on. Fed by
-  /// [watchPlaying].
-  @override
-  String? _playing;
-  StreamSubscription<String?>? _playingSub;
-
   /// What has answered since the server was opened — see
   /// [ChannelPresenceState.onlineKnown]. Kept through a rebuild, like the
   /// state it vouches for.
@@ -132,9 +140,11 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     required LiveKitCubit livekitCubit,
     required SessionRepository session,
     required String serverId,
+    ClaimSigner? signer,
   }) : _session = session,
        _livekitCubit = livekitCubit,
        _serverId = serverId,
+       _signer = signer,
        _probe = session.regionProbe,
        super(const ChannelPresenceState()) {
     _serverSub = session.changes.listen((_) => _onServerChanged());
@@ -146,26 +156,6 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     _returnSub = session.realtime.returned.listen((_) => _rebuildNow());
     // Bootstrap with current state
     _onServerChanged();
-  }
-
-  // ── Activity status ──────────────────────────────────────────────────────
-
-  /// Puts [playing]'s game in our presence entry, starting from [initial].
-  ///
-  /// A change is published again, within the ration, like the entry itself.
-  /// One sent while a publish is still out waits for its answer
-  /// ([_publishPending] looks again then), since a second one queued behind
-  /// it would never go.
-  void watchPlaying(Stream<String?> playing, {String? initial}) {
-    _playing = initial;
-    unawaited(_playingSub?.cancel());
-    _playingSub = playing.listen((game) {
-      if (game == _playing) return;
-      _playing = game;
-      if (_publishing) return;
-      _tracked = false;
-      _ensureTracked();
-    });
   }
 
   // ── Server changes ───────────────────────────────────────────────────────
@@ -311,6 +301,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     );
   }
 
+  @override
   void _syncPresence() {
     if (isClosed) return;
     final entries = _channel?.presenceState() ?? <SinglePresenceState>[];
@@ -328,8 +319,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
       }
     }
     _names = names;
-    final playing = ActivityStatus.playingIn(payloads);
-    if (!mapEquals(playing, _playingById)) _playingById = playing;
+    unawaited(_readPlaying(payloads));
     if (!_onlineKnown && _openedAt != null) {
       // The wait the member list shows dots for, from opening the server to
       // the first answer: the joins' own lines say which part of it they were.
@@ -360,70 +350,12 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     _emit();
   }
 
-  /// Joins the two transports into the one picture the UI reads.
+  /// Joins the two transports into the one picture the UI reads
+  /// ([_picture]).
   @override
   void _emit() {
     if (isClosed) return;
-    // Mid-rebuild there are no locations to read, and treating that as every
-    // channel emptying would restart every timer.
-    if (_voice != null) {
-      // Our own place comes from our own call, never from the locations: a
-      // roster can seed us somewhere a previous session of ours died, and
-      // our own "nowhere" goes to everyone else, not back to us.
-      final occupied = {
-        for (final entry in VoiceLocations.rosters(
-          locations: _voice!.locations,
-          online: _online,
-          excluding: _server?.user?.id,
-        ).entries)
-          if (entry.value.isNotEmpty) entry.key,
-        ?_ownChannel,
-      };
-      _starts = _starts.update(occupied, SteadyClock.now());
-    }
-    final byChannel = VoiceLocations.rosters(
-      locations: _voice?.locations ?? const {},
-      online: _online,
-      // Our own channel is drawn from live LiveKit participants; without this
-      // we'd be listed twice in the call we're actually in.
-      excluding: _server?.user?.id,
-    );
-
-    if (_voice?.rosterRead ?? false) _rosterRead = true;
-
-    final sharing = _voice?.sharing ?? const <String>{};
-    final sealedAbouts = _voice?.abouts ?? const <String, String>{};
-    final abouts = <String, String>{};
-    final rosters = <String, List<PresenceUser>>{};
-    for (final entry in byChannel.entries) {
-      rosters[entry.key] = [
-        for (final userId in entry.value)
-          if (_names[userId] case final name?)
-            PresenceUser(
-              userId: userId,
-              displayName: name,
-              isSharingScreen: sharing.contains(userId),
-            ),
-      ]..sort((a, b) => a.displayName.compareTo(b.displayName));
-      for (final user in rosters[entry.key]!) {
-        if (sealedAbouts[user.userId] case final about?) {
-          abouts[user.userId] = about;
-        }
-      }
-    }
-
-    emit(
-      ChannelPresenceState(
-        channelPresence: rosters,
-        onlineUserIds: _online,
-        callStartedAt: _starts.started,
-        regionLoad: _regionLoad,
-        onlineKnown: _onlineKnown,
-        voiceKnown: _onlineKnown && _rosterRead,
-        abouts: abouts,
-        playing: _playingById,
-      ),
-    );
+    emit(_picture());
   }
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
@@ -433,7 +365,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     await _serverSub?.cancel();
     await _lkSub?.cancel();
     await _returnSub?.cancel();
-    await _playingSub?.cancel();
+    await _closePlaying();
     _rebuildTimer?.cancel();
     // Held by a call that has just ended, the context can close before the
     // call's own "nowhere" reaches us, and everybody here would see us in

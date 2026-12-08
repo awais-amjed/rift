@@ -960,6 +960,14 @@ game closes, the setting goes off, or the app does. A change is one more
 rationed presence publish (`PresenceRation`); games start and stop too
 seldom for that to matter. What another app says is cut to 64 characters. Driven on Linux
 Dec 8 2026 with two clients (`TESTING.md`).
+Presence takes any member's word for whose entry it is, so the game is **signed**: with
+your sign-in key for that server, dated by the server's clock, when it changes and again
+after 20 hours (`SignedGame`, `ClaimSigner`, `WIRE.md` §9). Others show it only with a good
+signature at most a day old, checked against the key the member list holds for you. A member
+can no longer put a game under somebody else's name; the most a copied entry can do is bring
+back one they really played that day. Being online is not signed — proving it would mean
+re-signing on a timer, and every re-sign reaches everybody online. The signature is not yet
+driven between two clients.
 
 **CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in
 CS2" on, Rift writes a Game State Integration file into CS2's `cfg` folder, and

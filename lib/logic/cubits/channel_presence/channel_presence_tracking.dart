@@ -18,14 +18,14 @@ part of 'channel_presence_cubit.dart';
 /// which is nowhere near that limit. Anything that changes more often than a
 /// game does belongs on a broadcast, as locations do; the rationing below is
 /// what keeps a mistake there from closing the channel.
-mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
+mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState>, _PlayingMixin {
   /// The server this entry is on.
+  @override
   Server? get _server;
   RealtimeChannel? get _channel;
   bool get _subscribed;
 
   /// What the entry should say we are playing.
-  String? get _playing;
 
   /// What the last publish said we were, to compare with [_playing] once it
   /// has answered.
@@ -44,6 +44,7 @@ mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
   Timer? _publishTimer;
   final List<DateTime> _recentPublishes = [];
   bool _hasPending = false;
+  @override
   bool _publishing = false;
 
   Timer? _rebuildTimer;
@@ -64,6 +65,7 @@ mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
   }
 
   /// Publishes our presence entry if the server hasn't got one.
+  @override
   void _ensureTracked() {
     if (isClosed || _hasPending || _tracked) return;
     if (_channel == null || !_subscribed) return;
@@ -114,11 +116,16 @@ mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
     try {
       // Location is deliberately absent — it lives on the broadcast topic.
       _sentPlaying = _playing;
+      // Unsigned, a game would be shown to nobody, so it goes signed or not
+      // at all.
+      final game = await _signedPlaying();
       result = await _channel?.track(
         ActivityStatus.entry(
           userId: user.id,
           displayName: user.displayName,
-          playing: _sentPlaying,
+          playing: game?.game,
+          playingAt: game?.at,
+          playingSig: game?.sig,
         ),
       );
     } catch (_) {}
