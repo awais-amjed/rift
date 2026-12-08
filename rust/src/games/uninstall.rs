@@ -1,10 +1,12 @@
-//! Games from GOG, Battle.net, Ubisoft Connect, the EA app, Riot and
-//! Rockstar on Windows: each installs its games as programs Windows can
+//! Games from GOG, Battle.net, Ubisoft Connect, the EA app, Riot, Rockstar
+//! and Amazon on Windows: each installs its games as programs Windows can
 //! remove, so each game has an entry in Windows' list of installed programs
 //! with its name and folder, and something in the entry says which launcher
 //! put it there. The rules are Playnite's (MIT, JosefNemec/PlayniteExtensions,
 //! `GogLibrary`, `BattleNetLibrary`, `UplayLibrary`,
-//! `RockstarGamesLibrary`); EA's and Riot's follow the same pattern.
+//! `RockstarGamesLibrary`); EA's, Riot's and Amazon's follow the same pattern,
+//! and are not yet checked against a real install (Playnite reads Amazon's
+//! own database instead, which would need SQLite).
 
 // What reads the records runs on Windows alone; the rest is tested everywhere.
 #![cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -51,6 +53,8 @@ pub(super) fn install(entry: &Entry, ubisoft_dir: impl Fn(&str) -> Option<String
         argument(&uninstall, "--uninstall-product=").filter(|_| uninstall.contains("riotclientservices"))
     {
         format!("riot:{product}")
+    } else if let Some(id) = argument(&uninstall, "-p ").filter(|_| uninstall.contains("amazon game remover")) {
+        format!("amazon:{id}")
     } else if uninstall.contains(r"\eainstaller\") {
         format!("ea:{}", entry.key.to_lowercase())
     } else {
@@ -244,6 +248,18 @@ mod tests {
             r"C:\Program Files\Electronic Arts\EA Desktop",
         );
         assert_eq!(found(&app), None);
+    }
+
+    #[test]
+    fn an_amazon_game() {
+        let game = entry(
+            "AmazonGames/Lost Ark",
+            "Lost Ark",
+            "Amazon Games",
+            r#""C:\Users\u\AppData\Local\Amazon Games\App\Amazon Game Remover.exe" -m Game -p 8ce1b9e2-1d7a-4d84"#,
+            r"C:\Amazon Games\Library\Lost Ark",
+        );
+        assert_eq!(found(&game), Some(("amazon:8ce1b9e2-1d7a-4d84".into(), "Lost Ark".into())));
     }
 
     #[test]

@@ -7,9 +7,11 @@
 //! A Steam game runs from a library's `steamapps/common/<folder>`, and the
 //! library's app manifest names it ([steam]). Other launchers record each
 //! game's folder and name too ([installs]): Epic's manifests ([epic]) and
-//! Windows' list of installed programs for GOG, Battle.net, Ubisoft, EA, Riot
-//! and Rockstar ([uninstall]) on Windows, Heroic's lists on Linux, and a GOG
-//! game's own info file under Wine ([heroic]). A few games no launcher
+//! Windows' list of installed programs for GOG, Battle.net, Ubisoft, EA,
+//! Riot, Rockstar and Amazon ([uninstall]) on Windows, Heroic's lists on
+//! Linux, a GOG game's own info file under Wine ([heroic]), and games added
+//! to Steam by hand ([shortcuts]). The Xbox app's games are found by their
+//! folder, as Steam's are ([xbox]). A few games no launcher
 //! records are matched by file name from a short list ([listed]). The
 //! processes come from `sysinfo`, which opens each one once.
 //!
@@ -20,9 +22,11 @@ mod epic;
 mod heroic;
 mod installs;
 mod listed;
+mod shortcuts;
 mod steam;
 mod uninstall;
 mod wine;
+mod xbox;
 #[cfg(target_os = "windows")]
 mod windows;
 
@@ -116,7 +120,7 @@ pub(crate) fn running() -> Vec<Game> {
     seen.processes.retain(|pid, _| alive.contains(pid));
     if !fresh.is_empty() && read_at.elapsed() > STALE {
         seen.roots = steam::roots();
-        seen.installs = launcher_installs();
+        seen.installs = launcher_installs(&seen.roots);
         *read_at = Instant::now();
     }
     for (pid, exe, paths) in fresh {
@@ -173,14 +177,15 @@ pub(crate) fn icon(key: &str) -> Option<Vec<u8>> {
 fn seen(guard: &mut Option<(Seen, Instant)>) -> Option<&mut (Seen, Instant)> {
     if guard.is_none() {
         let system = System::new().ok()?;
+        let roots = steam::roots();
         *guard = Some((
             Seen {
                 system,
                 processes: HashMap::new(),
                 games: HashMap::new(),
                 icons: HashMap::new(),
-                roots: steam::roots(),
-                installs: launcher_installs(),
+                installs: launcher_installs(&roots),
+                roots,
             },
             Instant::now(),
         ));
@@ -227,6 +232,9 @@ fn identify_in(path: &str, roots: &[PathBuf], installs: &installs::Installs) -> 
         };
         return Some(found(key, game.name, game.appid));
     }
+    if let Some((key, name)) = xbox::game(path) {
+        return Some(found(key, name, None));
+    }
     if let Some(install) = installs.game(path) {
         return Some(found(install.key.clone(), install.name.clone(), None));
     }
@@ -240,9 +248,9 @@ fn identify_in(path: &str, roots: &[PathBuf], installs: &installs::Installs) -> 
 }
 
 /// Every game another launcher than Steam has installed here.
-fn launcher_installs() -> installs::Installs {
-    #[allow(unused_mut)]
-    let mut all = Vec::new();
+fn launcher_installs(roots: &[PathBuf]) -> installs::Installs {
+    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(unused_mut))]
+    let mut all = shortcuts::installs(roots);
     #[cfg(target_os = "windows")]
     {
         all.extend(epic::installs());
