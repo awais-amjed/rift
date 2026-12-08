@@ -56,3 +56,38 @@ fn games_live_a_program_in_a_library_is_its_game() {
     assert_eq!(game.pids, vec![child.id()]);
     assert!(after.iter().all(|game| game.key != "steam:4000001"));
 }
+
+/// A launch script that replaces itself with the game (`exec`) keeps its pid:
+/// the program it became is found all the same.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn games_live_a_script_that_becomes_the_game_is_found() {
+    let library = std::env::temp_dir().join(format!("rift-games-exec-{}", std::process::id()));
+    let folder = library.join("steamapps/common/Exec Game");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        library.join("steamapps/appmanifest_4000002.acf"),
+        "\"AppState\"\n{\n\t\"appid\"\t\t\"4000002\"\n\t\"name\"\t\t\"An Exec Game\"\n\t\"installdir\"\t\t\"Exec Game\"\n}\n",
+    )
+    .unwrap();
+    let program = folder.join("execgame");
+    std::fs::copy("/usr/bin/sleep", &program).unwrap();
+    let script = format!("sleep 0.6; exec '{}' 30", program.display());
+    let mut child = std::process::Command::new("/bin/sh").arg("-c").arg(&script).spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+
+    let before = running();
+    std::thread::sleep(std::time::Duration::from_millis(900));
+    let after = running();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    std::fs::remove_dir_all(&library).unwrap();
+
+    assert!(before.iter().all(|game| game.key != "steam:4000002"));
+    let game = after
+        .iter()
+        .find(|game| game.key == "steam:4000002")
+        .expect("the script's new program was not found");
+    assert_eq!(game.pids, vec![child.id()]);
+}

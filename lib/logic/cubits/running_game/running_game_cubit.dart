@@ -25,6 +25,7 @@ class RunningGameCubit extends Cubit<RunningGameState> {
 
   final Future<List<PlayedGame>> Function() _scan;
   final Future<Uint8List?> Function(String key) _icon;
+  final Future<void> Function() _forget;
 
   int _holds = 0;
   Timer? _timer;
@@ -33,8 +34,10 @@ class RunningGameCubit extends Cubit<RunningGameState> {
   RunningGameCubit({
     Future<List<PlayedGame>> Function()? scan,
     Future<Uint8List?> Function(String key)? icon,
+    Future<void> Function()? forget,
   }) : _scan = scan ?? RunningGames.scan,
        _icon = icon ?? RunningGames.icon,
+       _forget = forget ?? RunningGames.forget,
        super(const RunningGameState());
 
   /// Starts looking, if nothing else had it looking. Each [hold] is undone
@@ -54,6 +57,8 @@ class RunningGameCubit extends Cubit<RunningGameState> {
     _timer?.cancel();
     _timer = null;
     if (!isClosed) emit(const RunningGameState());
+    // A scan still running lets go as it ends, or it would keep all again.
+    if (!_scanning) unawaited(_forget());
   }
 
   /// Looks once now. One scan at a time: a slow one is not stacked on.
@@ -90,6 +95,8 @@ class RunningGameCubit extends Cubit<RunningGameState> {
       }
     } finally {
       _scanning = false;
+      // Released while it ran: let go now, as [release] could not.
+      if (_holds == 0) unawaited(_forget());
     }
   }
 

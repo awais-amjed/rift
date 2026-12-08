@@ -24,11 +24,12 @@ struct LegendaryGame {
     is_dlc: bool,
 }
 
-/// Heroic's `gog_store/installed.json`.
+/// Heroic's `gog_store/installed.json`. Each game is read on its own, so one
+/// Heroic wrote badly leaves the rest.
 #[derive(Deserialize)]
 struct GogInstalled {
     #[serde(default)]
-    installed: Vec<GogGame>,
+    installed: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -38,11 +39,14 @@ struct GogGame {
     install_path: String,
 }
 
-/// GOG's own file in a game's folder.
+/// GOG's own file in a game's folder. A game's DLC each have one too, in
+/// the same folder, naming the game as their root.
 #[derive(Deserialize)]
 struct GogInfo {
     #[serde(rename = "gameId")]
     game_id: String,
+    #[serde(rename = "rootGameId")]
+    root_game_id: Option<String>,
     name: String,
 }
 
@@ -74,11 +78,13 @@ pub(super) fn installs() -> Vec<Install> {
 }
 
 fn epic_games(text: &str) -> Vec<Install> {
-    let Ok(games) = serde_json::from_str::<HashMap<String, LegendaryGame>>(text) else {
+    // Each game on its own, so one Legendary wrote badly leaves the rest.
+    let Ok(games) = serde_json::from_str::<HashMap<String, serde_json::Value>>(text) else {
         return Vec::new();
     };
     games
         .into_iter()
+        .filter_map(|(app, game)| Some((app, serde_json::from_value::<LegendaryGame>(game).ok()?)))
         .filter(|(_, game)| !game.is_dlc)
         .filter_map(|(app, game)| Install::new(&game.install_path, format!("epic:{app}"), &game.title))
         .collect()
@@ -90,6 +96,7 @@ fn gog_games(text: &str) -> Vec<Install> {
     };
     list.installed
         .into_iter()
+        .filter_map(|game| serde_json::from_value::<GogGame>(game).ok())
         .filter_map(|game| {
             let folder = Path::new(&game.install_path);
             // Named by GOG's own file where there is one; a game for Linux
@@ -117,10 +124,13 @@ pub(super) fn gog_above(path: &str) -> Option<(String, String)> {
     None
 }
 
-/// The `(id, name)` in a folder's `goggame-<id>.info`, if it has one.
+/// The `(id, name)` in a folder's `goggame-<id>.info`, if it has one: the
+/// game's own, not one of its DLC's beside it.
 fn gog_info(folder: &Path) -> Option<(String, String)> {
-    let entries = std::fs::read_dir(folder).ok()?;
-    for entry in entries.flatten() {
+    let mut entries: Vec<_> = std::fs::read_dir(folder).ok()?.flatten().collect();
+    entries.sort_by_key(|entry| entry.file_name());
+    let mut any = None;
+    for entry in entries {
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if !(name.starts_with("goggame-") && name.ends_with(".info")) {
@@ -131,12 +141,16 @@ fn gog_info(folder: &Path) -> Option<(String, String)> {
         };
         if let Ok(info) = serde_json::from_str::<GogInfo>(&text) {
             let name = super::installs::clean_name(&info.name);
-            if !name.is_empty() {
+            if name.is_empty() {
+                continue;
+            }
+            if info.root_game_id.as_ref().is_none_or(|root| *root == info.game_id) {
                 return Some((info.game_id, name));
             }
+            any.get_or_insert((info.game_id, name));
         }
     }
-    None
+    any
 }
 
 #[cfg(test)]
@@ -198,5 +212,42 @@ mod tests {
             Some(("gog:1207664663".to_string(), "The Witcher 3: Wild Hunt".to_string()))
         );
         assert_eq!(not_gog, None);
+    }
+
+    #[test]
+    fn a_gog_game_with_dlc_is_named_for_the_game() {
+        let root = std::env::temp_dir().join(format!("rift-gogdlc-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        // DLC files sort before and after the game's own.
+        for (id, name) in [("1000", "Game: Soundtrack"), ("2000", "The Game"), ("3000", "Game: Expansion")] {
+            std::fs::write(
+                root.join(format!("goggame-{id}.info")),
+                format!(r#"{{"gameId": "{id}", "rootGameId": "2000", "name": "{name}"}}"#),
+            )
+            .unwrap();
+        }
+        let found = gog_info(&root);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, Some(("2000".to_string(), "The Game".to_string())));
+    }
+
+    #[test]
+    fn one_broken_entry_leaves_the_others() {
+        let epic = epic_games(
+            r#"{
+                "Sugar": {"title": "Rocket League", "install_path": "/g/rl"},
+                "Broken": {"title": 7},
+                "Fn": {"title": "Fortnite", "install_path": "/g/fn"}
+            }"#,
+        );
+        let mut keys: Vec<&str> = epic.iter().map(|install| install.key.as_str()).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["epic:Fn", "epic:Sugar"]);
+
+        let gog = gog_games(
+            r#"{"installed": [{"appName": "1"}, {"appName": "2", "install_path": "/g/two"}]}"#,
+        );
+        assert_eq!(gog.len(), 1);
+        assert_eq!(gog[0].key, "gog:2");
     }
 }

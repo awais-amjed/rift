@@ -3,6 +3,7 @@
 //! that folder is and what it is called. Steam's installs, libraries and
 //! manifests are read by `steamlocate`; the path rule is ours.
 
+use super::installs::Install;
 use std::path::{Path, PathBuf};
 
 /// A game found in a Steam library.
@@ -35,21 +36,23 @@ pub(super) fn in_library(path: &str) -> Option<(PathBuf, String)> {
 /// Steam's own programs that run from `steamapps/common` but are no game:
 /// Proton and the runtimes a Linux game runs inside, by folder name.
 pub(super) fn is_tool_folder(folder: &str) -> bool {
-    const TOOLS: [&str; 5] = [
-        "proton",
+    const TOOLS: [&str; 4] = [
         "steamlinuxruntime",
         "steam linux runtime",
         "steamworks shared",
         "steamworks common redistributables",
     ];
     let folder = folder.to_lowercase();
-    TOOLS.iter().any(|tool| folder.starts_with(tool))
+    // Proton's folders are "Proton", "Proton 9.0", "Proton - Experimental";
+    // a game called "Protonaut" is a game.
+    let proton = folder == "proton" || folder.starts_with("proton ");
+    proton || TOOLS.iter().any(|tool| folder.starts_with(tool))
 }
 
 /// Apps sold on Steam that run for hours beside everything else and are not
 /// played: shown as "Playing", they would say so all day.
 pub(super) fn is_not_a_game(appid: u32) -> bool {
-    const APPS: [u32; 7] = [
+    const APPS: [u32; 13] = [
         431960,  // Wallpaper Engine
         250820,  // SteamVR
         993090,  // Lossless Scaling
@@ -57,6 +60,12 @@ pub(super) fn is_not_a_game(appid: u32) -> bool {
         1905180, // OBS Studio
         388080,  // Borderless Gaming
         367670,  // Controller Companion
+        365670,  // Blender
+        280680,  // Krita
+        431730,  // Aseprite
+        404790,  // Godot Engine
+        1670460, // GameMaker
+        1325860, // VTube Studio
     ];
     APPS.contains(&appid)
 }
@@ -102,6 +111,52 @@ fn in_manifests(library: &Path, folder: &str) -> Option<SteamGame> {
                 .filter(|name| !name.trim().is_empty())
                 .unwrap_or_else(|| folder.to_string()),
         })
+}
+
+/// Steam games whose folder in `steamapps/common` is a link to somewhere
+/// else (moved to another disk by hand): a running program's path is where
+/// the link points, which no library holds. Each is an install of that
+/// folder, keyed as a game found in its library would be.
+pub(super) fn linked_installs(roots: &[PathBuf]) -> Vec<Install> {
+    let mut libraries = Vec::new();
+    for root in roots {
+        if let Ok(paths) = steamlocate::SteamDir::from_dir(root).and_then(|steam| steam.library_paths()) {
+            libraries.extend(paths);
+        }
+    }
+    libraries.sort();
+    libraries.dedup();
+    linked_installs_in(&libraries, roots)
+}
+
+/// [linked_installs] over `libraries`.
+pub(super) fn linked_installs_in(libraries: &[PathBuf], roots: &[PathBuf]) -> Vec<Install> {
+    let mut installs = Vec::new();
+    for library in libraries {
+        let Ok(entries) = std::fs::read_dir(library.join("steamapps/common")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let is_link = entry.file_type().is_ok_and(|kind| kind.is_symlink());
+            let folder = entry.file_name().to_string_lossy().into_owned();
+            if !is_link || is_tool_folder(&folder) {
+                continue;
+            }
+            let Ok(target) = std::fs::canonicalize(entry.path()) else {
+                continue;
+            };
+            let game = game(library, &folder, roots);
+            if game.appid.is_some_and(is_not_a_game) {
+                continue;
+            }
+            let key = match game.appid {
+                Some(appid) => format!("steam:{appid}"),
+                None => format!("steamdir:{}", folder.to_lowercase()),
+            };
+            installs.extend(Install::new(&target.to_string_lossy(), key, &game.name));
+        }
+    }
+    installs
 }
 
 /// Every Steam install on this computer; more than one on Linux, where it
@@ -204,6 +259,11 @@ mod tests {
         assert!(is_tool_folder("Proton - Experimental"));
         assert!(is_tool_folder("SteamLinuxRuntime_sniper"));
         assert!(!is_tool_folder("Counter-Strike Global Offensive"));
+        // A game whose name begins like it is still a game.
+        assert!(!is_tool_folder("Protonaut"));
+        assert!(is_tool_folder("Proton"));
+        assert!(is_tool_folder("Proton Hotfix"));
+        assert!(is_tool_folder("Proton EasyAntiCheat Runtime"));
     }
 
     #[test]
@@ -240,5 +300,39 @@ mod tests {
                 name: "Some Folder".to_string()
             }
         );
+    }
+
+    #[test]
+    fn apps_for_making_things_are_no_games() {
+        for appid in [365670, 280680, 431730, 404790, 1670460, 1325860] {
+            assert!(is_not_a_game(appid), "{appid}");
+        }
+        assert!(!is_not_a_game(730));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_game_folder_moved_out_through_a_link_is_still_its_game() {
+        let root = std::env::temp_dir().join(format!("rift-steamlink-{}", std::process::id()));
+        let library = root.join("lib");
+        let moved = root.join("fast disk/Linked Game");
+        std::fs::create_dir_all(library.join("steamapps/common")).unwrap();
+        std::fs::create_dir_all(&moved).unwrap();
+        std::fs::write(
+            library.join("steamapps/appmanifest_4000003.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"4000003\"\n\t\"name\"\t\t\"A Linked Game\"\n\t\"installdir\"\t\t\"Linked Game\"\n}\n",
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(&moved, library.join("steamapps/common/Linked Game")).unwrap();
+        let installs = linked_installs_in(&[library.clone()], &[]);
+        let target = std::fs::canonicalize(&moved).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+
+        let found = super::super::installs::Installs(installs);
+        let game = found
+            .game(&target.join("bin/game").to_string_lossy(), false)
+            .expect("the linked folder was not found");
+        assert_eq!(game.key, "steam:4000003");
+        assert_eq!(game.name, "A Linked Game");
     }
 }

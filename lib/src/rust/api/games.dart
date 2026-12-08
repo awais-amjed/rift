@@ -19,6 +19,13 @@ Future<List<RunningGame>> runningGames() =>
 Future<Uint8List?> runningGameIcon({required String key}) =>
     RustLib.instance.api.crateApiGamesRunningGameIcon(key: key);
 
+/// Lets go of what the scans kept, once nothing looks any more. On Windows
+/// that is a handle to every process that ran at the last scan, which kept
+/// each one's record alive in Windows after it ended, until the next call.
+/// The next [running_games] reads every process again.
+Future<void> forgetRunningGames() =>
+    RustLib.instance.api.crateApiGamesForgetRunningGames();
+
 /// CS2's `cfg` folder, where its Game State Integration files go, if CS2 is
 /// installed through Steam here; null otherwise, and always on the Mac and
 /// phones, which CS2 does not run on.

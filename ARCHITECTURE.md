@@ -931,14 +931,19 @@ list of installed programs for GOG, Battle.net, Ubisoft, EA, Riot, Rockstar
 and Amazon, read the way Playnite reads it; on Linux Heroic's lists, and a GOG
 game's own info file; anywhere, games added to Steam by hand, counted only
 when Steam started them, since anything can be added); an Xbox app game by its
-`XboxGames` folder; a few others by program name. It reads the running
-programs and what the launchers record, and only while you are in a call. With
+`XboxGames` folder; a few others by program name. A Steam game folder moved
+elsewhere through a link counts as its game. It reads the running
+programs and what the launchers record, and only while you are in a call; on
+Linux and the Mac a program is looked at again when it becomes another
+(`exec`, as launch scripts do), and when the scans stop what they kept is let
+go (on Windows, a handle to each process). With
 several games running, all are known, the one started last first. Nothing about
 it leaves the computer by itself, nor goes in the app's log: each feature built
 on it (what a share shows,
 an activity status, a "Share this game" button, CS2's dead players) says what
 it sends and to whom. Windows, Linux and the Mac; Linux sees Proton and Wine
-games through the Windows program Wine runs. Discord's list of detectable games
+games through the Windows program Wine runs, on Linux where Wine loaded it
+from when it is inside a prefix (`C:`). Discord's list of detectable games
 is not used: it is Discord's data, behind terms that forbid taking it.
 
 **CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in

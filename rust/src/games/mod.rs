@@ -39,7 +39,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 /// A game that is running, and the processes running it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,12 +91,44 @@ pub(crate) fn running() -> Vec<Game> {
     let Some((seen, read_at)) = seen(&mut guard) else {
         return Vec::new();
     };
-    let mut kind = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
-    if cfg!(not(target_os = "windows")) {
-        kind = kind.with_cmd(UpdateKind::OnlyIfNotSet);
-    }
+    // On Linux and the Mac a process can become another program and keep its
+    // pid (`exec`, which launch scripts end with), so where it runs from is
+    // read every scan there, one link per process (8.8 → 8.9 ms a scan for
+    // 443 processes, Dec 8 2026). A Windows process never changes program,
+    // and reading its path there means opening it, so once is enough.
+    let kind = if cfg!(target_os = "windows") {
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet)
+    } else {
+        ProcessRefreshKind::nothing()
+            .with_exe(UpdateKind::Always)
+            .with_cmd(UpdateKind::OnlyIfNotSet)
+    };
     seen.system
         .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+    // The command line is read once: every scan would cost another 2.6 ms.
+    // A process that has just become Wine's loader names its program there,
+    // so its own is read again.
+    let became_wine: Vec<Pid> = seen
+        .system
+        .processes()
+        .iter()
+        .filter(|(pid, process)| {
+            let exe = exe_path(process.exe()).unwrap_or_default();
+            wine::is_wine(&exe)
+                && seen
+                    .processes
+                    .get(&pid.as_u32())
+                    .is_some_and(|(before, _, _)| *before != exe)
+        })
+        .map(|(pid, _)| *pid)
+        .collect();
+    if !became_wine.is_empty() {
+        seen.system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&became_wine),
+            false,
+            ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
+        );
+    }
 
     let mut alive = HashSet::new();
     let mut fresh = Vec::new();
@@ -121,8 +153,15 @@ pub(crate) fn running() -> Vec<Game> {
             }
             paths.push(exe.clone());
             if wine::is_wine(&exe) {
-                let program = process.cmd().first().map(|arg| arg.to_string_lossy());
-                paths.extend(program.and_then(|program| wine::windows_program(&program)));
+                let cmd: Vec<String> =
+                    process.cmd().iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
+                if let Some(program) = wine::program_arg(&cmd) {
+                    // Off `Z:` the path is the prefix's: where Wine mapped it
+                    // from finds the folder a launcher recorded.
+                    #[cfg(target_os = "linux")]
+                    paths.extend(wine::linux_path(pid, program));
+                    paths.extend(wine::windows_program(program));
+                }
             }
             let parents = std::iter::successors(process.parent(), |parent| {
                 seen.system.process(*parent).and_then(|process| process.parent())
@@ -148,6 +187,12 @@ pub(crate) fn running() -> Vec<Game> {
     gather(seen)
 }
 
+/// Drops every process and game the scans kept ([running] reads them all
+/// again next time).
+pub(crate) fn forget() {
+    *SEEN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
 /// A process's executable path; none when it gave an empty one, as
 /// `sysinfo` does on Windows for a process it may not read.
 fn exe_path(exe: Option<&Path>) -> Option<String> {
@@ -170,10 +215,25 @@ fn gather(seen: &mut Seen) -> Vec<Game> {
         .filter_map(|(pid, (_, start, found))| found.as_ref().map(|found| (*pid, *start, found)))
         .collect();
     let games = order(&found);
-    for (_, _, found) in found {
-        seen.games.entry(found.key.clone()).or_insert_with(|| found.clone());
+    for (key, found) in first_processes(&found) {
+        seen.games.insert(key.to_string(), found.clone());
     }
     games
+}
+
+/// Each game's first process, which its icon is read from: the program it
+/// started as, not a helper it started after (a crash reporter, a launcher's
+/// updater). Started in the same second, the lower pid, so the answer never
+/// hangs on the order of a map.
+fn first_processes<'a>(found: &[(u32, u64, &'a Found)]) -> HashMap<&'a str, &'a Found> {
+    let mut first: HashMap<&str, (u64, u32, &Found)> = HashMap::new();
+    for &(pid, start, found) in found {
+        let entry = first.entry(found.key.as_str()).or_insert((start, pid, found));
+        if (start, pid) < (entry.0, entry.1) {
+            *entry = (start, pid, found);
+        }
+    }
+    first.into_iter().map(|(key, (_, _, found))| (key, found)).collect()
 }
 
 /// The games among `(pid, started, found)`, the one started last first: by
@@ -285,7 +345,9 @@ fn identify_in(
         return Some(found(key, name, None));
     }
     if let Some(install) = installs.game(path, from_steam) {
-        return Some(found(install.key.clone(), install.name.clone(), None));
+        // A Steam game reached through a link keeps Steam's icon.
+        let appid = install.key.strip_prefix("steam:").and_then(|id| id.parse().ok());
+        return Some(found(install.key.clone(), install.name.clone(), appid));
     }
     // A Windows program under Wine, from GOG however it was installed.
     if cfg!(not(target_os = "windows")) && path.to_ascii_lowercase().ends_with(".exe") {
@@ -298,8 +360,8 @@ fn identify_in(
 
 /// Every game another launcher than Steam has installed here.
 fn launcher_installs(roots: &[PathBuf]) -> installs::Installs {
-    #[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(unused_mut))]
     let mut all = shortcuts::installs(roots);
+    all.extend(steam::linked_installs(roots));
     #[cfg(target_os = "windows")]
     {
         all.extend(epic::installs());
@@ -372,6 +434,18 @@ mod tests {
         let keys: Vec<&str> = games.iter().map(|game| game.key.as_str()).collect();
         assert_eq!(keys, ["list:roblox", "steam:730"]);
         assert_eq!(games[1].pids, [50, 900]);
+    }
+
+    #[test]
+    fn a_games_icon_comes_from_its_first_process() {
+        let main = Found { exe: "/g/game".into(), ..found("steam:730") };
+        let helper = Found { exe: "/g/crashhandler".into(), ..found("steam:730") };
+        // The helper has the lower pid but started after the game.
+        let first = first_processes(&[(50, 300, &helper), (900, 100, &main)]);
+        assert_eq!(first.get("steam:730").map(|f| f.exe.as_str()), Some("/g/game"));
+        // Started in the same second: the lower pid, whatever the order given.
+        let first = first_processes(&[(900, 100, &main), (50, 100, &helper)]);
+        assert_eq!(first.get("steam:730").map(|f| f.exe.as_str()), Some("/g/crashhandler"));
     }
 
     #[test]

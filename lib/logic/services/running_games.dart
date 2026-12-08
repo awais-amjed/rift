@@ -41,6 +41,17 @@ class RunningGames {
     }
   }
 
+  /// Lets go of what the scans kept, once nothing scans: on Windows a handle
+  /// to every process that ran at the last one.
+  static Future<void> forget() async {
+    if (!supported) return;
+    try {
+      await rust.forgetRunningGames();
+    } catch (e) {
+      HelperMethods.printDebug('RunningGames: forget – $e');
+    }
+  }
+
   /// CS2's `cfg` folder, if CS2 is installed through Steam here (#27).
   /// Windows and Linux; CS2 has no Mac version.
   static Future<String?> cs2ConfigFolder() async {

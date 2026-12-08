@@ -449,7 +449,10 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   nothing internal may be `pub` there — internals are `pub(crate)` and live outside it.
 - `cfg(desktop)` (emitted by `rust/build.rs` for Windows/Linux/macOS) gates everything that
   touches LiveKit; per-OS code sits in its own file (`audio/linux.rs`, `audio/windows.rs`,
-  `thumbnail.rs`) gated at the `mod` line, not item by item.
+  `thumbnail.rs`) gated at the `mod` line, not item by item. Shared code
+  that calls into one gates that one statement (`#[cfg(target_os = "windows")]
+  paths.extend(windows::image_path(pid));` in `games/mod.rs`), never a copy of
+  the function around it.
 - Functions crossing the bridge return `Result<T, String>` — errors are plain strings for Dart.
 - Log with `log::` (`info!`/`warn!`), never `println!`: `init_app` installs a logger on every
   platform and stdout goes nowhere in a Windows release build. On Linux and Windows the same

@@ -48,6 +48,15 @@ pub fn running_game_icon(key: String) -> Option<Vec<u8>> {
     }
 }
 
+/// Lets go of what the scans kept, once nothing looks any more. On Windows
+/// that is a handle to every process that ran at the last scan, which kept
+/// each one's record alive in Windows after it ended, until the next call.
+/// The next [running_games] reads every process again.
+pub fn forget_running_games() {
+    #[cfg(desktop)]
+    crate::games::forget();
+}
+
 /// CS2's `cfg` folder, where its Game State Integration files go, if CS2 is
 /// installed through Steam here; null otherwise, and always on the Mac and
 /// phones, which CS2 does not run on.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fake_async/fake_async.dart';
@@ -12,22 +13,61 @@ void main() {
   late List<PlayedGame> running;
   late int scans;
   late List<String> iconReads;
+  late int forgets;
 
-  RunningGameCubit cubit() => RunningGameCubit(
-    scan: () async {
-      scans++;
-      return running;
-    },
-    icon: (key) async {
-      iconReads.add(key);
-      return icon;
-    },
-  );
+  RunningGameCubit cubit({Future<List<PlayedGame>> Function()? scan}) =>
+      RunningGameCubit(
+        scan:
+            scan ??
+            () async {
+              scans++;
+              return running;
+            },
+        icon: (key) async {
+          iconReads.add(key);
+          return icon;
+        },
+        forget: () async => forgets++,
+      );
 
   setUp(() {
     running = [];
     scans = 0;
     iconReads = [];
+    forgets = 0;
+  });
+
+  group('what the scan kept', () {
+    test('is let go when the last hold goes', () {
+      fakeAsync((async) {
+        final games = cubit();
+        games.hold();
+        games.hold();
+        async.flushMicrotasks();
+        games.release();
+        expect(forgets, 0);
+        games.release();
+        async.flushMicrotasks();
+        expect(forgets, 1);
+        games.close();
+      });
+    });
+
+    test('is let go only after a scan still running ends', () {
+      fakeAsync((async) {
+        final pending = Completer<List<PlayedGame>>();
+        final games = cubit(scan: () => pending.future);
+        games.hold();
+        async.flushMicrotasks();
+        games.release();
+        async.flushMicrotasks();
+        expect(forgets, 0);
+        pending.complete(const []);
+        async.flushMicrotasks();
+        expect(forgets, 1);
+        games.close();
+      });
+    });
   });
 
   test('looks at nothing until held', () {
