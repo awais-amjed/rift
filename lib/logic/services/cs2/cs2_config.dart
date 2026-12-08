@@ -103,6 +103,36 @@ class Cs2Config {
     }
   }
 
+  /// Writes the file again if it is gone or says something else: deleted by
+  /// hand, or CS2 reinstalled or moved to another library while the report
+  /// stayed on. Answers whether it wrote it. A CS2 already running reads it
+  /// the next time it starts.
+  static Future<bool> ensure(String token) async {
+    final folder = await RunningGames.cs2ConfigFolder();
+    if (folder == null) return false;
+    try {
+      return await ensureIn(folder, token, profileSuffix);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// [ensure] in [folder], as profile [suffix].
+  @visibleForTesting
+  static Future<bool> ensureIn(
+    String folder,
+    String token,
+    String suffix,
+  ) async {
+    final file = File('$folder${Platform.pathSeparator}${fileNameFor(suffix)}');
+    final wanted = text(port: portFor(suffix), token: token);
+    if (await file.exists() && await file.readAsString() == wanted) {
+      return false;
+    }
+    await file.writeAsString(wanted);
+    return true;
+  }
+
   /// Deletes the file, if CS2 and the file are still there.
   static Future<void> remove() async {
     final folder = await RunningGames.cs2ConfigFolder();

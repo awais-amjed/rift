@@ -994,6 +994,16 @@ the Mac app is not hardened (§8), so `DYLD_INSERT_LIBRARIES` gives such a
 program the same, and hashing the library before each load would not close
 it alone (review, Dec 5 2026).
 
+CS2's dead reports (§5) are a claim each person's Rift makes about
+themselves. A report counts only from the connection that sent it and only
+about that person (`DeadSignal`, `deadReportOf`), so a member can lower or
+mute nobody but themselves, and only for listeners who chose to. CS2 posts to
+a port on the loopback address alone, and a post counts only with the token in
+the file Rift wrote; another program of the same account could read that file
+and have your own Rift say you are dead, which only makes you quieter to
+others, as you could yourself. What the call learns is when you die and come
+back; the game, the map and everything else CS2 sends stay on the computer.
+
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches
 many of its roots only when its own TLS first needs one, which Dart's never

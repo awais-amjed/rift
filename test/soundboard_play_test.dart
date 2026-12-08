@@ -148,6 +148,7 @@ void main() {
       bool fromSelf = false,
       bool personMuted = false,
       double personVolume = 1.0,
+      double dead = 1.0,
     }) => SoundboardVolume.resolve(
       deafened: deafened,
       muted: muted,
@@ -155,6 +156,7 @@ void main() {
       fromSelf: fromSelf,
       personMuted: personMuted,
       personVolume: personVolume,
+      dead: dead,
     );
 
     test('somebody else\'s clip plays at this device\'s volume', () {
@@ -190,6 +192,18 @@ void main() {
       // `fromSelf` short-circuits before them, which is what stops a mute we
       // set against ourselves from ever mattering.
       expect(volume(fromSelf: true, personMuted: true), 0.6);
+    });
+
+    test('a dead CS2 player muted for us is silent on the soundboard too', () {
+      expect(volume(dead: 0), 0);
+    });
+
+    test('a dead CS2 player lowered for us is lowered there by as much', () {
+      expect(volume(globalVolume: 0.5, dead: 0.5), 0.25);
+    });
+
+    test('our own clip is ours whether or not we are dead', () {
+      expect(volume(fromSelf: true, dead: 0), 0.6);
     });
 
     test('the answer is always a volume, never out of range', () {

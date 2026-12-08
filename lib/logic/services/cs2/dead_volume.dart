@@ -22,3 +22,9 @@ double deadVolume({
   if (senderLowerTo != null && senderLowerTo < percent) percent = senderLowerTo;
   return CallVolume.personGain(percent / 100);
 }
+
+/// Whether somebody's speaking ring lights: they are talking and you hear
+/// them. A dead player muted for you ([dead] 0) talks to nobody you can
+/// hear, so a ring there says something that is not happening.
+bool showsSpeaking({required bool speaking, required double dead}) =>
+    speaking && dead > 0;

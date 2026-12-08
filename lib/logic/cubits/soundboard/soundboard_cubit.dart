@@ -330,6 +330,7 @@ class SoundboardCubit extends Cubit<SoundboardState>
           (setting?.muted ?? false) ||
           (userId != null && (livekit?.holdsVoiceOf(userId) ?? false)),
       personVolume: setting?.volume ?? 1.0,
+      dead: userId == null ? 1.0 : _livekitCubit?.deadFactorOf(userId) ?? 1.0,
     );
   }
 

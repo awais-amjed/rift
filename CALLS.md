@@ -3036,7 +3036,7 @@ clips' sealing and limit, the Clips card). Driven live on Linux on Nov 21
 (`TESTING.md`), the right channel's place in libwebrtc's buffer included,
 checked with a tone in one ear at a time.
 
-## CS2's dead players — [Built December 2026, Windows and Linux; not yet driven with CS2]
+## CS2's dead players — [Built December 2026, Windows and Linux; driven with CS2 on Linux Dec 8 2026, not yet on Windows]
 
 CS2 tells a program about one player only: the one on that computer's screen
 (Game State Integration; others' state goes only to spectators and casters).
@@ -3068,6 +3068,15 @@ running and they are in the call (`Cs2DeadListener`).
   kept by the connection that sent them (`deadReportOf` finds a person's), go
   when it leaves, and are all dropped when this Rift joins or rejoins the
   call, since everyone tells it again.
+- **The rest of a dead player follows their voice** (`deadFactorOf`): muted
+  for you, their speaking ring stays dark (`showsSpeaking`) and their
+  soundboard clips are silent; lowered, their clips are lowered by as much
+  (`SoundboardVolume.resolve`). A ring that lit for a voice you could not hear
+  said something that was not happening.
+- **The file is put back.** Each time CS2 starts beside the call, Rift writes
+  its file again if it is gone or says something else (`Cs2Config.ensure`):
+  deleted by hand, or CS2 reinstalled or moved to another library. A CS2
+  already running reads it the next time it starts.
 
 ## Receiving a call's audio — [Implemented October 2026]
 

@@ -387,7 +387,9 @@ class LiveKitCubit extends Cubit<LiveKitState>
         // The local user stays client-side: one analyser on our own mic, and
         // `update_interval` is a latency floor you'd feel on your own
         // indicator.
-        isSpeaking: p is LocalParticipant ? localIsSpeaking : p.isSpeaking,
+        isSpeaking: p is LocalParticipant
+            ? localIsSpeaking
+            : showsSpeaking(speaking: p.isSpeaking, dead: deadFactorOf(userId)),
         isMicrophoneEnabled: VoiceAttributes.isMicOpen(
           p,
           pushToTalkIdle: p is LocalParticipant ? _pushToTalkIdle : null,

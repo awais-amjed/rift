@@ -51,6 +51,8 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
       unawaited(_publishCs2());
     }
     _applyStoredSettings();
+    // A ring follows whether you hear them, which this may have changed.
+    _syncParticipants();
   }
 
   /// Somebody's report arrived, from their connection [identity].
@@ -143,10 +145,14 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
     if (publication.source != TrackSource.microphone) return 1.0;
     final identity = participant.identity;
     if (ParticipantIdentity.isShare(identity)) return 1.0;
-    final report = deadReportOf(
-      state.deadReports,
-      ParticipantIdentity.userIdOf(identity),
-    );
+    return deadFactorOf(ParticipantIdentity.userIdOf(identity));
+  }
+
+  /// How loud [userId]'s voice is for CS2's sake, by the rule in
+  /// [deadVolume]: 1 while they are alive or not playing. Their speaking
+  /// ring and their soundboard follow it too.
+  double deadFactorOf(String userId) {
+    final report = deadReportOf(state.deadReports, userId);
     if (report == null) return 1.0;
     return deadVolume(
       listener: _appCubit.state.deadPlayers,

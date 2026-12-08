@@ -58,4 +58,19 @@ void main() {
   test('Normal both ways is unchanged', () {
     expect(volume(normal), 1.0);
   });
+
+  group('the speaking ring', () {
+    test('lights for a voice you hear, lowered or not', () {
+      expect(showsSpeaking(speaking: true, dead: 1.0), isTrue);
+      expect(showsSpeaking(speaking: true, dead: 0.125), isTrue);
+    });
+
+    test('stays dark for a dead player muted for you', () {
+      expect(showsSpeaking(speaking: true, dead: 0.0), isFalse);
+    });
+
+    test('stays dark for somebody not talking', () {
+      expect(showsSpeaking(speaking: false, dead: 1.0), isFalse);
+    });
+  });
 }

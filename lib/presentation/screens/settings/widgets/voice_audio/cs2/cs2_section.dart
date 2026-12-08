@@ -29,7 +29,11 @@ class Cs2Section extends StatelessWidget {
         const SizedBox(height: 14),
         DeadChoice(
           title: 'When a player is dead',
-          description: 'For players whose Rift tells the call.',
+          // Whether you are dead too only your own report can say: without
+          // it the dead stay lowered for you after you die (`deadVolume`).
+          description:
+              'For players whose Rift tells the call. Dead players hear '
+              'each other when both Rifts tell it.',
           choices: DeadHearing.values,
           value: settings.hearing,
           percent: settings.hearingPercent,

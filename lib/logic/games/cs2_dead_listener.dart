@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/app/app_cubit.dart';
 import '../cubits/livekit/livekit_cubit.dart';
 import '../cubits/running_game/running_game_cubit.dart';
+import '../helper_methods.dart';
 import '../services/cs2/cs2_config.dart';
 import '../services/cs2/cs2_death_watch.dart';
 import '../services/cs2/cs2_receiver.dart';
@@ -36,7 +37,8 @@ class Cs2DeadListener extends StatefulWidget {
     required bool report,
     required String? token,
     required List<String> games,
-  }) => supported && inCall && report && token != null && games.contains(cs2Key);
+  }) =>
+      supported && inCall && report && token != null && games.contains(cs2Key);
 
   static bool get _supported => Cs2Config.supported;
 
@@ -93,6 +95,9 @@ class _Cs2DeadListenerState extends State<Cs2DeadListener> {
     });
     _timer = Timer.periodic(Cs2DeadListener._check, (_) => _tell());
     await receiver.start();
+    if (await Cs2Config.ensure(token)) {
+      HelperMethods.printDebug('Cs2: config file written again');
+    }
   }
 
   /// Tells the call where you stand now, and tries the port again if
@@ -125,7 +130,9 @@ class _Cs2DeadListenerState extends State<Cs2DeadListener> {
 
   @override
   void dispose() {
-    unawaited(_stop());
+    // Only what was started: where CS2 never runs the cubits were never read,
+    // and reading one now would look up a widget that is going away.
+    if (_receiver != null) unawaited(_stop());
     super.dispose();
   }
 

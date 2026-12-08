@@ -127,6 +127,9 @@ class SoundboardVolume {
   /// [setting] is what is stored against *that person's* soundboard, or null.
   /// [fromSelf] is a clip this device is playing at its own request — a press
   /// of our own, or the manage page's preview.
+  /// [dead] is CS2's factor on that person's voice (`deadVolume`, #27): a
+  /// dead player muted or lowered for us is muted or lowered here too, or
+  /// the soundboard would be a way round it.
   static double resolve({
     required bool deafened,
     required bool muted,
@@ -134,10 +137,11 @@ class SoundboardVolume {
     required bool fromSelf,
     bool personMuted = false,
     double personVolume = 1.0,
+    double dead = 1.0,
   }) {
     if (deafened) return 0;
     if (fromSelf) return globalVolume.clamp(0.0, 1.0);
-    if (muted || personMuted) return 0;
-    return (globalVolume * personVolume).clamp(0.0, 1.0);
+    if (muted || personMuted || dead <= 0) return 0;
+    return (globalVolume * personVolume * dead).clamp(0.0, 1.0);
   }
 }

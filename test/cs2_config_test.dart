@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/logic/services/cs2/cs2_config.dart';
@@ -73,6 +74,39 @@ void main() {
     test('the right token passes the post on', () {
       final post = Cs2Receiver.accept(body('right'), 'right');
       expect(post?['provider'], {'steamid': '1'});
+    });
+  });
+
+  group('Cs2Config.ensureIn', () {
+    late Directory folder;
+    setUp(() => folder = Directory.systemTemp.createTempSync('cs2cfg'));
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    File file() => File(
+      '${folder.path}${Platform.pathSeparator}${Cs2Config.fileNameFor('t')}',
+    );
+
+    test('writes the file when it is missing', () async {
+      expect(await Cs2Config.ensureIn(folder.path, 'tok', 't'), isTrue);
+      expect(
+        file().readAsStringSync(),
+        Cs2Config.text(port: Cs2Config.portFor('t'), token: 'tok'),
+      );
+    });
+
+    test('rewrites one with another token', () async {
+      file().writeAsStringSync(
+        Cs2Config.text(port: Cs2Config.portFor('t'), token: 'old'),
+      );
+      expect(await Cs2Config.ensureIn(folder.path, 'tok', 't'), isTrue);
+      expect(file().readAsStringSync(), contains('"token" "tok"'));
+    });
+
+    test('leaves one that is right alone', () async {
+      file().writeAsStringSync(
+        Cs2Config.text(port: Cs2Config.portFor('t'), token: 'tok'),
+      );
+      expect(await Cs2Config.ensureIn(folder.path, 'tok', 't'), isFalse);
     });
   });
 }
