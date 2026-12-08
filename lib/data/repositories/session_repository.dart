@@ -12,6 +12,7 @@ import '../classes/server.dart';
 import '../classes/server_details.dart';
 import '../enums/error_code.dart';
 import '../member_cache.dart';
+import '../server_clocks.dart';
 import 'attachment_repository.dart';
 import 'avatar_repository.dart';
 import 'secure_storage_repository.dart';
@@ -229,6 +230,7 @@ class SessionRepository {
       identity: identity,
       anonKey: anonKey,
     );
+    clocks.heard(serverId, response.serverTime);
     if (!response.success) {
       return (accessToken: null, error: response.error);
     }
@@ -374,6 +376,7 @@ class SessionRepository {
     }
 
     var response = await call(server.token);
+    clocks.heard(server.id, response.serverTime);
 
     if (_isSessionInvalid(response)) {
       final newToken = await reAuthenticate(server.id);
@@ -400,6 +403,10 @@ class SessionRepository {
   /// outlive every page and be shared by every `MembersApi`, which holds
   /// nothing.
   final MemberCache members = MemberCache();
+
+  /// How far each server's clock is from this device's, from the answers
+  /// [callFor] and [signIn] get: what signed claims are dated by.
+  final ServerClocks clocks = ServerClocks();
 
   // ── Where to hold a call ────────────────────────────────
 
