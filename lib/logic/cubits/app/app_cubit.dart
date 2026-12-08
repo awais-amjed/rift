@@ -9,6 +9,7 @@ import 'package:json_annotation/json_annotation.dart';
 import '../../../data/classes/audio_app_heard.dart';
 import '../../../data/classes/call_shortcuts.dart';
 import '../../../data/classes/call_to_resume.dart';
+import '../../../data/classes/dead_player_settings.dart';
 import '../../../data/classes/key_shortcut.dart';
 import '../../../data/classes/participant_info.dart';
 import '../../../data/classes/participant_setting.dart';
@@ -543,6 +544,12 @@ class AppCubit extends HydratedCubit<AppState> {
 
   void setSoundboardVolume(double volume) =>
       emit(state.copyWith(soundboardVolume: volume.clamp(0.0, 1.0)));
+
+  // ── Persisted: CS2 dead players ───────────────────────────
+
+  /// What to do about CS2 deaths in a call (#27).
+  void setDeadPlayers(DeadPlayerSettings settings) =>
+      emit(state.copyWith(deadPlayers: settings));
 
   // ── Persisted: chat videos ────────────────────────────────
 

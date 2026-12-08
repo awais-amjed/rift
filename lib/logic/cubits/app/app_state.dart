@@ -157,6 +157,10 @@ class AppState extends Equatable {
   /// output (Voice & audio → Advanced, Windows and Linux).
   final SoundOutputs soundOutputs;
 
+  /// What to do about CS2 deaths in a call (#27): whether this computer
+  /// reports yours, and how loud dead players are.
+  final DeadPlayerSettings deadPlayers;
+
   /// Where the call plays: voices, sound shares and the soundboard. Null is
   /// the system default.
   String? get callOutputId =>
@@ -385,6 +389,7 @@ class AppState extends Equatable {
     this.outputDeviceId,
     this.inputDeviceId,
     this.soundOutputs = const SoundOutputs(),
+    this.deadPlayers = const DeadPlayerSettings(),
     this.outputVolume = 1.0,
     this.inputVolume = 1.0,
     this.noiseSuppression = NoiseSuppression.dpdfnet,
@@ -487,6 +492,7 @@ class AppState extends Equatable {
     bool clearOutputDeviceId = false,
     String? inputDeviceId,
     SoundOutputs? soundOutputs,
+    DeadPlayerSettings? deadPlayers,
     double? outputVolume,
     double? inputVolume,
     bool clearInputDeviceId = false,
@@ -579,6 +585,7 @@ class AppState extends Equatable {
           ? null
           : (inputDeviceId ?? this.inputDeviceId),
       soundOutputs: soundOutputs ?? this.soundOutputs,
+      deadPlayers: deadPlayers ?? this.deadPlayers,
       outputVolume: outputVolume ?? this.outputVolume,
       inputVolume: inputVolume ?? this.inputVolume,
       noiseSuppression: noiseSuppression ?? this.noiseSuppression,
@@ -703,6 +710,7 @@ class AppState extends Equatable {
     outputDeviceId,
     inputDeviceId,
     soundOutputs,
+    deadPlayers,
     outputVolume,
     inputVolume,
     noiseSuppression,

@@ -91,6 +91,11 @@ AppState _$AppStateFromJson(Map<String, dynamic> json) => AppState(
   soundOutputs: json['soundOutputs'] == null
       ? const SoundOutputs()
       : SoundOutputs.fromJson(json['soundOutputs'] as Map<String, dynamic>),
+  deadPlayers: json['deadPlayers'] == null
+      ? const DeadPlayerSettings()
+      : DeadPlayerSettings.fromJson(
+          json['deadPlayers'] as Map<String, dynamic>,
+        ),
   outputVolume: (json['outputVolume'] as num?)?.toDouble() ?? 1.0,
   inputVolume: (json['inputVolume'] as num?)?.toDouble() ?? 1.0,
   noiseSuppression: json['noiseSuppression'] == null
@@ -178,6 +183,7 @@ Map<String, dynamic> _$AppStateToJson(AppState instance) => <String, dynamic>{
   'outputDeviceId': instance.outputDeviceId,
   'inputDeviceId': instance.inputDeviceId,
   'soundOutputs': instance.soundOutputs.toJson(),
+  'deadPlayers': instance.deadPlayers.toJson(),
   'outputVolume': instance.outputVolume,
   'inputVolume': instance.inputVolume,
   'noiseSuppression': instance.noiseSuppression.toJson(),
