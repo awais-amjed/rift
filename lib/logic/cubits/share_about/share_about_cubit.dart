@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rift_crypto/rift_crypto.dart';
 
 import '../../../data/classes/share_about.dart';
+import '../../helper_methods.dart';
 import '../../services/share_about_seal.dart';
 
 part 'share_about_state.dart';
@@ -140,10 +141,17 @@ class ShareAboutCubit extends Cubit<ShareAboutState> {
     required String sealed,
   }) async {
     final version = ShareAboutSeal.versionOf(sealed);
-    final key = version == null ? null : await _keyFor(channelId, version);
+    Uint8List? key;
+    try {
+      key = version == null ? null : await _keyFor(channelId, version);
+    } catch (e) {
+      // A failed read is a key not had yet: tried again with the rest.
+      HelperMethods.printDebug('ShareAbout: key read failed: $e');
+    }
     // Replaced or forgotten while the key was fetched.
     if (isClosed || _offered[userId] != sealed) return;
     if (version != null && key == null) {
+      HelperMethods.printDebug('ShareAbout: no key yet for version $version');
       _missed[userId] = (channelId: channelId, sealed: sealed);
       // The share has moved on to something this device cannot read yet:
       // what it said before is no longer what it shows.
@@ -160,6 +168,12 @@ class ShareAboutCubit extends Cubit<ShareAboutState> {
             keyFor: (v) => v == version ? key : null,
           );
     if (isClosed || _offered[userId] != sealed) return;
+    // Says only whether it opened: never what it says, nor whose it is.
+    HelperMethods.printDebug(
+      about == null
+          ? 'ShareAbout: a description did not open'
+          : 'ShareAbout: opened one',
+    );
     _set(userId, about);
   }
 

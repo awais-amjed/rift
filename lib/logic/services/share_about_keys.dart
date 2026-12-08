@@ -60,7 +60,12 @@ class ShareAboutKeys {
     if (missed != null && now.difference(missed) < missWait) return null;
     final reading = _reading[channelId] ??= ring
         .absorbNewVersions(channelId, serverId: _serverId)
-        .whenComplete(() => _reading.remove(channelId));
+        // A block, not an arrow: `remove` hands back this very future, and
+        // `whenComplete` waits on a future its callback returns, so the read
+        // waited on itself for ever.
+        .whenComplete(() {
+          _reading.remove(channelId);
+        });
     await reading;
     final key = ring.keys[version];
     if (key == null) {

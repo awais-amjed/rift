@@ -71,6 +71,25 @@ void main() {
     expect(cubit.state.byUser, {'user-1': chrome});
   });
 
+  test('a key read that fails is tried again like a missing one', () async {
+    final failing = ShareAboutCubit(
+      crypto: crypto,
+      keyFor: (channelId, version) async {
+        asked.add('$channelId:$version');
+        if (asked.length == 1) throw StateError('offline');
+        return keys['$channelId:$version'];
+      },
+    );
+    addTearDown(failing.close);
+    final text = await sealed(chrome);
+
+    await failing.offer(channelId: 'chan-1', userId: 'user-1', sealed: text);
+    expect(failing.state.byUser, isEmpty);
+
+    await failing.retryMissed();
+    expect(failing.state.byUser, {'user-1': chrome});
+  });
+
   test('a mismatched who is never emitted', () async {
     // Sealed for user-2's share, then put on user-1's.
     final copied = await sealed(chrome, who: 'user-2~dev_screenshare');
@@ -78,12 +97,14 @@ void main() {
     expect(cubit.state.byUser, isEmpty);
   });
 
-  test("a phone or browser share, on the person's own connection, opens",
-      () async {
-    final text = await sealed(chrome, who: 'user-1~phone');
-    await cubit.offer(channelId: 'chan-1', userId: 'user-1', sealed: text);
-    expect(cubit.state.byUser, {'user-1': chrome});
-  });
+  test(
+    "a phone or browser share, on the person's own connection, opens",
+    () async {
+      final text = await sealed(chrome, who: 'user-1~phone');
+      await cubit.offer(channelId: 'chan-1', userId: 'user-1', sealed: text);
+      expect(cubit.state.byUser, {'user-1': chrome});
+    },
+  );
 
   test('forget removes', () async {
     await cubit.offer(
