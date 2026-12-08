@@ -9,7 +9,7 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
   SoundboardCubit? get _soundboardCubit;
   void _hearCs2(String identity, DeadReport report);
   void _forgetCs2(String identity);
-  void _tellJoinerCs2(String identity);
+  void _tellJoinerCs2(Participant participant);
   ScreenshareCubit? get _screenshareCubit;
   void _syncParticipants({bool speakingOnly});
   Future<void> _publishSelfState();
@@ -115,7 +115,12 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
         _syncParticipants();
         _applyStoredSettings();
         _noticeClippers();
-        _tellJoinerCs2(identity);
+        _tellJoinerCs2(e.participant);
+      })
+      // A joiner can be sent data only once their connection is up, which
+      // is usually after they are first seen.
+      ..on<ParticipantStateUpdatedEvent>((e) {
+        if (e.participant is RemoteParticipant) _tellJoinerCs2(e.participant);
       })
       ..on<ParticipantDisconnectedEvent>((e) {
         final identity = e.participant.identity;

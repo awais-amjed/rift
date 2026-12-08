@@ -1,6 +1,9 @@
 import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
+import 'package:livekit_client/livekit_client.dart';
+
+import '../../../data/participant_identity.dart';
 
 /// What one person's Rift says about them in CS2 (#27): whether it reports
 /// at all, whether they are dead, and how far they ask to be lowered while
@@ -70,17 +73,33 @@ class DeadSignal {
   }
 }
 
-/// [reports] with [userId]'s [report] in it, or without them when [report]
-/// is null (they left) or no longer reporting.
+/// [reports] with the report from connection [identity] in it, or without
+/// it when [report] is null (that device left) or no longer reporting. Kept
+/// by connection, so the report goes with the device that sent it.
 Map<String, DeadReport> applyDeadReport(
   Map<String, DeadReport> reports,
-  String userId,
+  String identity,
   DeadReport? report,
 ) => {
   for (final entry in reports.entries)
-    if (entry.key != userId) entry.key: entry.value,
-  if (report != null && report.reporting) userId: report,
+    if (entry.key != identity) entry.key: entry.value,
+  if (report != null && report.reporting) identity: report,
 };
+
+/// The report that stands for [userId], whichever of their devices sent it:
+/// a dead one first, as only the device running CS2 says so.
+DeadReport? deadReportOf(Map<String, DeadReport> reports, String userId) {
+  DeadReport? found;
+  for (final entry in reports.entries) {
+    if (ParticipantIdentity.userIdOf(entry.key) != userId) continue;
+    if (found == null || entry.value.dead) found = entry.value;
+  }
+  return found;
+}
 
 /// Whether someone joining the call is sent this computer's [self] report.
 bool sendsToJoiner(DeadReport self) => self.reporting;
+
+/// Whether a joiner can be sent anything yet: data for a connection that is
+/// not yet up is not delivered to it.
+bool joinerReady(ParticipantState state) => state == ParticipantState.active;

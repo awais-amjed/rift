@@ -3047,8 +3047,11 @@ running and they are in the call (`Cs2DeadListener`).
   the call's encryption like every data packet: whether this Rift reports,
   whether you are dead, and your own "Lower my voice to" percent (1–99) or
   none. Sent when it changes, to everyone once this connection is in the call,
-  and to each person who joins (`destinationIdentities`), since a packet
-  reaches only who is there. A packet with no sender, another version or a
+  and again as each person joins, once their connection is up
+  (`ParticipantStateUpdatedEvent`, `active`): data sent to a connection still
+  joining is not delivered to it. With the call's encryption on, the outer
+  packet names no one, so that resend reaches everyone; receivers drop a
+  report equal to the last. A packet with no sender, another version or a
   percent outside 1–99 is dropped.
 - **Dead** counts only while the map and the round are both `live`. Once you
   die, CS2 shows the player you spectate, so spectating counts as dead only
@@ -3058,10 +3061,13 @@ running and they are in the call (`Cs2DeadListener`).
 - **What a listener does** with a dead player's voice, never a share's:
   Normal, Lower to a percent, or Mute; the quieter of theirs and the sender's
   wins, Mute beats both, and it multiplies the listener's own volume for that
-  person (`_applyAudioSetting`). A mute holds the track here
-  (`enabled = false`), never an unsubscribe. A listener who is dead too hears
-  everyone as usual. Reports are dropped with the call, and with the person
-  when their last device leaves.
+  person (`_applyAudioSetting`). A percent plays as a person's volume slider
+  at that reading does (cubed, `CallVolume.personGain`): 50% is 18 dB down,
+  not 6. A mute holds the track here (`enabled = false`), never an
+  unsubscribe. A listener who is dead too hears everyone as usual. Reports are
+  kept by the connection that sent them (`deadReportOf` finds a person's), go
+  when it leaves, and are all dropped when this Rift joins or rejoins the
+  call, since everyone tells it again.
 
 ## Receiving a call's audio — [Implemented October 2026]
 

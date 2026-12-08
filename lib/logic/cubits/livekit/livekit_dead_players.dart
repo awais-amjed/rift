@@ -5,8 +5,10 @@ part of 'livekit_cubit.dart';
 ///
 /// Each person's own Rift reports them, since CS2 tells a player about
 /// nobody else. The report travels sealed on the data channel
-/// ([DeadSignal]), and is sent again to everyone who joins, so somebody
-/// arriving mid-round hears a dead player lowered at once. What it does to a
+/// ([DeadSignal]), and is sent again to everyone who joins once their
+/// connection is up, so somebody arriving mid-round hears a dead player
+/// lowered at once. Each report is kept by the connection that sent it and
+/// goes when that connection leaves. What it does to a
 /// voice is a factor beside the listener's own volume for that person
 /// ([deadVolume]), applied with it in `_applyAudioSetting`: a mute is the
 /// track held here, never an unsubscribe.
@@ -51,49 +53,53 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
     _applyStoredSettings();
   }
 
-  /// Somebody's report arrived.
+  /// Somebody's report arrived, from their connection [identity].
   // Called from the other parts through their abstract declarations, which
   // the unused-element check can't follow.
   // ignore: unused_element
   void _hearCs2(String identity, DeadReport report) {
-    final userId = ParticipantIdentity.userIdOf(identity);
-    final reports = applyDeadReport(state.deadReports, userId, report);
+    final reports = applyDeadReport(state.deadReports, identity, report);
     if (mapEquals(reports, state.deadReports)) return;
     emit(state.copyWith(deadReports: reports));
     _cs2Changed();
   }
 
-  /// [identity] left the call: their report goes with them, unless another
-  /// of their devices is still here.
+  /// [identity] left the call: the report it sent goes with it.
   // Called from the other parts through their abstract declarations, which
   // the unused-element check can't follow.
   // ignore: unused_element
   void _forgetCs2(String identity) {
-    if (ParticipantIdentity.isShare(identity)) return;
-    final userId = ParticipantIdentity.userIdOf(identity);
-    if (!state.deadReports.containsKey(userId)) return;
-    final stillHere = state.room?.remoteParticipants.keys.any(
-      (other) =>
-          other != identity &&
-          !ParticipantIdentity.isShare(other) &&
-          !ParticipantIdentity.isWatch(other) &&
-          ParticipantIdentity.userIdOf(other) == userId,
-    );
-    if (stillHere ?? false) return;
+    if (!state.deadReports.containsKey(identity)) return;
     emit(
       state.copyWith(
-        deadReports: applyDeadReport(state.deadReports, userId, null),
+        deadReports: applyDeadReport(state.deadReports, identity, null),
       ),
     );
     _cs2Changed();
   }
 
-  /// [identity] joined: they were not there for the last report.
+  /// Joining a call afresh, or again: the reports heard before are dropped.
   // Called from the other parts through their abstract declarations, which
   // the unused-element check can't follow.
   // ignore: unused_element
-  void _tellJoinerCs2(String identity) {
-    if (ParticipantIdentity.isShare(identity)) return;
+  void _clearCs2Reports() {
+    if (state.deadReports.isEmpty) return;
+    emit(state.copyWith(deadReports: const {}));
+    _cs2Changed();
+  }
+
+  /// [participant] joined, or their connection came up: they were not there
+  /// for the last report. Sent once they can receive it ([joinerReady]).
+  // Called from the other parts through their abstract declarations, which
+  // the unused-element check can't follow.
+  // ignore: unused_element
+  void _tellJoinerCs2(Participant participant) {
+    final identity = participant.identity;
+    if (ParticipantIdentity.isShare(identity) ||
+        ParticipantIdentity.isWatch(identity)) {
+      return;
+    }
+    if (!joinerReady(participant.state)) return;
     if (!sendsToJoiner(state.cs2Self)) return;
     unawaited(_publishCs2(to: [identity]));
   }
@@ -137,7 +143,10 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
     if (publication.source != TrackSource.microphone) return 1.0;
     final identity = participant.identity;
     if (ParticipantIdentity.isShare(identity)) return 1.0;
-    final report = state.deadReports[ParticipantIdentity.userIdOf(identity)];
+    final report = deadReportOf(
+      state.deadReports,
+      ParticipantIdentity.userIdOf(identity),
+    );
     if (report == null) return 1.0;
     return deadVolume(
       listener: _appCubit.state.deadPlayers,

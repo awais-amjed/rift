@@ -137,7 +137,8 @@ class LiveKitState extends Equatable {
   final List<CallClipAudio> pendingClips;
 
   /// What each person in the call reports about themselves in CS2 (#27),
-  /// by user id: only those reporting. Dropped with the call.
+  /// by the connection that sent it ([deadReportOf] finds a person's): only
+  /// those reporting. Dropped with the call, and on joining it again.
   final Map<String, DeadReport> deadReports;
 
   /// What this computer reports about you in CS2, sent to the call. Not

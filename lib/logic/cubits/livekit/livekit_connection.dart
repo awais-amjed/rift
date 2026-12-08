@@ -22,6 +22,7 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
   void _forgetDmMediaKey();
   void _applyStoredSettings();
   void _announceCs2();
+  void _clearCs2Reports();
   bool _mutedHere(Room room, Participant participant, TrackPublication pub);
   bool _hearsAudio(
     Room room,
@@ -363,6 +364,9 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
       final joinMicEnabled =
           !_voiceRestricted && _shouldTransmitMic(micEnabled: useMicEnabled);
 
+      // Everyone tells this connection again once it is up; what was heard
+      // before may have changed unheard.
+      _clearCs2Reports();
       await room.connect(
         livekitUrl,
         livekitToken,

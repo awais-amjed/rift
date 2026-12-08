@@ -424,10 +424,10 @@ class LiveKitCubit extends Cubit<LiveKitState>
             : VoiceAttributes.watchingOf(p.attributes),
         reportsCs2: p is LocalParticipant
             ? state.cs2Self.reporting
-            : state.deadReports.containsKey(userId),
+            : deadReportOf(state.deadReports, userId) != null,
         cs2Dead: p is LocalParticipant
             ? state.cs2Self.dead
-            : state.deadReports[userId]?.dead ?? false,
+            : deadReportOf(state.deadReports, userId)?.dead ?? false,
       );
     }).toList();
 
