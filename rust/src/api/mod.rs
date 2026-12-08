@@ -4,6 +4,7 @@ pub mod call_clip;
 pub mod clips;
 pub mod cue;
 pub mod ducking;
+pub mod games;
 pub mod logs;
 pub mod mic_test;
 pub mod noise_filter;

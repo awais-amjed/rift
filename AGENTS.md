@@ -38,6 +38,8 @@ lib/
     mic_badge/    # A mic on the Windows taskbar button and tray icon, or the Mac's Dock icon,
                   # while the call hears you (MicBadgeListener; the runner draws it,
                   # mic_badge.cpp, RiftMicBadge.m)
+    games/        # Holds RunningGameCubit (the game you are playing, rust/src/games) while
+                  # you are in a call (GameWatchListener)
     helper_methods.dart  # HelperMethods: toasts, navigation, printDebug
   presentation/
     common/       # Shared widgets (AppModal, AppTitleBar, ...)
@@ -48,6 +50,8 @@ lib/
   src/rust/       # GENERATED flutter_rust_bridge bindings — never edit by hand
 rust/src/api/     # Rust API surface exposed to Flutter — bridge functions and types only
 rust/src/screenshare/  # What those functions call: session, capture, audio/ per platform
+rust/src/games/   # Which game is running: Steam games by library folder (steamlocate), Epic's
+                  # by its manifests, others from a short list; processes from sysinfo
 third_party/      # Code kept here: packages to patch, and RNNoise — each says why in its RIFT_PATCHES.md
                   # (LiveKit's Rust SDKs are patched in a fork instead, pinned in rust/Cargo.toml)
 native/noise_filter/  # C++ the Linux and Windows runners link in (on the Mac the Rust

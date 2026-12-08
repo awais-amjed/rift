@@ -921,6 +921,19 @@ audience is exactly the call, and "turn their soundboard down" is a real control
 rather than a request. The cooldown and length cutoff are applied by the
 *listener*, because a limit the sender honours is one a modified client deletes.
 
+### The game you are playing — [In progress December 2026]
+
+Rift can tell which game is running on the computer, and what it is called
+(`rust/src/games`, `RunningGameCubit`): a Steam game by the library folder it
+runs from, named by the library's app manifest; an Epic game by the folder its
+launcher's manifest gives; a few others by program name. It reads only the
+list of running programs, and only while you are in a call. Nothing about it
+leaves the computer by itself: each feature built on it (what a share shows,
+an activity status, a "Share this game" button, CS2's dead players) says what
+it sends and to whom. Windows, Linux and the Mac; Linux sees Proton and Wine
+games through the Windows program Wine runs. Discord's list of detectable games
+is not used: it is Discord's data, behind terms that forbid taking it.
+
 ### In depth
 
 `CALLS.md` holds the rest, with the measurements and bugs behind each choice:

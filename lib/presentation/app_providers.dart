@@ -19,6 +19,7 @@ import '../logic/cubits/models/models_cubit.dart';
 import '../logic/cubits/network/network_cubit.dart';
 import '../logic/cubits/notifications/server_notifications_cubit.dart';
 import '../logic/cubits/public_servers/public_servers_cubit.dart';
+import '../logic/cubits/running_game/running_game_cubit.dart';
 import '../logic/cubits/screenshare/screenshare_cubit.dart';
 import '../logic/cubits/server/server_cubit.dart';
 import '../logic/cubits/server_reach/server_reach_cubit.dart';
@@ -70,6 +71,7 @@ class AppProviders extends StatelessWidget {
         BlocProvider(create: (_) => ThemeCubit()),
         BlocProvider(create: (_) => MediaCubit()),
         BlocProvider(create: (_) => DuckingCubit()),
+        BlocProvider(create: (_) => RunningGameCubit()),
         BlocProvider(create: (_) => SettingsPlaceCubit()),
         BlocProvider(create: (_) => AudioDeviceListCubit()),
         BlocProvider(create: (_) => _createServerCubit()),

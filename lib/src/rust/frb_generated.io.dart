@@ -15,6 +15,7 @@ import 'api/call_clip.dart';
 import 'api/clips.dart';
 import 'api/cue.dart';
 import 'api/ducking.dart';
+import 'api/games.dart';
 import 'api/logs.dart';
 import 'api/mic_test.dart';
 import 'api/noise_filter.dart';
@@ -205,10 +206,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int16List dco_decode_list_prim_i_16_strict(dynamic raw);
 
   @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<RunningGame> dco_decode_list_running_game(dynamic raw);
 
   @protected
   List<VideoCodec> dco_decode_list_video_codec(dynamic raw);
@@ -248,6 +255,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  RunningGame dco_decode_running_game(dynamic raw);
 
   @protected
   ScreenShareConfig dco_decode_screen_share_config(dynamic raw);
@@ -505,10 +515,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int16List sse_decode_list_prim_i_16_strict(SseDeserializer deserializer);
 
   @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<RunningGame> sse_decode_list_running_game(SseDeserializer deserializer);
 
   @protected
   List<VideoCodec> sse_decode_list_video_codec(SseDeserializer deserializer);
@@ -556,6 +572,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  RunningGame sse_decode_running_game(SseDeserializer deserializer);
 
   @protected
   ScreenShareConfig sse_decode_screen_share_config(
@@ -868,11 +887,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_running_game(
+    List<RunningGame> self,
     SseSerializer serializer,
   );
 
@@ -938,6 +969,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_running_game(RunningGame self, SseSerializer serializer);
 
   @protected
   void sse_encode_screen_share_config(

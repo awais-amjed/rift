@@ -44,6 +44,11 @@ ed25519-dalek = "3"
 # ANDROID_NDK_HOME happens to be set, to link code that could never run. Now
 # the mobile build never sees it.
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
+# Which game is running (src/games): Steam's installs, libraries and app
+# manifests, read by a crate other launchers and tools already rely on, and the
+# running processes' executables and command lines on every desktop.
+steamlocate = "2.1"
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 livekit = { version = "0.10.1", features = ["rustls-tls-native-roots"] }
 # Reading a stream: the portal session's Closed signal (src/screenshare/
 # portal.rs) and a watched share's pictures (src/watching). livekit and ashpd
@@ -101,8 +106,9 @@ ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "
 # (src/screenshare/encoder/ffmpeg.rs), so a computer it cannot load on still
 # runs the app.
 libloading = "0.9"
-# The share dialog's JPEG thumbnails (src/screenshare/thumbnail.rs): Windows, X11.
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+# The share dialog's JPEG thumbnails (src/screenshare/thumbnail.rs): Windows, X11;
+# a game's icon as a PNG (src/games/windows.rs).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))'.dependencies]
 # The crash handler (src/diagnostics/crash_signal.rs): sigaction, dladdr and a

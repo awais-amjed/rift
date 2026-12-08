@@ -1,0 +1,43 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../../data/classes/played_game.dart';
+import '../../src/rust/api/games.dart' as rust;
+import '../helper_methods.dart';
+
+/// The games running on this computer, read from Rust (`rust/src/games`):
+/// only which programs run, nothing sent anywhere. Desktop only.
+class RunningGames {
+  const RunningGames._();
+
+  static bool get supported =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// The games running now, the most recently started first; empty where
+  /// there is no way to tell, or if reading fails.
+  static Future<List<PlayedGame>> scan() async {
+    if (!supported) return const [];
+    try {
+      final games = await rust.runningGames();
+      return [
+        for (final game in games)
+          PlayedGame(key: game.key, name: game.name, pids: game.pids.toList()),
+      ];
+    } catch (e) {
+      HelperMethods.printDebug('RunningGames: scan – $e');
+      return const [];
+    }
+  }
+
+  /// The icon of a game [scan] found, PNG or JPEG; null if it has none.
+  static Future<Uint8List?> icon(String key) async {
+    if (!supported) return null;
+    try {
+      return await rust.runningGameIcon(key: key);
+    } catch (e) {
+      HelperMethods.printDebug('RunningGames: icon – $e');
+      return null;
+    }
+  }
+}
