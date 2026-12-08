@@ -281,6 +281,10 @@ class AppCubit extends HydratedCubit<AppState> {
   void setAskBeforeVoiceSwitch(bool value) =>
       emit(state.copyWith(askBeforeVoiceSwitch: value));
 
+  // ── Persisted: activity status ───────────────────────────
+
+  void setShowPlaying(bool value) => emit(state.copyWith(showPlaying: value));
+
   // ── Persisted: Windows ducking ───────────────────────────
 
   void setShowDuckingHint(bool value) =>

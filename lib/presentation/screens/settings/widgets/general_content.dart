@@ -7,6 +7,7 @@ import '../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../logic/services/host_platform.dart';
 import '../../../../logic/services/linux_desktop_entry.dart';
 import '../../../../logic/services/login_launch/login_launch.dart';
+import '../../../../logic/services/running_games.dart';
 import '../../../common/app_menu/app_menu_row.dart';
 import '../../../common/segmented_control.dart';
 import '../../../theme/app_text.dart';
@@ -19,8 +20,9 @@ import 'setting_toggle_row.dart';
 /// Settings' General tab: how the app behaves, as opposed to what it looks
 /// like (Appearance) or how it sounds (Voice & audio).
 ///
-/// Everything here is this device's own and reaches no server. Which version
-/// this is and its updates are About's, and a bug report is Help's.
+/// Everything here is this device's own and reaches no server, but for the
+/// activity status, which is what it is for. Which version this is and its
+/// updates are About's, and a bug report is Help's.
 class GeneralContent extends StatelessWidget {
   const GeneralContent({super.key});
 
@@ -69,6 +71,18 @@ class GeneralContent extends StatelessWidget {
           onChanged: (v) => context.read<AppCubit>().setShowStreamStats(v),
         ),
       ),
+      // Only where Rift can tell a game is running (#23).
+      if (RunningGames.supported)
+        _titled(
+          'Activity',
+          SettingToggleRow(
+            title: "Show what I'm playing",
+            description:
+                'Shown to members of your servers. The servers can see it too.',
+            value: context.select<AppCubit, bool>((c) => c.state.showPlaying),
+            onChanged: context.read<AppCubit>().setShowPlaying,
+          ),
+        ),
       // Only where there is a title bar to show it in.
       if (HostPlatform.drawsOwnWindowChrome)
         _titled(

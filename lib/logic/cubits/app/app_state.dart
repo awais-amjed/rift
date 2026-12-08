@@ -58,6 +58,11 @@ class AppState extends Equatable {
   /// Whether Rift says so when Windows turns other apps down for a call
   /// (`DuckingChip`). On until the person turns it off in Settings.
   final bool showDuckingHint;
+
+  /// Whether the game being played goes in our presence entry on every
+  /// server, for its members to see (#25). Off until turned on in Settings:
+  /// presence is not sealed, so the servers read it too.
+  final bool showPlaying;
   final bool statsOverlayPinned;
 
   /// Whether a watched stream shows the full stats card. Off by default: the
@@ -369,6 +374,7 @@ class AppState extends Equatable {
     this.windowY,
     this.askBeforeVoiceSwitch = true,
     this.showDuckingHint = true,
+    this.showPlaying = false,
     this.verifiedCodes = const {},
     this.seenKeys = const {},
     this.statsOverlayPinned = false,
@@ -471,6 +477,7 @@ class AppState extends Equatable {
     double? windowY,
     bool? askBeforeVoiceSwitch,
     bool? showDuckingHint,
+    bool? showPlaying,
     Map<String, String>? verifiedCodes,
     Map<String, SeenKey>? seenKeys,
     bool? statsOverlayPinned,
@@ -561,6 +568,7 @@ class AppState extends Equatable {
       windowY: windowY ?? this.windowY,
       askBeforeVoiceSwitch: askBeforeVoiceSwitch ?? this.askBeforeVoiceSwitch,
       showDuckingHint: showDuckingHint ?? this.showDuckingHint,
+      showPlaying: showPlaying ?? this.showPlaying,
       verifiedCodes: verifiedCodes ?? this.verifiedCodes,
       seenKeys: seenKeys ?? this.seenKeys,
       statsOverlayPinned: statsOverlayPinned ?? this.statsOverlayPinned,
@@ -688,6 +696,7 @@ class AppState extends Equatable {
     windowY,
     askBeforeVoiceSwitch,
     showDuckingHint,
+    showPlaying,
     statsOverlayPinned,
     showStreamStats,
     streamPipCorner,

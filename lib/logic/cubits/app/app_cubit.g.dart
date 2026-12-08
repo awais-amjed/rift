@@ -52,6 +52,7 @@ AppState _$AppStateFromJson(Map<String, dynamic> json) => AppState(
   windowY: (json['windowY'] as num?)?.toDouble(),
   askBeforeVoiceSwitch: json['askBeforeVoiceSwitch'] as bool? ?? true,
   showDuckingHint: json['showDuckingHint'] as bool? ?? true,
+  showPlaying: json['showPlaying'] as bool? ?? false,
   verifiedCodes:
       (json['verifiedCodes'] as Map<String, dynamic>?)?.map(
         (k, e) => MapEntry(k, e as String),
@@ -160,6 +161,7 @@ Map<String, dynamic> _$AppStateToJson(AppState instance) => <String, dynamic>{
   'windowY': instance.windowY,
   'askBeforeVoiceSwitch': instance.askBeforeVoiceSwitch,
   'showDuckingHint': instance.showDuckingHint,
+  'showPlaying': instance.showPlaying,
   'statsOverlayPinned': instance.statsOverlayPinned,
   'showStreamStats': instance.showStreamStats,
   'streamPipCorner': _$StreamPipCornerEnumMap[instance.streamPipCorner]!,

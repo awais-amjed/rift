@@ -39,7 +39,8 @@ lib/
                   # while the call hears you (MicBadgeListener; the runner draws it,
                   # mic_badge.cpp, RiftMicBadge.m)
     games/        # Holds RunningGameCubit (the game you are playing, rust/src/games) while
-                  # you are in a call (GameWatchListener), and hears CS2's Game State
+                  # you are in a call, or always while the activity status is on
+                  # (GameWatchListener), and hears CS2's Game State
                   # Integration while it runs beside a call (Cs2DeadListener, services/cs2/)
     helper_methods.dart  # HelperMethods: toasts, navigation, printDebug
   presentation/
