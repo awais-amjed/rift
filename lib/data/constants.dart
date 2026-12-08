@@ -373,6 +373,11 @@ class K {
   /// its icon alone.
   static const double callBarLabelWidth = 480;
 
+  /// The stage width the pill needs for the "Share game" chip too (#26): the chip
+  /// adds up to about 236 to the 450 above. Narrower, the chip is the game's
+  /// icon alone, before the whole bar would have to shrink to fit.
+  static const double callBarGameLabelWidth = 720;
+
   /// Where the floating call controls' top edge is, measured up from the
   /// stage's bottom: the offset plus 46px buttons in 8px of padding. What the
   /// stage keeps clear, so the controls do not sit on somebody's tile.

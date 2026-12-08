@@ -17,13 +17,17 @@ import 'share_starter.dart';
 ///
 /// Brings its own gap after it, since it is there only some of the time.
 class ShareGameButton extends StatelessWidget {
-  /// The bar has room for words, as for Leave's.
+  /// The bar has room for words ([showsWords]).
   final bool showLabel;
 
   const ShareGameButton({super.key, required this.showLabel});
 
   /// A long name stops here rather than widening the bar.
   static const _maxLabelWidth = 180.0;
+
+  /// Whether the bar has room for the words: see [K.callBarGameLabelWidth].
+  static bool showsWords({required bool compact, required double width}) =>
+      !compact && width >= K.callBarGameLabelWidth;
 
   /// Offered while a [game] runs, nothing is shared or on its way, and the
   /// channel lets you share.

@@ -79,6 +79,22 @@ void main() {
     });
   });
 
+  group('its words', () {
+    // The pill is ~450 px at Leave's threshold and the words add ~236: below
+    // their own threshold they drop, rather than the whole bar shrinking.
+    test('drop before the bar would have to shrink', () {
+      expect(ShareGameButton.showsWords(compact: false, width: 600), isFalse);
+    });
+
+    test('show where the bar has room for them', () {
+      expect(ShareGameButton.showsWords(compact: false, width: 900), isTrue);
+    });
+
+    test('never on a phone', () {
+      expect(ShareGameButton.showsWords(compact: true, width: 900), isFalse);
+    });
+  });
+
   group('the chip', () {
     Future<RunningGameCubit> pump(
       WidgetTester tester, {

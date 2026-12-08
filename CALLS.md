@@ -3082,7 +3082,8 @@ running and they are in the call (`Cs2DeadListener`).
 
 While you are in a call and `RunningGameCubit` has a game, the call bar
 offers "Share <game>" beside Share (`ShareGameButton`; the icon alone, its
-words as a tooltip, where the bar hides Leave's label). It is gone while a
+words as a tooltip, below `K.callBarGameLabelWidth`, so the words go before
+the whole bar would have to shrink). It is gone while a
 share runs or is on its way, when the game closes, and where the channel
 takes sharing away. The dock's small call controls do not have it: no room.
 
@@ -3095,10 +3096,13 @@ closes if the game stops while it is open.
 - **Windows and X11**, where Rift lists the windows itself: the dialog lists
   them and takes the game's (`GameWindow.pick`): one a process of the game
   owns, the one titled like the game first (a launcher can be open beside
-  it), then one not minimised. Share is off, with "Its window isn't open
-  yet", until there is one; the dialog looks again every 3 s, with the
-  processes the game has by then, since a launcher can start the game
-  itself after the dialog opened. The card shows
+  it), on screen before minimised (alt-tabbing out of a full-screen game
+  minimises it, and a minimised window is shared paused until opened); then
+  any on screen. The dialog looks again every 3 s for as long as it is
+  open, one look at a time, with the processes the game has by then: a
+  launcher can start the game itself after the dialog opened, and close
+  when it does, so a window gone is dropped and Share is off, with "Its
+  window isn't open yet", until there is one again. The card shows
   a picture of the window where one can be taken. Sound is a window
   share's: on Windows the game's own.
 - **Wayland and the Mac:** no app may name a window there, so Share closes
