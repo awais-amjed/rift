@@ -39,7 +39,8 @@ lib/
                   # while the call hears you (MicBadgeListener; the runner draws it,
                   # mic_badge.cpp, RiftMicBadge.m)
     games/        # Holds RunningGameCubit (the game you are playing, rust/src/games) while
-                  # you are in a call (GameWatchListener)
+                  # you are in a call (GameWatchListener), and hears CS2's Game State
+                  # Integration while it runs beside a call (Cs2DeadListener, services/cs2/)
     helper_methods.dart  # HelperMethods: toasts, navigation, printDebug
   presentation/
     common/       # Shared widgets (AppModal, AppTitleBar, ...)
@@ -53,7 +54,7 @@ rust/src/screenshare/  # What those functions call: session, capture, audio/ per
 rust/src/games/   # Which game is running: Steam games by library folder (steamlocate), other
                   # launchers' by the folders they record (Epic, GOG, Battle.net, Ubisoft, EA,
                   # Riot, Rockstar, Amazon, Heroic, Steam shortcuts), the Xbox app's by folder,
-                  # a few from a short list; processes from sysinfo
+                  # a few from a short list; processes from sysinfo; CS2's cfg folder (cs2.rs)
 third_party/      # Code kept here: packages to patch, and RNNoise — each says why in its RIFT_PATCHES.md
                   # (LiveKit's Rust SDKs are patched in a fork instead, pinned in rust/Cargo.toml)
 native/noise_filter/  # C++ the Linux and Windows runners link in (on the Mac the Rust
