@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../data/classes/share_about.dart';
 import '../../../../../data/classes/watched_picture.dart';
 import '../../../../../data/enums/stream_pip_corner.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
@@ -13,6 +14,7 @@ import 'avatar_placeholder.dart';
 import 'decrypted_video.dart';
 import 'participant_name_badge.dart';
 import 'share_paused_notice.dart';
+import 'stream_about_badge.dart';
 import 'stream_camera_pip.dart';
 import 'stream_quality_badge.dart';
 import 'stream_stats_overlay.dart';
@@ -70,6 +72,9 @@ class ExpandedParticipantTile extends StatelessWidget {
   /// What the sharer says the stream is sent at ("1080p · 60fps"), which the
   /// badge shows in place of the measured rate. Null for anything else.
   final String? sentQuality;
+
+  /// What the share says it shows (#24), when this device could open it.
+  final ShareAbout? about;
   final bool showWatchButton;
 
   /// Someone else's stream with its picture here: the one thing that has
@@ -138,6 +143,7 @@ class ExpandedParticipantTile extends StatelessWidget {
     this.shareIdentity,
     this.isPaused = false,
     this.sentQuality,
+    this.about,
     required this.showWatchButton,
     required this.isWatching,
     this.view = StreamView.inCall,
@@ -331,6 +337,8 @@ class ExpandedParticipantTile extends StatelessWidget {
                         isScreenshare: isScreenshare,
                       ),
                     ),
+                    if (about != null)
+                      Flexible(child: StreamAboutBadge(about: about)),
                     StreamQualityBadge(stats: stats, sent: sentQuality),
                   ],
                 ),

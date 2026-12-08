@@ -20,6 +20,7 @@ import '../../../data/classes/notice.dart';
 import '../../../data/classes/participant_info.dart';
 import '../../../data/classes/participant_setting.dart';
 import '../../../data/classes/server.dart';
+import '../../../data/classes/share_about.dart';
 import '../../../data/classes/watched_picture.dart';
 import '../../../data/constants.dart';
 import '../../../data/enums/app_sound.dart';
@@ -63,6 +64,7 @@ import '../../services/playout_warmup.dart';
 import '../../services/room_tiles.dart';
 import '../../services/rust_watch.dart';
 import '../../services/serial_queue.dart';
+import '../../services/share_about_seal.dart';
 import '../../services/share_presence.dart';
 import '../../services/sound_service.dart';
 import '../../services/soundboard_play.dart';
@@ -98,6 +100,7 @@ part 'livekit_picture_pause.dart';
 part 'livekit_room_events.dart';
 part 'livekit_rust_watch.dart';
 part 'livekit_screenshare.dart';
+part 'livekit_share_started.dart';
 part 'livekit_state.dart';
 part 'livekit_voice_activity.dart';
 part 'livekit_watch_request.dart';
@@ -120,6 +123,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
         _ScreenshareMixin,
         _AudioReceptionMixin,
         _PicturePauseMixin,
+        _ShareStartedMixin,
         _RoomEventsMixin,
         _RustWatchMixin,
         _VoiceActivityMixin,

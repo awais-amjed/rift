@@ -10,6 +10,7 @@ import 'package:rift/logic/cubits/channel_presence/channel_presence_cubit.dart';
 import 'package:rift/logic/cubits/livekit/livekit_cubit.dart';
 import 'package:rift/logic/cubits/server/server_cubit.dart';
 import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
+import 'package:rift/logic/cubits/share_about/share_about_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/cubits/voice_listeners/voice_listeners_cubit.dart';
 import 'package:rift/logic/services/participant_roster.dart';
@@ -18,6 +19,7 @@ import 'package:rift/presentation/common/speaking_ring.dart';
 import 'package:rift/presentation/screens/home/channels/channel_list/widgets/voice_channel_tile/voice_channel_tile.dart';
 import 'package:rift/presentation/screens/home/channels/channel_list/widgets/voice_channel_tile/widgets/channel_roster.dart';
 import 'package:rift/presentation/screens/home/sidebar/widgets/participant_list_item.dart';
+import 'package:rift_crypto/rift_crypto.dart';
 
 import 'support/memory_storage.dart';
 import 'support/rebuild_counter.dart';
@@ -144,6 +146,12 @@ void main() {
               create: (_) => _StubPresenceCubit(),
             ),
             BlocProvider<LiveKitCubit>(create: (_) => _StubLiveKitCubit()),
+            BlocProvider<ShareAboutCubit>(
+              create: (_) => ShareAboutCubit(
+                crypto: CryptoRepository(),
+                keyFor: (_, _) async => null,
+              ),
+            ),
           ],
           child: MaterialApp(
             home: Scaffold(

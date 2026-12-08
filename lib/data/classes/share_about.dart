@@ -46,6 +46,15 @@ class ShareAbout extends Equatable {
     required this.sound,
   });
 
+  /// What it shows, as every place says it: "Entire Screen", "Playing
+  /// Counter-Strike 2", "Google Chrome", or "A window" for one whose app
+  /// could not be named.
+  String get words => switch (kind) {
+    ShareAboutKind.screen => 'Entire Screen',
+    ShareAboutKind.game => 'Playing ${name ?? 'a game'}',
+    ShareAboutKind.window => name ?? 'A window',
+  };
+
   /// [who] is the identity of the connection the share goes out on, sealed
   /// in so the text cannot be copied onto somebody else's share.
   Map<String, dynamic> toJson(String who) => {

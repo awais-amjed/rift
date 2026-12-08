@@ -31,12 +31,17 @@ class VoiceStatusRowIcons extends StatelessWidget {
   /// Whether this listener hides their voice from them.
   final bool hiddenFromThem;
 
+  /// Whether the row already says what they share (#24), which leaves the
+  /// plain screen mark out.
+  final bool shareShown;
+
   const VoiceStatusRowIcons({
     super.key,
     required this.participant,
     required this.mutedForYou,
     this.cannotHear = false,
     this.hiddenFromThem = false,
+    this.shareShown = false,
   });
 
   /// Shared with the row for a call you are not in, which has no live state
@@ -59,12 +64,17 @@ class VoiceStatusRowIcons extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.theme;
     final size = RosterRowMetrics.of(context).iconSize;
-    final icons = voiceStatusIcons(
-      participant,
-      mutedForYou: mutedForYou,
-      cannotHear: cannotHear,
-      hiddenFromThem: hiddenFromThem,
-    );
+    final icons =
+        voiceStatusIcons(
+              participant,
+              mutedForYou: mutedForYou,
+              cannotHear: cannotHear,
+              hiddenFromThem: hiddenFromThem,
+            )
+            .where(
+              (icon) => !shareShown || icon != VoiceStatusIcon.sharingScreen,
+            )
+            .toList();
 
     // Somebody muting is something that happened to the row, not a redraw:
     // the marks pop in and shrink away rather than blinking. Keyed on the

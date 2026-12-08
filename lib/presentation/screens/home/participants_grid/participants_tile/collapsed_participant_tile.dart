@@ -1,6 +1,7 @@
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../data/classes/share_about.dart';
 import '../../../../../data/classes/watched_picture.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/services/voice_status_icons.dart';
@@ -13,6 +14,7 @@ import 'decrypted_video.dart';
 import 'participant_name_badge.dart';
 import 'shape_reporting_video.dart';
 import 'share_paused_notice.dart';
+import 'stream_about_badge.dart';
 import 'stream_quality_badge.dart';
 import 'stream_stats_poller.dart';
 import 'stream_texture_view.dart';
@@ -62,6 +64,9 @@ class CollapsedParticipantTile extends StatelessWidget {
   /// What the sharer says the stream is sent at ("1080p · 60fps"), which the
   /// badge shows in place of the measured rate. Null for anything else.
   final String? sentQuality;
+
+  /// What the share says it shows (#24), when this device could open it.
+  final ShareAbout? about;
   final bool showWatchButton;
 
   /// Someone else's stream with its picture here, which has receive stats.
@@ -96,6 +101,7 @@ class CollapsedParticipantTile extends StatelessWidget {
     this.shareIdentity,
     this.isPaused = false,
     this.sentQuality,
+    this.about,
     required this.showWatchButton,
     required this.isWatching,
     this.onView,
@@ -207,6 +213,8 @@ class CollapsedParticipantTile extends StatelessWidget {
                               isScreenshare: isScreenshare,
                             ),
                           ),
+                          if (about != null)
+                            Flexible(child: StreamAboutBadge(about: about)),
                           StreamQualityBadge(stats: stats, sent: sentQuality),
                         ],
                       ),

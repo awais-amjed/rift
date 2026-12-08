@@ -4,11 +4,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../data/classes/share_about.dart';
 import '../../../../../data/classes/watched_picture.dart';
 import '../../../../../data/participant_identity.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../logic/cubits/server_members/server_members_cubit.dart';
+import '../../../../../logic/cubits/share_about/share_about_cubit.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../../logic/services/participant_roster.dart';
 import '../../../../../logic/services/participant_video.dart';
@@ -321,6 +323,12 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
           ),
         );
 
+        // What the share says it shows (#24), opened by this server's
+        // context; never for a person's own tile.
+        final about = context.select<ShareAboutCubit, ShareAbout?>(
+          (cubit) => _isScreenshare ? cubit.state.byUser[userId] : null,
+        );
+
         // A stream opens a menu for its sound — your own desktop's too,
         // since it comes back to you as a connection with its sound on it.
         // A phone's own stream is a local track with no sound coming back,
@@ -392,6 +400,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
                             : null,
                         isPaused: isPaused,
                         sentQuality: sentQuality,
+                        about: about,
                         showWatchButton: _isScreenshare && !isSubscribed,
                         isWatching: isWatching,
                         view: widget.view,
@@ -417,6 +426,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
                         cs2Mark: cs2Mark,
                         isPaused: isPaused,
                         sentQuality: sentQuality,
+                        about: about,
                         isSubscribed: isSubscribed,
                         isWatching: isWatching,
                         onView: onView,
@@ -471,6 +481,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
     required VoiceStatusIcon? cs2Mark,
     required bool isPaused,
     required String? sentQuality,
+    required ShareAbout? about,
     required bool isSubscribed,
     required bool isWatching,
     required ValueChanged<StreamView>? onView,
@@ -501,6 +512,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
           shareIdentity: _isScreenshare ? widget.participant.identity : null,
           isPaused: isPaused,
           sentQuality: sentQuality,
+          about: about,
           showWatchButton: _isScreenshare && !isSubscribed,
           isWatching: isWatching,
           onView: onView,

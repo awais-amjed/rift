@@ -2,10 +2,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../../../../../data/classes/share_about.dart';
 import '../../../../../../../../../data/constants.dart';
 import '../../../../../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../../../../../logic/cubits/livekit/livekit_cubit.dart';
+import '../../../../../../../../../logic/cubits/share_about/share_about_cubit.dart';
 import '../../../../../../../../../logic/services/share_presence.dart';
+import '../../../../../../../../common/share_about_label.dart';
 import '../../../../../../../../theme/app_text.dart';
 import '../../../../../../../../theme/media_colors.dart';
 import '../../../../../../../../theme/theme_context.dart';
@@ -16,11 +19,10 @@ import '../../../../../../participants_grid/participants_tile/watched_stream_pic
 /// being watched here; the quality it is sent at and whether it carries
 /// sound; who is watching it; and an app's sound shared on its own.
 ///
-/// No window or app name for a screen: a share does not send one, and a
-/// window's title is too often something private to start sending.
-///
-/// Draws nothing for a call this device is not in, which is where none of
-/// this has arrived.
+/// What the share says it shows (#24) heads it: the app or game and its
+/// icon, never a window's title, which is too often something private to
+/// send. That much arrives from any channel; the rest only from the call
+/// this device is in, so for another channel it is all the card has.
 class MemberCardStream extends StatelessWidget {
   final String userId;
 
@@ -50,7 +52,12 @@ class MemberCardStream extends StatelessWidget {
           .firstOrNull
           ?.shareLabel,
     );
-    if (screen == null && soundLabel == null) return const SizedBox.shrink();
+    final about = context.select<ShareAboutCubit, ShareAbout?>(
+      (cubit) => cubit.state.byUser[userId],
+    );
+    if (screen == null && soundLabel == null && about == null) {
+      return const SizedBox.shrink();
+    }
 
     // No spacing of the column's own: the preview and the watchers draw
     // nothing until there is something to show, and a gap kept for each
@@ -58,6 +65,22 @@ class MemberCardStream extends StatelessWidget {
     final lines = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (about != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Flexible(
+                  child: ShareAboutLabel(
+                    about: about,
+                    style: AppText.secondary,
+                    color: theme.textPrimary,
+                    iconSize: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (screen != null) ...[
           _Preview(identity: screen),
           Row(

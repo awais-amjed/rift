@@ -2,7 +2,8 @@ part of 'livekit_cubit.dart';
 
 /// Over the cubit-part budget and one job: answering the room's events. It is a
 /// list of listeners, each short.
-mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
+mixin _RoomEventsMixin
+    on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin, _ShareStartedMixin {
   List<EventsListener<RoomEvent>> get _listeners;
   Map<String, Set<String>> get _watchingSeen;
   WatchResume get _watchResume;
@@ -38,9 +39,6 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
   void _onRemoteAudioArrived(RemoteTrackPublication publication);
   void _onRemoteAudioMayHaveGone();
 
-  /// Whether [identity] is a share this client started — see
-  /// [_LiveKitCubit._isOwnShare].
-  bool _isOwnShare(String identity);
   Future<bool> _watchThroughRust(String identity);
   void _letGoOfUnwatchedPictures();
   void _syncPictureReception();
@@ -109,6 +107,9 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
         _seedWatching(e.participant);
         if (ParticipantIdentity.isShare(identity)) {
           SoundService.instance.play(AppSound.stream);
+          if (ParticipantIdentity.isScreenshare(identity)) {
+            unawaited(_sayShareStarted(e.participant));
+          }
         } else {
           SoundService.instance.play(AppSound.presence);
         }
@@ -161,6 +162,7 @@ mixin _RoomEventsMixin on Cubit<LiveKitState>, _E2EEMixin, _ParticipantMixin {
           if (!ParticipantIdentity.isScreenshare(e.participant.identity) &&
               e.publication.source == TrackSource.screenShareVideo) {
             SoundService.instance.play(AppSound.stream);
+            unawaited(_sayShareStarted(e.participant));
           }
           if (!_watching(e.participant.identity)) {
             // Nobody watches it, so it is held, and so is its sound once that
