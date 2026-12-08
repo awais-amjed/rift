@@ -463,4 +463,71 @@ void main() {
       expect(abouts, isEmpty);
     });
   });
+
+  group('reading the roster', () {
+    test('keeps each sharer\'s about', () {
+      final read = VoiceLocations.parseRoster({
+        'roster': {'u1': 'c1', 'u2': 'c1'},
+        'sharing': ['u1'],
+        'about': {'u1': 'a1.1.x.y'},
+      });
+
+      expect(read?.locations, {'u1': 'c1', 'u2': 'c1'});
+      expect(read?.sharing, {'u1'});
+      expect(read?.abouts, {'u1': 'a1.1.x.y'});
+    });
+
+    test(
+      'drops an about that is not a string, is too long, or is nobody\'s share',
+      () {
+        final read = VoiceLocations.parseRoster({
+          'roster': {'u1': 'c1', 'u2': 'c1', 'u3': 'c1'},
+          'sharing': ['u1', 'u2'],
+          'about': {'u1': 42, 'u2': 'x' * 12001, 'u3': 'a1.1.x.y'},
+        });
+
+        expect(read?.abouts, isEmpty);
+      },
+    );
+
+    test('a server that does not say leaves sharing and abouts null', () {
+      final read = VoiceLocations.parseRoster({
+        'roster': {'u1': 'c1'},
+      });
+
+      expect(read?.sharing, isNull);
+      expect(read?.abouts, isNull);
+    });
+
+    test('no roster is no read', () {
+      expect(VoiceLocations.parseRoster({'sharing': []}), isNull);
+      expect(VoiceLocations.parseRoster('nope'), isNull);
+    });
+
+    test('a snapshot\'s abouts decide for everyone not heard from since', () {
+      final next = VoiceLocations.mergeAbouts(
+        const {'u2': 'a1.2.b.b'},
+        current: const {'u1': 'a1.1.a.a', 'u3': 'a1.3.c.c'},
+        heard: const {'u3'},
+        sharing: const {'u1', 'u2', 'u3'},
+      );
+
+      // u1's share the read no longer describes; u3 spoke since the read.
+      expect(next, {'u2': 'a1.2.b.b', 'u3': 'a1.3.c.c'});
+    });
+
+    test(
+      'a server that does not say keeps what the broadcasts said, for sharers',
+      () {
+        final next = VoiceLocations.mergeAbouts(
+          null,
+          current: const {'u1': 'a1.1.a.a', 'u2': 'a1.2.b.b'},
+          heard: const {},
+          sharing: const {'u1'},
+        );
+
+        expect(next, {'u1': 'a1.1.a.a'});
+      },
+    );
+  });
 }

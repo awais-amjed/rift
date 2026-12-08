@@ -116,8 +116,7 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
   }
 
   /// The authoritative roster from LiveKit, or null when it can't be had.
-  Future<({Map<String, String> locations, Set<String>? sharing})?>
-  _fetchRoster() async {
+  Future<VoiceRosterRead?> _fetchRoster() async {
     // The subscribe that asked for this can land after a rebuild moved on.
     final asked = _currentServerId;
     if (asked == null) return null;
@@ -137,19 +136,8 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
             ),
       }, SteadyClock.now());
     }
-    final roster = data['roster'];
-    if (roster is! Map) return null;
-    // Who has a screen up. Absent from a server older than the list, which
-    // is not the same as nobody sharing.
-    final sharing = data['sharing'];
-    return (
-      locations: {
-        for (final entry in roster.entries)
-          if (entry.key is String && entry.value is String)
-            entry.key as String: entry.value as String,
-      },
-      sharing: sharing is List ? sharing.whereType<String>().toSet() : null,
-    );
+    // Where everyone is, who has a screen up, and what each share shows.
+    return VoiceLocations.parseRoster(data);
   }
 
   /// Ask how busy each region is now, for a picker about to open.

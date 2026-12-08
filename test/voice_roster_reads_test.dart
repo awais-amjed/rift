@@ -38,7 +38,11 @@ void main() {
       userId: 'me',
       fetchRoster: () async {
         reads++;
-        return (locations: <String, String>{}, sharing: <String>{});
+        return (
+          locations: <String, String>{},
+          sharing: <String>{},
+          abouts: null,
+        );
       },
       onChanged: () {},
     );

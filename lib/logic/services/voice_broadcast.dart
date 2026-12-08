@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:supabase/supabase.dart';
 
 import '../../data/classes/server.dart';
@@ -32,9 +33,7 @@ class VoiceBroadcast {
   /// screen (null from a server that does not say), or null if it can't be
   /// fetched right now — a failed snapshot is survivable, we just start from
   /// what the deltas tell us.
-  final Future<({Map<String, String> locations, Set<String>? sharing})?>
-  Function()
-  fetchRoster;
+  final Future<VoiceRosterRead?> Function() fetchRoster;
 
   /// [locations] moved.
   final void Function() onChanged;
@@ -273,13 +272,15 @@ class VoiceBroadcast {
       heard: heard,
       locations: _locations,
     );
-    // A share the read no longer finds takes what it said it showed along.
-    if (_abouts.keys.any((userId) => !_sharing.contains(userId))) {
-      _abouts = {
-        for (final entry in _abouts.entries)
-          if (_sharing.contains(entry.key)) entry.key: entry.value,
-      };
-    }
+    // What each share shows, from the read for whoever has not spoken
+    // since; a share the read no longer finds takes it along.
+    final abouts = VoiceLocations.mergeAbouts(
+      roster.abouts,
+      current: _abouts,
+      heard: heard,
+      sharing: _sharing,
+    );
+    if (!mapEquals(abouts, _abouts)) _abouts = abouts;
     onChanged();
   }
 

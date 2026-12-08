@@ -3101,6 +3101,11 @@ open in it.
   rejoin, like `paused`); a phone's or a browser's rides the voice connection
   that carries its share. The sharer's `here` broadcast repeats it beside
   `sharing`, so the voice list of a member outside the call has it too.
+  The server's `voice_roster` hands each share's `about` on as it found it
+  on the connection (`about`, `{userId: sealed}`), so an app that opens the
+  server mid-share has it before the sharer's next broadcast; the read
+  decides for whoever has not spoken since, as it does for `sharing`
+  (`VoiceLocations.mergeAbouts`).
 - **How the window is named:** a window that belongs to a game #23 sees
   running is that game: by its process on Windows and X11, and on Wayland,
   where only the title is known for a game, by the title being the game's

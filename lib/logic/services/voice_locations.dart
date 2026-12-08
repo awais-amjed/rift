@@ -1,3 +1,13 @@
+/// One `voice_roster` read: where everyone is, who has a screen up, and what
+/// each of those shares says it shows, sealed (#24). [sharing] and [abouts]
+/// are null from a server older than them, which is not the same as nobody
+/// sharing.
+typedef VoiceRosterRead = ({
+  Map<String, String> locations,
+  Set<String>? sharing,
+  Map<String, String>? abouts,
+});
+
 /// Who is in which voice channel, and the wire format members tell each other
 /// with.
 ///
@@ -58,9 +68,7 @@ class VoiceLocations {
   /// and "null" have to stay distinguishable, hence the record rather than a
   /// bare string.
   static ({String userId, String? channelId, bool sharing, String? about})?
-  decode(
-    Map<String, dynamic> message,
-  ) {
+  decode(Map<String, dynamic> message) {
     final payload = (message['payload'] ?? message) as Map<String, dynamic>?;
     if (payload == null) return null;
     if (payload['v'] != version) return null;
@@ -111,9 +119,7 @@ class VoiceLocations {
     final keep = sharing && channelId != null && about != null;
     if (keep && current[userId] == about) return current;
     if (!keep && !current.containsKey(userId)) return current;
-    return keep
-        ? {...current, userId: about}
-        : ({...current}..remove(userId));
+    return keep ? {...current, userId: about} : ({...current}..remove(userId));
   }
 
   /// Folds the sharers a roster read reported into what we already have,
@@ -138,6 +144,63 @@ class VoiceLocations {
     return {
       for (final userId in next)
         if (locations.containsKey(userId)) userId,
+    };
+  }
+
+  /// The roster in a `voice_roster` answer's [data], or null without one.
+  ///
+  /// An `about` is kept only for someone `sharing` lists, and only as a
+  /// string a broadcast's would be kept as ([decode]).
+  static VoiceRosterRead? parseRoster(Object? data) {
+    if (data is! Map) return null;
+    final roster = data['roster'];
+    if (roster is! Map) return null;
+    final sharingList = data['sharing'];
+    final sharing = sharingList is List
+        ? sharingList.whereType<String>().toSet()
+        : null;
+    final about = data['about'];
+    return (
+      locations: {
+        for (final entry in roster.entries)
+          if (entry.key is String && entry.value is String)
+            entry.key as String: entry.value as String,
+      },
+      sharing: sharing,
+      abouts: about is Map
+          ? {
+              for (final entry in about.entries)
+                if (entry.key is String &&
+                    (sharing?.contains(entry.key) ?? false) &&
+                    entry.value is String &&
+                    (entry.value as String).isNotEmpty &&
+                    (entry.value as String).length <= maxAboutLength)
+                  entry.key as String: entry.value as String,
+            }
+          : null,
+    );
+  }
+
+  /// Folds the descriptions a roster read reported into what we already
+  /// have, as [mergeSharing] folds the sharers: anyone in [heard] spoke too
+  /// recently for the read to know, so [current] decides for them, and a
+  /// null [snapshot] (an older server) leaves [current] standing. Only
+  /// those still in [sharing] keep one.
+  static Map<String, String> mergeAbouts(
+    Map<String, String>? snapshot, {
+    required Map<String, String> current,
+    required Set<String> heard,
+    required Set<String> sharing,
+  }) {
+    final next = <String, String>{
+      for (final entry in (snapshot ?? current).entries)
+        if (!heard.contains(entry.key)) entry.key: entry.value,
+      for (final entry in current.entries)
+        if (heard.contains(entry.key)) entry.key: entry.value,
+    };
+    return {
+      for (final entry in next.entries)
+        if (sharing.contains(entry.key)) entry.key: entry.value,
     };
   }
 
