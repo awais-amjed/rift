@@ -116,6 +116,7 @@ class _MembersSheet extends StatelessWidget {
     final onlineKnown = context.select(
       (ChannelPresenceCubit c) => c.state.onlineKnown,
     );
+    final playing = context.select((ChannelPresenceCubit c) => c.state.playing);
     final roster = context.watch<ServerMembersCubit>().state;
     // People only, as in the desktop header: the bots carry their own count
     // under their own heading.
@@ -159,6 +160,7 @@ class _MembersSheet extends StatelessWidget {
                     roster: roster,
                     onlineIds: onlineIds,
                     onlineKnown: onlineKnown,
+                    playing: playing,
                     reachable: context.select(
                       (ServerReachCubit c) => c.state.unreachableName == null,
                     ),

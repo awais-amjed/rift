@@ -37,6 +37,10 @@ class MemberRow extends StatelessWidget {
   final bool isMe;
   final ParticipantSetting? setting;
 
+  /// The game their presence entry says they are playing (#25), drawn on a
+  /// line of its own under the name.
+  final String? playing;
+
   /// The most senior role this member holds, or null — what the chip says.
   final Role? role;
 
@@ -52,6 +56,7 @@ class MemberRow extends StatelessWidget {
     required this.isOnline,
     this.isMe = false,
     this.setting,
+    this.playing,
     this.role,
     this.colourRole,
   });
@@ -116,18 +121,34 @@ class MemberRow extends StatelessWidget {
             children: [
               _avatar(context),
               Expanded(
-                child: Text(
-                  member.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.rowQuiet.copyWith(
-                    // A role's colour is the point of giving it one, and the
-                    // name is the only thing on this row long enough to
-                    // carry it. Uncoloured roles leave the name alone.
-                    color:
-                        (colourRole?.displayColor ?? themeState.textSecondary)
-                            .faded(dim),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      member.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.rowQuiet.copyWith(
+                        // A role's colour is the point of giving it one, and
+                        // the name is the only thing on this row long enough
+                        // to carry it. Uncoloured roles leave the name alone.
+                        color:
+                            (colourRole?.displayColor ??
+                                    themeState.textSecondary)
+                                .faded(dim),
+                      ),
+                    ),
+                    if (playing case final game?)
+                      Text(
+                        'Playing $game',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.label.copyWith(
+                          color: themeState.textTertiary.faded(dim),
+                        ),
+                      ),
+                  ],
                 ),
               ),
               ..._badges(locallyMuted, dim),

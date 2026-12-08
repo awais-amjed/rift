@@ -387,6 +387,41 @@ void main() {
     expect(find.text('MODERATION'), findsNothing);
   });
 
+  testWidgets('says what they are playing, over their handle', (tester) async {
+    await pump(
+      tester,
+      sharing: false,
+      presence: const ChannelPresenceState(playing: {'alice': 'Dota 2'}),
+      members: ServerMembersState(
+        loaded: true,
+        known: {
+          'alice': ServerMember(
+            id: 'alice',
+            username: 'alice',
+            displayName: 'Alice',
+            permissions: const UserPermissions(),
+          ),
+        },
+      ),
+    );
+    await tester.tap(find.text('Alice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Playing Dota 2'), findsOneWidget);
+    expect(find.text('@alice'), findsNothing);
+  });
+
+  testWidgets('a share says so before the game does', (tester) async {
+    await pump(
+      tester,
+      sharing: true,
+      presence: const ChannelPresenceState(playing: {'alice': 'Dota 2'}),
+    );
+    await tester.tap(find.text('Alice'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sharing their screen'), findsOneWidget);
+    expect(find.text('Playing Dota 2'), findsNothing);
+  });
+
   testWidgets('says how they are in the call, in words', (tester) async {
     final app = AppCubit()
       ..setParticipants(const [

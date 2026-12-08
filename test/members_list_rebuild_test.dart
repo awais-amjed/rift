@@ -39,7 +39,11 @@ void main() {
   );
   const appState = AppState();
 
-  Future<void> pump(WidgetTester tester, Set<String> online) {
+  Future<void> pump(
+    WidgetTester tester,
+    Set<String> online, {
+    Map<String, String> playing = const {},
+  }) {
     return tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -56,6 +60,7 @@ void main() {
                 roster: roster,
                 onlineIds: online,
                 onlineKnown: true,
+                playing: playing,
                 myId: 'm0',
                 onLoadMore: () {},
               ),
@@ -98,6 +103,25 @@ void main() {
   testWidgets('nothing changing redraws no row', (tester) async {
     await pump(tester, {'m0', 'm1'});
     final counts = await countRebuilds(() => pump(tester, {'m0', 'm1'}));
+    expect(counts[MemberRow], isNull);
+  });
+
+  testWidgets('somebody starting a game redraws their row only, and says it', (
+    tester,
+  ) async {
+    await pump(tester, {'m0', 'm1'});
+    final counts = await countRebuilds(
+      () => pump(tester, {'m0', 'm1'}, playing: {'m1': 'Counter-Strike 2'}),
+    );
+    expect(counts[MemberRow], 1);
+    expect(find.text('Playing Counter-Strike 2'), findsOneWidget);
+  });
+
+  testWidgets('the same games in a new map redraw no row', (tester) async {
+    await pump(tester, {'m0', 'm1'}, playing: {'m1': 'Dota 2'});
+    final counts = await countRebuilds(
+      () => pump(tester, {'m0', 'm1'}, playing: {'m1': 'Dota 2'}),
+    );
     expect(counts[MemberRow], isNull);
   });
 }

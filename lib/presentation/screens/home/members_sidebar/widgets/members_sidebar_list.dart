@@ -48,6 +48,9 @@ class MembersSidebarList extends StatefulWidget {
   /// none of them dimmed, instead of all under Offline.
   final bool onlineKnown;
 
+  /// userId → the game each is playing (#25), from presence.
+  final Map<String, String> playing;
+
   /// False while the server is out of reach, when no answer is coming: the
   /// one heading stays, without the dots that say one is on its way.
   final bool reachable;
@@ -63,6 +66,7 @@ class MembersSidebarList extends StatefulWidget {
     required this.roster,
     required this.onlineIds,
     required this.onlineKnown,
+    this.playing = const {},
     this.reachable = true,
     required this.myId,
     required this.onLoadMore,
@@ -83,6 +87,7 @@ typedef _RowInputs = ({
   bool? isOnline,
   bool isMe,
   ParticipantSetting? setting,
+  String? playing,
   Role? role,
   Role? colourRole,
 });
@@ -201,6 +206,7 @@ class _MembersSidebarListState extends State<MembersSidebarList> {
           : (member.id == widget.myId ? true : null),
       isMe: member.id == widget.myId,
       setting: widget.appState.participantSettings[member.id],
+      playing: widget.playing[member.id],
       role: widget.roster.topRoleFor(member.id),
       colourRole: widget.roster.colourRoleFor(member.id),
     );
@@ -212,6 +218,7 @@ class _MembersSidebarListState extends State<MembersSidebarList> {
       isOnline: inputs.isOnline,
       isMe: inputs.isMe,
       setting: inputs.setting,
+      playing: inputs.playing,
       role: inputs.role,
       colourRole: inputs.colourRole,
     );

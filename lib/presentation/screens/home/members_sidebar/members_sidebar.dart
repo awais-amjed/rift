@@ -224,6 +224,7 @@ class _MembersSidebarState extends State<MembersSidebar> {
     final onlineKnown = context.select(
       (ChannelPresenceCubit c) => c.state.onlineKnown,
     );
+    final playing = context.select((ChannelPresenceCubit c) => c.state.playing);
     final reachable = context.select(
       (ServerReachCubit c) => c.state.unreachableName == null,
     );
@@ -252,6 +253,7 @@ class _MembersSidebarState extends State<MembersSidebar> {
                   roster: roster,
                   onlineIds: onlineIds,
                   onlineKnown: onlineKnown,
+                  playing: playing,
                   reachable: reachable,
                   myId: myId,
                   onLoadMore: () => unawaited(
