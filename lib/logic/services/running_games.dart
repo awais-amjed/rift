@@ -40,4 +40,16 @@ class RunningGames {
       return null;
     }
   }
+
+  /// CS2's `cfg` folder, if CS2 is installed through Steam here (#27).
+  /// Windows and Linux; CS2 has no Mac version.
+  static Future<String?> cs2ConfigFolder() async {
+    if (kIsWeb || !(Platform.isWindows || Platform.isLinux)) return null;
+    try {
+      return await rust.cs2ConfigFolder();
+    } catch (e) {
+      HelperMethods.printDebug('RunningGames: CS2 folder – $e');
+      return null;
+    }
+  }
 }
