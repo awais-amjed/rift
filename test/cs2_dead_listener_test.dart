@@ -7,13 +7,13 @@ void main() {
     bool inCall = true,
     bool report = true,
     String? token = 'abc',
-    String? gameKey = 'steam:730',
+    List<String> games = const ['steam:730'],
   }) => Cs2DeadListener.runs(
     supported: supported,
     inCall: inCall,
     report: report,
     token: token,
-    gameKey: gameKey,
+    games: games,
   );
 
   test('runs with CS2 open in a call, set up', () => expect(runs(), isTrue));
@@ -30,7 +30,11 @@ void main() {
   });
 
   test('not while another game, or none, is running', () {
-    expect(runs(gameKey: 'steam:570'), isFalse);
-    expect(runs(gameKey: null), isFalse);
+    expect(runs(games: ['steam:570']), isFalse);
+    expect(runs(games: []), isFalse);
+  });
+
+  test('runs with CS2 open beside another game', () {
+    expect(runs(games: ['list:roblox', 'steam:730']), isTrue);
   });
 }

@@ -35,8 +35,8 @@ class Cs2DeadListener extends StatefulWidget {
     required bool inCall,
     required bool report,
     required String? token,
-    required String? gameKey,
-  }) => supported && inCall && report && token != null && gameKey == cs2Key;
+    required List<String> games,
+  }) => supported && inCall && report && token != null && games.contains(cs2Key);
 
   static bool get _supported => Cs2Config.supported;
 
@@ -68,7 +68,7 @@ class _Cs2DeadListenerState extends State<Cs2DeadListener> {
       inCall: _call.state.inCall,
       report: settings.report,
       token: settings.token,
-      gameKey: _games.state.game?.key,
+      games: _games.state.keys,
     );
     final token = settings.token;
     if (runs && token != null) {
@@ -95,8 +95,11 @@ class _Cs2DeadListenerState extends State<Cs2DeadListener> {
     await receiver.start();
   }
 
-  /// Tells the call where you stand now.
+  /// Tells the call where you stand now, and tries the port again if
+  /// another program held it.
   void _tell() {
+    final receiver = _receiver;
+    if (receiver != null && !receiver.listening) unawaited(receiver.start());
     final now = DateTime.now();
     final last = _lastPost;
     final hearing =
@@ -136,7 +139,9 @@ class _Cs2DeadListenerState extends State<Cs2DeadListener> {
           listener: (_, _) => _sync(),
         ),
         BlocListener<RunningGameCubit, RunningGameState>(
-          listenWhen: (before, now) => before.game?.key != now.game?.key,
+          listenWhen: (before, now) =>
+              before.isRunning(Cs2DeadListener.cs2Key) !=
+              now.isRunning(Cs2DeadListener.cs2Key),
           listener: (_, _) => _sync(),
         ),
         BlocListener<AppCubit, AppState>(

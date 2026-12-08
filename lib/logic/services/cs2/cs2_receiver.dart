@@ -20,29 +20,50 @@ class Cs2Receiver {
 
   final _posts = StreamController<Map<String, Object?>>.broadcast();
   HttpServer? _server;
+  Future<bool>? _starting;
+
+  /// Counts [stop]s, so a start that finishes after one closes what it
+  /// opened rather than keep the port for good.
+  int _stops = 0;
 
   /// The posts that carried the right token.
   Stream<Map<String, Object?>> get posts => _posts.stream;
 
-  /// Starts listening. A port another program holds is logged, not thrown:
-  /// you are then simply never reported dead.
-  Future<void> start() async {
-    if (_server != null) return;
+  /// Whether it is listening now.
+  bool get listening => _server != null;
+
+  /// Starts listening, and says whether it is. A port another program holds
+  /// is logged, not thrown, and the start can be tried again later.
+  Future<bool> start() {
+    if (_server != null) return Future.value(true);
+    return _starting ??= _bind().whenComplete(() => _starting = null);
+  }
+
+  Future<bool> _bind() async {
+    final stops = _stops;
+    final HttpServer server;
     try {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
-      _server = server;
-      server.listen(
-        _answer,
-        onError: (Object e) {
-          HelperMethods.printDebug('Cs2Receiver: $e');
-        },
-      );
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
     } catch (e) {
       HelperMethods.printDebug('Cs2Receiver: could not listen on $port – $e');
+      return false;
     }
+    if (stops != _stops) {
+      await server.close(force: true);
+      return false;
+    }
+    _server = server;
+    server.listen(
+      _answer,
+      onError: (Object e) {
+        HelperMethods.printDebug('Cs2Receiver: $e');
+      },
+    );
+    return true;
   }
 
   Future<void> stop() async {
+    _stops++;
     final server = _server;
     _server = null;
     await server?.close(force: true);
