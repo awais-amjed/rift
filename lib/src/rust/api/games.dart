@@ -19,6 +19,12 @@ Future<List<RunningGame>> runningGames() =>
 Future<Uint8List?> runningGameIcon({required String key}) =>
     RustLib.instance.api.crateApiGamesRunningGameIcon(key: key);
 
+/// CS2's `cfg` folder, where its Game State Integration files go, if CS2 is
+/// installed through Steam here; null otherwise, and always on the Mac and
+/// phones, which CS2 does not run on.
+Future<String?> cs2ConfigFolder() =>
+    RustLib.instance.api.crateApiGamesCs2ConfigFolder();
+
 /// A game running now.
 class RunningGame {
   /// What Rift knows the game by, the same on every computer for a Steam

@@ -47,3 +47,17 @@ pub fn running_game_icon(key: String) -> Option<Vec<u8>> {
         None
     }
 }
+
+/// CS2's `cfg` folder, where its Game State Integration files go, if CS2 is
+/// installed through Steam here; null otherwise, and always on the Mac and
+/// phones, which CS2 does not run on.
+pub fn cs2_config_folder() -> Option<String> {
+    #[cfg(all(desktop, not(target_os = "macos")))]
+    {
+        crate::games::cs2::config_folder().map(|path| path.to_string_lossy().into_owned())
+    }
+    #[cfg(not(all(desktop, not(target_os = "macos"))))]
+    {
+        None
+    }
+}

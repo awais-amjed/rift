@@ -18,6 +18,9 @@
 //! Discord's list of detectable games was looked at and left out: it is
 //! Discord's data, behind terms that forbid taking it.
 
+// CS2 has no Mac version.
+#[cfg(not(target_os = "macos"))]
+pub(crate) mod cs2;
 mod epic;
 mod heroic;
 mod installs;
