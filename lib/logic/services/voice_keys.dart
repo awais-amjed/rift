@@ -43,6 +43,17 @@ class VoiceKeys {
     required String botId,
   }) => crypto.hmacSha256(key: channelKey, message: '$botContext$botId');
 
+  /// The context what a share says it shows is sealed under (#24).
+  static const String shareAboutContext = 'share-about:v1';
+
+  /// The key a share's description is sealed with in a channel whose key is
+  /// [channelKey] (`ShareAboutSeal`): derived, so the key that carries the
+  /// call's media and the channel's messages is never used for anything else.
+  static Future<Uint8List> forShareAbout({
+    required CryptoRepository crypto,
+    required Uint8List channelKey,
+  }) => crypto.hmacSha256(key: channelKey, message: shareAboutContext);
+
   /// The context a DM call's media key is derived under. Versioned and
   /// domain-separated like [botContext]; the call id makes every call's key
   /// its own, so a recording of one call is no help with the next.
