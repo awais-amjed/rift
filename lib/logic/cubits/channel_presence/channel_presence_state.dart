@@ -62,6 +62,11 @@ class ChannelPresenceState extends Equatable {
   /// said. `ShareAboutCubit` opens them.
   final Map<String, String> abouts;
 
+  /// userId → the game their presence entry says they are playing (#25), for
+  /// everyone online who has the activity status on, ourselves included. Not
+  /// sealed: presence never is, and the setting says the server reads it.
+  final Map<String, String> playing;
+
   const ChannelPresenceState({
     this.channelPresence = const {},
     this.onlineUserIds = const {},
@@ -70,6 +75,7 @@ class ChannelPresenceState extends Equatable {
     this.onlineKnown = false,
     this.voiceKnown = false,
     this.abouts = const {},
+    this.playing = const {},
   });
 
   List<PresenceUser> usersIn(String channelId) =>
@@ -114,5 +120,6 @@ class ChannelPresenceState extends Equatable {
     onlineKnown,
     voiceKnown,
     abouts,
+    playing,
   ];
 }

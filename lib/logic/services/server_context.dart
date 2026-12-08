@@ -13,6 +13,7 @@ import '../cubits/channel_chat/channel_chat_cubit.dart';
 import '../cubits/channel_presence/channel_presence_cubit.dart';
 import '../cubits/livekit/livekit_cubit.dart';
 import '../cubits/reports/reports_cubit.dart';
+import '../cubits/running_game/running_game_cubit.dart';
 import '../cubits/server/server_cubit.dart';
 import '../cubits/server_events/server_events_cubit.dart';
 import '../cubits/server_members/server_members_cubit.dart';
@@ -20,6 +21,7 @@ import '../cubits/share_about/share_about_cubit.dart';
 import '../cubits/soundboard/soundboard_cubit.dart';
 import '../cubits/vault/vault_cubit.dart';
 import '../cubits/voice_listeners/voice_listeners_cubit.dart';
+import 'activity_status.dart';
 import 'share_about_keys.dart';
 import 'share_about_offers.dart';
 
@@ -71,12 +73,27 @@ class ServerContext {
     required ServerCubit serverCubit,
     required LiveKitCubit livekitCubit,
     required ChannelChatCubit chatCubit,
+    required RunningGameCubit gamesCubit,
   }) {
-    final presence = ChannelPresenceCubit(
-      livekitCubit: livekitCubit,
-      session: session,
-      serverId: serverId,
-    );
+    // What our entry here says we are playing (#25), from the setting and
+    // the game.
+    final presence =
+        ChannelPresenceCubit(
+          livekitCubit: livekitCubit,
+          session: session,
+          serverId: serverId,
+        )..watchPlaying(
+          ActivityStatus.changes(
+            on: appCubit.stream.map((state) => state.showPlaying),
+            onNow: appCubit.state.showPlaying,
+            game: gamesCubit.stream.map((state) => state.game),
+            gameNow: gamesCubit.state.game,
+          ),
+          initial: ActivityStatus.published(
+            on: appCubit.state.showPlaying,
+            game: gamesCubit.state.game,
+          ),
+        );
     final members = ServerMembersCubit(session: session, serverId: serverId);
     // Presence reports ids; with the roster paged, an id is routinely somebody
     // no page has reached. Resolving them is what keeps the sidebar's Online

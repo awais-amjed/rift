@@ -12,15 +12,24 @@ part of 'channel_presence_cubit.dart';
 /// for everyone else it has left, and every later track times out against a
 /// process that no longer exists.
 ///
-/// Since the split, the entry says only `{userId, displayName}` and is
-/// published once per connection, which is nowhere near that limit. The
-/// rationing stays anyway — it costs a timer, and it is what stops anyone
-/// quietly putting a changing value back into this payload.
+/// Since the split, the entry says `{userId, displayName}`, and the game
+/// being played when the activity status is on (#25, `ActivityStatus`). It is
+/// published once per connection and again when the game starts or stops,
+/// which is nowhere near that limit. Anything that changes more often than a
+/// game does belongs on a broadcast, as locations do; the rationing below is
+/// what keeps a mistake there from closing the channel.
 mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
   /// The server this entry is on.
   Server? get _server;
   RealtimeChannel? get _channel;
   bool get _subscribed;
+
+  /// What the entry should say we are playing.
+  String? get _playing;
+
+  /// What the last publish said we were, to compare with [_playing] once it
+  /// has answered.
+  String? _sentPlaying;
 
   /// Leaves the presence topic and joins it again — the only cure for a
   /// dropped entry, since the ration and the channel process both belong to
@@ -104,10 +113,14 @@ mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
     ChannelResponse? result;
     try {
       // Location is deliberately absent — it lives on the broadcast topic.
-      result = await _channel?.track({
-        'userId': user.id,
-        'displayName': user.displayName,
-      });
+      _sentPlaying = _playing;
+      result = await _channel?.track(
+        ActivityStatus.entry(
+          userId: user.id,
+          displayName: user.displayName,
+          playing: _sentPlaying,
+        ),
+      );
     } catch (_) {}
     _publishing = false;
     if (isClosed) return;
@@ -115,6 +128,11 @@ mixin _PresenceTrackingMixin on Cubit<ChannelPresenceState> {
     if (result == ChannelResponse.ok) {
       _tracked = true;
       _rebuildAttempt = 0;
+      // The game changed while this was out: say the new one.
+      if (_sentPlaying != _playing) {
+        _tracked = false;
+        _ensureTracked();
+      }
       return;
     }
 

@@ -726,6 +726,8 @@ and iOS leave out of backups; not on the web.
   1.9.0, **which stored files a message carries** (`attachment_paths`), so its files can be freed
   when anyone deletes it. The server already saw each file's size, time, uploader and
   conversation, and the message that followed it; it still sees no name, type or byte of one.
+- **What you are playing is visible** to the server, while the activity status is on: it
+  rides in the presence entry, which is not sealed (§5, *The game you are playing*). Kept nowhere.
 - **Reactions, pins and poll votes are visible** to the server: who reacted with what, which
   messages are pinned, and who picked which option *number* of a poll. The question and the
   options are sealed in the body (in the clear where a channel's encryption is off); the rules the server enforces (how many options, one pick or
@@ -933,7 +935,8 @@ game's own info file; anywhere, games added to Steam by hand, counted only
 when Steam started them, since anything can be added); an Xbox app game by its
 `XboxGames` folder; a few others by program name. A Steam game folder moved
 elsewhere through a link counts as its game. It reads the running
-programs and what the launchers record, and only while you are in a call; on
+programs and what the launchers record, and only while you are in a call or
+have the activity status on; on
 Linux and the Mac a program is looked at again when it becomes another
 (`exec`, as launch scripts do), and when the scans stop what they kept is let
 go (on Windows, a handle to each process). With
@@ -945,6 +948,17 @@ it sends and to whom. Windows, Linux and the Mac; Linux sees Proton and Wine
 games through the Windows program Wine runs, on Linux where Wine loaded it
 from when it is inside a prefix (`C:`). Discord's list of detectable games
 is not used: it is Discord's data, behind terms that forbid taking it.
+
+**The activity status** (#25; Windows, Linux and the Mac publish, every
+client shows). With "Show what I'm playing" on (off by default), the game's
+name, and only its name, goes in your Realtime presence entry on every server
+you are on (`ActivityStatus`, `ChannelPresenceCubit.watchPlaying`), beside who
+you are. Members see "Playing <name>" in the member list and on your card. It
+is not sealed, as presence is not: the server reads it too, which the setting
+says. Nothing keeps it: the entry lives in Realtime's memory and goes when the
+game closes, the setting goes off, or the app does. A change is one more
+rationed presence publish (`PresenceRation`); games start and stop too
+seldom for that to matter. What another app says is cut to 64 characters.
 
 **CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in
 CS2" on, Rift writes a Game State Integration file into CS2's `cfg` folder, and

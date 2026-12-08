@@ -221,6 +221,7 @@ class AppProviders extends StatelessWidget {
     final serverCubit = context.read<ServerCubit>();
     final chatCubit = context.read<ChannelChatCubit>();
     final dmCubit = context.read<DmCubit>();
+    final games = context.read<RunningGameCubit>();
     final hub = ServerHub(
       session: session,
       open: (serverId) => ServerContext.open(
@@ -231,6 +232,7 @@ class AppProviders extends StatelessWidget {
         serverCubit: serverCubit,
         livekitCubit: livekit,
         chatCubit: chatCubit,
+        gamesCubit: games,
       ),
       // The conversations on screen are the selected server's: its channel
       // and its DM list.

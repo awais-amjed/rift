@@ -42,6 +42,18 @@ class ActivityStatus {
     String? playing,
   }) => {'userId': userId, 'displayName': displayName, key: ?playing};
 
+  /// userId → game, for each entry in [payloads] that says one.
+  static Map<String, String> playingIn(
+    Iterable<Map<String, dynamic>> payloads,
+  ) => {
+    for (final payload in payloads)
+      if ((payload['userId'], read(payload[key])) case (
+        final String userId,
+        final String game,
+      ))
+        userId: game,
+  };
+
   /// What to publish, each time it changes: when the setting is turned on or
   /// off, or a game starts or stops. Where it starts ([onNow], [gameNow]) is
   /// not said again.

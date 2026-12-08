@@ -15,6 +15,7 @@ import '../../../data/participant_identity.dart';
 import '../../../data/repositories/session_repository.dart';
 import '../../../data/repositories/voice_region_probe.dart';
 import '../../helper_methods.dart';
+import '../../services/activity_status.dart';
 import '../../services/call_start_times.dart';
 import '../../services/presence_ration.dart';
 import '../../services/server_realtime.dart';
@@ -95,6 +96,16 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
   Map<String, String> _names = const {};
   Set<String> _online = const {};
 
+  /// What each entry says its member is playing, kept as the same map while
+  /// nobody's changes, so a reader selecting it redraws only for a change.
+  Map<String, String> _playingById = const {};
+
+  /// What ours should say (#25): the game while the setting is on. Fed by
+  /// [watchPlaying].
+  @override
+  String? _playing;
+  StreamSubscription<String?>? _playingSub;
+
   /// What has answered since the server was opened — see
   /// [ChannelPresenceState.onlineKnown]. Kept through a rebuild, like the
   /// state it vouches for.
@@ -135,6 +146,26 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     _returnSub = session.realtime.returned.listen((_) => _rebuildNow());
     // Bootstrap with current state
     _onServerChanged();
+  }
+
+  // ── Activity status ──────────────────────────────────────────────────────
+
+  /// Puts [playing]'s game in our presence entry, starting from [initial].
+  ///
+  /// A change is published again, within the ration, like the entry itself.
+  /// One sent while a publish is still out waits for its answer
+  /// ([_publishPending] looks again then), since a second one queued behind
+  /// it would never go.
+  void watchPlaying(Stream<String?> playing, {String? initial}) {
+    _playing = initial;
+    unawaited(_playingSub?.cancel());
+    _playingSub = playing.listen((game) {
+      if (game == _playing) return;
+      _playing = game;
+      if (_publishing) return;
+      _tracked = false;
+      _ensureTracked();
+    });
   }
 
   // ── Server changes ───────────────────────────────────────────────────────
@@ -241,6 +272,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     if (!isClosed && !keepState) {
       _names = const {};
       _online = const {};
+      _playingById = const {};
       _onlineKnown = false;
       _rosterRead = false;
       _openedAt = null;
@@ -284,6 +316,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     final entries = _channel?.presenceState() ?? <SinglePresenceState>[];
 
     final names = <String, String>{};
+    final payloads = <Map<String, dynamic>>[];
     for (final entry in entries) {
       for (final presence in entry.presences) {
         final payload = presence.payload;
@@ -291,9 +324,12 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
         final displayName = payload['displayName'] as String?;
         if (userId == null || displayName == null) continue;
         names[userId] = displayName;
+        payloads.add(payload);
       }
     }
     _names = names;
+    final playing = ActivityStatus.playingIn(payloads);
+    if (!mapEquals(playing, _playingById)) _playingById = playing;
     if (!_onlineKnown && _openedAt != null) {
       // The wait the member list shows dots for, from opening the server to
       // the first answer: the joins' own lines say which part of it they were.
@@ -385,6 +421,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
         onlineKnown: _onlineKnown,
         voiceKnown: _onlineKnown && _rosterRead,
         abouts: abouts,
+        playing: _playingById,
       ),
     );
   }
@@ -396,6 +433,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     await _serverSub?.cancel();
     await _lkSub?.cancel();
     await _returnSub?.cancel();
+    await _playingSub?.cancel();
     _rebuildTimer?.cancel();
     // Held by a call that has just ended, the context can close before the
     // call's own "nowhere" reaches us, and everybody here would see us in
