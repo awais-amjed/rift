@@ -6,7 +6,7 @@ import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../common/chip_selector.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
-import '../../../settings/widgets/voice_audio/cs2/dead_choice.dart';
+import '../../../settings/widgets/activity/cs2/dead_choice.dart';
 import '../../../settings/widgets/voice_audio/volume_row.dart';
 
 /// What to do with one person while they are dead in CS2 (#27), apart from

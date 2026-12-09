@@ -42,7 +42,7 @@ class _Cs2ReportToggleState extends State<Cs2ReportToggle> {
       (app) => app.state.deadPlayers.report,
     );
     return SettingToggleRow(
-      title: "Tell the call when I'm dead in CS2",
+      title: "Tell the call when I'm dead",
       description: 'Restart CS2 once after turning this on.',
       value: report,
       onChanged: _busy ? null : _set,

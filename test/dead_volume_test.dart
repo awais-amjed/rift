@@ -4,13 +4,15 @@ import 'package:rift/logic/services/call_volume.dart';
 import 'package:rift/logic/services/cs2/dead_volume.dart';
 
 void main() {
-  const normal = DeadPlayerSettings();
+  // A listener's choices count only while their own Rift tells the call.
+  const normal = DeadPlayerSettings(report: true);
   const lower30 = DeadPlayerSettings(
+    report: true,
     hearing: DeadHearing.lower,
     hearingPercent: 30,
   );
-  const lower50 = DeadPlayerSettings(hearing: DeadHearing.lower);
-  const mute = DeadPlayerSettings(hearing: DeadHearing.mute);
+  const lower50 = DeadPlayerSettings(report: true, hearing: DeadHearing.lower);
+  const mute = DeadPlayerSettings(report: true, hearing: DeadHearing.mute);
 
   double volume(
     DeadPlayerSettings listener, {
@@ -111,6 +113,23 @@ void main() {
         const PersonDeadHearing(hearing: DeadHearing.mute),
       );
       expect(volume(listener, listenerDead: true), 1.0);
+    });
+  });
+
+  group('a listener who does not tell the call', () {
+    const silentMute = DeadPlayerSettings(hearing: DeadHearing.mute);
+
+    test('cannot mute or lower the dead', () {
+      expect(volume(silentMute), 1.0);
+      final one = silentMute.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.lower, percent: 10),
+      );
+      expect(volume(one), 1.0);
+    });
+
+    test('still gets the sender\'s own lowering', () {
+      expect(volume(silentMute, sender: 50), closeTo(0.125, 1e-9));
     });
   });
 }

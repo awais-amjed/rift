@@ -977,15 +977,17 @@ re-signing on a timer, and every re-sign reaches everybody online. Driven Dec 9 
 two clients: a real game showed on both, and an entry another member tracked with a made-up
 game and signature showed none (`TESTING.md`).
 
-**CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in
-CS2" on, Rift writes a Game State Integration file into CS2's `cfg` folder, and
+**CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead"
+on (Settings → Activity, apart from "Show what I'm playing"), Rift writes a Game State Integration file into CS2's `cfg` folder, and
 CS2 then posts the state of the player on your screen to Rift, on this computer
 only (`Cs2Receiver`, which listens only while you are in a call with CS2
 running). Rift turns that into dead or alive (`Cs2DeathWatch`) and tells the
 call in a sealed data packet; nothing else from the game leaves the computer.
 Each listener's Rift lowers or mutes dead players by its own choice (one for
 everyone, or one for a person from their menu or profile) and the sender's,
-quieter winning (`deadVolume`), as a hold of their voice like your
+quieter winning (`deadVolume`). A listener's own choice counts only while
+their Rift tells the call too, so you can mute others for dying only if they
+can do the same to you. It is applied as a hold of their voice like your
 own mute of them. How it travels is in `CALLS.md`, *CS2's dead players*.
 
 **What a share shows** (#24): a whole screen, an app's window or a game

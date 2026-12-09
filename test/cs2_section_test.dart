@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/dead_player_settings.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/volume_slider.dart';
-import 'package:rift/presentation/screens/settings/widgets/voice_audio/cs2/dead_choice.dart';
+import 'package:rift/presentation/screens/settings/widgets/activity/cs2/dead_choice.dart';
 
 Widget themed(Widget child) => MaterialApp(
   theme: ThemeData(extensions: [ThemeState()]),

@@ -19,6 +19,7 @@ import '../../responsive/shell_scope.dart';
 import '../../theme/app_text.dart';
 import '../../theme/theme_context.dart';
 import 'widgets/about/about_content.dart';
+import 'widgets/activity/activity_content.dart';
 import 'widgets/appearance_content.dart';
 import 'widgets/backup_content/backup_content.dart';
 import 'widgets/clips/clips_content.dart';
@@ -299,6 +300,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             VoiceAudioContent(focus: _focus),
                                           SettingsTab.clips =>
                                             const ClipsContent(),
+                                          SettingsTab.activity =>
+                                            const ActivityContent(),
                                           SettingsTab.keybinds =>
                                             const KeybindsContent(),
                                           SettingsTab.backup => BackupContent(

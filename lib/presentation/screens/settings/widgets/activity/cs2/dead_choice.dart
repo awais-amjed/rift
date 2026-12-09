@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../../data/classes/dead_player_settings.dart';
 import '../../../../../common/app_dropdown.dart';
 import '../../../../../common/setting_row.dart';
-import '../volume_row.dart';
+import '../../voice_audio/volume_row.dart';
 
 /// Normal, Lower or Mute for a CS2 death (#27), with how far to lower under
 /// it while Lower is picked.

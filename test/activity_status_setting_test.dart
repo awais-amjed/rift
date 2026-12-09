@@ -6,7 +6,7 @@ import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/games/game_watch_listener.dart';
 import 'package:rift/presentation/common/app_switch.dart';
-import 'package:rift/presentation/screens/settings/widgets/general_content.dart';
+import 'package:rift/presentation/screens/settings/widgets/activity/activity_content.dart';
 import 'package:rift/presentation/screens/settings/widgets/setting_toggle_row.dart';
 
 import 'support/memory_storage.dart';
@@ -39,7 +39,7 @@ void main() {
     });
   });
 
-  testWidgets('Settings → General offers it, saying who sees it', (
+  testWidgets('Settings → Activity offers it, saying who sees it', (
     tester,
   ) async {
     final app = AppCubit();
@@ -51,7 +51,7 @@ void main() {
           BlocProvider<AppCubit>.value(value: app),
         ],
         child: const MaterialApp(
-          home: Scaffold(body: SingleChildScrollView(child: GeneralContent())),
+          home: Scaffold(body: SingleChildScrollView(child: ActivityContent())),
         ),
       ),
     );

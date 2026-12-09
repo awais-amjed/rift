@@ -4,8 +4,6 @@ import '../../../../../data/classes/screen_share_settings.dart';
 import '../../../../../logic/services/host_platform.dart';
 import '../../../../common/app_button.dart';
 import '../../../../common/scroll_lane.dart';
-import '../../../../theme/app_text.dart';
-import '../../../../theme/theme_context.dart';
 import 'settings_section.dart';
 import 'share_advanced_button.dart';
 import 'share_dialog_header.dart';
@@ -148,7 +146,6 @@ class ShareStartPage extends StatelessWidget {
                         );
                       },
                     ),
-                    _ShowWhatIShare(settings: settings, onChanged: onChanged),
                     if (sourceCard != null)
                       Align(
                         alignment: Alignment.centerRight,
@@ -157,38 +154,6 @@ class ShareStartPage extends StatelessWidget {
                   ],
                 ],
               ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Show what I share" (#24), with what it means.
-class _ShowWhatIShare extends StatelessWidget {
-  final ScreenShareSettings settings;
-  final ValueChanged<ScreenShareSettings> onChanged;
-
-  const _ShowWhatIShare({required this.settings, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ShareSoundSwitch.about(
-          on: settings.showWhatIShare,
-          onTap: () => onChanged(
-            settings.copyWith(showWhatIShare: !settings.showWhatIShare),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 4),
-          child: Text(
-            ShareSoundSwitch.aboutHint,
-            style: AppText.secondary.copyWith(
-              color: context.theme.textTertiary,
             ),
           ),
         ),

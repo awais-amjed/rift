@@ -12,7 +12,7 @@ import '../services/cs2/cs2_death_watch.dart';
 import '../services/cs2/cs2_receiver.dart';
 
 /// Follows CS2 while it matters (#27): you are in a call, you turned "Tell
-/// the call when I'm dead in CS2" on, and CS2 is running. Then it hears
+/// the call when I'm dead" on (Settings → Activity), and CS2 is running. Then it hears
 /// CS2's posts on this computer and tells the call through
 /// [LiveKitCubit.reportCs2]; otherwise nothing listens.
 ///

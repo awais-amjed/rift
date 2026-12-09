@@ -154,6 +154,12 @@ class MobileSettingsList extends StatelessWidget {
                         subtitle: 'Clip length, the shortcut, recent clips',
                         onTap: () => onTabSelected(SettingsTab.clips),
                       ),
+                    SettingsLinkRow(
+                      icon: SettingsTab.activity.icon,
+                      label: SettingsTab.activity.label,
+                      subtitle: 'What others see you play and share',
+                      onTap: () => onTabSelected(SettingsTab.activity),
+                    ),
                     if (SettingsTab.available.contains(SettingsTab.keybinds))
                       SettingsLinkRow(
                         icon: SettingsTab.keybinds.icon,

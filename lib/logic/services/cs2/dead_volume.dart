@@ -6,7 +6,10 @@ import '../call_volume.dart';
 ///
 /// The quieter of the two choices wins, the [listener]'s for [senderId]
 /// (their own, or the one for everyone) and the sender's
-/// own [senderLowerTo] (a percent); Mute beats everything. A [listenerDead]
+/// own [senderLowerTo] (a percent); Mute beats everything. The [listener]'s
+/// choice counts only while their own Rift tells the call
+/// ([DeadPlayerSettings.report]): you mute others for dying only if they can
+/// do the same to you. A [listenerDead]
 /// hears every dead player as usual, since dead players hear each other.
 /// A percent plays as a person's volume slider at that reading would
 /// ([CallVolume.personGain]), so "Lower to 50%" is as quiet as 50% there.
@@ -18,10 +21,10 @@ double deadVolume({
   required bool listenerDead,
 }) {
   if (!senderDead || listenerDead) return 1.0;
-  final choice = listener.hearingFor(senderId);
-  if (choice.hearing == DeadHearing.mute) return 0.0;
+  final choice = listener.report ? listener.hearingFor(senderId) : null;
+  if (choice?.hearing == DeadHearing.mute) return 0.0;
   var percent = 100;
-  if (choice.hearing == DeadHearing.lower) percent = choice.percent;
+  if (choice?.hearing == DeadHearing.lower) percent = choice!.percent;
   if (senderLowerTo != null && senderLowerTo < percent) percent = senderLowerTo;
   return CallVolume.personGain(percent / 100);
 }

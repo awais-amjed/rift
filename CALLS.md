@@ -3059,9 +3059,11 @@ running and they are in the call (`Cs2DeadListener`).
   spectator, is never muted by mistake. Thirty seconds without a post (CS2's
   heartbeat is ten) is alive again: CS2 closed while you were dead.
 - **What a listener does** with a dead player's voice, never a share's:
-  Normal, Lower to a percent, or Mute, chosen in Settings for everyone and,
-  once CS2 is set up there, for one person in their right-click menu or
-  profile (`DeadPlayerSettings.people`; Default there follows Settings); the
+  Normal, Lower to a percent, or Mute, chosen in Settings → Activity for
+  everyone and for one person in their right-click menu or profile
+  (`DeadPlayerSettings.people`; Default there follows Settings). Both are
+  offered, and count, only while the listener's own Rift tells the call
+  (`report`): you mute others for dying only if they can do it to you. The
   quieter of theirs and the sender's wins, Mute beats both, and it multiplies the listener's own volume for that
   person (`_applyAudioSetting`). A percent plays as a person's volume slider
   at that reading does (cubed, `CallVolume.personGain`): 50% is 18 dB down,
@@ -3092,7 +3094,7 @@ takes sharing away. The dock's small call controls do not have it: no room.
 A press never starts a share. It opens the share dialog
 (`ShareStarter.start` with the game, the same path as Share) on a game form:
 the game's card in place of Entire screen and A window, the usual quality,
-sound, Advanced and Show what I share below, and a Share button. The dialog
+sound and Advanced below, and a Share button. The dialog
 closes if the game stops while it is open.
 
 - **Windows and X11**, where Rift lists the windows itself: the dialog lists
@@ -3163,8 +3165,10 @@ open in it.
   call's key rotates and after the share follows its call into a new room
   (`retellAbout`). A browser's or phone's share ended by the browser or by
   Android clears it too.
-- **The sharer's switch:** "Show what I share" in the share dialog, on by
-  default (`ScreenShareSettings.showWhatIShare`). Off, nothing is sent.
+- **The sharer's switch:** "Show what I share" in Settings → Activity, on by
+  default (`ScreenShareSettings.showWhatIShare`). Off, nothing is sent;
+  flipped mid-share, the running share follows at once
+  (`ShowWhatIShareListener`).
 - **Who opens it:** each server's `ShareAboutCubit`, by person. The call's
   connections feed it for the call this device is in, the voice list's
   broadcasts for every other channel (`ShareAboutOffers`). For a person in
