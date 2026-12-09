@@ -32,8 +32,7 @@ class ActivityContent extends StatelessWidget {
         if (RunningGames.supported) ...[
           SettingToggleRow(
             title: "Show what I'm playing",
-            description:
-                'Shown to members of your servers. The servers can see it too.',
+            description: "People in your servers see the game you're playing.",
             value: context.select<AppCubit, bool>((c) => c.state.showPlaying),
             onChanged: app.setShowPlaying,
           ),

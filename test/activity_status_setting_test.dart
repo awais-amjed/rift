@@ -58,9 +58,7 @@ void main() {
     final title = find.text("Show what I'm playing");
     expect(title, findsOneWidget);
     expect(
-      find.text(
-        'Shown to members of your servers. The servers can see it too.',
-      ),
+      find.text("People in your servers see the game you're playing."),
       findsOneWidget,
     );
     final toggle = find.descendant(
