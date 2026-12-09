@@ -6,6 +6,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 
 import '../helper_methods.dart';
 import 'hydrated_keys.dart';
+import 'unreadable_box.dart';
 
 /// Opens the persisted cubits' store, in [directory] (null on the web), and
 /// carries over state saved under a name from before [HydratedKeys].
@@ -17,7 +18,7 @@ import 'hydrated_keys.dart';
 /// had.
 Future<Storage> openHydratedStore(String? directory) async {
   if (directory != null) Hive.init(directory);
-  final box = await Hive.openBox<dynamic>(_boxName);
+  final box = await _openBox(directory);
   final storage = _BoxStorage(box);
   try {
     await _recover(box, storage, directory);
@@ -30,6 +31,30 @@ Future<Storage> openHydratedStore(String? directory) async {
 }
 
 const _boxName = 'hydrated_box';
+
+/// Opens the box, or, when Hive refuses its file, sets the file aside with
+/// what can still be read put back (`UnreadableBox`) and opens that. Only a
+/// [HiveError] means the file: anything else, such as a second Rift holding
+/// it, leaves the file where it is.
+Future<Box<dynamic>> _openBox(String? directory) async {
+  try {
+    return await Hive.openBox<dynamic>(_boxName);
+  } on HiveError catch (e) {
+    if (directory == null) rethrow;
+    final file = File('$directory/$_boxName.hive');
+    final kept = await UnreadableBox.setAside(file);
+    HelperMethods.printDebug(
+      '[Storage] saved state unreadable ($e); set aside, $kept records kept',
+    );
+    try {
+      return await Hive.openBox<dynamic>(_boxName);
+    } on HiveError catch (e) {
+      HelperMethods.printDebug('[Storage] kept records unreadable too ($e)');
+      await file.delete();
+      return Hive.openBox<dynamic>(_boxName);
+    }
+  }
+}
 
 Future<void> _recover(
   Box<dynamic> box,
