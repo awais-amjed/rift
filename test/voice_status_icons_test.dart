@@ -28,11 +28,13 @@ List<VoiceStatusIcon> icons(
   bool mutedForYou = false,
   bool cannotHear = false,
   bool hiddenFromThem = false,
+  bool playing = false,
 }) => voiceStatusIcons(
   participant,
   mutedForYou: mutedForYou,
   cannotHear: cannotHear,
   hiddenFromThem: hiddenFromThem,
+  playing: playing,
 );
 
 void main() {
@@ -132,7 +134,7 @@ void main() {
     ]);
   });
 
-  test('somebody reporting CS2 is marked, and marked dead while dead', () {
+  test('somebody playing a game is marked, and marked dead while dead', () {
     const reporting = ParticipantInfo(
       identity: 'alice~dev1',
       userId: 'alice',
@@ -148,7 +150,12 @@ void main() {
       reportsCs2: true,
       cs2Dead: true,
     );
-    expect(icons(reporting), [VoiceStatusIcon.cs2]);
+    // Reporting CS2 deaths is not a mark of its own: the menu offers the
+    // choice, and the row says only that they are playing.
+    expect(icons(reporting), isEmpty);
+    expect(icons(person(), playing: true), [VoiceStatusIcon.playing]);
+    // Dead takes the playing mark's place.
+    expect(icons(dead, playing: true), [VoiceStatusIcon.cs2Dead]);
     expect(icons(dead), [VoiceStatusIcon.cs2Dead]);
     expect(icons(person()), isEmpty);
   });

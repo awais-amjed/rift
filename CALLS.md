@@ -3077,6 +3077,12 @@ running and they are in the call (`Cs2DeadListener`).
   soundboard clips are silent; lowered, their clips are lowered by as much
   (`SoundboardVolume.resolve`). A ring that lit for a voice you could not hear
   said something that was not happening.
+- **What shows:** nothing says who tells the call; the person's menu offers
+  the choice for them (*When dead in CS2*) only while yours does. While they
+  are dead their row and tile show a red controller (`VoiceStatusIcon.cs2Dead`,
+  in place of the grey one that says they are playing a game) and their card
+  says "Dead in CS2". Until Dec 9 a controller marked everyone who told the
+  call, and the card said so, which read as "playing a game".
 - **The file is put back.** Each time CS2 starts beside the call, Rift writes
   its file again if it is gone or says something else (`Cs2Config.ensure`):
   deleted by hand, or CS2 reinstalled or moved to another library. A CS2

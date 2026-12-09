@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/classes/participant_info.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../../logic/services/voice_status_icons.dart';
+import '../../../../common/controller_glyph.dart';
 import '../../../../theme/app_motion.dart';
 import '../../../../theme/custom_colors.dart';
 import '../../../../theme/theme_context.dart';
@@ -18,7 +19,9 @@ import '../../channels/channel_list/widgets/voice_channel_tile/widgets/roster_ro
 /// go and look at. A bot that cannot hear is grey: that is how a bot comes,
 /// not something anybody did to it, and a red mark on every music bot would
 /// drown out the ones that mean something. Clipping is grey too: worth
-/// knowing, but nothing is wrong.
+/// knowing, but nothing is wrong, and so is a game being played (the member
+/// list's controller, [ControllerGlyph]), which turns red while they are dead
+/// in CS2.
 class VoiceStatusRowIcons extends StatelessWidget {
   final ParticipantInfo participant;
 
@@ -31,12 +34,17 @@ class VoiceStatusRowIcons extends StatelessWidget {
   /// Whether this listener hides their voice from them.
   final bool hiddenFromThem;
 
+  /// The game their presence says they are playing (#25), for the
+  /// controller's tooltip.
+  final String? playing;
+
   const VoiceStatusRowIcons({
     super.key,
     required this.participant,
     required this.mutedForYou,
     this.cannotHear = false,
     this.hiddenFromThem = false,
+    this.playing,
   });
 
   /// Shared with the row for a call you are not in, which has no live state
@@ -52,7 +60,6 @@ class VoiceStatusRowIcons extends StatelessWidget {
   static const clippingTooltip = 'Clipping on';
 
   /// Shared with the call's tiles, like [clippingTooltip].
-  static const cs2Tooltip = 'Tells the call when they die in CS2';
   static const cs2DeadTooltip = 'Dead in CS2';
 
   @override
@@ -64,6 +71,7 @@ class VoiceStatusRowIcons extends StatelessWidget {
       mutedForYou: mutedForYou,
       cannotHear: cannotHear,
       hiddenFromThem: hiddenFromThem,
+      playing: playing != null,
     ).toList();
 
     // Somebody muting is something that happened to the row, not a redraw:
@@ -85,12 +93,10 @@ class VoiceStatusRowIcons extends StatelessWidget {
         children: [
           for (final icon in icons)
             Tooltip(
-              message: tooltipOf(icon),
-              child: Icon(
-                iconOf(icon),
-                size: size,
-                color: colorOf(icon, theme),
-              ),
+              message: icon == VoiceStatusIcon.playing && playing != null
+                  ? 'Playing $playing'
+                  : tooltipOf(icon),
+              child: markOf(icon, size: size, color: colorOf(icon, theme)),
             ),
         ],
       ),
@@ -106,8 +112,7 @@ class VoiceStatusRowIcons extends StatelessWidget {
         VoiceStatusIcon.cannotHear ||
         VoiceStatusIcon.waitingToTalk ||
         VoiceStatusIcon.clipping ||
-        VoiceStatusIcon.cs2 => theme.textTertiary,
-        VoiceStatusIcon.cs2Dead => theme.textSecondary,
+        VoiceStatusIcon.playing => theme.textTertiary,
         VoiceStatusIcon.mutedForYou || VoiceStatusIcon.hiddenFromThem =>
           CustomColors.error.withValues(alpha: 0.7),
         VoiceStatusIcon.deafenedByModerator ||
@@ -124,10 +129,9 @@ class VoiceStatusRowIcons extends StatelessWidget {
     VoiceStatusIcon.sharingSound => Icons.graphic_eq_rounded,
     // Scissors: what is kept is a clip of the call, not a recording of it.
     VoiceStatusIcon.clipping => Icons.content_cut_rounded,
-    // A controller: the game says this, not the person. Filled while they
-    // are dead, outlined while they play.
-    VoiceStatusIcon.cs2 => Icons.sports_esports_outlined,
-    VoiceStatusIcon.cs2Dead => Icons.sports_esports,
+    // Drawn as a [ControllerGlyph] by [markOf]; this is its stand-in.
+    VoiceStatusIcon.playing ||
+    VoiceStatusIcon.cs2Dead => Icons.sports_esports_outlined,
     VoiceStatusIcon.deafened ||
     VoiceStatusIcon.deafenedByModerator ||
     VoiceStatusIcon.cannotHear => Icons.headset_off,
@@ -141,12 +145,24 @@ class VoiceStatusRowIcons extends StatelessWidget {
     VoiceStatusIcon.hiddenFromThem => Icons.voice_over_off_rounded,
   };
 
+  /// The mark for [icon] at [size]: the member list's controller for a game
+  /// being played, and for dead in CS2; an [Icon] for the rest.
+  static Widget markOf(
+    VoiceStatusIcon icon, {
+    required double size,
+    required Color color,
+  }) => switch (icon) {
+    VoiceStatusIcon.playing ||
+    VoiceStatusIcon.cs2Dead => ControllerGlyph(size: size, color: color),
+    _ => Icon(iconOf(icon), size: size, color: color),
+  };
+
   /// The words for [icon], shared with the call's tiles.
   static String tooltipOf(VoiceStatusIcon icon) => switch (icon) {
     VoiceStatusIcon.sharingScreen => 'Sharing their screen',
     VoiceStatusIcon.sharingSound => 'Sharing sound',
     VoiceStatusIcon.clipping => clippingTooltip,
-    VoiceStatusIcon.cs2 => cs2Tooltip,
+    VoiceStatusIcon.playing => 'Playing a game',
     VoiceStatusIcon.cs2Dead => cs2DeadTooltip,
     VoiceStatusIcon.deafened => 'Deafened — they can’t hear the call',
     VoiceStatusIcon.deafenedByModerator => 'Deafened by a moderator',

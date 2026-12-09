@@ -52,10 +52,15 @@ class PresenceMemberRow extends StatelessWidget {
       user.displayName,
     );
     final menu = ParticipantContextMenu(identity: user.userId, name: name);
+    // What their presence says they play (#25), as the call's rows mark it.
+    final playing = context.select<ChannelPresenceCubit, String?>(
+      (cubit) => cubit.state.playing[user.userId],
+    );
     return ContextMenuRegion(
       contextMenu: menu,
       child: HoverBuilder(
-        builder: (context, hovered) => _buildRow(context, name, menu, hovered),
+        builder: (context, hovered) =>
+            _buildRow(context, name, menu, hovered, playing),
       ),
     );
   }
@@ -65,6 +70,7 @@ class PresenceMemberRow extends StatelessWidget {
     String name,
     Widget menu,
     bool hovered,
+    String? playing,
   ) {
     final themeState = context.theme;
     final isMuted = setting?.muted ?? false;
@@ -112,6 +118,18 @@ class PresenceMemberRow extends StatelessWidget {
                   Icons.monitor_outlined,
                   size: RosterRowMetrics.of(context).iconSize,
                   color: themeState.accentBright,
+                ),
+              ),
+            if (playing != null)
+              Tooltip(
+                message: 'Playing $playing',
+                child: VoiceStatusRowIcons.markOf(
+                  VoiceStatusIcon.playing,
+                  size: RosterRowMetrics.of(context).iconSize,
+                  color: VoiceStatusRowIcons.colorOf(
+                    VoiceStatusIcon.playing,
+                    themeState,
+                  ),
                 ),
               ),
             if (cannotHear)

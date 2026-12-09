@@ -13,11 +13,12 @@ enum VoiceStatusIcon {
   /// carry it.
   clipping,
 
-  /// Their Rift tells the call when they die in CS2 (#27), so a choice about
-  /// dead players covers them. Only known for the call this device is in.
-  cs2,
+  /// They are playing a game (#25), as their presence says: only while
+  /// they show what they play.
+  playing,
 
-  /// They are dead in CS2's round being played, and [cs2] besides.
+  /// They are dead in CS2's round being played (#27), in [playing]'s place.
+  /// Only known for the call this device is in.
   cs2Dead,
 
   /// They have deafened themselves.
@@ -76,6 +77,9 @@ List<VoiceStatusIcon> voiceStatusIcons(
   /// Whether this listener hides their voice from them (`VoicePrivacy`).
   /// Last, after what they are doing: it is about you, not them.
   bool hiddenFromThem = false,
+
+  /// Whether their presence says they are playing a game.
+  bool playing = false,
 }) {
   final icons = <VoiceStatusIcon>[];
   if (participant.isSharingScreen) icons.add(VoiceStatusIcon.sharingScreen);
@@ -83,8 +87,8 @@ List<VoiceStatusIcon> voiceStatusIcons(
   if (participant.isClipping) icons.add(VoiceStatusIcon.clipping);
   if (participant.cs2Dead) {
     icons.add(VoiceStatusIcon.cs2Dead);
-  } else if (participant.reportsCs2) {
-    icons.add(VoiceStatusIcon.cs2);
+  } else if (playing) {
+    icons.add(VoiceStatusIcon.playing);
   }
 
   final deafened = participant.isServerDeafened || participant.isDeafened;

@@ -65,10 +65,13 @@ class MemberCardAbout extends StatelessWidget {
               _line(Icons.mic_rounded, 'Mic on', theme.textTertiary, theme)
             else
               for (final state in states)
-                _line(
-                  VoiceStatusRowIcons.iconOf(state),
+                _mark(
+                  VoiceStatusRowIcons.markOf(
+                    state,
+                    size: 14,
+                    color: VoiceStatusRowIcons.colorOf(state, theme),
+                  ),
                   _words(state),
-                  VoiceStatusRowIcons.colorOf(state, theme),
                   theme,
                 ),
           ],
@@ -135,7 +138,7 @@ class MemberCardAbout extends StatelessWidget {
     VoiceStatusIcon.sharingScreen => 'Sharing their screen',
     VoiceStatusIcon.sharingSound => 'Sharing sound',
     VoiceStatusIcon.clipping => 'Clipping on',
-    VoiceStatusIcon.cs2 => 'Tells the call when they die in CS2',
+    VoiceStatusIcon.playing => 'Playing a game',
     VoiceStatusIcon.cs2Dead => 'Dead in CS2',
   };
 
@@ -144,11 +147,13 @@ class MemberCardAbout extends StatelessWidget {
     String text,
     Color color,
     ThemeState theme,
-  ) => Row(
+  ) => _mark(Icon(icon, size: 14, color: color), text, theme);
+
+  static Widget _mark(Widget mark, String text, ThemeState theme) => Row(
     mainAxisSize: MainAxisSize.min,
     spacing: 5,
     children: [
-      Icon(icon, size: 14, color: color),
+      mark,
       Flexible(
         child: Text(
           text,

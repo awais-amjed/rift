@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../../../../logic/cubits/channel_presence/channel_presence_cubit.dart';
 import '../../../../../../../../../logic/cubits/server_members/server_members_cubit.dart';
+import '../../../../../../../../common/controller_glyph.dart';
 import '../../../../../../../../common/label_pill.dart';
 import '../../../../../../../../common/member_avatar.dart';
 import '../../../../../../../../theme/app_text.dart';
@@ -101,11 +102,9 @@ class MemberCardHeader extends StatelessWidget {
                 Row(
                   spacing: 4,
                   children: [
-                    Icon(
-                      Icons.sports_esports_outlined,
-                      size: 14,
-                      color: theme.textSecondary,
-                    ),
+                    // The member list's controller, so a game looks the
+                    // same wherever it is mentioned.
+                    ControllerGlyph(size: 15, color: theme.textSecondary),
                     Flexible(
                       child: Text(
                         'Playing $playing',

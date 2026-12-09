@@ -71,8 +71,8 @@ class ParticipantInfo {
   /// way round, to show who is in front of it.
   final Set<String> watching;
 
-  /// Their Rift reports their CS2 deaths to the call (#27), so a CS2 mark
-  /// shows they are covered; [cs2Dead] while they are dead in this round.
+  /// Their Rift reports their CS2 deaths to the call (#27), so a choice about
+  /// dead players covers them; [cs2Dead] while they are dead in this round.
   final bool reportsCs2;
   final bool cs2Dead;
 

@@ -5,6 +5,7 @@ import '../../../../../data/classes/participant_info.dart';
 import '../../../../../data/classes/participant_setting.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
+import '../../../../../logic/cubits/channel_presence/channel_presence_cubit.dart';
 import '../../../../../logic/cubits/server_members/server_members_cubit.dart';
 import '../../../../../logic/services/participant_roster.dart';
 import '../../../../common/context_menu_region.dart';
@@ -39,12 +40,16 @@ class ParticipantListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // What their presence says they play (#25), for the controller mark.
+    final playing = context.select<ChannelPresenceCubit, String?>(
+      (cubit) => cubit.state.playing[participant.userId],
+    );
     return HoverBuilder(
-      builder: (context, hovered) => _build(context, hovered),
+      builder: (context, hovered) => _build(context, hovered, playing),
     );
   }
 
-  Widget _build(BuildContext context, bool hovered) {
+  Widget _build(BuildContext context, bool hovered, String? playing) {
     final themeState = context.theme;
     final metrics = RosterRowMetrics.of(context);
     final isMuted = setting?.muted ?? false;
@@ -150,6 +155,7 @@ class ParticipantListItem extends StatelessWidget {
               mutedForYou: isMuted,
               cannotHear: cannotHear,
               hiddenFromThem: voiceHidden,
+              playing: playing,
             ),
           ],
         ),

@@ -21,12 +21,12 @@ void main() {
     ParticipantInfo(identity: 'jo~dev1', userId: 'jo', name: 'Jo'),
   ];
 
-  test('the CS2 mark of whoever has the identity', () {
+  test('the CS2 mark of whoever has the identity: only while dead', () {
     expect(
       ParticipantRoster.cs2Mark(roster, 'sam~dev1'),
       VoiceStatusIcon.cs2Dead,
     );
-    expect(ParticipantRoster.cs2Mark(roster, 'ali~dev1'), VoiceStatusIcon.cs2);
+    expect(ParticipantRoster.cs2Mark(roster, 'ali~dev1'), isNull);
     expect(ParticipantRoster.cs2Mark(roster, 'jo~dev1'), isNull);
   });
 

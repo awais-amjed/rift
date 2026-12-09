@@ -102,9 +102,9 @@ class ParticipantRoster {
     return false;
   }
 
-  /// The CS2 mark for whoever [identity] is (#27): the same as their sidebar
-  /// row's, by person rather than device, since the roster keeps one device
-  /// each. None for a share.
+  /// The CS2 mark for whoever [identity] is (#27), while they are dead: the
+  /// same as their sidebar row's, by person rather than device, since the
+  /// roster keeps one device each. None for a share.
   static VoiceStatusIcon? cs2Mark(
     List<ParticipantInfo> roster,
     String identity,
@@ -113,8 +113,7 @@ class ParticipantRoster {
     final userId = ParticipantIdentity.userIdOf(identity);
     for (final info in roster) {
       if (info.isShare || info.userId != userId) continue;
-      if (info.cs2Dead) return VoiceStatusIcon.cs2Dead;
-      return info.reportsCs2 ? VoiceStatusIcon.cs2 : null;
+      return info.cs2Dead ? VoiceStatusIcon.cs2Dead : null;
     }
     return null;
   }

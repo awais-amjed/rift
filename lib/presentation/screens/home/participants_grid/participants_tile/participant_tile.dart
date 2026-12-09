@@ -308,7 +308,7 @@ class _ParticipantTileWidgetState extends State<ParticipantTileWidget> {
           ),
         );
 
-        // The sidebar's CS2 mark (#27), from the same roster.
+        // Dead in CS2 (#27), as the sidebar marks it, from the same roster.
         final cs2Mark = context.select<AppCubit, VoiceStatusIcon?>(
           (cubit) => ParticipantRoster.cs2Mark(
             cubit.state.participants,

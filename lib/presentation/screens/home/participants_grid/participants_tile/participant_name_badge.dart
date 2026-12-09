@@ -29,8 +29,8 @@ class ParticipantNameBadge extends StatelessWidget {
   /// so it reads the same in both places.
   final bool isClipping;
 
-  /// Their CS2 mark (#27), [VoiceStatusIcon.cs2] or [VoiceStatusIcon.cs2Dead]
-  /// as the sidebar draws it; null for none.
+  /// [VoiceStatusIcon.cs2Dead] while they are dead in CS2 (#27), as the
+  /// sidebar draws it; null otherwise.
   final VoiceStatusIcon? cs2Mark;
 
   /// Shown before the name. Defaults to the screen icon for a screen share;
@@ -96,8 +96,8 @@ class ParticipantNameBadge extends StatelessWidget {
               if (cs2Mark case final mark? when !isScreenshare)
                 Tooltip(
                   message: VoiceStatusRowIcons.tooltipOf(mark),
-                  child: Icon(
-                    VoiceStatusRowIcons.iconOf(mark),
+                  child: VoiceStatusRowIcons.markOf(
+                    mark,
                     size: K.iconInline,
                     color: VoiceStatusRowIcons.colorOf(mark, themeState),
                   ),
