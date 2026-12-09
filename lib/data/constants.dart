@@ -30,6 +30,10 @@ class K {
   /// it, which lines up with it.
   static const double avatarDock = 34;
 
+  /// A server's icon on a row of a settings list (Settings → Activity's
+  /// servers).
+  static const double serverIconSetting = 24;
+
   /// The bar across the top of a pane: the chat header and the voice
   /// stage's context strip. One height, so switching panes does not jump
   /// the content under it by the difference.

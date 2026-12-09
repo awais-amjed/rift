@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
+import 'package:rift/logic/cubits/server/server_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/games/game_watch_listener.dart';
 import 'package:rift/presentation/common/app_switch.dart';
@@ -10,6 +11,13 @@ import 'package:rift/presentation/screens/settings/widgets/activity/activity_con
 import 'package:rift/presentation/screens/settings/widgets/setting_toggle_row.dart';
 
 import 'support/memory_storage.dart';
+
+class _StubServerCubit extends Cubit<ServerState> implements ServerCubit {
+  _StubServerCubit() : super(const ServerState());
+
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 /// The setting that shows what you are playing (#25): off until turned on,
 /// kept, and what it makes Rift look for.
@@ -49,6 +57,7 @@ void main() {
         providers: [
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
           BlocProvider<AppCubit>.value(value: app),
+          BlocProvider<ServerCubit>.value(value: _StubServerCubit()),
         ],
         child: const MaterialApp(
           home: Scaffold(body: SingleChildScrollView(child: ActivityContent())),

@@ -59,10 +59,15 @@ class AppState extends Equatable {
   /// (`DuckingChip`). On until the person turns it off in Settings.
   final bool showDuckingHint;
 
-  /// Whether the game being played goes in our presence entry on every
-  /// server, for its members to see (#25). Off until turned on in Settings:
-  /// presence is not sealed, so the servers read it too.
+  /// Whether the game being played goes in our presence entry, for each
+  /// server's members to see (#25). Off until turned on in Settings:
+  /// presence is not sealed, so the servers read it too. Where it goes is
+  /// [showsPlayingOn].
   final bool showPlaying;
+
+  /// Ids of the servers left out of [showPlaying]. Kept as the ones left out
+  /// rather than the ones in, so a server joined later follows the switch.
+  final List<String> playingHiddenOn;
   final bool statsOverlayPinned;
 
   /// Whether a watched stream shows the full stats card. Off by default: the
@@ -375,6 +380,7 @@ class AppState extends Equatable {
     this.askBeforeVoiceSwitch = true,
     this.showDuckingHint = true,
     this.showPlaying = false,
+    this.playingHiddenOn = const [],
     this.verifiedCodes = const {},
     this.seenKeys = const {},
     this.statsOverlayPinned = false,
@@ -441,6 +447,10 @@ class AppState extends Equatable {
       (seenKeys[person]?.unacknowledgedChange ?? false);
 
   /// Everybody [keyChangedSinceVerified] holds.
+  /// Whether our presence entry on [serverId] says what we are playing.
+  bool showsPlayingOn(String serverId) =>
+      showPlaying && !playingHiddenOn.contains(serverId);
+
   Set<String> get keysToCheck => {
     for (final person in verifiedCodes.keys)
       if (keyChangedSinceVerified(person)) person,
@@ -478,6 +488,7 @@ class AppState extends Equatable {
     bool? askBeforeVoiceSwitch,
     bool? showDuckingHint,
     bool? showPlaying,
+    List<String>? playingHiddenOn,
     Map<String, String>? verifiedCodes,
     Map<String, SeenKey>? seenKeys,
     bool? statsOverlayPinned,
@@ -569,6 +580,7 @@ class AppState extends Equatable {
       askBeforeVoiceSwitch: askBeforeVoiceSwitch ?? this.askBeforeVoiceSwitch,
       showDuckingHint: showDuckingHint ?? this.showDuckingHint,
       showPlaying: showPlaying ?? this.showPlaying,
+      playingHiddenOn: playingHiddenOn ?? this.playingHiddenOn,
       verifiedCodes: verifiedCodes ?? this.verifiedCodes,
       seenKeys: seenKeys ?? this.seenKeys,
       statsOverlayPinned: statsOverlayPinned ?? this.statsOverlayPinned,
@@ -697,6 +709,7 @@ class AppState extends Equatable {
     askBeforeVoiceSwitch,
     showDuckingHint,
     showPlaying,
+    playingHiddenOn,
     statsOverlayPinned,
     showStreamStats,
     streamPipCorner,

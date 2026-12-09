@@ -8,10 +8,11 @@ import '../section_divider.dart';
 import '../section_title.dart';
 import '../setting_toggle_row.dart';
 import 'cs2/cs2_section.dart';
+import 'playing_servers.dart';
 
-/// Settings' Activity tab: whether others see the game you play (#25), and
-/// CS2's dead players (#27). What a share shows (#24) is always told to the
-/// call, which sees the share itself anyway.
+/// Settings' Activity tab: whether others see the game you play, and on
+/// which servers (#25), and CS2's dead players (#27). What a share shows
+/// (#24) is always told to the call, which sees the share itself anyway.
 ///
 /// CS2 stands apart from "Show what I'm playing": somebody can tell the call
 /// when they die without showing their games to every server.
@@ -21,6 +22,9 @@ class ActivityContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppCubit>();
+    final showPlaying = context.select<AppCubit, bool>(
+      (c) => c.state.showPlaying,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -31,9 +35,13 @@ class ActivityContent extends StatelessWidget {
           SettingToggleRow(
             title: "Show what I'm playing",
             description: "People in your servers see the game you're playing.",
-            value: context.select<AppCubit, bool>((c) => c.state.showPlaying),
+            value: showPlaying,
             onChanged: app.setShowPlaying,
           ),
+          if (showPlaying) ...[
+            const SizedBox(height: 10),
+            const PlayingServers(),
+          ],
         ],
         if (Cs2Config.supported) ...[
           const SectionDivider(),

@@ -95,13 +95,13 @@ class ServerContext {
           signer: signer,
         )..watchPlaying(
           ActivityStatus.changes(
-            on: appCubit.stream.map((state) => state.showPlaying),
-            onNow: appCubit.state.showPlaying,
+            on: appCubit.stream.map((state) => state.showsPlayingOn(serverId)),
+            onNow: appCubit.state.showsPlayingOn(serverId),
             game: gamesCubit.stream.map((state) => state.game),
             gameNow: gamesCubit.state.game,
           ),
           initial: ActivityStatus.published(
-            on: appCubit.state.showPlaying,
+            on: appCubit.state.showsPlayingOn(serverId),
             game: gamesCubit.state.game,
           ),
         );

@@ -285,6 +285,13 @@ class AppCubit extends HydratedCubit<AppState> {
 
   void setShowPlaying(bool value) => emit(state.copyWith(showPlaying: value));
 
+  /// Lets [serverId] see what you are playing, or leaves it out — see
+  /// [AppState.playingHiddenOn].
+  void setPlayingOn(String serverId, bool shown) {
+    final rest = state.playingHiddenOn.where((id) => id != serverId);
+    emit(state.copyWith(playingHiddenOn: [...rest, if (!shown) serverId]));
+  }
+
   // ── Persisted: Windows ducking ───────────────────────────
 
   void setShowDuckingHint(bool value) =>
