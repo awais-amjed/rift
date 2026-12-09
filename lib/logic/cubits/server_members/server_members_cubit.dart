@@ -13,6 +13,7 @@ import '../../../data/repositories/session_repository.dart';
 import '../../services/member_roster_pager.dart';
 import '../../services/server_topic_watcher.dart';
 import '../../services/server_topics.dart';
+import '../../services/signing_key_reads.dart';
 
 part 'server_members_page.dart';
 part 'server_members_refresh.dart';
@@ -234,10 +235,7 @@ class ServerMembersCubit extends Cubit<ServerMembersState>
     final serverId = _watcher.serverId;
     if (serverId == null) return;
     final ids = userIds.toSet();
-    await Future.wait([
-      _resolveRows(serverId, ids),
-      _resolveKeys(serverId, ids),
-    ]);
+    await Future.wait([_resolveRows(serverId, ids), _keyReads.want(ids)]);
   }
 
   Future<void> _resolveRows(String serverId, Set<String> userIds) async {
@@ -258,25 +256,25 @@ class ServerMembersCubit extends Cubit<ServerMembersState>
     await _loadRoles([for (final member in found) member.id]);
   }
 
-  /// The sign-in keys of [userIds] we do not hold yet. Separate from the rows:
-  /// a member a page brought in has a row and no key.
-  Future<void> _resolveKeys(String serverId, Set<String> userIds) async {
-    final wanted = keysWanted(userIds, state.signingKeys);
-    if (wanted.isEmpty) return;
-    final found = await _membersOn(serverId).signingKeys(wanted);
-    if (isClosed || serverId != _watcher.serverId) return;
-    if (found == null || found.isEmpty) return;
-    _emitLoaded(state.copyWith(signingKeys: {...state.signingKeys, ...found}));
-  }
-
-  /// The ids in [ids] without a key in [held], each once.
-  static List<String> keysWanted(
-    Iterable<String> ids,
-    Map<String, String> held,
-  ) => [
-    for (final id in {...ids})
-      if (!held.containsKey(id)) id,
-  ];
+  /// The sign-in keys we do not hold yet, read apart from the rows: a member
+  /// a page brought in has a row and no key. A failed read is made again.
+  late final SigningKeyReads _keyReads = SigningKeyReads(
+    read: (ids) async {
+      final serverId = _watcher.serverId;
+      if (serverId == null) return const {};
+      final found = await _membersOn(serverId).signingKeys(ids);
+      // Another server's answer, or none needed: asked again when wanted.
+      if (isClosed || serverId != _watcher.serverId) return const {};
+      return found;
+    },
+    held: () => state.signingKeys,
+    onFound: (found) {
+      if (isClosed) return;
+      _emitLoaded(
+        state.copyWith(signingKeys: {...state.signingKeys, ...found}),
+      );
+    },
+  );
 
   /// Whether a load that started as [loadId] is still the one we want.
   @override
@@ -291,6 +289,7 @@ class ServerMembersCubit extends Cubit<ServerMembersState>
     for (final sub in _idSubs) {
       await sub.cancel();
     }
+    _keyReads.dispose();
     await _watcher.dispose();
     return super.close();
   }

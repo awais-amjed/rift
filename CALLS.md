@@ -3168,8 +3168,8 @@ open in it.
   broadcasts for every other channel (`ShareAboutOffers`). For a person in
   this device's call only their connections count, and one carrying none says
   nothing: the connections are LiveKit's, bound to the person, while the list
-  takes a description only from a signed `here` (`HereTrust`, `WIRE.md` §9),
-  which is a step behind them. A connection's text
+  takes a description only from a signed `here` (`HereTrust`, `WIRE.md` §9)
+  or the roster read, which are a step behind them. A connection's text
   counts only while it shares: a desktop's share connection, or a voice
   connection with a screen published (`LiveKitState.shareAbouts`), as on the
   server.

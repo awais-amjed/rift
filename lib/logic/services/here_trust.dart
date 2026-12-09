@@ -75,6 +75,15 @@ abstract final class HereTrust {
   }
 }
 
+/// What a reader remembers of each sender's signed `here`s: the newest time
+/// taken, and that they sign at all. Outlives the broadcast it was built for,
+/// so a reconnect lets in neither a replay nor an unsigned `here` from
+/// somebody already seen signing ("until the app restarts").
+class HereMemory {
+  final Map<String, int> lastAt = {};
+  final Set<String> signedSeen = {};
+}
+
 /// The receiving half: judges each `here` and hands on the ones to apply,
 /// in each sender's order, holding a signed one whose key has not arrived.
 class HereInbox {
@@ -83,47 +92,69 @@ class HereInbox {
     required ClaimVerify verify,
     required int Function() nowMs,
     required void Function(HereDelta delta, {required bool withAbout}) onTake,
+    HereMemory? memory,
     this.acceptUnsigned = HereTrust.acceptUnsigned,
   }) : _verify = verify,
        _nowMs = nowMs,
-       _onTake = onTake;
+       _onTake = onTake,
+       _memory = memory ?? HereMemory();
 
   final String serverId;
   final bool acceptUnsigned;
   final ClaimVerify _verify;
   final int Function() _nowMs;
   final void Function(HereDelta delta, {required bool withAbout}) _onTake;
+  final HereMemory _memory;
 
   Map<String, String> _keys = const {};
-  final Map<String, int> _lastAt = {};
-  final Set<String> _signedSeen = {};
 
-  /// The newest signed `here` per sender whose key we do not have yet. Only
-  /// the newest: an older one would be overtaken the moment it was taken.
-  final Map<String, HereDelta> _waiting = {};
+  /// How long a signed `here` is held for its sender's key, which the member
+  /// list reads again after a failure (`SigningKeyReads`).
+  static const holdFor = Duration(minutes: 5);
+
+  /// How many are held per sender, and for how many senders. Anybody can
+  /// send under any id, so a forged one must not push out the real one, nor
+  /// forged ids grow the hold without end.
+  static const heldPerSender = 4;
+  static const heldSenders = 256;
+
+  /// Signed `here`s whose sender's key we do not have yet, each with when it
+  /// came, which is when it is judged: the key arriving late does not make it
+  /// old. Newest last.
+  final Map<String, List<({HereDelta delta, int came})>> _waiting = {};
+
+  /// How many are held for [userId]: for a test.
+  int heldFor(String userId) => _waiting[userId]?.length ?? 0;
 
   /// Everybody's sign-in key. Whatever was waiting for one is judged again.
   Future<void> setKeys(Map<String, String> keys) async {
     _keys = keys;
+    _letGo();
     final ready = [
       for (final userId in _waiting.keys)
         if (keys.containsKey(userId)) userId,
     ];
     for (final userId in ready) {
-      final delta = _waiting.remove(userId);
-      if (delta != null) await receive(delta);
+      // Newest first: once one is taken, the older ones are overtaken and
+      // dropped unchecked; a forged newest one fails and lets the next in.
+      final held = _waiting.remove(userId) ?? const [];
+      for (final one in held.reversed) {
+        await _receive(one.delta, nowMs: one.came);
+      }
     }
   }
 
-  Future<void> receive(HereDelta delta) async {
+  Future<void> receive(HereDelta delta) => _receive(delta, nowMs: _nowMs());
+
+  Future<void> _receive(HereDelta delta, {required int nowMs}) async {
     final userId = delta.userId;
     final verdict = await HereTrust.judge(
       serverId: serverId,
       delta: delta,
       key: _keys[userId],
-      lastAt: _lastAt[userId],
-      signedSeen: _signedSeen.contains(userId),
-      nowMs: _nowMs(),
+      lastAt: _memory.lastAt[userId],
+      signedSeen: _memory.signedSeen.contains(userId),
+      nowMs: nowMs,
       verify: _verify,
       acceptUnsigned: acceptUnsigned,
     );
@@ -132,85 +163,37 @@ class HereInbox {
         // Checked while another from them may have landed: only the newer
         // one counts.
         final at = delta.at!;
-        if ((_lastAt[userId] ?? -1) >= at) return;
-        _lastAt[userId] = at;
-        _signedSeen.add(userId);
-        final waiting = _waiting[userId];
-        if (waiting != null && (waiting.at ?? 0) <= at) _waiting.remove(userId);
+        if ((_memory.lastAt[userId] ?? -1) >= at) return;
+        _memory.lastAt[userId] = at;
+        _memory.signedSeen.add(userId);
         _onTake(delta, withAbout: true);
       case HereVerdict.takeUnsigned:
-        if (_signedSeen.contains(userId)) return;
+        if (_memory.signedSeen.contains(userId)) return;
         _onTake(delta, withAbout: false);
       case HereVerdict.wait:
-        final waiting = _waiting[userId];
-        if (waiting == null || (waiting.at ?? 0) < delta.at!) {
-          _waiting[userId] = delta;
-        }
+        _hold(delta, came: nowMs);
       case HereVerdict.drop:
         return;
     }
   }
-}
 
-/// The sending half: signs each `here` with a time later than the last, and
-/// sends them in the order they were said.
-class HereOutbox {
-  HereOutbox({
-    required this.serverId,
-    required this.userId,
-    required int Function() nowMs,
-    required Future<String?> Function(String payload) sign,
-    required void Function(Map<String, dynamic> message) send,
-  }) : _nowMs = nowMs,
-       _sign = sign,
-       _send = send;
+  void _hold(HereDelta delta, {required int came}) {
+    _letGo();
+    final held = _waiting[delta.userId];
+    if (held == null && _waiting.length >= heldSenders) return;
+    final list = held ?? (_waiting[delta.userId] = []);
+    list
+      ..add((delta: delta, came: came))
+      ..sort((a, b) => a.delta.at!.compareTo(b.delta.at!));
+    if (list.length > heldPerSender) list.removeAt(0);
+  }
 
-  final String serverId;
-  final String userId;
-  final int Function() _nowMs;
-  final Future<String?> Function(String payload) _sign;
-  final void Function(Map<String, dynamic> message) _send;
-
-  int _lastAt = 0;
-  Future<void> _said = Future.value();
-
-  /// Done once everything said so far has gone.
-  Future<void> get idle => _said;
-
-  void say({
-    required String? channelId,
-    required bool sharing,
-    required String? about,
-  }) {
-    // Signed exactly as it will be written (`VoiceLocations.encode`).
-    final shares = sharing && channelId != null;
-    final shown = shares && about != null && about.isNotEmpty ? about : null;
-    _said = _said
-        .then((_) async {
-          final now = _nowMs();
-          final at = _lastAt = now > _lastAt ? now : _lastAt + 1;
-          final sig = await _sign(
-            ClaimSignature.here(
-              serverId: serverId,
-              userId: userId,
-              at: at,
-              channelId: channelId,
-              sharing: shares,
-              about: shown,
-            ),
-          );
-          _send(
-            VoiceLocations.encode(
-              userId: userId,
-              channelId: channelId,
-              sharing: shares,
-              about: shown,
-              at: at,
-              sig: sig,
-            ),
-          );
-          // One that failed must not hold up the ones after it.
-        })
-        .catchError((Object _) {});
+  /// Lets go of whatever has been held past [holdFor].
+  void _letGo() {
+    final cutoff = _nowMs() - holdFor.inMilliseconds;
+    _waiting.removeWhere((_, list) {
+      list.removeWhere((held) => held.came < cutoff);
+      return list.isEmpty;
+    });
   }
 }

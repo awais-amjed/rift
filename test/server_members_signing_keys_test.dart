@@ -13,11 +13,4 @@ void main() {
       isNot(ServerMembersState()),
     );
   });
-
-  test('keys are wanted for ids held without one', () {
-    expect(
-      ServerMembersCubit.keysWanted(['a', 'b', 'c', 'b'], const {'a': 'ka'}),
-      ['b', 'c'],
-    );
-  });
 }

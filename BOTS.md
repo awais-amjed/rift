@@ -587,7 +587,8 @@ app believes a `here` only with its sender's signature: `t`, the time by the ser
 `sig`, made with the bot's sign-in key over the payload in `WIRE.md` §9 (`claimHerePayload` in the
 Node kit, `claim_here` in the Rust one). Each kit learns the server's clock from the `Date` header
 of every answer (`serverNowMs`, `server_now_ms`), so a bot on a machine whose clock is wrong is still
-believed, and dates each `here` later than its last. A reader takes one at most two minutes from its
+believed, and dates each `here` later than its last (or from now, if the last was dated more than
+two minutes ahead by a clock since put right). A reader takes one at most two minutes from its
 own reading of the server's clock and newer than the last it took from that bot, checked against the
 key the member list holds for it, which it reads for whoever is online: a bot is drawn in a channel
 only while it is listening, as before. A bot on a kit from before signing sends unsigned `here`s,

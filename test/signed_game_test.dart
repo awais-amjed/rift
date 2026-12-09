@@ -127,6 +127,23 @@ void main() {
     expect(read0['a']!.runes.length, ActivityStatus.maxLength);
   });
 
+  test('a game dated at or before 1970 does not', () async {
+    expect(await read([await entry('CS2', at: 0)]), isEmpty);
+    // Large enough that now minus it wraps round to less than a day.
+    const wraps = -0x7fffffffffffffff;
+    expect(SignedGame.fresh(wraps, now), isFalse);
+  });
+
+  test('our signature is kept only while it would still show', () {
+    int ago(Duration d) => now - d.inMilliseconds;
+    expect(SignedGame.reusable(ago(const Duration(hours: 1)), now), isTrue);
+    // Re-signed before it ages out.
+    expect(SignedGame.reusable(ago(const Duration(hours: 21)), now), isFalse);
+    // Signed by a clock since put right: nobody would show it.
+    final ahead = now + const Duration(hours: 5).inMilliseconds;
+    expect(SignedGame.reusable(ahead, now), isFalse);
+  });
+
   test('stale after 20 hours', () {
     expect(
       SignedGame.stale(now - const Duration(hours: 19).inMilliseconds, now),

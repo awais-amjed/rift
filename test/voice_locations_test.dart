@@ -457,6 +457,14 @@ void main() {
       expect(VoiceLocations.decode(forged)?.about, isNull);
     });
 
+    test('an id or signature far too long is not read at all', () {
+      Map<String, dynamic> message({String userId = 'u1', String sig = 's'}) =>
+          {'v': 1, 'userId': userId, 'channelId': 'c1', 't': 5, 'sig': sig};
+      expect(VoiceLocations.decode(message()), isNotNull);
+      expect(VoiceLocations.decode(message(userId: 'u' * 65)), isNull);
+      expect(VoiceLocations.decode(message(sig: 's' * 129)), isNull);
+    });
+
     test('an about that is not a string or is too long is dropped', () {
       for (final about in [42, '', 'x' * 12001]) {
         final delta = VoiceLocations.decode({

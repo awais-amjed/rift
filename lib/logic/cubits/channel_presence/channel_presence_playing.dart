@@ -11,7 +11,6 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
   set _tracked(bool value);
   void _ensureTracked();
   void _emit();
-  void _syncPresence();
   VoiceBroadcast? get _voice;
 
   /// What ours should say: the game while the setting is on. Fed by
@@ -32,6 +31,11 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
   /// their `here`s are checked against. Fed by [watchKeys].
   Map<String, String> _keys = const {};
   StreamSubscription<Map<String, String>>? _keysSub;
+
+  /// The entries presence last gave us, read again when a key lands or a
+  /// signature ages out. Never a fresh look at presence: one taken before it
+  /// has answered finds nobody, and would draw everybody offline.
+  List<Map<String, dynamic>> _lastPayloads = const [];
 
   /// Bumped by every read, so a slow check finishing late cannot overwrite
   /// the answer to a newer sync.
@@ -58,13 +62,13 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
       _ensureTracked();
     });
     _playingClock ??= Timer.periodic(const Duration(hours: 1), (_) {
-      _syncPresence();
+      unawaited(_readPlaying(_lastPayloads));
       final signed = _signedGame;
       final signer = _signer;
       if (_playing != null &&
           signed != null &&
           signer != null &&
-          SignedGame.stale(signed.at, signer.nowMs()) &&
+          !SignedGame.reusable(signed.at, signer.nowMs()) &&
           !_publishing) {
         _tracked = false;
         _ensureTracked();
@@ -84,7 +88,7 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
       if (identical(next, _keys)) return;
       _keys = next;
       _voice?.keys = next;
-      _syncPresence();
+      unawaited(_readPlaying(_lastPayloads));
     });
   }
 
@@ -95,9 +99,12 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
     final signer = _signer;
     final userId = _server?.user?.id;
     if (game == null || signer == null || userId == null) return null;
+    await signer.ready();
     final last = _signedGame;
     final now = signer.nowMs();
-    if (last != null && last.game == game && !SignedGame.stale(last.at, now)) {
+    if (last != null &&
+        last.game == game &&
+        SignedGame.reusable(last.at, now)) {
       return last;
     }
     final sig = await signer.sign(
@@ -114,6 +121,7 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
 
   /// Works out who is playing what from the entries in [payloads].
   Future<void> _readPlaying(List<Map<String, dynamic>> payloads) async {
+    _lastPayloads = payloads;
     final signer = _signer;
     final read = ++_playingRead;
     final playing = signer == null
@@ -129,6 +137,14 @@ mixin _PlayingMixin on Cubit<ChannelPresenceState> {
     if (mapEquals(playing, _playingById)) return;
     _playingById = playing;
     _emit();
+  }
+
+  /// Presence was taken down: nobody is playing anything, and a check still
+  /// out lands nowhere.
+  void _forgetPlaying() {
+    _playingRead++;
+    _lastPayloads = const [];
+    _playingById = const {};
   }
 
   Future<void> _closePlaying() async {

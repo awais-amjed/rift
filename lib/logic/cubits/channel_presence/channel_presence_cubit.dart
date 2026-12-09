@@ -19,6 +19,7 @@ import '../../helper_methods.dart';
 import '../../services/activity_status.dart';
 import '../../services/call_start_times.dart';
 import '../../services/claim_signer.dart';
+import '../../services/here_trust.dart';
 import '../../services/presence_ration.dart';
 import '../../services/server_realtime.dart';
 import '../../services/share_presence.dart';
@@ -239,6 +240,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
         initialAbouts: abouts,
         signer: _signer,
         keys: _keys,
+        memory: _hereMemory,
       );
       _announceLocation();
     }
@@ -282,7 +284,7 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     _tearingDown = false;
     if (!isClosed && !keepState) {
       _online = const {};
-      _playingById = const {};
+      _forgetPlaying();
       _onlineKnown = false;
       _rosterRead = false;
       _openedAt = null;
@@ -321,7 +323,6 @@ class ChannelPresenceCubit extends Cubit<ChannelPresenceState>
     );
   }
 
-  @override
   void _syncPresence() {
     if (isClosed) return;
     final entries = _channel?.presenceState() ?? <SinglePresenceState>[];

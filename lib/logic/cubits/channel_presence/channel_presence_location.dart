@@ -21,6 +21,11 @@ mixin _VoiceLocationMixin on Cubit<ChannelPresenceState> {
   /// [ChannelPresenceState.regionLoad].
   Map<String, RegionLoad> _regionLoad = const {};
 
+  /// Whose signed `here` we have taken, and the newest time from each. Kept
+  /// by the cubit, not the broadcast, so a rebuild lets in neither a replay
+  /// nor an unsigned `here` from somebody already seen signing (`HereTrust`).
+  final HereMemory _hereMemory = HereMemory();
+
   /// The call's [LiveKitState.arrivals] when we last said where we are.
   int? _announcedArrivals;
 

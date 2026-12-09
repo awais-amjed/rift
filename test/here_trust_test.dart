@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rift/logic/services/here_outbox.dart';
 import 'package:rift/logic/services/here_trust.dart';
 import 'package:rift/logic/services/voice_locations.dart';
 import 'package:rift_crypto/rift_crypto.dart';
@@ -228,6 +230,143 @@ void main() {
       await box.idle;
       expect(sent.single.containsKey('sig'), isFalse);
       expect(sent.single['channelId'], 'c');
+    });
+
+    test('the first time waits for the server\'s clock', () async {
+      final sent = <Map<String, dynamic>>[];
+      final clock = Completer<void>();
+      var nowMs = now + const Duration(hours: 5).inMilliseconds;
+      final box = HereOutbox(
+        serverId: serverId,
+        userId: 'a',
+        nowMs: () => nowMs,
+        ready: () => clock.future,
+        sign: (payload) => crypto.signClaim(payload, alice.keyPair),
+        send: sent.add,
+      );
+      box.say(channelId: 'c', sharing: false, about: null);
+      await pumpEventQueue();
+      expect(sent, isEmpty);
+      nowMs = now;
+      clock.complete();
+      await box.idle;
+      expect(sent.single['t'], now);
+    });
+
+    test('a time far ahead of the clock starts again from now', () async {
+      final sent = <Map<String, dynamic>>[];
+      var nowMs = now + const Duration(hours: 5).inMilliseconds;
+      final box = HereOutbox(
+        serverId: serverId,
+        userId: 'a',
+        nowMs: () => nowMs,
+        sign: (payload) => crypto.signClaim(payload, alice.keyPair),
+        send: sent.add,
+      );
+      box.say(channelId: 'c', sharing: false, about: null);
+      await box.idle;
+      // The clock is put right: no reader took the one five hours ahead.
+      nowMs = now;
+      box.say(channelId: null, sharing: false, about: null);
+      await box.idle;
+      expect(sent.last['t'], now);
+    });
+
+    test('a time a little ahead still only goes up', () async {
+      final sent = <Map<String, dynamic>>[];
+      var nowMs = now + 1000;
+      final box = HereOutbox(
+        serverId: serverId,
+        userId: 'a',
+        nowMs: () => nowMs,
+        sign: (payload) => crypto.signClaim(payload, alice.keyPair),
+        send: sent.add,
+      );
+      box.say(channelId: 'c', sharing: false, about: null);
+      await box.idle;
+      nowMs = now;
+      box.say(channelId: null, sharing: false, about: null);
+      await box.idle;
+      expect(sent.last['t'], now + 1001);
+    });
+  });
+
+  group('holding for a key', () {
+    late int nowMs;
+    late List<(HereDelta, bool)> taken;
+    HereInbox inbox({HereMemory? memory}) => HereInbox(
+      serverId: serverId,
+      verify: crypto.verifyClaim,
+      nowMs: () => nowMs,
+      memory: memory,
+      onTake: (delta, {required withAbout}) => taken.add((delta, withAbout)),
+    );
+
+    setUp(() {
+      nowMs = now;
+      taken = [];
+    });
+
+    test(
+      'a held here is judged by when it came, not when its key did',
+      () async {
+        final box = inbox();
+        await box.receive(await signed(channelId: 'c', at: now));
+        nowMs = now + const Duration(minutes: 3).inMilliseconds;
+        await box.setKeys({'a': alice.publicKeyBase64});
+        expect([for (final t in taken) t.$1.channelId], ['c']);
+      },
+    );
+
+    test('a forged later here does not push out the real one', () async {
+      final box = inbox();
+      await box.receive(await signed(channelId: 'c', at: now - 1));
+      final ahead = now + const Duration(seconds: 90).inMilliseconds;
+      await box.receive(await signed(channelId: 'd', at: ahead, by: mallory));
+      await box.setKeys({'a': alice.publicKeyBase64});
+      expect([for (final t in taken) t.$1.channelId], ['c']);
+    });
+
+    test('a here held five minutes is let go', () async {
+      final box = inbox();
+      await box.receive(await signed(channelId: 'c', at: now));
+      nowMs = now + const Duration(minutes: 5, seconds: 1).inMilliseconds;
+      await box.setKeys({'a': alice.publicKeyBase64});
+      expect(taken, isEmpty);
+    });
+
+    test('only a few are held for one sender', () async {
+      final box = inbox();
+      for (var i = 0; i < 10; i++) {
+        await box.receive(await signed(channelId: 'c$i', at: now - 10 + i));
+      }
+      expect(box.heldFor('a'), HereInbox.heldPerSender);
+      await box.setKeys({'a': alice.publicKeyBase64});
+      expect(taken.last.$1.channelId, 'c9');
+    });
+  });
+
+  group('memory across a rebuild', () {
+    test('a new inbox on the same memory still refuses an unsigned one '
+        'and a replay', () async {
+      final taken = <(HereDelta, bool)>[];
+      final memory = HereMemory();
+      HereInbox inbox() => HereInbox(
+        serverId: serverId,
+        verify: crypto.verifyClaim,
+        nowMs: () => now,
+        memory: memory,
+        onTake: (delta, {required withAbout}) => taken.add((delta, withAbout)),
+      );
+      final first = inbox();
+      await first.setKeys({'a': alice.publicKeyBase64});
+      final real = await signed(channelId: null, at: now);
+      await first.receive(real);
+      final second = inbox();
+      await second.setKeys({'a': alice.publicKeyBase64});
+      await second.receive(unsigned);
+      await second.receive(real);
+      expect(taken, hasLength(1));
     });
   });
 }

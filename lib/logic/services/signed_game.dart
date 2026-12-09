@@ -74,14 +74,22 @@ abstract final class SignedGame {
     return {for (final entry in best.entries) entry.key: entry.value.game};
   }
 
-  /// Whether a signature made at [at] may still be shown at [nowMs].
+  /// Whether a signature made at [at] may still be shown at [nowMs]. A time
+  /// at or before 1970 is nobody's: far enough back, `nowMs - at` wraps round.
   static bool fresh(int at, int nowMs) =>
+      at > 0 &&
       at <= nowMs + maxAhead.inMilliseconds &&
       nowMs - at <= maxAge.inMilliseconds;
 
   /// Whether our own signature made at [signedAt] is due to be made again.
   static bool stale(int signedAt, int nowMs) =>
       nowMs - signedAt >= resignAfter.inMilliseconds;
+
+  /// Whether our own signature made at [signedAt] may go out again at
+  /// [nowMs]: not due, and still shown. One dated by a clock since put right
+  /// is never stale, and would be refused until the clock caught up with it.
+  static bool reusable(int signedAt, int nowMs) =>
+      fresh(signedAt, nowMs) && !stale(signedAt, nowMs);
 
   /// The presence entry's keys for the signature and its time.
   static const atKey = 'playingAt';

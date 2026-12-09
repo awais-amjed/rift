@@ -1073,7 +1073,7 @@ So what one member can say about another, in presence and on the voice topic:
 |---|---|---|
 | Online | no | make anybody look online while the forger is connected (§4, *Accepted limitations*) |
 | The game they play | yes (`SignedGame`) | nothing new; bring back a game they played in the last day |
-| Where they are in voice, and what their share shows | yes (`HereTrust`) | nothing, to a reader that has taken a signed `here` from that person since it started; until then (the changeover, below), place them in a channel with no description |
+| Where they are in voice, and what their share shows | yes (`HereTrust`) | nothing, to a reader that has taken a signed `here` from that person since the app started; until then (the changeover, below), place them in a channel with no description |
 | Their name | — | nothing: names come from the member list (`MemberNames`), never from presence |
 
 The changeover: unsigned `here`s are still taken (`HereTrust.acceptUnsigned`) so

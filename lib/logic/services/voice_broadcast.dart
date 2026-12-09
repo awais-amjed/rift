@@ -5,6 +5,7 @@ import 'package:supabase/supabase.dart';
 
 import '../../data/classes/server.dart';
 import 'claim_signer.dart';
+import 'here_outbox.dart';
 import 'here_trust.dart';
 import 'server_realtime.dart';
 import 'voice_locations.dart';
@@ -102,7 +103,9 @@ class VoiceBroadcast {
   static const recheckSoonAfter = Duration(seconds: 3);
 
   /// [initial] carries the last known map through a reconnect, so the channel
-  /// list doesn't blink empty while the replacement snapshot is in flight.
+  /// list doesn't blink empty while the replacement snapshot is in flight,
+  /// and [memory] what was taken from whom, so the rebuild lets nothing in
+  /// that the last one would have refused.
   VoiceBroadcast({
     required ServerRealtime realtime,
     required Server server,
@@ -114,6 +117,7 @@ class VoiceBroadcast {
     Map<String, String> initialAbouts = const {},
     ClaimSigner? signer,
     Map<String, String> keys = const {},
+    HereMemory? memory,
   }) : _locations = initial,
        _sharing = initialSharing,
        _abouts = initialAbouts {
@@ -122,6 +126,7 @@ class VoiceBroadcast {
       serverId: server.id,
       userId: userId,
       nowMs: nowMs,
+      ready: signer?.ready,
       sign: (payload) async => signer?.sign(payload),
       // Not stopped by [dispose]: the "nowhere" said on the way out is
       // signed after it starts, and [dispose] waits for it.
@@ -142,6 +147,7 @@ class VoiceBroadcast {
           }) async => false,
       nowMs: nowMs,
       onTake: _apply,
+      memory: memory,
     );
     unawaited(_inbox.setKeys(keys));
     _topic = realtime.join(

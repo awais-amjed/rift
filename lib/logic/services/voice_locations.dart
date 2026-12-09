@@ -79,6 +79,12 @@ class VoiceLocations {
   /// The longest sealed `about` kept (`ShareAboutSeal.maxLength`).
   static const int maxAboutLength = 12000;
 
+  /// The longest user id and signature read. A user id is a UUID and a
+  /// signature 88 characters of base64; anything far longer is not a `here`,
+  /// and would only grow what a reader holds while it waits for a key.
+  static const int maxIdLength = 64;
+  static const int maxSigLength = 128;
+
   /// The delta in a broadcast [message], or null if it isn't one we understand.
   ///
   /// Realtime wraps what was sent in a `payload` key, and older brokers hand it
@@ -92,7 +98,11 @@ class VoiceLocations {
     if (payload == null) return null;
     if (payload['v'] != version) return null;
     final userId = payload['userId'];
-    if (userId is! String || userId.isEmpty) return null;
+    if (userId is! String || userId.isEmpty || userId.length > maxIdLength) {
+      return null;
+    }
+    final sig = payload['sig'];
+    if (sig is String && sig.length > maxSigLength) return null;
     final channelId = payload['channelId'];
     if (channelId != null && (channelId is! String || channelId.isEmpty)) {
       return null;
@@ -111,7 +121,7 @@ class VoiceLocations {
           ? about
           : null,
       at: payload['t'] is int ? payload['t'] as int : null,
-      sig: payload['sig'] is String ? payload['sig'] as String : null,
+      sig: sig is String ? sig : null,
     );
   }
 

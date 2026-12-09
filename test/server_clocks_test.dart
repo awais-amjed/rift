@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +49,33 @@ void main() {
     expect(result.accessToken, 'token');
     final offset = session.clocks.now('s').difference(DateTime.now().toUtc());
     expect(offset.inMinutes, closeTo(12 * 60, 1));
+  });
+
+  test('known waits for the server\'s first answer', () async {
+    final c = clocks();
+    var known = false;
+    unawaited(
+      c
+          .known('s', within: const Duration(seconds: 5))
+          .then((_) => known = true),
+    );
+    c.heard('s', null);
+    await pumpEventQueue();
+    expect(known, isFalse);
+    c.heard('s', device.add(const Duration(hours: 5)));
+    await pumpEventQueue();
+    expect(known, isTrue);
+  });
+
+  test('known answers at once once the server has answered', () async {
+    final c = clocks()..heard('s', device);
+    await c.known('s', within: const Duration(days: 1));
+  });
+
+  test('known gives up after its wait, on the device clock', () async {
+    final c = clocks();
+    await c.known('s', within: const Duration(milliseconds: 10));
+    expect(c.now('s'), device);
   });
 }
 
