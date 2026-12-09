@@ -78,15 +78,6 @@ mixin _ScreenshareAboutMixin on Cubit<ScreenshareState> {
     );
   }
 
-  /// "Show what I share" flipped in Settings while sharing: the running share
-  /// says what it shows, or stops saying it, now rather than at the next.
-  Future<void> setShowWhatIShare(bool show) async {
-    final settings = state.settings;
-    if (settings == null || settings.showWhatIShare == show) return;
-    emit(state.copyWith(settings: settings.copyWith(showWhatIShare: show)));
-    if (state.isSharing && _about != null) await _tellAbout(_aboutEpoch);
-  }
-
   /// The call's key moved: what the share shows is sealed again under the
   /// new version. Called by `LiveKitCubit` after a rotation.
   Future<void> retellAbout() async {
@@ -100,7 +91,6 @@ mixin _ScreenshareAboutMixin on Cubit<ScreenshareState> {
     final sdk = ScreenshareCubit._sdkCapturesScreen;
     final sealed = await ShareAboutSend.sealFor(
       _crypto,
-      show: state.settings?.showWhatIShare ?? true,
       about: _about,
       shareIdentity: local == null
           ? null

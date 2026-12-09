@@ -13,21 +13,9 @@ void main() {
   const about = ShareAbout(kind: ShareAboutKind.screen, sound: true);
   const who = 'u1~d1_screenshare';
 
-  test('nothing is sent when Show what I share is off', () async {
-    final text = await ShareAboutSend.sealFor(
-      crypto,
-      show: false,
-      about: about,
-      shareIdentity: who,
-      key: (key: key, version: 2),
-    );
-    expect(text, isNull);
-  });
-
   test('nothing is sent without a channel key (a DM call)', () async {
     final text = await ShareAboutSend.sealFor(
       crypto,
-      show: true,
       about: about,
       shareIdentity: who,
       key: null,
@@ -39,7 +27,6 @@ void main() {
     expect(
       await ShareAboutSend.sealFor(
         crypto,
-        show: true,
         about: null,
         shareIdentity: who,
         key: (key: key, version: 2),
@@ -49,7 +36,6 @@ void main() {
     expect(
       await ShareAboutSend.sealFor(
         crypto,
-        show: true,
         about: about,
         shareIdentity: null,
         key: (key: key, version: 2),
@@ -61,7 +47,6 @@ void main() {
   test('on, it is sealed for the share under the current version', () async {
     final text = await ShareAboutSend.sealFor(
       crypto,
-      show: true,
       about: about,
       shareIdentity: who,
       key: (key: key, version: 2),

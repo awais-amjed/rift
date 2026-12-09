@@ -5,10 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/dead_player_settings.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
-import 'package:rift/presentation/common/app_switch.dart';
 import 'package:rift/presentation/screens/settings/widgets/activity/activity_content.dart';
 import 'package:rift/presentation/screens/settings/widgets/activity/cs2/dead_choice.dart';
-import 'package:rift/presentation/screens/settings/widgets/setting_toggle_row.dart';
 import 'package:rift/presentation/screens/settings/widgets/settings_tab.dart';
 
 import 'support/memory_storage.dart';
@@ -36,14 +34,6 @@ void main() {
     return app;
   }
 
-  Finder switchOf(String title) => find.descendant(
-    of: find.ancestor(
-      of: find.text(title),
-      matching: find.byType(SettingToggleRow),
-    ),
-    matching: find.byType(AppSwitch),
-  );
-
   test('is a tab of its own, after Clips', () {
     final tabs = SettingsTab.values;
     expect(
@@ -53,16 +43,11 @@ void main() {
     expect(SettingsTab.activity.label, 'Activity');
   });
 
-  testWidgets('"Show what I share" lives here, kept for every share', (
+  testWidgets('a share always says what it shows: no switch for it', (
     tester,
   ) async {
-    final app = await pump(tester);
-    expect(app.state.screenShareSettings.showWhatIShare, isTrue);
-    final toggle = switchOf('Show what I share');
-    await tester.ensureVisible(toggle);
-    await tester.tap(toggle);
-    await tester.pump();
-    expect(app.state.screenShareSettings.showWhatIShare, isFalse);
+    await pump(tester);
+    expect(find.text('Show what I share'), findsNothing);
   });
 
   testWidgets('choices about dead players wait until you tell on yourself', (

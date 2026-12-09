@@ -9,8 +9,9 @@ import '../section_title.dart';
 import '../setting_toggle_row.dart';
 import 'cs2/cs2_section.dart';
 
-/// Settings' Activity tab: what others see of what you do — the game you
-/// play (#25), what your share shows (#24) — and CS2's dead players (#27).
+/// Settings' Activity tab: whether others see the game you play (#25), and
+/// CS2's dead players (#27). What a share shows (#24) is always told to the
+/// call, which sees the share itself anyway.
 ///
 /// CS2 stands apart from "Show what I'm playing": somebody can tell the call
 /// when they die without showing their games to every server.
@@ -20,9 +21,6 @@ class ActivityContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppCubit>();
-    final showWhatIShare = context.select<AppCubit, bool>(
-      (c) => c.state.screenShareSettings.showWhatIShare,
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,17 +34,7 @@ class ActivityContent extends StatelessWidget {
             value: context.select<AppCubit, bool>((c) => c.state.showPlaying),
             onChanged: app.setShowPlaying,
           ),
-          const SizedBox(height: 14),
         ],
-        SettingToggleRow(
-          title: 'Show what I share',
-          description:
-              'The app or game you stream, shown to people in the channel.',
-          value: showWhatIShare,
-          onChanged: (on) => app.setScreenShareSettings(
-            app.state.screenShareSettings.copyWith(showWhatIShare: on),
-          ),
-        ),
         if (Cs2Config.supported) ...[
           const SectionDivider(),
           const Cs2Section(),

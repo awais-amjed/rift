@@ -57,11 +57,6 @@ class ScreenShareSettings extends Equatable {
   /// browser had a dialog, kept so saved settings keep it.
   final bool phoneSetUp;
 
-  /// Whether the call is told what the share shows: the app or game, its
-  /// icon and whether it has sound, sealed so only the channel's members can
-  /// read it (#24). On unless the sharer turns it off.
-  final bool showWhatIShare;
-
   /// Linux: the sound a window of each app is shared with, by the app's id,
   /// or by the window's title where the desktop did not say whose it is
   /// (`ShareSoundMatch.appKey`), for the ones the user said to remember.
@@ -85,7 +80,6 @@ class ScreenShareSettings extends Equatable {
     this.cursor = ShareCursor.auto,
     this.selectedAudioSource,
     this.phoneSetUp = false,
-    this.showWhatIShare = true,
     this.soundForApps = const {},
   });
 
@@ -118,7 +112,6 @@ class ScreenShareSettings extends Equatable {
           ShareCursor.values.asNameMap()[json['cursor'] as String?] ??
           ShareCursor.auto,
       phoneSetUp: json['phoneSetUp'] as bool? ?? false,
-      showWhatIShare: json['showWhatIShare'] as bool? ?? true,
       // selectedAudioSource is not persisted in JSON (runtime only)
       soundForApps: {
         for (final entry
@@ -147,7 +140,6 @@ class ScreenShareSettings extends Equatable {
     'priority': priority.name,
     'cursor': cursor.name,
     'phoneSetUp': phoneSetUp,
-    'showWhatIShare': showWhatIShare,
     'soundForApps': {
       for (final entry in soundForApps.entries) entry.key: entry.value.toJson(),
     },
@@ -308,7 +300,6 @@ class ScreenShareSettings extends Equatable {
         cursor: cursor,
         selectedAudioSource: selectedAudioSource,
         phoneSetUp: phoneSetUp,
-        showWhatIShare: showWhatIShare,
         soundForApps: soundForApps,
       );
 
@@ -349,7 +340,6 @@ class ScreenShareSettings extends Equatable {
     ShareCursor? cursor,
     AudioSource? selectedAudioSource,
     bool? phoneSetUp,
-    bool? showWhatIShare,
     Map<String, ShareSoundChoice>? soundForApps,
     bool clearVideoSource = false,
     bool clearAudioSource = false,
@@ -382,7 +372,6 @@ class ScreenShareSettings extends Equatable {
           ? null
           : selectedAudioSource ?? this.selectedAudioSource,
       phoneSetUp: phoneSetUp ?? this.phoneSetUp,
-      showWhatIShare: showWhatIShare ?? this.showWhatIShare,
       soundForApps: soundForApps ?? this.soundForApps,
     );
   }
@@ -406,7 +395,6 @@ class ScreenShareSettings extends Equatable {
     cursor,
     selectedAudioSource,
     phoneSetUp,
-    showWhatIShare,
     soundForApps,
   ];
 }

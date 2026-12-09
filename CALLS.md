@@ -3175,10 +3175,11 @@ open in it.
   call's key rotates and after the share follows its call into a new room
   (`retellAbout`). A browser's or phone's share ended by the browser or by
   Android clears it too.
-- **The sharer's switch:** "Show what I share" in Settings → Activity, on by
-  default (`ScreenShareSettings.showWhatIShare`). Off, nothing is sent;
-  flipped mid-share, the running share follows at once
-  (`ShowWhatIShareListener`).
+- **No switch for it:** every share says what it shows. The call sees the
+  share itself, and only the channel's members can open the name. Until Dec 9
+  2026 "Show what I share" in Settings → Activity could turn it off; it was
+  dropped as a choice that hid nothing, and a save that still has it is read
+  without it.
 - **Who opens it:** each server's `ShareAboutCubit`, by person. The call's
   connections feed it for the call this device is in, the voice list's
   broadcasts for every other channel (`ShareAboutOffers`). For a person in

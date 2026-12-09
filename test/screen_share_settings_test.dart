@@ -442,18 +442,8 @@ void main() {
     });
   });
 
-  group('showWhatIShare (#24)', () {
-    test('is on by default and when an older save lacks it', () {
-      expect(const ScreenShareSettings().showWhatIShare, isTrue);
-      expect(ScreenShareSettings.fromJson(const {}).showWhatIShare, isTrue);
-    });
-
-    test('off survives a round trip', () {
-      final off = const ScreenShareSettings().copyWith(showWhatIShare: false);
-      final back = ScreenShareSettings.fromJson(off.toJson());
-      expect(back.showWhatIShare, isFalse);
-      expect(back, off);
-      expect(off, isNot(const ScreenShareSettings()));
-    });
+  test('a save from when "Show what I share" was a setting still opens', () {
+    final back = ScreenShareSettings.fromJson(const {'showWhatIShare': false});
+    expect(back, ScreenShareSettings.fromJson(const {}));
   });
 }
