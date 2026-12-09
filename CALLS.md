@@ -3081,7 +3081,9 @@ running and they are in the call (`Cs2DeadListener`).
   the choice for them (*When dead in CS2*) only while yours does. While they
   are dead their row and tile show a red controller (`VoiceStatusIcon.cs2Dead`,
   in place of the grey one that says they are playing a game) and their card
-  says "Dead in CS2". Until Dec 9 a controller marked everyone who told the
+  says "Dead in CS2", with "· muted for you" or "· lowered for you" while
+  your choice or theirs does that here (`ParticipantInfo.cs2DeadVolume`,
+  `deadFactorOf`), so a voice gone quiet says why. Until Dec 9 a controller marked everyone who told the
   call, and the card said so, which read as "playing a game".
 - **The file is put back.** Each time CS2 starts beside the call, Rift writes
   its file again if it is gone or says something else (`Cs2Config.ensure`):

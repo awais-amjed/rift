@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/participant_info.dart';
 import 'package:rift/logic/services/participant_roster.dart';
-import 'package:rift/logic/services/voice_status_icons.dart';
 
 void main() {
   const roster = [
@@ -11,6 +10,7 @@ void main() {
       name: 'Sam',
       reportsCs2: true,
       cs2Dead: true,
+      cs2DeadVolume: 0,
     ),
     ParticipantInfo(
       identity: 'ali~dev1',
@@ -21,24 +21,24 @@ void main() {
     ParticipantInfo(identity: 'jo~dev1', userId: 'jo', name: 'Jo'),
   ];
 
-  test('the CS2 mark of whoever has the identity: only while dead', () {
-    expect(
-      ParticipantRoster.cs2Mark(roster, 'sam~dev1'),
-      VoiceStatusIcon.cs2Dead,
-    );
-    expect(ParticipantRoster.cs2Mark(roster, 'ali~dev1'), isNull);
-    expect(ParticipantRoster.cs2Mark(roster, 'jo~dev1'), isNull);
-  });
+  test(
+    'how loud whoever has the identity is while dead in CS2: null alive',
+    () {
+      expect(ParticipantRoster.cs2DeadVolume(roster, 'sam~dev1'), 0);
+      expect(ParticipantRoster.cs2DeadVolume(roster, 'ali~dev1'), isNull);
+      expect(ParticipantRoster.cs2DeadVolume(roster, 'jo~dev1'), isNull);
+    },
+  );
 
-  test('another device of the same person has their mark', () {
-    expect(
-      ParticipantRoster.cs2Mark(roster, 'sam~dev2'),
-      VoiceStatusIcon.cs2Dead,
-    );
+  test('another device of the same person is heard the same', () {
+    expect(ParticipantRoster.cs2DeadVolume(roster, 'sam~dev2'), 0);
   });
 
   test('a share never has one', () {
-    expect(ParticipantRoster.cs2Mark(roster, 'sam~dev1_screenshare'), isNull);
-    expect(ParticipantRoster.cs2Mark(roster, 'nobody~dev1'), isNull);
+    expect(
+      ParticipantRoster.cs2DeadVolume(roster, 'sam~dev1_screenshare'),
+      isNull,
+    );
+    expect(ParticipantRoster.cs2DeadVolume(roster, 'nobody~dev1'), isNull);
   });
 }

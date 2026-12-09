@@ -59,8 +59,14 @@ class VoiceStatusRowIcons extends StatelessWidget {
   /// Shared with the call's tiles, which mark it by the name.
   static const clippingTooltip = 'Clipping on';
 
-  /// Shared with the call's tiles, like [clippingTooltip].
-  static const cs2DeadTooltip = 'Dead in CS2';
+  /// Dead in CS2, and what that does to them for you at [volume]
+  /// (`ParticipantInfo.cs2DeadVolume`): a voice gone quiet says why. Shared
+  /// with the call's tiles and the card.
+  static String deadTooltip(double volume) => volume <= 0
+      ? 'Dead in CS2 · muted for you'
+      : volume < 1
+      ? 'Dead in CS2 · lowered for you'
+      : 'Dead in CS2';
 
   @override
   Widget build(BuildContext context) {
@@ -93,9 +99,14 @@ class VoiceStatusRowIcons extends StatelessWidget {
         children: [
           for (final icon in icons)
             Tooltip(
-              message: icon == VoiceStatusIcon.playing && playing != null
-                  ? 'Playing $playing'
-                  : tooltipOf(icon),
+              message: switch (icon) {
+                VoiceStatusIcon.playing when playing != null =>
+                  'Playing $playing',
+                VoiceStatusIcon.cs2Dead => deadTooltip(
+                  participant.cs2DeadVolume,
+                ),
+                _ => tooltipOf(icon),
+              },
               child: markOf(icon, size: size, color: colorOf(icon, theme)),
             ),
         ],
@@ -163,7 +174,7 @@ class VoiceStatusRowIcons extends StatelessWidget {
     VoiceStatusIcon.sharingSound => 'Sharing sound',
     VoiceStatusIcon.clipping => clippingTooltip,
     VoiceStatusIcon.playing => 'Playing a game',
-    VoiceStatusIcon.cs2Dead => cs2DeadTooltip,
+    VoiceStatusIcon.cs2Dead => deadTooltip(1),
     VoiceStatusIcon.deafened => 'Deafened — they can’t hear the call',
     VoiceStatusIcon.deafenedByModerator => 'Deafened by a moderator',
     VoiceStatusIcon.cannotHear => cannotHearTooltip,

@@ -1,6 +1,5 @@
 import '../../data/classes/participant_info.dart';
 import '../../data/participant_identity.dart';
-import 'voice_status_icons.dart';
 
 /// Collapses the LiveKit roster into one row per person.
 class ParticipantRoster {
@@ -102,18 +101,16 @@ class ParticipantRoster {
     return false;
   }
 
-  /// The CS2 mark for whoever [identity] is (#27), while they are dead: the
-  /// same as their sidebar row's, by person rather than device, since the
-  /// roster keeps one device each. None for a share.
-  static VoiceStatusIcon? cs2Mark(
-    List<ParticipantInfo> roster,
-    String identity,
-  ) {
+  /// How loud this device hears whoever [identity] is while they are dead in
+  /// CS2 (#27), for the tile's mark; null while they are not. By person
+  /// rather than device, as the sidebar row is, since the roster keeps one
+  /// device each. None for a share.
+  static double? cs2DeadVolume(List<ParticipantInfo> roster, String identity) {
     if (ParticipantIdentity.isShare(identity)) return null;
     final userId = ParticipantIdentity.userIdOf(identity);
     for (final info in roster) {
       if (info.isShare || info.userId != userId) continue;
-      return info.cs2Dead ? VoiceStatusIcon.cs2Dead : null;
+      return info.cs2Dead ? info.cs2DeadVolume : null;
     }
     return null;
   }

@@ -76,6 +76,11 @@ class ParticipantInfo {
   final bool reportsCs2;
   final bool cs2Dead;
 
+  /// How loud this device hears them while [cs2Dead], by the listener's
+  /// choice and theirs (`deadVolume`): 0 muted for you, under 1 lowered.
+  /// 1 while alive, and for your own row.
+  final double cs2DeadVolume;
+
   const ParticipantInfo({
     required this.identity,
     required this.userId,
@@ -99,6 +104,7 @@ class ParticipantInfo {
     this.watching = const {},
     this.reportsCs2 = false,
     this.cs2Dead = false,
+    this.cs2DeadVolume = 1.0,
   });
 
   /// The same connection, watching [watching] instead. For folding several
@@ -126,6 +132,7 @@ class ParticipantInfo {
     watching: watching,
     reportsCs2: reportsCs2,
     cs2Dead: cs2Dead,
+    cs2DeadVolume: cs2DeadVolume,
   );
 
   /// Everything but [isSpeaking] is the same as [other]'s.
@@ -154,6 +161,7 @@ class ParticipantInfo {
       shareQuality == other.shareQuality &&
       reportsCs2 == other.reportsCs2 &&
       cs2Dead == other.cs2Dead &&
+      cs2DeadVolume == other.cs2DeadVolume &&
       setEquals(watching, other.watching);
 
   @override

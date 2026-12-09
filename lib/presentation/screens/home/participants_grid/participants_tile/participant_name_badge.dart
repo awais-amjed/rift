@@ -29,9 +29,9 @@ class ParticipantNameBadge extends StatelessWidget {
   /// so it reads the same in both places.
   final bool isClipping;
 
-  /// [VoiceStatusIcon.cs2Dead] while they are dead in CS2 (#27), as the
-  /// sidebar draws it; null otherwise.
-  final VoiceStatusIcon? cs2Mark;
+  /// How loud you hear them while they are dead in CS2 (#27), drawn as the
+  /// sidebar's [VoiceStatusIcon.cs2Dead] with words for it; null while not.
+  final double? cs2Dead;
 
   /// Shown before the name. Defaults to the screen icon for a screen share;
   /// a shared track passes its own, having no picture to put a screen on.
@@ -46,7 +46,7 @@ class ParticipantNameBadge extends StatelessWidget {
     this.isScreenshare = false,
     this.isPushToTalkIdle = false,
     this.isClipping = false,
-    this.cs2Mark,
+    this.cs2Dead,
     this.leadingIcon,
   });
 
@@ -93,13 +93,16 @@ class ParticipantNameBadge extends StatelessWidget {
                     color: themeState.textTertiary,
                   ),
                 ),
-              if (cs2Mark case final mark? when !isScreenshare)
+              if (cs2Dead case final volume? when !isScreenshare)
                 Tooltip(
-                  message: VoiceStatusRowIcons.tooltipOf(mark),
+                  message: VoiceStatusRowIcons.deadTooltip(volume),
                   child: VoiceStatusRowIcons.markOf(
-                    mark,
+                    VoiceStatusIcon.cs2Dead,
                     size: K.iconInline,
-                    color: VoiceStatusRowIcons.colorOf(mark, themeState),
+                    color: VoiceStatusRowIcons.colorOf(
+                      VoiceStatusIcon.cs2Dead,
+                      themeState,
+                    ),
                   ),
                 ),
               if (!isScreenshare && isDeafened)

@@ -437,6 +437,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
         cs2Dead: p is LocalParticipant
             ? state.cs2Self.dead
             : deadReportOf(state.deadReports, userId)?.dead ?? false,
+        cs2DeadVolume: p is LocalParticipant ? 1.0 : deadFactorOf(userId),
       );
     }).toList();
 

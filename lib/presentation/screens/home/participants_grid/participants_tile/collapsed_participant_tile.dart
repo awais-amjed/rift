@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/classes/share_about.dart';
 import '../../../../../data/classes/watched_picture.dart';
 import '../../../../../data/constants.dart';
-import '../../../../../logic/services/voice_status_icons.dart';
 import '../../../../common/shared_backdrop.dart';
 import '../../../../common/speaking_ring.dart';
 import '../../../../theme/app_motion.dart';
@@ -48,8 +47,8 @@ class CollapsedParticipantTile extends StatelessWidget {
   /// See [ParticipantNameBadge.isClipping].
   final bool isClipping;
 
-  /// See [ParticipantNameBadge.cs2Mark].
-  final VoiceStatusIcon? cs2Mark;
+  /// See [ParticipantNameBadge.cs2Dead].
+  final double? cs2Dead;
   final bool isDeafened;
   final bool isScreenshare;
 
@@ -95,7 +94,7 @@ class CollapsedParticipantTile extends StatelessWidget {
     required this.isMuted,
     this.isPushToTalkIdle = false,
     this.isClipping = false,
-    this.cs2Mark,
+    this.cs2Dead,
     this.isDeafened = false,
     required this.isScreenshare,
     this.shareIdentity,
@@ -221,7 +220,7 @@ class CollapsedParticipantTile extends StatelessWidget {
                               isMuted: isMuted,
                               isPushToTalkIdle: isPushToTalkIdle,
                               isClipping: isClipping,
-                              cs2Mark: cs2Mark,
+                              cs2Dead: cs2Dead,
                               isDeafened: isDeafened,
                               isScreenshare: isScreenshare,
                             ),

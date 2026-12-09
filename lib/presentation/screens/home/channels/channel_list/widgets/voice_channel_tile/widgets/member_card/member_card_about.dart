@@ -38,6 +38,15 @@ class MemberCardAbout extends StatelessWidget {
     );
     final timedOut = until != null && until.isAfter(DateTime.now());
     final states = _states(context);
+    // How loud you hear them while dead in CS2, for that line's words.
+    final deadVolume = context.select<AppCubit, double>(
+      (cubit) =>
+          cubit.state.participants
+              .where((p) => p.userId == userId && !p.isShare)
+              .firstOrNull
+              ?.cs2DeadVolume ??
+          1.0,
+    );
 
     final lines = <Widget>[
       if (roles.isNotEmpty)
@@ -71,7 +80,7 @@ class MemberCardAbout extends StatelessWidget {
                     size: 14,
                     color: VoiceStatusRowIcons.colorOf(state, theme),
                   ),
-                  _words(state),
+                  _words(state, deadVolume),
                   theme,
                 ),
           ],
@@ -126,21 +135,22 @@ class MemberCardAbout extends StatelessWidget {
     ];
   }
 
-  static String _words(VoiceStatusIcon icon) => switch (icon) {
-    VoiceStatusIcon.deafened => 'Deafened',
-    VoiceStatusIcon.deafenedByModerator => 'Deafened by a moderator',
-    VoiceStatusIcon.cannotHear => 'Can’t hear the call',
-    VoiceStatusIcon.muted => 'Muted',
-    VoiceStatusIcon.mutedByModerator => 'Muted by a moderator',
-    VoiceStatusIcon.waitingToTalk => 'Push to talk',
-    VoiceStatusIcon.mutedForYou => 'Muted for you',
-    VoiceStatusIcon.hiddenFromThem => 'Your voice is hidden from them',
-    VoiceStatusIcon.sharingScreen => 'Sharing their screen',
-    VoiceStatusIcon.sharingSound => 'Sharing sound',
-    VoiceStatusIcon.clipping => 'Clipping on',
-    VoiceStatusIcon.playing => 'Playing a game',
-    VoiceStatusIcon.cs2Dead => 'Dead in CS2',
-  };
+  static String _words(VoiceStatusIcon icon, double deadVolume) =>
+      switch (icon) {
+        VoiceStatusIcon.deafened => 'Deafened',
+        VoiceStatusIcon.deafenedByModerator => 'Deafened by a moderator',
+        VoiceStatusIcon.cannotHear => 'Can’t hear the call',
+        VoiceStatusIcon.muted => 'Muted',
+        VoiceStatusIcon.mutedByModerator => 'Muted by a moderator',
+        VoiceStatusIcon.waitingToTalk => 'Push to talk',
+        VoiceStatusIcon.mutedForYou => 'Muted for you',
+        VoiceStatusIcon.hiddenFromThem => 'Your voice is hidden from them',
+        VoiceStatusIcon.sharingScreen => 'Sharing their screen',
+        VoiceStatusIcon.sharingSound => 'Sharing sound',
+        VoiceStatusIcon.clipping => 'Clipping on',
+        VoiceStatusIcon.playing => 'Playing a game',
+        VoiceStatusIcon.cs2Dead => VoiceStatusRowIcons.deadTooltip(deadVolume),
+      };
 
   static Widget _line(
     IconData icon,

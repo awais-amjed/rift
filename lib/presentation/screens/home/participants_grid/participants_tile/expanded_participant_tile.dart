@@ -7,7 +7,6 @@ import '../../../../../data/classes/watched_picture.dart';
 import '../../../../../data/enums/stream_pip_corner.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/services/video_stream_stats.dart';
-import '../../../../../logic/services/voice_status_icons.dart';
 import '../../../../common/shared_backdrop.dart';
 import '../../../../theme/app_motion.dart';
 import 'avatar_placeholder.dart';
@@ -56,8 +55,8 @@ class ExpandedParticipantTile extends StatelessWidget {
   /// See [ParticipantNameBadge.isClipping].
   final bool isClipping;
 
-  /// See [ParticipantNameBadge.cs2Mark].
-  final VoiceStatusIcon? cs2Mark;
+  /// See [ParticipantNameBadge.cs2Dead].
+  final double? cs2Dead;
   final bool isDeafened;
   final bool isScreenshare;
 
@@ -138,7 +137,7 @@ class ExpandedParticipantTile extends StatelessWidget {
     required this.isMuted,
     this.isPushToTalkIdle = false,
     this.isClipping = false,
-    this.cs2Mark,
+    this.cs2Dead,
     this.isDeafened = false,
     required this.isScreenshare,
     this.shareIdentity,
@@ -359,7 +358,7 @@ class ExpandedParticipantTile extends StatelessWidget {
                         isMuted: isMuted,
                         isPushToTalkIdle: isPushToTalkIdle,
                         isClipping: isClipping,
-                        cs2Mark: cs2Mark,
+                        cs2Dead: cs2Dead,
                         isDeafened: isDeafened,
                         isScreenshare: isScreenshare,
                       ),

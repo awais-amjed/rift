@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/participant_info.dart';
 import 'package:rift/logic/services/voice_status_icons.dart';
+import 'package:rift/presentation/screens/home/sidebar/widgets/voice_status_row_icons.dart';
 
 ParticipantInfo person({
   bool micOn = true,
@@ -158,5 +159,14 @@ void main() {
     expect(icons(dead, playing: true), [VoiceStatusIcon.cs2Dead]);
     expect(icons(dead), [VoiceStatusIcon.cs2Dead]);
     expect(icons(person()), isEmpty);
+  });
+
+  test('dead in CS2 says what it does to them for you', () {
+    expect(VoiceStatusRowIcons.deadTooltip(1), 'Dead in CS2');
+    expect(VoiceStatusRowIcons.deadTooltip(0), 'Dead in CS2 · muted for you');
+    expect(
+      VoiceStatusRowIcons.deadTooltip(0.3),
+      'Dead in CS2 · lowered for you',
+    );
   });
 }
