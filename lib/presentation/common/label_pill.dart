@@ -35,7 +35,7 @@ class LabelPill extends StatelessWidget {
     final themeState = context.theme;
     final colour = color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: BoxDecoration(
         color:
             (colour == null

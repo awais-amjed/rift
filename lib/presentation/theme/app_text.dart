@@ -189,11 +189,15 @@ class AppText {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
-  /// Role pills on member rows: Admin, Mod, Bot, Banned.
+  /// Role pills on member rows: Admin, Mod, Bot, Banned. The scale's
+  /// smallest size, lighter and tighter than a label, with a short line: the
+  /// pill sits beside a name and must not outweigh it.
   static const TextStyle roleChip = TextStyle(
     fontSize: 11,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.5,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.3,
+    height: 1.25,
+    leadingDistribution: TextLeadingDistribution.even,
   );
 
   /// Message timestamps and other quiet metadata. Sans, not mono — tabular
