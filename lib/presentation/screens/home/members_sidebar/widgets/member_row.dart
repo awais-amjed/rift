@@ -150,13 +150,30 @@ class MemberRow extends StatelessWidget {
                         ..._badges(locallyMuted, dim),
                       ],
                     ),
+                    // A controller says "playing", so the line is the game
+                    // alone: "Playing" in 11px under a role chip was cramped.
                     if (playing case final game?)
-                      Text(
-                        'Playing $game',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.label.copyWith(
-                          color: themeState.textTertiary.faded(dim),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(
+                          spacing: 5,
+                          children: [
+                            Icon(
+                              Icons.sports_esports_outlined,
+                              size: K.iconInline,
+                              color: themeState.textTertiary.faded(dim),
+                            ),
+                            Expanded(
+                              child: Text(
+                                game,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.secondary.copyWith(
+                                  color: themeState.textTertiary.faded(dim),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],

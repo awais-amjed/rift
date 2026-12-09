@@ -960,8 +960,8 @@ is not used: it is Discord's data, behind terms that forbid taking it.
 client shows). With "Show what I'm playing" on (off by default), the game's
 name, and only its name, goes in your Realtime presence entry on every server
 you are on (`ActivityStatus`, `ChannelPresenceCubit.watchPlaying`), beside who
-you are. Members see "Playing <name>" in the member list and on your card. It
-is not sealed, as presence is not: the server reads it too, which the setting
+you are. Members see the game by a controller in the member list, and
+"Playing <name>" on your card. It is not sealed, as presence is not: the server reads it too, which the setting
 says. Nothing keeps it: the entry lives in Realtime's memory and goes when the
 game closes, the setting goes off, or the app does. A change is one more
 rationed presence publish (`PresenceRation`); games start and stop too
@@ -991,8 +991,9 @@ can do the same to you. It is applied as a hold of their voice like your
 own mute of them. How it travels is in `CALLS.md`, *CS2's dead players*.
 
 **What a share shows** (#24): a whole screen, an app's window or a game
-("Playing …"), its icon, and whether it has sound, on the share's tile, in the
-voice list and in a "started sharing" toast; never a window's title. The
+("Playing …"), its icon, and whether it has sound, on the share's tile (a
+game by its name alone), on the sharer's card and in a "started sharing"
+toast; never a window's title. The
 sharer seals it under a key derived from the channel's
 (`VoiceKeys.forShareAbout`) and it rides the share's connection as an
 attribute, the `here` broadcast and the server's roster read, so channel

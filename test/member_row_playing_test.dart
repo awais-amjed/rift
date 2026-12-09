@@ -54,21 +54,29 @@ void main() {
     ),
   );
 
-  testWidgets('says the game under the name', (tester) async {
+  testWidgets('says the game under the name, by a controller', (tester) async {
     await pump(tester, 'Counter-Strike 2');
-    expect(find.text('Playing Counter-Strike 2'), findsOneWidget);
+    expect(find.text('Counter-Strike 2'), findsOneWidget);
+    expect(find.textContaining('Playing'), findsNothing);
+    expect(find.byIcon(Icons.sports_esports_outlined), findsOneWidget);
     expect(find.text('Member One'), findsOneWidget);
+    // The controller sits on the game's line, under the name.
+    final icon = tester.getRect(find.byIcon(Icons.sports_esports_outlined));
+    final game = tester.getRect(find.text('Counter-Strike 2'));
+    final name = tester.getRect(find.text('Member One'));
+    expect(icon.center.dy, closeTo(game.center.dy, 1));
+    expect(game.top, greaterThan(name.bottom));
   });
 
   testWidgets('says nothing with no game', (tester) async {
     await pump(tester, null);
-    expect(find.textContaining('Playing'), findsNothing);
+    expect(find.byIcon(Icons.sports_esports_outlined), findsNothing);
   });
 
   testWidgets('the longest name fits a narrow row on one line', (tester) async {
     await pump(tester, 'W' * ActivityStatus.maxLength);
     expect(tester.takeException(), isNull);
-    final text = tester.widget<Text>(find.textContaining('Playing'));
+    final text = tester.widget<Text>(find.text('W' * ActivityStatus.maxLength));
     expect(text.maxLines, 1);
     expect(text.overflow, TextOverflow.ellipsis);
   });
@@ -86,7 +94,7 @@ void main() {
     );
     // The test font draws each letter a square, so measure the room it is
     // given: it runs on under the chip.
-    final line = tester.getRect(find.text('Playing Counter-Strike 2'));
+    final line = tester.getRect(find.text('Counter-Strike 2'));
     final chip = tester.getRect(find.byType(RoleChip));
     expect(line.right, greaterThan(chip.left));
   });

@@ -114,7 +114,7 @@ void main() {
       () => pump(tester, {'m0', 'm1'}, playing: {'m1': 'Counter-Strike 2'}),
     );
     expect(counts[MemberRow], 1);
-    expect(find.text('Playing Counter-Strike 2'), findsOneWidget);
+    expect(find.text('Counter-Strike 2'), findsOneWidget);
   });
 
   testWidgets('the same games in a new map redraw no row', (tester) async {
