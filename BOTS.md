@@ -582,6 +582,20 @@ a member in the call whose room loses somebody still placed there reads the rost
 real `joinVoice` and leave, watched by a member probe that applied the broadcasts as
 `VoiceBroadcast` does. The app's re-read has not been driven in a live client.
 
+**A bot signs its `here`.** Realtime takes any member's word for whose broadcast it is, so the
+app believes a `here` only with its sender's signature: `t`, the time by the server's clock, and
+`sig`, made with the bot's sign-in key over the payload in `WIRE.md` §9 (`claimHerePayload` in the
+Node kit, `claim_here` in the Rust one). Each kit learns the server's clock from the `Date` header
+of every answer (`serverNowMs`, `server_now_ms`), so a bot on a machine whose clock is wrong is still
+believed, and dates each `here` later than its last. A reader takes one at most two minutes from its
+own reading of the server's clock and newer than the last it took from that bot, checked against the
+key the member list holds for it, which it reads for whoever is online: a bot is drawn in a channel
+only while it is listening, as before. A bot on a kit from before signing sends unsigned `here`s,
+which still place it for now. A later app release will stop taking them, and such a bot will then be
+drawn only by the roster read on connect, so update the kit before that. Driven Dec 9 2026 with the
+Node kit on the local server: a member outside the call saw the bot arrive and leave from its signed
+`here`s.
+
 **A bot always encrypts in slot 0**, whatever version its media key is. Not a choice: a LiveKit
 frame cryptor is created when its track is published and keeps the index it was born with, and
 `@livekit/rtc-node` cannot move one — `FrameCryptor.setKeyIndex` builds an FFI request missing a

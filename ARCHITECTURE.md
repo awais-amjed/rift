@@ -728,6 +728,13 @@ and iOS leave out of backups; not on the web.
   conversation, and the message that followed it; it still sees no name, type or byte of one.
 - **What you are playing is visible** to the server, while the activity status is on: it
   rides in the presence entry, which is not sealed (§5, *The game you are playing*). Kept nowhere.
+  It is signed, but a signature does not say when it was copied: for a day after you played
+  something, a member who kept your entry can show it under your name again.
+- **Anyone can make a member look online.** Presence takes any member's word for whose entry it
+  is, and being online is not signed: proving it would mean re-signing every few minutes, and
+  every presence change reaches everybody online, so on a server with 10,000 people online each
+  re-sign would cost all of them a message. What an entry can say beyond that (a game) and where
+  someone is in voice are signed (§6).
 - **Reactions, pins and poll votes are visible** to the server: who reacted with what, which
   messages are pinned, and who picked which option *number* of a poll. The question and the
   options are sealed in the body (in the clear where a channel's encryption is off); the rules the server enforces (how many options, one pick or
@@ -966,8 +973,9 @@ after 20 hours (`SignedGame`, `ClaimSigner`, `WIRE.md` §9). Others show it only
 signature at most a day old, checked against the key the member list holds for you. A member
 can no longer put a game under somebody else's name; the most a copied entry can do is bring
 back one they really played that day. Being online is not signed — proving it would mean
-re-signing on a timer, and every re-sign reaches everybody online. The signature is not yet
-driven between two clients.
+re-signing on a timer, and every re-sign reaches everybody online. Driven Dec 9 2026 with
+two clients: a real game showed on both, and an entry another member tracked with a made-up
+game and signature showed none (`TESTING.md`).
 
 **CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead in
 CS2" on, Rift writes a Game State Integration file into CS2's `cfg` folder, and
@@ -1057,8 +1065,24 @@ with the sender's sign-in key and dated by the server's clock (`HereTrust`,
 minutes old and newer than the last one taken from that person. A member who
 holds the key can no longer put one under somebody else's name, and one replayed
 after the person moved changes nothing. An unsigned `here` from an older app or
-SDK still places its sender, never with a description. Not yet driven between
-two clients.
+SDK still places its sender, never with a description.
+
+So what one member can say about another, in presence and on the voice topic:
+
+| Claim | Signed | A forger can |
+|---|---|---|
+| Online | no | make anybody look online while the forger is connected (§4, *Accepted limitations*) |
+| The game they play | yes (`SignedGame`) | nothing new; bring back a game they played in the last day |
+| Where they are in voice, and what their share shows | yes (`HereTrust`) | nothing, to a reader that has taken a signed `here` from that person since it started; until then (the changeover, below), place them in a channel with no description |
+| Their name | — | nothing: names come from the member list (`MemberNames`), never from presence |
+
+The changeover: unsigned `here`s are still taken (`HereTrust.acceptUnsigned`) so
+apps and bots from before signing keep showing in the voice list, except from
+somebody whose signed `here` a reader has already taken. A release after the
+bot kits sign turns that off. Driven Dec 9 2026 with two clients and a bot:
+forged `here`s for a member, with a made-up signature and with none, moved
+nothing; an unsigned one placed a member who had sent no signed one, with no
+description (`TESTING.md`).
 
 TLS on Windows trusts Mozilla's roots as well as Windows' own
 (`TrustedRoots`, `assets/certificates/mozilla_roots.pem`). Windows fetches
