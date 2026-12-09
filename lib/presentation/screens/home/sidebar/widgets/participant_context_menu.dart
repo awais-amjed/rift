@@ -24,7 +24,7 @@ import 'participant_bot_section.dart';
 import 'participant_hide_voice_item.dart';
 import 'participant_only_items.dart';
 import 'participant_volume_control.dart';
-import 'person_dead_hearing_control.dart';
+import 'person_dead_hearing_menu.dart';
 
 /// Over the widget budget and one job: what you can do to one participant, and
 /// each item decides for itself whether to show.
@@ -239,8 +239,6 @@ class ParticipantContextMenu extends StatelessWidget {
                 volume: volume,
               ),
             // How loud they are while dead in CS2, apart from everyone.
-            if (!isLocal && !targetIsBot)
-              PersonDeadHearingControl(userId: targetUserId),
             // Mute toggle (local only)
             ContextMenuItem(
               icon: isMuted ? Icons.mic_off : Icons.mic,
@@ -282,6 +280,10 @@ class ParticipantContextMenu extends StatelessWidget {
               ParticipantHideVoiceItem(targetUserId: targetUserId, name: name),
             if (!isLocal && isLive)
               ParticipantVoiceOnlyItem(targetUserId: targetUserId, name: name),
+            // Last of what you choose for yourself about them; a submenu, so
+            // its choices and slider do not crowd the menu.
+            if (!isLocal && !targetIsBot)
+              PersonDeadHearingMenuItem(userId: targetUserId),
             // Sending a summoned bot away — not moderation, and not
             // behind the same permission. Above the admin section because
             // for a bot it is the only item on here anybody usually wants.

@@ -73,8 +73,7 @@ class ProfileLocalAudio extends StatelessWidget {
             ),
           ),
           // Only once CS2 is set up here, so the gap goes with it.
-          if (app.deadPlayers.report)
-            PersonDeadHearingControl(userId: userId, compact: false),
+          if (app.deadPlayers.report) PersonDeadHearingControl(userId: userId),
           ProfileSettingRow(
             title: 'Hide my voice from them',
             hint: "They won't hear you in any call. Everyone else still does.",

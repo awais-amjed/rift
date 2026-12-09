@@ -7,18 +7,20 @@ import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/volume_slider.dart';
 import 'package:rift/presentation/screens/home/sidebar/widgets/person_dead_hearing_control.dart';
+import 'package:rift/presentation/screens/home/sidebar/widgets/person_dead_hearing_menu.dart';
 
 import 'support/memory_storage.dart';
 
-/// One person's own "When dead in CS2" (#27): in their right-click menu and
-/// profile, once CS2 is set up here, and saved for them alone.
+/// One person's own "When dead in CS2" (#27): a submenu at the foot of their
+/// right-click menu, and a row in their profile, once CS2 is set up here,
+/// and saved for them alone.
 void main() {
   setUp(() => HydratedBloc.storage = MemoryStorage());
 
   Future<AppCubit> pump(
     WidgetTester tester, {
     bool report = true,
-    bool compact = true,
+    bool menu = true,
   }) async {
     final app = AppCubit();
     addTearDown(app.close);
@@ -34,7 +36,9 @@ void main() {
           home: Scaffold(
             body: SizedBox(
               width: 260,
-              child: PersonDeadHearingControl(userId: 'ana', compact: compact),
+              child: menu
+                  ? const PersonDeadHearingMenu(userId: 'ana')
+                  : const PersonDeadHearingControl(userId: 'ana'),
             ),
           ),
         ),
@@ -44,8 +48,62 @@ void main() {
   }
 
   testWidgets('hidden until CS2 is set up here', (tester) async {
-    await pump(tester, report: false);
+    await pump(tester, report: false, menu: false);
     expect(find.text('Mute'), findsNothing);
+  });
+
+  group('what the menu row says', () {
+    const base = DeadPlayerSettings(report: true);
+    String of(DeadPlayerSettings s) => PersonDeadHearingMenu.valueOf(s, 'ana');
+
+    test('Default with nothing kept for them', () {
+      expect(of(base), 'Default');
+    });
+
+    test('their own choice, with the percent for Lower', () {
+      expect(
+        of(
+          base.forPerson(
+            'ana',
+            const PersonDeadHearing(hearing: DeadHearing.mute),
+          ),
+        ),
+        'Mute',
+      );
+      expect(
+        of(
+          base.forPerson(
+            'ana',
+            const PersonDeadHearing(hearing: DeadHearing.lower, percent: 30),
+          ),
+        ),
+        'Lower 30%',
+      );
+    });
+  });
+
+  testWidgets('the menu row is hidden until CS2 is set up here', (
+    tester,
+  ) async {
+    final app = AppCubit();
+    addTearDown(app.close);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+          BlocProvider<AppCubit>.value(value: app),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(extensions: [ThemeState()]),
+          home: const Scaffold(body: PersonDeadHearingMenuItem(userId: 'ana')),
+        ),
+      ),
+    );
+    expect(find.text('When dead in CS2'), findsNothing);
+    app.setDeadPlayers(const DeadPlayerSettings(report: true));
+    await tester.pump();
+    expect(find.text('When dead in CS2'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
   });
 
   testWidgets('starts on Default, which keeps nothing for them', (
@@ -70,7 +128,7 @@ void main() {
   });
 
   testWidgets('Lower shows how far, and Default forgets it', (tester) async {
-    final app = await pump(tester, compact: false);
+    final app = await pump(tester);
     await tester.tap(find.text('Lower'));
     await tester.pump();
     expect(find.byType(VolumeSlider), findsOneWidget);
@@ -79,5 +137,13 @@ void main() {
     await tester.pump();
     expect(app.state.deadPlayers.choiceFor('ana'), isNull);
     expect(find.byType(VolumeSlider), findsNothing);
+  });
+
+  testWidgets('the profile offers the same choices', (tester) async {
+    final app = await pump(tester, menu: false);
+    await tester.tap(find.text('Lower'));
+    await tester.pump();
+    expect(find.byType(VolumeSlider), findsOneWidget);
+    expect(app.state.deadPlayers.choiceFor('ana')?.hearing, DeadHearing.lower);
   });
 }
