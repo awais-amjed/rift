@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// Over the widget budget and one job: the type scale, each token with the
 /// reason for its size.
 ///
-/// The app's type scale: eight sizes, 10 / 11 / 12 / 13 / 14 / 15 / 18 / 21.
+/// The app's type scale: eight sizes, 9 / 11 / 12 / 13 / 14 / 15 / 18 / 21.
 ///
 /// Every style here is one of those eight. A call site never sets a size of
 /// its own — `copyWith(fontSize:)` is how a scale grows thirteen steps that
@@ -13,8 +13,8 @@ import 'package:material_ui/material_ui.dart';
 /// 18 was the sixth's replacement rather than an addition to it: a modal
 /// that becomes a full screen on a phone used to take the 21 meant for a
 /// hero, and the only step under it was the 15 a section heading uses. See
-/// [modalPageTitle]. 10 is the eighth, for role pills alone ([roleChip]):
-/// bold capitals at 11 outweighed the name beside them. Adding a ninth needs
+/// [modalPageTitle]. 9 is the eighth, for the member list's role pills
+/// alone ([roleChipSmall]): bold capitals at 11 outweighed the names. Adding a ninth needs
 /// the same kind of argument — two things that must not look alike and no
 /// room between them.
 ///
@@ -208,6 +208,14 @@ class AppText {
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
+  /// Role and tag pills: Admin, Mod, Bot, Banned. The sidebar's member list
+  /// has [roleChipSmall].
+  static const TextStyle roleChip = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.5,
+  );
+
   /// Keyboard chips (⌘K, Left Alt).
   static const TextStyle kbd = TextStyle(
     fontFamily: mono,
@@ -215,13 +223,13 @@ class AppText {
     fontWeight: FontWeight.w400,
   );
 
-  // ── 10 ────────────────────────────────────────────────────────────────────
+  // ── 9 ─────────────────────────────────────────────────────────────────────
 
-  /// Role pills on member rows: Admin, Mod, Bot, Banned. Bold capitals at 11
-  /// sat beside a 13 name and outweighed it; the pill must read as a note on
-  /// the name, and there is nothing under 11 for it to share a size with.
-  static const TextStyle roleChip = TextStyle(
-    fontSize: 10,
+  /// A role pill in the sidebar's member list. Bold capitals at 11 sat beside
+  /// every 13 name down a long list and outweighed them; there the pill must
+  /// read as a note on the name. Everywhere else a pill is [roleChip].
+  static const TextStyle roleChipSmall = TextStyle(
+    fontSize: 9,
     fontWeight: FontWeight.w700,
     letterSpacing: 0.5,
   );

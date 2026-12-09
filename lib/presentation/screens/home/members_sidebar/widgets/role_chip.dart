@@ -35,11 +35,15 @@ class RoleChip extends StatelessWidget {
   /// How strongly it is drawn ([LabelPill.opacity]).
   final double opacity;
 
+  /// Smaller letters ([LabelPill.small]): the sidebar's member list.
+  final bool small;
+
   const RoleChip({
     super.key,
     required this.role,
     this.maxChars = 8,
     this.opacity = 1,
+    this.small = false,
   });
 
   String get _label {
@@ -54,6 +58,11 @@ class RoleChip extends StatelessWidget {
     // A role that was given no colour is drawn in the neutral fill, rather
     // than being invented one: leaving it uncoloured is a choice somebody made
     // in the editor.
-    return LabelPill(label: _label, color: role.displayColor, opacity: opacity);
+    return LabelPill(
+      label: _label,
+      color: role.displayColor,
+      opacity: opacity,
+      small: small,
+    );
   }
 }

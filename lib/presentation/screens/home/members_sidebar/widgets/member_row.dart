@@ -254,7 +254,7 @@ class MemberRow extends StatelessWidget {
     // belongs in the members dialog, where there is room and where somebody
     // has gone looking.
     if (role case final role?) {
-      badges.add(RoleChip(role: role, opacity: dim));
+      badges.add(RoleChip(role: role, opacity: dim, small: true));
     }
     if (member.isMuted) {
       badges.add(

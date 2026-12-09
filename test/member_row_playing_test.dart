@@ -9,9 +9,11 @@ import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/activity_status.dart';
 import 'package:rift/presentation/common/controller_glyph.dart';
+import 'package:rift/presentation/common/label_pill.dart';
 import 'package:rift/presentation/common/user_avatar.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/member_row.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/role_chip.dart';
+import 'package:rift/presentation/theme/app_text.dart';
 import 'package:rift/presentation/theme/custom_colors.dart';
 
 import 'support/memory_storage.dart';
@@ -112,5 +114,18 @@ void main() {
     final line = tester.getRect(find.text('Counter-Strike 2'));
     final chip = tester.getRect(find.byType(RoleChip));
     expect(line.right, greaterThan(chip.left));
+  });
+
+  testWidgets('its role pill is the small one, and only here', (tester) async {
+    await pump(
+      tester,
+      null,
+      role: const Role(id: 'r', name: 'Owner', position: 1, permissions: 0),
+    );
+    final text = tester.widget<Text>(find.text('OWNER'));
+    expect(text.style?.fontSize, AppText.roleChipSmall.fontSize);
+    // The same pill anywhere else, a profile's or a card's, keeps 11.
+    expect(const LabelPill(label: 'Owner').small, isFalse);
+    expect(AppText.roleChip.fontSize, 11);
   });
 }

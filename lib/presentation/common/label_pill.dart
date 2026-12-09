@@ -23,11 +23,16 @@ class LabelPill extends StatelessWidget {
   /// than the pill going into a layer of its own.
   final double opacity;
 
+  /// In [AppText.roleChipSmall], for a long list where a pill on every row
+  /// must not outweigh the names: the sidebar's member list.
+  final bool small;
+
   const LabelPill({
     super.key,
     required this.label,
     this.color,
     this.opacity = 1,
+    this.small = false,
   });
 
   @override
@@ -46,7 +51,7 @@ class LabelPill extends StatelessWidget {
       ),
       child: Text(
         label.toUpperCase(),
-        style: AppText.roleChip.copyWith(
+        style: (small ? AppText.roleChipSmall : AppText.roleChip).copyWith(
           color: (colour ?? themeState.textTertiary).faded(opacity),
         ),
       ),

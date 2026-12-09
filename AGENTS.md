@@ -231,8 +231,8 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   members); `bgTertiary` is inset (fields, composer); `bgElevated` floats above everything
   (dialogs, menus, popovers). `test/app_palette_test.dart` fails if a palette breaks the
   ordering or drops body text below WCAG AA on the content panel.
-- **Type:** `AppText` (`theme/app_text.dart`) holds the scale: eight sizes, 10 / 11 / 12 / 13 /
-  14 / 15 / 18 / 21 (10 for role pills alone), and every style is one of them. A call site never sets a size —
+- **Type:** `AppText` (`theme/app_text.dart`) holds the scale: eight sizes, 9 / 11 / 12 / 13 /
+  14 / 15 / 18 / 21 (9 for the member list's role pills alone), and every style is one of them. A call site never sets a size —
   `copyWith(fontSize:)` is banned; a place that needs a size needs a token. In a phone-width
   window `PhoneTextScale` sets the whole scale a step larger (body 15) through the text scaler,
   so the tokens keep their ratios and nothing needs a phone size of its own. Styles carry size,
