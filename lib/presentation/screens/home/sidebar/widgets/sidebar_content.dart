@@ -5,6 +5,7 @@ import '../../../../../data/enums/home_surface.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../dms/widgets/central_dm_list_panel.dart';
 import '../../profile/user_dock/user_dock.dart';
+import '../../profile/user_dock/widgets/dock_game_card.dart';
 import '../../servers/server_rail/server_rail.dart';
 import 'floating_dock.dart';
 import 'server_nav_column.dart';
@@ -37,12 +38,17 @@ class SidebarContent extends StatelessWidget {
                   Expanded(
                     // Floating over the list's foot rather than in a strip of
                     // its own, which cut the last row off above it. The call,
-                    // whichever kind, rides on top of the dock.
+                    // whichever kind, rides on top of the dock, and the game
+                    // being played on a card above that (#26).
                     child: FloatingDock(
                       body: appState.surface == HomeSurface.centralDms
                           ? const CentralDmListPanel()
                           : const ServerNavColumn(),
-                      dock: const UserDock(showCall: true),
+                      dock: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [DockGameCard(), UserDock(showCall: true)],
+                      ),
                     ),
                   ),
                 ],

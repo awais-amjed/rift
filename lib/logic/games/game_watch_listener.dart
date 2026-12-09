@@ -6,7 +6,7 @@ import '../cubits/livekit/livekit_cubit.dart';
 import '../cubits/running_game/running_game_cubit.dart';
 
 /// Holds [RunningGameCubit] while what you play is used: in a call, for a
-/// share, the "Share game" button and CS2's dead players; and, while the
+/// share, the dock's game card and CS2's dead players; and, while the
 /// activity status is on (#25), at any time, for your presence entry.
 /// Otherwise nothing is looked at.
 class GameWatchListener extends StatefulWidget {

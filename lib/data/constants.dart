@@ -26,6 +26,10 @@ class K {
   /// the avatar's size.
   static const double avatarRadiusRatio = 0.28;
 
+  /// Your avatar in the sidebar's dock, and the game's icon on the card above
+  /// it, which lines up with it.
+  static const double avatarDock = 34;
+
   /// The bar across the top of a pane: the chat header and the voice
   /// stage's context strip. One height, so switching panes does not jump
   /// the content under it by the difference.
@@ -372,11 +376,6 @@ class K {
   /// about 450, plus [callBarSideMargin] each side. Narrower, the button is
   /// its icon alone.
   static const double callBarLabelWidth = 480;
-
-  /// The stage width the pill needs for the "Share game" chip too (#26): the chip
-  /// adds up to about 236 to the 450 above. Narrower, the chip is the game's
-  /// icon alone, before the whole bar would have to shrink to fit.
-  static const double callBarGameLabelWidth = 720;
 
   /// Where the floating call controls' top edge is, measured up from the
   /// stage's bottom: the offset plus 46px buttons in 8px of padding. What the

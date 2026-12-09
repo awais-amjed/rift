@@ -24,8 +24,8 @@ import '../../screenshare/screen_share_settings_dialog.dart';
 import '../../screenshare/sdk_share_dialog.dart';
 import 'window_sound_step.dart';
 
-/// Starting a share, from whichever control in the call bar asks: the
-/// Share button, or the "Share game" chip (#26).
+/// Starting a share, from whichever control asks: the call bar's Share
+/// button, or the share button on the dock's game card (#26).
 class ShareStarter {
   const ShareStarter._();
 
@@ -46,7 +46,7 @@ class ShareStarter {
   }
 
   /// Asks what to share and how, then starts the share: the call bar's
-  /// Share button, and with a [game] its "Share game" chip (#26), whose
+  /// Share button, and with a [game] the dock's game card (#26), whose
   /// dialog shares that game.
   static Future<void> start(BuildContext context, {PlayedGame? game}) async {
     final screenshareCubit = context.read<ScreenshareCubit>();

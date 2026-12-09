@@ -11,7 +11,7 @@ import '../../services/running_games.dart';
 part 'running_game_state.dart';
 
 /// The game being played on this computer (#23), for what builds on it:
-/// what a share shows, the activity status, the "Share game" button and
+/// what a share shows, the activity status, the dock's game card and
 /// CS2's dead players.
 ///
 /// Looks only while something [hold]s it, every [every]: a scan reads the

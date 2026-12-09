@@ -14,7 +14,6 @@ import '../../../theme/app_shadows.dart';
 import '../../../theme/theme_context.dart';
 import '../soundboard/soundboard_button.dart';
 import 'screen_share/screen_share_control.dart';
-import 'screen_share/share_game_button.dart';
 import 'widgets/clips_button.dart';
 import 'widgets/control_button.dart';
 import 'widgets/leave_button.dart';
@@ -173,10 +172,6 @@ class _ControlBarContent extends StatelessWidget {
             radius,
             compact: compact,
             showLabel: !compact && constraints.maxWidth >= K.callBarLabelWidth,
-            gameWords: ShareGameButton.showsWords(
-              compact: compact,
-              width: constraints.maxWidth,
-            ),
           ),
         ),
       ),
@@ -189,7 +184,6 @@ class _ControlBarContent extends StatelessWidget {
     BorderRadius radius, {
     required bool compact,
     required bool showLabel,
-    required bool gameWords,
   }) {
     final themeState = context.theme;
     // Glass, not a slab: the pill floats over live video, so it blurs
@@ -225,8 +219,6 @@ class _ControlBarContent extends StatelessWidget {
                   const SoundShareButton(),
                   const SizedBox(width: 4),
                 ],
-                // Beside Share, while a game runs (#26).
-                ShareGameButton(showLabel: gameWords),
                 const ScreenShareControl(),
                 const SizedBox(width: 4),
                 // Camera

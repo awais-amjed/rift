@@ -1,8 +1,8 @@
 import '../../data/classes/played_game.dart';
 import '../../src/rust/api/screenshare/types.dart';
 
-/// Which of the windows Rift lists is a game's, for the "Share game"
-/// button (#26). Only where Rift lists windows itself: Windows and X11.
+/// Which of the windows Rift lists is a game's, for the dock's game
+/// card (#26). Only where Rift lists windows itself: Windows and X11.
 class GameWindow {
   const GameWindow._();
 
@@ -14,8 +14,7 @@ class GameWindow {
   static CaptureSource? pick(List<CaptureSource> windows, PlayedGame game) {
     final owned = [
       for (final window in windows)
-        if (window.audioSourcePid case final pid?
-            when game.pids.contains(pid))
+        if (window.audioSourcePid case final pid? when game.pids.contains(pid))
           window,
     ];
     final name = game.name.toLowerCase();

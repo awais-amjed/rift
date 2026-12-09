@@ -31,7 +31,7 @@ class DockAvatarButton extends StatefulWidget {
 }
 
 class _DockAvatarButtonState extends State<DockAvatarButton> {
-  static const double _size = 34;
+  static const double _size = K.avatarDock;
 
   bool _hovering = false;
   final GlobalKey _avatarKey = GlobalKey();

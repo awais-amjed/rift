@@ -39,7 +39,7 @@ enum _Page { start, choose, advanced }
 /// Holds a draft [ScreenShareSettings] that only reaches [AppCubit] when the
 /// user confirms. The pages themselves only show it and report edits.
 ///
-/// Given a [game], from the call bar's "Share game" button (#26), the first
+/// Given a [game], from the dock's game card (#26), the first
 /// page shows that game instead of the two cards, and its Share shares the
 /// game's window: found here where the app lists windows, picked in the
 /// desktop's picker where it asks.

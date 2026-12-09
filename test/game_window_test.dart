@@ -3,7 +3,7 @@ import 'package:rift/data/classes/played_game.dart';
 import 'package:rift/logic/services/game_window.dart';
 import 'package:rift/src/rust/api/screenshare/types.dart';
 
-/// Which window the "Share game" button shares (#26): one the game's own
+/// Which window the dock's game card shares (#26): one the game's own
 /// processes own, the game's rather than its launcher's.
 void main() {
   const game = PlayedGame(

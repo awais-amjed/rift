@@ -3084,12 +3084,14 @@ running and they are in the call (`Cs2DeadListener`).
 
 ## Sharing the game being played — [Implemented December 2026, driven on Linux X11 Dec 8]
 
-While you are in a call and `RunningGameCubit` has a game, the call bar
-offers "Share <game>" beside Share (`ShareGameButton`; the icon alone, its
-words as a tooltip, below `K.callBarGameLabelWidth`, so the words go before
-the whole bar would have to shrink). It is gone while a
-share runs or is on its way, when the game closes, and where the channel
-takes sharing away. The dock's small call controls do not have it: no room.
+While you are in a call and `RunningGameCubit` has a game, a card above the
+call in the sidebar's dock (`DockGameCard`) names it, says "Not sharing", and
+has a share button. While the share is the game's window it says "Sharing"
+and the button stops it; that needs the window's process, so where the share
+does not know it (a Wayland portal) the card goes while anything is shared.
+It is gone while a share is on its way, when the game closes, and where the
+channel takes sharing away. Until Dec 9 it was a "Share <game>" chip in the
+call bar, one more control in a row about the call.
 
 A press never starts a share. It opens the share dialog
 (`ShareStarter.start` with the game, the same path as Share) on a game form:
