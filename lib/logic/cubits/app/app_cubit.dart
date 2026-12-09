@@ -555,6 +555,12 @@ class AppCubit extends HydratedCubit<AppState> {
   void setDeadPlayers(DeadPlayerSettings settings) =>
       emit(state.copyWith(deadPlayers: settings));
 
+  /// What to do with [userId] alone while they are dead; null goes back to
+  /// the choice for everyone.
+  void setDeadHearingFor(String userId, PersonDeadHearing? choice) => emit(
+    state.copyWith(deadPlayers: state.deadPlayers.forPerson(userId, choice)),
+  );
+
   // ── Persisted: chat videos ────────────────────────────────
 
   /// Turning it up unmutes, as in every player.

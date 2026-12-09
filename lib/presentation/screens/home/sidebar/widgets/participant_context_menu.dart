@@ -24,6 +24,7 @@ import 'participant_bot_section.dart';
 import 'participant_hide_voice_item.dart';
 import 'participant_only_items.dart';
 import 'participant_volume_control.dart';
+import 'person_dead_hearing_control.dart';
 
 /// Over the widget budget and one job: what you can do to one participant, and
 /// each item decides for itself whether to show.
@@ -237,6 +238,9 @@ class ParticipantContextMenu extends StatelessWidget {
                 isMuted: isMuted,
                 volume: volume,
               ),
+            // How loud they are while dead in CS2, apart from everyone.
+            if (!isLocal && !targetIsBot)
+              PersonDeadHearingControl(userId: targetUserId),
             // Mute toggle (local only)
             ContextMenuItem(
               icon: isMuted ? Icons.mic_off : Icons.mic,

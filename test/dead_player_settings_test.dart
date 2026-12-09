@@ -56,4 +56,66 @@ void main() {
       DeadHearing.mute,
     );
   });
+
+  group('a choice for one person', () {
+    const ana = PersonDeadHearing(hearing: DeadHearing.mute);
+    const ben = PersonDeadHearing(hearing: DeadHearing.lower, percent: 20);
+
+    test('nobody set uses the choice for everyone', () {
+      const settings = DeadPlayerSettings(
+        hearing: DeadHearing.lower,
+        hearingPercent: 30,
+      );
+      expect(
+        settings.hearingFor('ana'),
+        const PersonDeadHearing(hearing: DeadHearing.lower, percent: 30),
+      );
+      expect(settings.choiceFor('ana'), isNull);
+    });
+
+    test('a person set uses their own', () {
+      final settings = const DeadPlayerSettings().forPerson('ana', ana);
+      expect(settings.hearingFor('ana'), ana);
+      expect(settings.choiceFor('ana'), ana);
+      expect(settings.hearingFor('ben'), const PersonDeadHearing());
+    });
+
+    test('back to "use my setting" forgets them', () {
+      final settings = const DeadPlayerSettings()
+          .forPerson('ana', ana)
+          .forPerson('ana', null);
+      expect(settings.people, isEmpty);
+    });
+
+    test('a JSON round trip keeps them', () {
+      final settings = const DeadPlayerSettings()
+          .forPerson('ana', ana)
+          .forPerson('ben', ben);
+      final json = settings.toJson();
+      expect(DeadPlayerSettings.fromJson(json), settings);
+    });
+
+    test('changing the rest keeps them', () {
+      final settings = const DeadPlayerSettings()
+          .forPerson('ana', ana)
+          .copyWith(hearing: DeadHearing.mute);
+      expect(settings.choiceFor('ana'), ana);
+    });
+
+    test('odd entries are dropped or made safe', () {
+      final settings = DeadPlayerSettings.fromJson({
+        'people': {
+          'ana': {'hearing': 'lower', 'percent': 500},
+          'ben': 'mute',
+          'cy': {'hearing': 'shout'},
+        },
+      });
+      expect(
+        settings.choiceFor('ana'),
+        const PersonDeadHearing(hearing: DeadHearing.lower, percent: 99),
+      );
+      expect(settings.choiceFor('ben'), isNull);
+      expect(settings.choiceFor('cy'), const PersonDeadHearing());
+    });
+  });
 }

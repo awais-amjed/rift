@@ -4,21 +4,24 @@ import '../call_volume.dart';
 /// How loud a player is while dead in CS2 (#27), as a factor on top of
 /// your own volume for them: 1 unchanged, 0 muted.
 ///
-/// The quieter of the two choices wins, the [listener]'s and the sender's
+/// The quieter of the two choices wins, the [listener]'s for [senderId]
+/// (their own, or the one for everyone) and the sender's
 /// own [senderLowerTo] (a percent); Mute beats everything. A [listenerDead]
 /// hears every dead player as usual, since dead players hear each other.
 /// A percent plays as a person's volume slider at that reading would
 /// ([CallVolume.personGain]), so "Lower to 50%" is as quiet as 50% there.
 double deadVolume({
   required DeadPlayerSettings listener,
+  required String senderId,
   required int? senderLowerTo,
   required bool senderDead,
   required bool listenerDead,
 }) {
   if (!senderDead || listenerDead) return 1.0;
-  if (listener.hearing == DeadHearing.mute) return 0.0;
+  final choice = listener.hearingFor(senderId);
+  if (choice.hearing == DeadHearing.mute) return 0.0;
   var percent = 100;
-  if (listener.hearing == DeadHearing.lower) percent = listener.hearingPercent;
+  if (choice.hearing == DeadHearing.lower) percent = choice.percent;
   if (senderLowerTo != null && senderLowerTo < percent) percent = senderLowerTo;
   return CallVolume.personGain(percent / 100);
 }

@@ -156,6 +156,7 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
     if (report == null) return 1.0;
     return deadVolume(
       listener: _appCubit.state.deadPlayers,
+      senderId: userId,
       senderLowerTo: report.lowerTo,
       senderDead: report.dead,
       listenerDead: state.cs2Self.dead,

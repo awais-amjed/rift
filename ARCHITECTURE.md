@@ -983,8 +983,9 @@ CS2 then posts the state of the player on your screen to Rift, on this computer
 only (`Cs2Receiver`, which listens only while you are in a call with CS2
 running). Rift turns that into dead or alive (`Cs2DeathWatch`) and tells the
 call in a sealed data packet; nothing else from the game leaves the computer.
-Each listener's Rift lowers or mutes dead players by its own choice and the
-sender's, quieter winning (`deadVolume`), as a hold of their voice like your
+Each listener's Rift lowers or mutes dead players by its own choice (one for
+everyone, or one for a person from their menu or profile) and the sender's,
+quieter winning (`deadVolume`), as a hold of their voice like your
 own mute of them. How it travels is in `CALLS.md`, *CS2's dead players*.
 
 **What a share shows** (#24): a whole screen, an app's window or a game

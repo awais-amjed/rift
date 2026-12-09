@@ -17,8 +17,10 @@ void main() {
     int? sender,
     bool senderDead = true,
     bool listenerDead = false,
+    String senderId = 'ana',
   }) => deadVolume(
     listener: listener,
+    senderId: senderId,
     senderLowerTo: sender,
     senderDead: senderDead,
     listenerDead: listenerDead,
@@ -71,6 +73,44 @@ void main() {
 
     test('stays dark for somebody not talking', () {
       expect(showsSpeaking(speaking: false, dead: 1.0), isFalse);
+    });
+  });
+
+  group('a choice for one person', () {
+    test('Mute for them while everyone else is Normal', () {
+      final listener = normal.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.mute),
+      );
+      expect(volume(listener), 0.0);
+      expect(volume(listener, senderId: 'ben'), 1.0);
+    });
+
+    test('Normal for them while everyone else is muted', () {
+      final listener = mute.forPerson('ana', const PersonDeadHearing());
+      expect(volume(listener), 1.0);
+      expect(volume(listener, senderId: 'ben'), 0.0);
+    });
+
+    test('their own lowering still applies on top', () {
+      final listener = mute.forPerson('ana', const PersonDeadHearing());
+      expect(volume(listener, sender: 50), closeTo(0.125, 1e-9));
+    });
+
+    test('Lower to their own percent', () {
+      final listener = lower50.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.lower, percent: 30),
+      );
+      expect(volume(listener), closeTo(0.027, 1e-9));
+    });
+
+    test('a dead listener still hears them', () {
+      final listener = normal.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.mute),
+      );
+      expect(volume(listener, listenerDead: true), 1.0);
     });
   });
 }

@@ -9,6 +9,7 @@ import '../../../../../common/volume_readout.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import '../../../sidebar/widgets/participant_volume_slider.dart';
+import '../../../sidebar/widgets/person_dead_hearing_control.dart';
 import 'profile_section.dart';
 import 'profile_setting_row.dart';
 
@@ -71,6 +72,9 @@ class ProfileLocalAudio extends StatelessWidget {
                   context.read<LiveKitCubit>().setParticipantMute(userId, next),
             ),
           ),
+          // Only once CS2 is set up here, so the gap goes with it.
+          if (app.deadPlayers.report)
+            PersonDeadHearingControl(userId: userId, compact: false),
           ProfileSettingRow(
             title: 'Hide my voice from them',
             hint: "They won't hear you in any call. Everyone else still does.",

@@ -3059,8 +3059,10 @@ running and they are in the call (`Cs2DeadListener`).
   spectator, is never muted by mistake. Thirty seconds without a post (CS2's
   heartbeat is ten) is alive again: CS2 closed while you were dead.
 - **What a listener does** with a dead player's voice, never a share's:
-  Normal, Lower to a percent, or Mute; the quieter of theirs and the sender's
-  wins, Mute beats both, and it multiplies the listener's own volume for that
+  Normal, Lower to a percent, or Mute, chosen in Settings for everyone and,
+  once CS2 is set up there, for one person in their right-click menu or
+  profile (`DeadPlayerSettings.people`; Default there follows Settings); the
+  quieter of theirs and the sender's wins, Mute beats both, and it multiplies the listener's own volume for that
   person (`_applyAudioSetting`). A percent plays as a person's volume slider
   at that reading does (cubed, `CallVolume.personGain`): 50% is 18 dB down,
   not 6. A mute holds the track here (`enabled = false`), never an
