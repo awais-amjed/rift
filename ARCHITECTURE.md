@@ -977,7 +977,7 @@ re-signing on a timer, and every re-sign reaches everybody online. Driven Dec 9 
 two clients: a real game showed on both, and an entry another member tracked with a made-up
 game and signature showed none (`TESTING.md`).
 
-**CS2's dead players** (Windows and Linux). With "Tell the call when I'm dead"
+**CS2's dead players** (Windows and Linux). With "Know when players die"
 on (Settings → Activity, apart from "Show what I'm playing"), Rift writes a Game State Integration file into CS2's `cfg` folder, and
 CS2 then posts the state of the player on your screen to Rift, on this computer
 only (`Cs2Receiver`, which listens only while you are in a call with CS2

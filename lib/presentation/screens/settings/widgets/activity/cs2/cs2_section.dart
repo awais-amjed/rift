@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/classes/dead_player_settings.dart';
 import '../../../../../../logic/cubits/app/app_cubit.dart';
-import '../../../../../theme/app_text.dart';
-import '../../../../../theme/theme_context.dart';
 import '../../section_title.dart';
 import 'cs2_report_toggle.dart';
 import 'dead_choice.dart';
@@ -32,15 +30,6 @@ class Cs2Section extends StatelessWidget {
         const SectionTitle(label: 'Counter-Strike 2'),
         const SizedBox(height: 12),
         const Cs2ReportToggle(),
-        if (!settings.report) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Turn this on to mute or lower players when they die.',
-            style: AppText.secondary.copyWith(
-              color: context.theme.textTertiary,
-            ),
-          ),
-        ],
         if (settings.report) ...[
           const SizedBox(height: 14),
           DeadChoice(
@@ -48,8 +37,8 @@ class Cs2Section extends StatelessWidget {
             // Whether you are dead too only your own report can say: without
             // it the dead stay lowered for you after you die (`deadVolume`).
             description:
-                'For players whose Rift tells the call. Dead players hear '
-                'each other when both Rifts tell it.',
+                'Only for players who have this on too. Dead players still '
+                'hear each other.',
             choices: DeadHearing.values,
             value: settings.hearing,
             percent: settings.hearingPercent,
@@ -61,13 +50,12 @@ class Cs2Section extends StatelessWidget {
           const SizedBox(height: 14),
           DeadChoice(
             title: "When I'm dead",
-            description: 'Lower my voice for the living.',
-            choices: const [DeadHearing.normal, DeadHearing.lower],
-            value: settings.lowerMine ? DeadHearing.lower : DeadHearing.normal,
+            description: 'How players still alive hear me.',
+            choices: DeadHearing.values,
+            value: settings.mine,
             percent: settings.lowerMinePercent,
-            onChanged: (choice) => app.setDeadPlayers(
-              settings.copyWith(lowerMine: choice == DeadHearing.lower),
-            ),
+            onChanged: (mine) =>
+                app.setDeadPlayers(settings.copyWith(mine: mine)),
             onPercent: (percent) => app.setDeadPlayers(
               settings.copyWith(lowerMinePercent: percent),
             ),

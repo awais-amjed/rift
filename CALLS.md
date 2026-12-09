@@ -3045,14 +3045,14 @@ running and they are in the call (`Cs2DeadListener`).
 
 - **What is sent:** `DeadReport` on the topic `rift.cs2`, reliable, sealed by
   the call's encryption like every data packet: whether this Rift reports,
-  whether you are dead, and your own "Lower my voice to" percent (1–99) or
-  none. Sent when it changes, to everyone once this connection is in the call,
+  whether you are dead, and what "When I'm dead" asks of the living: a
+  percent, 1–99 for Lower and 0 for Mute, or none for Normal. Sent when it changes, to everyone once this connection is in the call,
   and again as each person joins, once their connection is up
   (`ParticipantStateUpdatedEvent`, `active`): data sent to a connection still
   joining is not delivered to it. With the call's encryption on, the outer
   packet names no one, so that resend reaches everyone; receivers drop a
   report equal to the last. A packet with no sender, another version or a
-  percent outside 1–99 is dropped.
+  percent outside 0–99 is dropped.
 - **Dead** counts only while the map and the round are both `live`. Once you
   die, CS2 shows the player you spectate, so spectating counts as dead only
   after you were seen alive in that round; Rift starting mid-round, or a

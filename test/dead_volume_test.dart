@@ -59,6 +59,16 @@ void main() {
     expect(volume(lower50), closeTo(CallVolume.personGain(0.5), 1e-9));
   });
 
+  test('a sender on Mute is muted for everyone alive', () {
+    expect(volume(normal, sender: 0), 0.0);
+    expect(volume(lower50, sender: 0), 0.0);
+    expect(volume(const DeadPlayerSettings(), sender: 0), 0.0);
+  });
+
+  test('a sender on Mute is still heard by a dead listener', () {
+    expect(volume(normal, sender: 0, listenerDead: true), 1.0);
+  });
+
   test('Normal both ways is unchanged', () {
     expect(volume(normal), 1.0);
   });

@@ -37,11 +37,11 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
     return DeadReport(
       reporting: true,
       dead: dead,
-      lowerTo: settings.lowerMine ? settings.lowerMinePercent : null,
+      lowerTo: settings.lowerMineTo,
     );
   }
 
-  /// The settings changed: your own "Lower my voice" goes out again, and
+  /// The settings changed: your own "When I'm dead" goes out again, and
   /// everyone is heard by the new choice.
   void _deadSettingsChanged() {
     final self = state.cs2Self;

@@ -19,6 +19,7 @@ void main() {
   test('a report goes there and back', () {
     for (final report in const [
       DeadReport(reporting: true, dead: true, lowerTo: 40),
+      DeadReport(reporting: true, dead: true, lowerTo: 0),
       DeadReport(reporting: true, dead: false),
       DeadReport(),
     ]) {
@@ -41,8 +42,8 @@ void main() {
     expect(read(raw({'v': 2, 'r': true, 'd': true})), isNull);
   });
 
-  test('a lower-to outside 1–99 is dropped', () {
-    expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': 0})), isNull);
+  test('a lower-to outside 0–99 is dropped', () {
+    expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': -1})), isNull);
     expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': 100})), isNull);
     expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': '50'})), isNull);
   });

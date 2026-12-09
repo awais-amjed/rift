@@ -14,7 +14,8 @@ class DeadReport extends Equatable {
   final bool reporting;
   final bool dead;
 
-  /// The sender's own "Lower my voice to" percent, 1–99; null for Normal.
+  /// What the sender asks the living to hear them at, from "When I'm dead":
+  /// a percent, 1–99 for Lower and 0 for Mute; null for Normal.
   final int? lowerTo;
 
   const DeadReport({this.reporting = false, this.dead = false, this.lowerTo});
@@ -62,7 +63,7 @@ class DeadSignal {
     final dead = decoded['d'];
     final lowerTo = decoded['l'];
     if (reporting is! bool || dead is! bool) return null;
-    if (lowerTo != null && (lowerTo is! int || lowerTo < 1 || lowerTo > 99)) {
+    if (lowerTo != null && (lowerTo is! int || lowerTo < 0 || lowerTo > 99)) {
       return null;
     }
     return DeadReport(

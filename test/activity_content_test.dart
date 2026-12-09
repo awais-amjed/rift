@@ -50,19 +50,15 @@ void main() {
     expect(find.text('Show what I share'), findsNothing);
   });
 
-  testWidgets('choices about dead players wait until you tell on yourself', (
+  testWidgets('choices about dead players wait until the switch is on', (
     tester,
   ) async {
     await pump(tester);
-    expect(find.text("Tell the call when I'm dead"), findsOneWidget);
+    expect(find.text('Know when players die'), findsOneWidget);
     expect(find.byType(DeadChoice), findsNothing);
-    expect(
-      find.text('Turn this on to mute or lower players when they die.'),
-      findsOneWidget,
-    );
   });
 
-  testWidgets('telling on yourself offers both choices', (tester) async {
+  testWidgets('the switch on offers both choices', (tester) async {
     await pump(tester, report: true);
     expect(find.byType(DeadChoice), findsNWidgets(2));
     expect(find.text('When a player is dead'), findsOneWidget);

@@ -9,7 +9,7 @@ void main() {
     expect(settings.token, isNull);
     expect(settings.hearing, DeadHearing.normal);
     expect(settings.hearingPercent, 50);
-    expect(settings.lowerMine, isFalse);
+    expect(settings.mine, DeadHearing.normal);
     expect(settings.lowerMinePercent, 50);
   });
 
@@ -19,7 +19,7 @@ void main() {
       token: 'abc',
       hearing: DeadHearing.lower,
       hearingPercent: 30,
-      lowerMine: true,
+      mine: DeadHearing.mute,
       lowerMinePercent: 40,
     );
     final json = settings.toJson();
@@ -36,6 +36,29 @@ void main() {
     expect(settings.hearing, DeadHearing.normal);
     expect(settings.hearingPercent, 99);
     expect(settings.lowerMinePercent, 1);
+  });
+
+  test('"When I\'m dead" saved as Lower before Mute came is read as Lower', () {
+    expect(
+      DeadPlayerSettings.fromJson(const {'lower_mine': true}).mine,
+      DeadHearing.lower,
+    );
+    expect(
+      DeadPlayerSettings.fromJson(const {'lower_mine': false}).mine,
+      DeadHearing.normal,
+    );
+  });
+
+  test('what "When I\'m dead" asks of others', () {
+    expect(const DeadPlayerSettings().lowerMineTo, isNull);
+    expect(
+      const DeadPlayerSettings(
+        mine: DeadHearing.lower,
+        lowerMinePercent: 30,
+      ).lowerMineTo,
+      30,
+    );
+    expect(const DeadPlayerSettings(mine: DeadHearing.mute).lowerMineTo, 0);
   });
 
   test('copyWith can clear the token', () {

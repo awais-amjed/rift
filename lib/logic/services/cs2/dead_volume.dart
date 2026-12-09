@@ -6,7 +6,7 @@ import '../call_volume.dart';
 ///
 /// The quieter of the two choices wins, the [listener]'s for [senderId]
 /// (their own, or the one for everyone) and the sender's
-/// own [senderLowerTo] (a percent); Mute beats everything. The [listener]'s
+/// own [senderLowerTo] (a percent, 0 for their Mute); Mute beats everything. The [listener]'s
 /// choice counts only while their own Rift tells the call
 /// ([DeadPlayerSettings.report]): you mute others for dying only if they can
 /// do the same to you. A [listenerDead]
