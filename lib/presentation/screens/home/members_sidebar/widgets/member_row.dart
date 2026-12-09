@@ -150,30 +150,22 @@ class MemberRow extends StatelessWidget {
                         ..._badges(locallyMuted, dim),
                       ],
                     ),
-                    // A controller says "playing", so the line is the game
-                    // alone: "Playing" in 11px under a role chip was cramped.
+                    // The controller on the avatar says "playing", so the
+                    // line is the game alone, in the online green that
+                    // badge is: "Playing" in 11px grey under a role chip
+                    // was cramped and easy to miss.
                     if (playing case final game?)
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Row(
-                          spacing: 5,
-                          children: [
-                            Icon(
-                              Icons.sports_esports_outlined,
-                              size: K.iconInline,
-                              color: themeState.textTertiary.faded(dim),
-                            ),
-                            Expanded(
-                              child: Text(
-                                game,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.secondary.copyWith(
-                                  color: themeState.textTertiary.faded(dim),
-                                ),
-                              ),
-                            ),
-                          ],
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Text(
+                          game,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.secondary.copyWith(
+                            color: themeState
+                                .statusInk(CustomColors.success)
+                                .faded(dim),
+                          ),
                         ),
                       ),
                   ],
@@ -195,6 +187,10 @@ class MemberRow extends StatelessWidget {
   /// and a server's list is mostly people offline.
   double get _dim => isOnline == false ? 0.4 : 1.0;
 
+  /// The controller badge's side, its 2px ring included: big enough for
+  /// the glyph to read as one, where the dot is 9.
+  static const double _gameBadge = 17;
+
   Widget _avatar(BuildContext context) {
     final themeState = context.theme;
     return Stack(
@@ -207,8 +203,29 @@ class MemberRow extends StatelessWidget {
           size: 28,
           opacity: _dim,
         ),
+        // Playing: a controller in place of the dot, the same green, so the
+        // row says it at a glance (#25).
+        if (playing != null && isOnline != false)
+          Positioned(
+            right: -5,
+            bottom: -5,
+            child: Container(
+              width: _gameBadge,
+              height: _gameBadge,
+              decoration: BoxDecoration(
+                color: CustomColors.userStatusOnline,
+                shape: BoxShape.circle,
+                border: Border.all(color: themeState.bgSecondary, width: 2),
+              ),
+              child: const Icon(
+                Icons.sports_esports_rounded,
+                size: _gameBadge - 6,
+                color: CustomColors.onSuccess,
+              ),
+            ),
+          )
         // Presence dot, ringed in the panel colour so it reads as a cut-out.
-        if (isOnline != null)
+        else if (isOnline != null)
           Positioned(
             right: -1,
             bottom: -1,

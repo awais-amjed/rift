@@ -8,8 +8,10 @@ import 'package:rift/data/classes/user_permissions.dart';
 import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/activity_status.dart';
+import 'package:rift/presentation/common/user_avatar.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/member_row.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/role_chip.dart';
+import 'package:rift/presentation/theme/custom_colors.dart';
 
 import 'support/memory_storage.dart';
 import 'support/stub_members_cubit.dart';
@@ -54,23 +56,35 @@ void main() {
     ),
   );
 
-  testWidgets('says the game under the name, by a controller', (tester) async {
+  testWidgets('a controller on the avatar, the game under the name in green', (
+    tester,
+  ) async {
     await pump(tester, 'Counter-Strike 2');
     expect(find.text('Counter-Strike 2'), findsOneWidget);
     expect(find.textContaining('Playing'), findsNothing);
-    expect(find.byIcon(Icons.sports_esports_outlined), findsOneWidget);
     expect(find.text('Member One'), findsOneWidget);
-    // The controller sits on the game's line, under the name.
-    final icon = tester.getRect(find.byIcon(Icons.sports_esports_outlined));
+    // The controller takes the presence dot's corner of the avatar.
+    final icon = tester.getRect(find.byIcon(Icons.sports_esports_rounded));
+    final avatar = tester.getRect(find.byType(UserAvatar));
+    expect(avatar.inflate(4).contains(icon.center), isTrue);
+    expect(icon.center.dx, greaterThan(avatar.center.dx));
+    expect(icon.center.dy, greaterThan(avatar.center.dy));
+    // The game, under the name, in the online green.
     final game = tester.getRect(find.text('Counter-Strike 2'));
-    final name = tester.getRect(find.text('Member One'));
-    expect(icon.center.dy, closeTo(game.center.dy, 1));
-    expect(game.top, greaterThan(name.bottom));
+    expect(
+      game.top,
+      greaterThan(tester.getRect(find.text('Member One')).bottom),
+    );
+    final color = tester
+        .widget<Text>(find.text('Counter-Strike 2'))
+        .style
+        ?.color;
+    expect(color, anyOf(CustomColors.success, CustomColors.successInkLight));
   });
 
   testWidgets('says nothing with no game', (tester) async {
     await pump(tester, null);
-    expect(find.byIcon(Icons.sports_esports_outlined), findsNothing);
+    expect(find.byIcon(Icons.sports_esports_rounded), findsNothing);
   });
 
   testWidgets('the longest name fits a narrow row on one line', (tester) async {
