@@ -10,7 +10,6 @@ import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/app_modal.dart';
 import '../../../../common/server_scope.dart';
 import '../../../../routing/app_routes.dart';
-import '../../../../theme/app_shadows.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import '../connection_quality/connection_quality_indicator.dart';
@@ -25,8 +24,9 @@ import 'widgets/dock_icon_button.dart';
 ///
 /// A floating pill inside the panel rather than a bar welded to its bottom
 /// edge — it belongs to the same family as the voice card above it, and both
-/// are things that sit *in* the sidebar rather than bound it. The sidebar's
-/// list runs on under it (`FloatingDock`). On a phone, with
+/// are things that sit *in* the sidebar rather than bound it. No margin above
+/// it: the list above ends at its edge, where a strip there cut a row off in
+/// mid-air. On a phone, with
 /// [docked], it is the screen's foot instead: a card floating in a gutter
 /// there read as a box inside a box.
 class UserDock extends StatelessWidget {
@@ -64,7 +64,9 @@ class UserDock extends StatelessWidget {
     );
 
     return Container(
-      margin: docked ? EdgeInsets.zero : const EdgeInsets.all(10),
+      margin: docked
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(10, 0, 10, 10),
       padding: docked
           ? EdgeInsets.fromLTRB(
               12,
@@ -75,8 +77,6 @@ class UserDock extends StatelessWidget {
           : const EdgeInsets.all(8),
       decoration: ShapeDecoration(
         color: themeState.bgHover,
-        // Lifted off the list, which scrolls on under it in the sidebar.
-        shadows: docked ? null : AppShadows.floatingBar,
         shape: RoundedRectangleBorder(
           borderRadius: docked
               ? const BorderRadius.vertical(top: Radius.circular(K.radiusCard))

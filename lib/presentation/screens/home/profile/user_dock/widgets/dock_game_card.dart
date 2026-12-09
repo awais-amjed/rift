@@ -107,9 +107,8 @@ class _Card extends StatelessWidget {
       (c) => c.state.icon,
     );
     return Container(
-      // The dock below brings its own 10 all round, so this leaves the same
-      // gap between the two cards as round them.
-      margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+      // None above, like the dock's: the list above ends at its edge.
+      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
       padding: const EdgeInsets.all(8),
       decoration: ShapeDecoration(
         color: theme.bgHover,
