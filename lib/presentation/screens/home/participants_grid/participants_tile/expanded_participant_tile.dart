@@ -123,8 +123,9 @@ class ExpandedParticipantTile extends StatelessWidget {
   /// the sharer's camera rises above it while it shows.
   static const _footRoom = 40.0;
 
-  /// What who is watching ([StreamWatchers]) takes at the head, with a gap:
-  /// the camera sits below it there while it shows.
+  /// What who is watching ([StreamWatchers]) takes at the head, or what the
+  /// share shows ([StreamAboutBadge]) on the left, with a gap: the camera
+  /// sits below it there while it shows.
   static const _headRoom = 38.0;
 
   const ExpandedParticipantTile({
@@ -237,6 +238,9 @@ class ExpandedParticipantTile extends StatelessWidget {
     // In the top right the camera goes between who is watching and the
     // stats: the stats make way for it below the watchers.
     final pipTopRight = pip != null && pipCorner == StreamPipCorner.topRight;
+    // In the top left it goes below what the share shows.
+    final pipTopLeft =
+        pip != null && pipCorner == StreamPipCorner.topLeft && about != null;
     final app = context.read<AppCubit>();
     // The badges and buttons along the bottom blur one copy of what is under
     // them. Who is watching is painted before the camera, so it keeps its
@@ -290,6 +294,25 @@ class ExpandedParticipantTile extends StatelessWidget {
               ),
             ),
           ),
+          // What the share shows, in the top left: half the width at most,
+          // clear of who is watching in the top right. Its own copy of the
+          // picture, like theirs.
+          if (about case final about?)
+            AnimatedPositioned(
+              duration: _fade,
+              curve: Curves.easeInOut,
+              top: 12 + topInset,
+              left: 12,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: stage.width / 2),
+                child: SharedBackdrop(
+                  child: _fading(
+                    visible: showOverlays,
+                    child: StreamAboutBadge(about: about),
+                  ),
+                ),
+              ),
+            ),
           if (showWatchButton) WatchStreamButton(onTap: onWatch),
           if (pip != null)
             SharedBackdrop(
@@ -301,7 +324,11 @@ class ExpandedParticipantTile extends StatelessWidget {
                 margin: EdgeInsets.fromLTRB(
                   12,
                   // Below who is watching while they show, in the top right.
-                  12 + topInset + (pipTopRight && showOverlays ? _headRoom : 0),
+                  12 +
+                      topInset +
+                      ((pipTopRight || pipTopLeft) && showOverlays
+                          ? _headRoom
+                          : 0),
                   12,
                   // Above the badges and buttons while they show; into the
                   // corner itself once they fade.
@@ -337,8 +364,6 @@ class ExpandedParticipantTile extends StatelessWidget {
                         isScreenshare: isScreenshare,
                       ),
                     ),
-                    if (about != null)
-                      Flexible(child: StreamAboutBadge(about: about)),
                     StreamQualityBadge(stats: stats, sent: sentQuality),
                   ],
                 ),

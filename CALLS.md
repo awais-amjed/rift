@@ -3188,8 +3188,9 @@ open in it.
   device lacks is tried again once a minute until it opens or is replaced,
   since a rotation in a channel this device is not in rings no doorbell
   here. One that does not open is not shown: the share is drawn as before.
-- **Where it shows:** a glass chip beside the name on the share's tile
-  (`StreamAboutBadge`); at the end of the person's row in the voice list, in
+- **Where it shows:** a glass chip in the top left of the share's tile
+  (`StreamAboutBadge`), saying a game's name without "Playing" (the tile is
+  the share; since Dec 9, before which it sat beside the name); at the end of the person's row in the voice list, in
   place of the plain screen mark (`RosterShareAbout`: in the row, not under
   it, since every row in the card is one height); at the top of their card;
   and in a "<name> started sharing" toast for a screen share starting in

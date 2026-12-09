@@ -8,9 +8,9 @@ import '../../../../common/share_about_label.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 
-/// "Playing Counter-Strike 2" beside a sharer's name, in the same glass as
-/// the quality badge (#24). Draws nothing for a share that said nothing this
-/// device could open.
+/// "Counter-Strike 2" in the top left of a stream's tile, in the same glass
+/// as the badges along its foot (#24): the name alone, as the tile is the
+/// share. Draws nothing for a share that said nothing this device could open.
 class StreamAboutBadge extends StatelessWidget {
   final ShareAbout? about;
 
@@ -37,6 +37,7 @@ class StreamAboutBadge extends StatelessWidget {
             style: AppText.chip,
             color: theme.textSecondary,
             iconSize: 15,
+            titleOnly: true,
           ),
         ),
       ),

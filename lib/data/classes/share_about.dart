@@ -59,6 +59,13 @@ class ShareAbout extends Equatable {
     ShareAboutKind.tab => 'A browser tab',
   };
 
+  /// [words] without "Playing": where the share's own tile names it, beside
+  /// nothing else that could make the game read as something else.
+  String get title => switch (kind) {
+    ShareAboutKind.game => name ?? 'A game',
+    _ => words,
+  };
+
   /// [who] is the identity of the connection the share goes out on, sealed
   /// in so the text cannot be copied onto somebody else's share.
   Map<String, dynamic> toJson(String who) => {
@@ -71,7 +78,10 @@ class ShareAbout extends Equatable {
   };
 
   /// Null unless [json] is version 1 and was sealed for [who].
-  static ShareAbout? fromJson(Map<String, dynamic> json, {required String who}) {
+  static ShareAbout? fromJson(
+    Map<String, dynamic> json, {
+    required String who,
+  }) {
     if (json['v'] != 1 || json['who'] != who) return null;
     final kind = json['kind'];
     final name = json['name'];

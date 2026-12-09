@@ -165,11 +165,24 @@ class CollapsedParticipantTile extends StatelessWidget {
                 // on a minimised window has no picture until the window is opened.
                 if (isPaused && !showWatchButton) const SharePausedNotice(),
                 if (showWatchButton) WatchStreamButton(onTap: onWatch),
-                if (shareIdentity case final share?)
+                // What the share shows in the top left, who is watching in
+                // the top right; the name gives way first.
+                if (about != null || shareIdentity != null)
                   Positioned(
                     top: 12,
+                    left: 12,
                     right: 12,
-                    child: StreamWatchers(shareIdentity: share),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        if (about case final about?)
+                          Flexible(child: StreamAboutBadge(about: about)),
+                        const Spacer(),
+                        if (shareIdentity case final share?)
+                          StreamWatchers(shareIdentity: share),
+                      ],
+                    ),
                   ),
                 if (onView != null)
                   Positioned(
@@ -213,8 +226,6 @@ class CollapsedParticipantTile extends StatelessWidget {
                               isScreenshare: isScreenshare,
                             ),
                           ),
-                          if (about != null)
-                            Flexible(child: StreamAboutBadge(about: about)),
                           StreamQualityBadge(stats: stats, sent: sentQuality),
                         ],
                       ),

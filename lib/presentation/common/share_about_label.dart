@@ -22,12 +22,17 @@ class ShareAboutLabel extends StatelessWidget {
   /// The icon's side and the speaker's.
   final double iconSize;
 
+  /// Says [ShareAbout.title] rather than [ShareAbout.words]: the game's name
+  /// alone, without "Playing", as a stream's tile does.
+  final bool titleOnly;
+
   const ShareAboutLabel({
     super.key,
     required this.about,
     required this.style,
     this.color,
     this.iconSize = 14,
+    this.titleOnly = false,
   });
 
   static const soundIcon = Icons.volume_up_rounded;
@@ -62,7 +67,7 @@ class ShareAboutLabel extends StatelessWidget {
           ),
         Flexible(
           child: Text(
-            textOf(about),
+            titleOnly ? about.title : textOf(about),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: style.copyWith(color: ink),

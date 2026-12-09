@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/share_about.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/share_about_label.dart';
+import 'package:rift/presentation/screens/home/participants_grid/participants_tile/stream_about_badge.dart';
 import 'package:rift/presentation/theme/app_text.dart';
 
 import 'helpers/memory_storage.dart';
@@ -108,6 +109,35 @@ void main() {
     expect(
       tester.getSize(find.byType(ShareAboutLabel)).width,
       lessThanOrEqualTo(90),
+    );
+  });
+
+  testWidgets('on a stream tile a game is its title alone', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        const Flexible(
+          child: StreamAboutBadge(
+            about: ShareAbout(
+              kind: ShareAboutKind.game,
+              name: 'Counter-Strike 2',
+              sound: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Counter-Strike 2'), findsOneWidget);
+    expect(find.textContaining('Playing'), findsNothing);
+  });
+
+  test('the title alone still says what an unnamed game or a screen is', () {
+    expect(
+      const ShareAbout(kind: ShareAboutKind.game, sound: false).title,
+      'A game',
+    );
+    expect(
+      const ShareAbout(kind: ShareAboutKind.screen, sound: false).title,
+      'Entire Screen',
     );
   });
 }
