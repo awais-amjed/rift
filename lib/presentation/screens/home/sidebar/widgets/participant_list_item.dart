@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/participant_info.dart';
 import '../../../../../data/classes/participant_setting.dart';
-import '../../../../../data/classes/share_about.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/server_members/server_members_cubit.dart';
@@ -15,7 +14,6 @@ import '../../../../common/speaking_ring.dart';
 import '../../../../theme/app_motion.dart';
 import '../../../../theme/theme_context.dart';
 import '../../channels/channel_list/widgets/voice_channel_tile/widgets/roster_row_metrics.dart';
-import '../../channels/channel_list/widgets/voice_channel_tile/widgets/roster_share_about.dart';
 import 'voice_status_row_icons.dart';
 
 /// A single participant row inside an active voice channel.
@@ -41,17 +39,12 @@ class ParticipantListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final about = RosterShareAbout.of(
-      context,
-      userId: participant.userId,
-      sharing: participant.isSharingScreen,
-    );
     return HoverBuilder(
-      builder: (context, hovered) => _build(context, hovered, about),
+      builder: (context, hovered) => _build(context, hovered),
     );
   }
 
-  Widget _build(BuildContext context, bool hovered, ShareAbout? about) {
+  Widget _build(BuildContext context, bool hovered) {
     final themeState = context.theme;
     final metrics = RosterRowMetrics.of(context);
     final isMuted = setting?.muted ?? false;
@@ -150,15 +143,10 @@ class ParticipantListItem extends StatelessWidget {
                 ),
               ),
             ),
-            if (about != null) ...[
-              RosterShareAbout(about: about),
-              const SizedBox(width: 4),
-            ],
             // What they are doing: sharing, deafened, muted — and whether
             // they hear you.
             VoiceStatusRowIcons(
               participant: participant,
-              shareShown: about != null,
               mutedForYou: isMuted,
               cannotHear: cannotHear,
               hiddenFromThem: voiceHidden,

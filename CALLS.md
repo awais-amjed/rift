@@ -3190,12 +3190,12 @@ open in it.
   here. One that does not open is not shown: the share is drawn as before.
 - **Where it shows:** a glass chip in the top left of the share's tile
   (`StreamAboutBadge`), saying a game's name without "Playing" (the tile is
-  the share; since Dec 9, before which it sat beside the name); at the end of the person's row in the voice list, in
-  place of the plain screen mark (`RosterShareAbout`: in the row, not under
-  it, since every row in the card is one height); at the top of their card;
-  and in a "<name> started sharing" toast for a screen share starting in
+  the share; since Dec 9, before which it sat beside the name); at the top
+  of their card; and in a "<name> started sharing" toast for a screen share starting in
   this device's call (`shareStartedNotice`), which waits up to 2 s for the
   description and says "Their screen" if none comes. Never for your own.
+  The voice list keeps the plain screen mark: until Dec 9 the row said what
+  was shared in its place, which crowded a one-height row.
 - **Proven:** driven Dec 8 2026 on Linux under X11 with two clients on the
   local stack (`TESTING.md`): an app's window, a game's, the entire screen,
   sound turned on mid-share, the switch off, and a client opening the server

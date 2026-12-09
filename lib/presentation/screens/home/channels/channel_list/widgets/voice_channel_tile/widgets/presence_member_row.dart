@@ -2,7 +2,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../../../data/classes/participant_setting.dart';
-import '../../../../../../../../data/classes/share_about.dart';
 import '../../../../../../../../data/constants.dart';
 import '../../../../../../../../logic/cubits/channel_presence/channel_presence_cubit.dart';
 import '../../../../../../../../logic/cubits/server_members/server_members_cubit.dart';
@@ -16,7 +15,6 @@ import '../../../../../../../theme/theme_context.dart';
 import '../../../../../sidebar/widgets/participant_context_menu.dart';
 import '../../../../../sidebar/widgets/voice_status_row_icons.dart';
 import 'roster_row_metrics.dart';
-import 'roster_share_about.dart';
 
 /// A member of a voice channel you're not in — rendered from Realtime
 /// presence, so we only have their name (no live mic/speaking state).
@@ -54,16 +52,10 @@ class PresenceMemberRow extends StatelessWidget {
       user.displayName,
     );
     final menu = ParticipantContextMenu(identity: user.userId, name: name);
-    final about = RosterShareAbout.of(
-      context,
-      userId: user.userId,
-      sharing: user.isSharingScreen,
-    );
     return ContextMenuRegion(
       contextMenu: menu,
       child: HoverBuilder(
-        builder: (context, hovered) =>
-            _buildRow(context, name, menu, hovered, about),
+        builder: (context, hovered) => _buildRow(context, name, menu, hovered),
       ),
     );
   }
@@ -73,7 +65,6 @@ class PresenceMemberRow extends StatelessWidget {
     String name,
     Widget menu,
     bool hovered,
-    ShareAbout? about,
   ) {
     final themeState = context.theme;
     final isMuted = setting?.muted ?? false;
@@ -111,11 +102,10 @@ class PresenceMemberRow extends StatelessWidget {
                 ),
               ),
             ),
-            // What their own app last said; the accent, as in a call you
-            // are in, because it is something you might go and look at.
-            if (about != null)
-              RosterShareAbout(about: about)
-            else if (user.isSharingScreen)
+            // The accent, as in a call you are in, because it is something
+            // you might go and look at. What it shows is on their card and
+            // the tile; a name here crowded the row.
+            if (user.isSharingScreen)
               Tooltip(
                 message: 'Sharing their screen',
                 child: Icon(
