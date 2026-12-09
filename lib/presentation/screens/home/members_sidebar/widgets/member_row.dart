@@ -9,6 +9,7 @@ import '../../../../../data/classes/server_member.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../common/context_menu_region.dart';
+import '../../../../common/controller_glyph.dart';
 import '../../../../common/server_scope.dart';
 import '../../../../common/user_avatar.dart';
 import '../../../../theme/app_text.dart';
@@ -217,10 +218,11 @@ class MemberRow extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: themeState.bgSecondary, width: 2),
               ),
-              child: const Icon(
-                Icons.sports_esports_rounded,
-                size: _gameBadge - 6,
-                color: CustomColors.onSuccess,
+              child: const Center(
+                child: ControllerGlyph(
+                  size: _gameBadge - 6,
+                  color: CustomColors.onSuccess,
+                ),
               ),
             ),
           )

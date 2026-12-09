@@ -8,6 +8,7 @@ import 'package:rift/data/classes/user_permissions.dart';
 import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/activity_status.dart';
+import 'package:rift/presentation/common/controller_glyph.dart';
 import 'package:rift/presentation/common/user_avatar.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/member_row.dart';
 import 'package:rift/presentation/screens/home/members_sidebar/widgets/role_chip.dart';
@@ -64,7 +65,7 @@ void main() {
     expect(find.textContaining('Playing'), findsNothing);
     expect(find.text('Member One'), findsOneWidget);
     // The controller takes the presence dot's corner of the avatar.
-    final icon = tester.getRect(find.byIcon(Icons.sports_esports_rounded));
+    final icon = tester.getRect(find.byType(ControllerGlyph));
     final avatar = tester.getRect(find.byType(UserAvatar));
     expect(avatar.inflate(4).contains(icon.center), isTrue);
     expect(icon.center.dx, greaterThan(avatar.center.dx));
@@ -84,7 +85,7 @@ void main() {
 
   testWidgets('says nothing with no game', (tester) async {
     await pump(tester, null);
-    expect(find.byIcon(Icons.sports_esports_rounded), findsNothing);
+    expect(find.byType(ControllerGlyph), findsNothing);
   });
 
   testWidgets('the longest name fits a narrow row on one line', (tester) async {
