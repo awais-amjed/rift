@@ -3,18 +3,20 @@ import 'package:material_ui/material_ui.dart';
 /// Over the widget budget and one job: the type scale, each token with the
 /// reason for its size.
 ///
-/// The app's type scale: seven sizes, 11 / 12 / 13 / 14 / 15 / 18 / 21.
+/// The app's type scale: eight sizes, 10 / 11 / 12 / 13 / 14 / 15 / 18 / 21.
 ///
-/// Every style here is one of those seven. A call site never sets a size of
+/// Every style here is one of those eight. A call site never sets a size of
 /// its own — `copyWith(fontSize:)` is how a scale grows thirteen steps that
 /// are half a pixel apart — so if a place needs a size, it needs a token,
-/// and the token has to land on one of the seven.
+/// and the token has to land on one of the eight.
 ///
 /// 18 was the sixth's replacement rather than an addition to it: a modal
 /// that becomes a full screen on a phone used to take the 21 meant for a
 /// hero, and the only step under it was the 15 a section heading uses. See
-/// [modalPageTitle]. Adding an eighth needs the same kind of argument —
-/// two things that must not look alike and no room between them.
+/// [modalPageTitle]. 10 is the eighth, for role pills alone ([roleChip]):
+/// bold capitals at 11 outweighed the name beside them. Adding a ninth needs
+/// the same kind of argument — two things that must not look alike and no
+/// room between them.
 ///
 /// Styles carry size, weight, spacing and family — never colour. Colour is
 /// themed and comes from `ThemeState`, so call sites finish a style with
@@ -23,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// On a phone the whole scale is set one step larger — body text on 15 —
 /// by `PhoneTextScale`, which multiplies the text scaler rather than adding
-/// sizes here, so the seven keep their ratios.
+/// sizes here, so the eight keep their ratios.
 ///
 /// Mono is reserved for the things proportional type handles badly: figures
 /// that must line up or tick in place, keyboard chips, and strings meant to
@@ -189,17 +191,6 @@ class AppText {
     leadingDistribution: TextLeadingDistribution.even,
   );
 
-  /// Role pills on member rows: Admin, Mod, Bot, Banned. The scale's
-  /// smallest size, lighter and tighter than a label, with a short line: the
-  /// pill sits beside a name and must not outweigh it.
-  static const TextStyle roleChip = TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w600,
-    letterSpacing: 0.3,
-    height: 1.25,
-    leadingDistribution: TextLeadingDistribution.even,
-  );
-
   /// Message timestamps and other quiet metadata. Sans, not mono — tabular
   /// figures keep the column straight without a second family on every row.
   static const TextStyle meta = TextStyle(
@@ -222,5 +213,16 @@ class AppText {
     fontFamily: mono,
     fontSize: 11,
     fontWeight: FontWeight.w400,
+  );
+
+  // ── 10 ────────────────────────────────────────────────────────────────────
+
+  /// Role pills on member rows: Admin, Mod, Bot, Banned. Bold capitals at 11
+  /// sat beside a 13 name and outweighed it; the pill must read as a note on
+  /// the name, and there is nothing under 11 for it to share a size with.
+  static const TextStyle roleChip = TextStyle(
+    fontSize: 10,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.5,
   );
 }
