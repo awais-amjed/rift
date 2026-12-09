@@ -21,6 +21,7 @@ import '../../../data/enums/app_sound.dart';
 import '../../../data/enums/home_surface.dart';
 import '../../../data/enums/noise_filter_work.dart';
 import '../../../data/enums/noise_suppression.dart';
+import '../../../data/enums/playing_reach.dart';
 import '../../../data/enums/sensitive_content_mode.dart';
 import '../../../data/enums/stream_pip_corner.dart';
 import '../../../data/participant_identity.dart';
@@ -285,11 +286,24 @@ class AppCubit extends HydratedCubit<AppState> {
 
   void setShowPlaying(bool value) => emit(state.copyWith(showPlaying: value));
 
-  /// Lets [serverId] see what you are playing, or leaves it out — see
-  /// [AppState.playingHiddenOn].
-  void setPlayingOn(String serverId, bool shown) {
-    final rest = state.playingHiddenOn.where((id) => id != serverId);
-    emit(state.copyWith(playingHiddenOn: [...rest, if (!shown) serverId]));
+  void setPlayingReach(PlayingReach reach) =>
+      emit(state.copyWith(playingReach: reach));
+
+  /// Picks [serverId] for the mode chosen, or takes it off — see
+  /// [AppState.playingReach].
+  void pickPlayingServer(String serverId, {required bool picked}) {
+    List<String> next(List<String> ids) => [
+      ...ids.where((id) => id != serverId),
+      if (picked) serverId,
+    ];
+    switch (state.playingReach) {
+      case PlayingReach.all:
+        return;
+      case PlayingReach.except:
+        emit(state.copyWith(playingHiddenOn: next(state.playingHiddenOn)));
+      case PlayingReach.only:
+        emit(state.copyWith(playingOnlyOn: next(state.playingOnlyOn)));
+    }
   }
 
   // ── Persisted: Windows ducking ───────────────────────────

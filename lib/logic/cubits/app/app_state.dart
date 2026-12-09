@@ -65,9 +65,15 @@ class AppState extends Equatable {
   /// [showsPlayingOn].
   final bool showPlaying;
 
-  /// Ids of the servers left out of [showPlaying]. Kept as the ones left out
-  /// rather than the ones in, so a server joined later follows the switch.
+  /// Which servers [showPlaying] reaches: all, all but [playingHiddenOn], or
+  /// only [playingOnlyOn].
+  @JsonKey(fromJson: PlayingReach.fromJson)
+  final PlayingReach playingReach;
+
+  /// Server ids picked under [PlayingReach.except], and under
+  /// [PlayingReach.only]. Two lists, so changing the mode loses no picks.
   final List<String> playingHiddenOn;
+  final List<String> playingOnlyOn;
   final bool statsOverlayPinned;
 
   /// Whether a watched stream shows the full stats card. Off by default: the
@@ -380,7 +386,9 @@ class AppState extends Equatable {
     this.askBeforeVoiceSwitch = true,
     this.showDuckingHint = true,
     this.showPlaying = false,
+    this.playingReach = PlayingReach.all,
     this.playingHiddenOn = const [],
+    this.playingOnlyOn = const [],
     this.verifiedCodes = const {},
     this.seenKeys = const {},
     this.statsOverlayPinned = false,
@@ -449,7 +457,19 @@ class AppState extends Equatable {
   /// Everybody [keyChangedSinceVerified] holds.
   /// Whether our presence entry on [serverId] says what we are playing.
   bool showsPlayingOn(String serverId) =>
-      showPlaying && !playingHiddenOn.contains(serverId);
+      showPlaying &&
+      switch (playingReach) {
+        PlayingReach.all => true,
+        PlayingReach.except => !playingHiddenOn.contains(serverId),
+        PlayingReach.only => playingOnlyOn.contains(serverId),
+      };
+
+  /// The servers picked for the mode chosen: none under [PlayingReach.all].
+  List<String> get playingPicked => switch (playingReach) {
+    PlayingReach.all => const [],
+    PlayingReach.except => playingHiddenOn,
+    PlayingReach.only => playingOnlyOn,
+  };
 
   Set<String> get keysToCheck => {
     for (final person in verifiedCodes.keys)
@@ -488,7 +508,9 @@ class AppState extends Equatable {
     bool? askBeforeVoiceSwitch,
     bool? showDuckingHint,
     bool? showPlaying,
+    PlayingReach? playingReach,
     List<String>? playingHiddenOn,
+    List<String>? playingOnlyOn,
     Map<String, String>? verifiedCodes,
     Map<String, SeenKey>? seenKeys,
     bool? statsOverlayPinned,
@@ -580,7 +602,9 @@ class AppState extends Equatable {
       askBeforeVoiceSwitch: askBeforeVoiceSwitch ?? this.askBeforeVoiceSwitch,
       showDuckingHint: showDuckingHint ?? this.showDuckingHint,
       showPlaying: showPlaying ?? this.showPlaying,
+      playingReach: playingReach ?? this.playingReach,
       playingHiddenOn: playingHiddenOn ?? this.playingHiddenOn,
+      playingOnlyOn: playingOnlyOn ?? this.playingOnlyOn,
       verifiedCodes: verifiedCodes ?? this.verifiedCodes,
       seenKeys: seenKeys ?? this.seenKeys,
       statsOverlayPinned: statsOverlayPinned ?? this.statsOverlayPinned,
@@ -709,7 +733,9 @@ class AppState extends Equatable {
     askBeforeVoiceSwitch,
     showDuckingHint,
     showPlaying,
+    playingReach,
     playingHiddenOn,
+    playingOnlyOn,
     statsOverlayPinned,
     showStreamStats,
     streamPipCorner,

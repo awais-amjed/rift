@@ -53,8 +53,16 @@ AppState _$AppStateFromJson(Map<String, dynamic> json) => AppState(
   askBeforeVoiceSwitch: json['askBeforeVoiceSwitch'] as bool? ?? true,
   showDuckingHint: json['showDuckingHint'] as bool? ?? true,
   showPlaying: json['showPlaying'] as bool? ?? false,
+  playingReach: json['playingReach'] == null
+      ? PlayingReach.all
+      : PlayingReach.fromJson(json['playingReach']),
   playingHiddenOn:
       (json['playingHiddenOn'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const [],
+  playingOnlyOn:
+      (json['playingOnlyOn'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList() ??
       const [],
@@ -167,7 +175,9 @@ Map<String, dynamic> _$AppStateToJson(AppState instance) => <String, dynamic>{
   'askBeforeVoiceSwitch': instance.askBeforeVoiceSwitch,
   'showDuckingHint': instance.showDuckingHint,
   'showPlaying': instance.showPlaying,
+  'playingReach': instance.playingReach.toJson(),
   'playingHiddenOn': instance.playingHiddenOn,
+  'playingOnlyOn': instance.playingOnlyOn,
   'statsOverlayPinned': instance.statsOverlayPinned,
   'showStreamStats': instance.showStreamStats,
   'streamPipCorner': _$StreamPipCornerEnumMap[instance.streamPipCorner]!,

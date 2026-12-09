@@ -30,9 +30,13 @@ class K {
   /// it, which lines up with it.
   static const double avatarDock = 34;
 
-  /// A server's icon on a row of a settings list (Settings → Activity's
-  /// servers).
-  static const double serverIconSetting = 24;
+  /// A server's icon in a search result, and on a chip (Settings →
+  /// Activity's servers).
+  static const double serverIconResult = 22;
+  static const double serverIconChip = 16;
+
+  /// The field choosing which servers see what you play.
+  static const double playingReachWidth = 220;
 
   /// The bar across the top of a pane: the chat header and the voice
   /// stage's context strip. One height, so switching panes does not jump

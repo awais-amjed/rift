@@ -959,9 +959,10 @@ is not used: it is Discord's data, behind terms that forbid taking it.
 **The activity status** (#25; Windows, Linux and the Mac publish, every
 client shows). With "Show what I'm playing" on (off by default), the game's
 name, and only its name, goes in your Realtime presence entry on every server
-you are on but the ones you leave out under it (`AppState.showsPlayingOn`; a
-server joined later follows the switch), through `ActivityStatus` and
-`ChannelPresenceCubit.watchPlaying`, beside who you are. Members see a controller on your avatar in the member list, with
+you are on that "Show on" reaches: all of them, all but the ones you pick, or
+only those (`PlayingReach`, `AppState.showsPlayingOn`; a server joined later is
+in under the first two and out under the third). It goes through
+`ActivityStatus` and `ChannelPresenceCubit.watchPlaying`, beside who you are. Members see a controller on your avatar in the member list, with
 the game under your name, and "Playing <name>" on your card. It is not
 sealed, as presence is not: the server reads it too. Nothing keeps it: the entry lives in Realtime's memory and goes when the
 game closes, the setting goes off, or the app does. A change is one more

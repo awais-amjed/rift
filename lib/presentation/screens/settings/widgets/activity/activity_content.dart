@@ -8,7 +8,7 @@ import '../section_divider.dart';
 import '../section_title.dart';
 import '../setting_toggle_row.dart';
 import 'cs2/cs2_section.dart';
-import 'playing_servers.dart';
+import 'playing_servers/playing_servers.dart';
 
 /// Settings' Activity tab: whether others see the game you play, and on
 /// which servers (#25), and CS2's dead players (#27). What a share shows
