@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/dead_player_settings.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
-import '../../../../common/segmented_control.dart';
+import '../../../../common/chip_selector.dart';
 import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import '../../../settings/widgets/voice_audio/cs2/dead_choice.dart';
@@ -25,6 +25,8 @@ class PersonDeadHearingControl extends StatelessWidget {
     this.compact = true,
   });
 
+  static const _choices = DeadHearing.values;
+
   @override
   Widget build(BuildContext context) {
     final settings = context.select<AppCubit, DeadPlayerSettings>(
@@ -41,18 +43,24 @@ class PersonDeadHearingControl extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
-        SegmentedControl<DeadHearing?>(
+        // Pills sized to their words: four equal segments do not fit the
+        // menu's width, and one to a row made it twice as tall.
+        ChipSelector(
           options: [
-            const SegmentOption(value: null, label: 'Default'),
-            for (final hearing in DeadHearing.values)
-              SegmentOption(value: hearing, label: DeadChoice.labelOf(hearing)),
+            'Default',
+            for (final hearing in _choices) DeadChoice.labelOf(hearing),
           ],
-          value: choice?.hearing,
-          onChanged: (hearing) => app.setDeadHearingFor(
+          selectedIndex: choice == null
+              ? 0
+              : _choices.indexOf(choice.hearing) + 1,
+          onSelected: (index) => app.setDeadHearingFor(
             userId,
-            hearing == null
+            index == 0
                 ? null
-                : PersonDeadHearing(hearing: hearing, percent: percent),
+                : PersonDeadHearing(
+                    hearing: _choices[index - 1],
+                    percent: percent,
+                  ),
           ),
         ),
         if (choice?.hearing == DeadHearing.lower)
