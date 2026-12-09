@@ -13,6 +13,7 @@ import '../../../../common/app_modal.dart';
 import '../../../../common/scroll_lane.dart';
 import '../../../../common/server_scope.dart';
 import '../../../../responsive/shell_scope.dart';
+import '../../sidebar/widgets/floating_dock.dart';
 import '../create_channel_dialog.dart';
 import '../open_voice_channel.dart';
 import 'widgets/channel_section.dart';
@@ -123,8 +124,9 @@ class ChannelList extends StatelessWidget {
           controller: controller,
           slivers: [
             SliverPadding(
+              // Clear of the sidebar's dock, which floats over the foot.
               padding: ScrollLane.pad(
-                const EdgeInsets.symmetric(horizontal: 10),
+                EdgeInsets.fromLTRB(10, 0, 10, FloatingDock.insetOf(context)),
                 lane,
               ),
               sliver: SliverMainAxisGroup(

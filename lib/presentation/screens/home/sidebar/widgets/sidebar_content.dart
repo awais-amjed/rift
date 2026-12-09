@@ -6,6 +6,7 @@ import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../dms/widgets/central_dm_list_panel.dart';
 import '../../profile/user_dock/user_dock.dart';
 import '../../servers/server_rail/server_rail.dart';
+import 'floating_dock.dart';
 import 'server_nav_column.dart';
 
 /// The main content of the sidebar.
@@ -34,12 +35,16 @@ class SidebarContent extends StatelessWidget {
                 children: [
                   SizedBox(height: topPadding),
                   Expanded(
-                    child: appState.surface == HomeSurface.centralDms
-                        ? const CentralDmListPanel()
-                        : const ServerNavColumn(),
+                    // Floating over the list's foot rather than in a strip of
+                    // its own, which cut the last row off above it. The call,
+                    // whichever kind, rides on top of the dock.
+                    child: FloatingDock(
+                      body: appState.surface == HomeSurface.centralDms
+                          ? const CentralDmListPanel()
+                          : const ServerNavColumn(),
+                      dock: const UserDock(showCall: true),
+                    ),
                   ),
-                  // The call, whichever kind, rides on top of the dock.
-                  const UserDock(showCall: true),
                 ],
               );
             },

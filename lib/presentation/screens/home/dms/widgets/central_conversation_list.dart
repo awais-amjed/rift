@@ -12,6 +12,7 @@ import '../../../../common/list_loading_footer.dart';
 import '../../../../common/scroll_lane.dart';
 import '../../../../theme/theme_context.dart';
 import '../../channels/channel_list/widgets/section_header.dart';
+import '../../sidebar/widgets/floating_dock.dart';
 import '../open_central_conversation.dart';
 import 'dm_conversation_tile.dart';
 import 'friends/friend_actions.dart';
@@ -64,8 +65,9 @@ class CentralConversationList extends StatelessWidget {
       child: ScrollLane(
         builder: (_, scroll, lane) => ListView.builder(
           controller: scroll,
+          // Clear of the sidebar's dock, which floats over the foot.
           padding: ScrollLane.pad(
-            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            EdgeInsets.fromLTRB(8, 4, 8, 4 + FloatingDock.insetOf(context)),
             lane,
           ),
           // One header, the conversations, a spinner while there are more, and
