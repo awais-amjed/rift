@@ -23,6 +23,13 @@ void main() {
   });
 
   File setAside() => File('${box.path}.unreadable');
+  File goodCopy() => File('${box.path}.good');
+
+  void damageFirstRecord() {
+    final bytes = box.readAsBytesSync();
+    bytes[12] ^= 0xFF; // inside the first record, its length untouched
+    box.writeAsBytesSync(bytes);
+  }
 
   Future<void> save(Map<String, Object?> records) async {
     Hive.init(dir.path);
@@ -44,9 +51,8 @@ void main() {
     'a damaged first record: set aside, the records after it kept',
     () async {
       await save({'AppCubit': app, 'ServerCubit': server, 'ThemeCubit': theme});
+      damageFirstRecord();
       final bytes = box.readAsBytesSync();
-      bytes[12] ^= 0xFF; // inside the first record, its length untouched
-      box.writeAsBytesSync(bytes);
       await expectLater(
         Hive.openBox<dynamic>('hydrated_box'),
         throwsA(isA<HiveError>()),
@@ -81,7 +87,7 @@ void main() {
     expect(setAside().lengthSync(), 16);
   });
 
-  test('a good box is left alone', () async {
+  test('a good box is left alone, and copied as the last good one', () async {
     await save({'AppCubit': app, 'ServerCubit': server, 'ThemeCubit': theme});
 
     final storage = await openHydratedStore(dir.path);
@@ -89,5 +95,36 @@ void main() {
     expect(storage.read('AppCubit'), app);
     expect(storage.read('ServerCubit'), server);
     expect(setAside().existsSync(), isFalse);
+    expect(goodCopy().readAsBytesSync(), box.readAsBytesSync());
+  });
+
+  test('what the damage took comes back from the last good copy', () async {
+    await save({'AppCubit': app, 'ServerCubit': server, 'ThemeCubit': theme});
+    await openHydratedStore(dir.path);
+    await Hive.close();
+    damageFirstRecord();
+
+    final storage = await openHydratedStore(dir.path);
+
+    expect(storage.read('AppCubit'), app);
+    expect(storage.read('ServerCubit'), server);
+    expect(storage.read('ThemeCubit'), theme);
+  });
+
+  test('a record written since the good copy wins over the copy', () async {
+    await save({'AppCubit': app, 'ServerCubit': server, 'ThemeCubit': theme});
+    final first = await openHydratedStore(dir.path);
+    const moved = {
+      'servers': ['b', 'a'],
+      'orderClock': 4,
+    };
+    await first.write('ServerCubit', moved);
+    await Hive.close();
+    damageFirstRecord();
+
+    final storage = await openHydratedStore(dir.path);
+
+    expect(storage.read('AppCubit'), app);
+    expect(storage.read('ServerCubit'), moved);
   });
 }

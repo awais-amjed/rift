@@ -6,6 +6,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 
 import '../helper_methods.dart';
 import 'hydrated_keys.dart';
+import 'last_good_copy.dart';
 import 'unreadable_box.dart';
 
 /// Opens the persisted cubits' store, in [directory] (null on the web), and
@@ -35,16 +36,25 @@ const _boxName = 'hydrated_box';
 /// Opens the box, or, when Hive refuses its file, sets the file aside with
 /// what can still be read put back (`UnreadableBox`) and opens that. Only a
 /// [HiveError] means the file: anything else, such as a second Rift holding
-/// it, leaves the file where it is.
+/// it, leaves the file where it is. A box that opens is copied as the last
+/// good one (`LastGoodCopy`), which fills in what damage takes later.
 Future<Box<dynamic>> _openBox(String? directory) async {
+  final file = File('$directory/$_boxName.hive');
   try {
-    return await Hive.openBox<dynamic>(_boxName);
+    final box = await Hive.openBox<dynamic>(_boxName);
+    // Hive reads it all in as it opens and writes only by appending, so the
+    // file read here is the one it just found whole.
+    if (directory != null) await LastGoodCopy.keep(file);
+    return box;
   } on HiveError catch (e) {
     if (directory == null) rethrow;
-    final file = File('$directory/$_boxName.hive');
-    final kept = await UnreadableBox.setAside(file);
+    final (:kept, :fromCopy) = await UnreadableBox.setAside(
+      file,
+      lastGood: LastGoodCopy.of(file),
+    );
     HelperMethods.printDebug(
-      '[Storage] saved state unreadable ($e); set aside, $kept records kept',
+      '[Storage] saved state unreadable ($e); set aside, $kept records '
+      'kept, $fromCopy from the last good copy',
     );
     try {
       return await Hive.openBox<dynamic>(_boxName);

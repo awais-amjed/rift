@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../helper_methods.dart';
+import 'last_good_copy.dart';
 
 /// shared_preferences' file on Windows and Linux, set aside when it cannot be
 /// read.
@@ -35,32 +36,50 @@ class PreferencesFile {
   }
 
   /// Moves [file] to `<name>.unreadable` when it holds something the plugin
-  /// would fail on, and says whether it did. Not deleted, as with
+  /// would fail on, puts the last good copy in its place if there is a good
+  /// one, and says whether it did. Not deleted, as with
   /// `ProfileSecureStorage`: the bytes stay for whoever can make sense of
-  /// them.
+  /// them. A file read whole becomes the last good copy (`LastGoodCopy`).
   @visibleForTesting
   static Future<bool> check(File file) async {
     if (!await file.exists()) return false;
-    try {
-      // The plugin's own test: an empty file is no preferences, not a fault.
-      final text = await file.readAsString();
-      if (text.isEmpty) return false;
-      jsonDecode(text);
-      return false;
-    } on FormatException {
-      // Not JSON.
-    } on FileSystemException {
-      // Not UTF-8, which is how a read of torn bytes fails.
+    switch (await _read(file)) {
+      case _Read.empty:
+        return false;
+      case _Read.whole:
+        await LastGoodCopy.keep(file);
+        return false;
+      case _Read.unreadable:
     }
-    HelperMethods.printDebug(
-      '[Preferences] ${file.uri.pathSegments.last} unreadable; set aside, '
-      'central signs in again',
-    );
     try {
       await file.rename('${file.path}.unreadable');
     } on FileSystemException {
       await file.delete();
     }
+    final good = LastGoodCopy.of(file);
+    final restored = await good.exists() && await _read(good) == _Read.whole;
+    if (restored) await good.copy(file.path);
+    HelperMethods.printDebug(
+      '[Preferences] ${file.uri.pathSegments.last} unreadable; set aside, '
+      '${restored ? 'the last good copy put back' : 'central signs in again'}',
+    );
     return true;
   }
+
+  static Future<_Read> _read(File file) async {
+    try {
+      // The plugin's own test: an empty file is no preferences, not a fault.
+      final text = await file.readAsString();
+      if (text.isEmpty) return _Read.empty;
+      jsonDecode(text);
+      return _Read.whole;
+    } on FormatException {
+      // Not JSON.
+    } on FileSystemException {
+      // Not UTF-8, which is how a read of torn bytes fails.
+    }
+    return _Read.unreadable;
+  }
 }
+
+enum _Read { empty, whole, unreadable }

@@ -17,6 +17,7 @@ void main() {
   tearDown(() => dir.delete(recursive: true));
 
   File setAside() => File('${file.path}.unreadable');
+  File goodCopy() => File('${file.path}.good');
 
   test('a zeroed file is set aside, bytes kept', () async {
     await file.writeAsBytes(List.filled(2048, 0));
@@ -51,5 +52,38 @@ void main() {
     expect(await PreferencesFile.check(file), isFalse);
     expect(file.readAsStringSync(), '{"flutter.a":"b"}');
     expect(setAside().existsSync(), isFalse);
+  });
+
+  test('a good file is copied as the last good one', () async {
+    await file.writeAsString('{"flutter.a":"b"}');
+    await PreferencesFile.check(file);
+    expect(goodCopy().readAsStringSync(), '{"flutter.a":"b"}');
+  });
+
+  test('an empty file does not replace the last good copy', () async {
+    await goodCopy().writeAsString('{"flutter.a":"b"}');
+    await file.writeAsString('');
+    await PreferencesFile.check(file);
+    expect(goodCopy().readAsStringSync(), '{"flutter.a":"b"}');
+  });
+
+  test('a zeroed file is replaced by the last good copy', () async {
+    await file.writeAsString('{"flutter.a":"b"}');
+    await PreferencesFile.check(file);
+    await file.writeAsBytes(List.filled(2048, 0));
+
+    expect(await PreferencesFile.check(file), isTrue);
+
+    expect(file.readAsStringSync(), '{"flutter.a":"b"}');
+    expect(setAside().lengthSync(), 2048);
+  });
+
+  test('a last good copy that is damaged too is not put back', () async {
+    await goodCopy().writeAsBytes(List.filled(64, 0));
+    await file.writeAsBytes(List.filled(2048, 0));
+
+    expect(await PreferencesFile.check(file), isTrue);
+
+    expect(file.existsSync(), isFalse);
   });
 }

@@ -1,0 +1,35 @@
+import 'dart:io';
+
+import '../helper_methods.dart';
+
+/// A copy of a file Rift cannot start without, taken at a start that read it
+/// whole, for the start that finds it damaged.
+///
+/// A file damaged where Rift cannot make sense of it is set aside so Rift
+/// still starts (`PreferencesFile`, `UnreadableBox`), and without a copy what
+/// it held is gone: the server list, every setting. Twice a friend's Windows
+/// PC lost one that way (Oct and Dec 2026).
+class LastGoodCopy {
+  const LastGoodCopy._();
+
+  /// Where [file]'s copy is kept: beside it, `<name>.good`.
+  static File of(File file) => File('${file.path}.good');
+
+  /// Copies [file] over its last good copy. Written beside it first, so a
+  /// copy cut short never replaces the one before; a failure only logs,
+  /// since the file itself is fine.
+  static Future<void> keep(File file) async {
+    final good = of(file);
+    final temp = File('${good.path}.tmp');
+    try {
+      await temp.writeAsBytes(await file.readAsBytes(), flush: true);
+      // Windows will not rename over a file that is there.
+      if (await good.exists()) await good.delete();
+      await temp.rename(good.path);
+    } catch (e) {
+      HelperMethods.printDebug(
+        '[Storage] no last good copy of ${file.uri.pathSegments.last}: $e',
+      );
+    }
+  }
+}
