@@ -13,13 +13,12 @@ import 'decrypted_video.dart';
 import 'participant_name_badge.dart';
 import 'shape_reporting_video.dart';
 import 'share_paused_notice.dart';
-import 'stream_about_badge.dart';
 import 'stream_quality_badge.dart';
 import 'stream_stats_poller.dart';
 import 'stream_texture_view.dart';
+import 'stream_tile_top_row.dart';
 import 'stream_view.dart';
 import 'stream_view_buttons.dart';
-import 'stream_watchers.dart';
 import 'watch_stream_button.dart';
 
 /// A participant as they appear in the grid: video or avatar in a rounded
@@ -164,25 +163,8 @@ class CollapsedParticipantTile extends StatelessWidget {
                 // on a minimised window has no picture until the window is opened.
                 if (isPaused && !showWatchButton) const SharePausedNotice(),
                 if (showWatchButton) WatchStreamButton(onTap: onWatch),
-                // What the share shows in the top left, who is watching in
-                // the top right; the name gives way first.
                 if (about != null || shareIdentity != null)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    right: 12,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 6,
-                      children: [
-                        if (about case final about?)
-                          Flexible(child: StreamAboutBadge(about: about)),
-                        const Spacer(),
-                        if (shareIdentity case final share?)
-                          StreamWatchers(shareIdentity: share),
-                      ],
-                    ),
-                  ),
+                  StreamTileTopRow(about: about, shareIdentity: shareIdentity),
                 if (onView != null)
                   Positioned(
                     bottom: 12,

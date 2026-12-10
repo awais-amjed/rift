@@ -3105,10 +3105,16 @@ While you are in a call and `RunningGameCubit` has a game, a card above the
 call in the sidebar's dock (`DockGameCard`) names it, says "Not sharing", and
 has a share button. While the share is the game's window it says "Sharing"
 and the button stops it; that needs the window's process, so where the share
-does not know it (a Wayland portal) the card goes while anything is shared.
-It is gone while a share is on its way, when the game closes, and where the
-channel takes sharing away. Until Dec 9 it was a "Share <game>" chip in the
-call bar, one more control in a row about the call.
+does not know it (a Wayland portal, and the Mac, where the system's picker
+chooses) the card goes while anything is shared. While a share starts it
+stays, its button off ("Starting a share…"), unless the share is plainly
+another window's; while the game's share stops it says "Stopping…". So the
+list above it does not jump twice at every start and stop. It is gone when
+the game closes, and where the channel takes sharing away. It lives in the
+sidebar alone: with the sidebar hidden, or in a phone-width window, there is
+no card, and plain Share still shares the game as a window. Until Dec 9 it
+was a "Share <game>" chip in the call bar, one more control in a row about
+the call.
 
 A press never starts a share. It opens the share dialog
 (`ShareStarter.start` with the game, the same path as Share) on a game form:

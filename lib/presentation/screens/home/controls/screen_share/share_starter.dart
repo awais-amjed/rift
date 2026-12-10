@@ -52,6 +52,11 @@ class ShareStarter {
     final screenshareCubit = context.read<ScreenshareCubit>();
     final livekitCubit = context.read<LiveKitCubit>();
     final appCubit = context.read<AppCubit>();
+    // The control may not outlive the flow: a sidebar peeked open to press
+    // it closes while the desktop's own picker is up, and the share was
+    // then dropped as if cancelled. Past the first dialog, the window's own
+    // navigator carries it.
+    final lasting = Navigator.of(context, rootNavigator: true).context;
 
     final attempt = screenshareCubit.beginAttempt();
     if (attempt == null) return;
@@ -126,8 +131,8 @@ class ShareStarter {
     SharedWindow? window;
     final soundPicked = WindowSoundStep.appliesTo(settings);
     if (soundPicked) {
-      if (!context.mounted) return;
-      final share = await WindowSoundStep.run(context, settings, attempt);
+      if (!lasting.mounted) return;
+      final share = await WindowSoundStep.run(lasting, settings, attempt);
       if (share == null) return;
       (:settings, :portalChoice, :window) = share;
     }

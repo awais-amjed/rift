@@ -30,6 +30,13 @@ class K {
   /// it, which lines up with it.
   static const double avatarDock = 34;
 
+  /// The sidebar's dock, and the game card above it, which lines up with
+  /// it: the side margin, the padding inside, and the gap between a row's
+  /// avatar or icon and its words.
+  static const double dockInset = 10;
+  static const double dockPadding = 8;
+  static const double dockRowSpacing = 9;
+
   /// A server's icon in a search result, and on a chip (Settings →
   /// Activity's servers).
   static const double serverIconResult = 22;

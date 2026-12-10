@@ -14,7 +14,9 @@ class DockIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final bool isError;
-  final VoidCallback onTap;
+
+  /// Null while it can't be pressed: dimmed, and no ink or hand.
+  final VoidCallback? onTap;
 
   const DockIconButton({
     super.key,
@@ -54,7 +56,11 @@ class DockIconButton extends StatelessWidget {
             child: Icon(
               icon,
               size: size == K.touchTargetMin ? K.iconButton : K.iconRow,
-              color: isError ? CustomColors.error : themeState.textSecondary,
+              color: isError
+                  ? CustomColors.error
+                  : onTap == null
+                  ? themeState.textTertiary
+                  : themeState.textSecondary,
             ),
           ),
         ),

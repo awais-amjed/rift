@@ -969,7 +969,8 @@ you are on that "Show on" reaches: all of them, all but the ones you pick, or
 only those (`PlayingReach`, `AppState.showsPlayingOn`; a server joined later is
 in under the first two and out under the third). It goes through
 `ActivityStatus` and `ChannelPresenceCubit.watchPlaying`, beside who you are. Members see a controller on your avatar in the member list, with
-the game under your name, and "Playing <name>" on your card. It is not
+the game under your name, a controller on your row in the voice list (in a call
+or not) whose tooltip says "Playing <name>", and "Playing <name>" on your card. It is not
 sealed, as presence is not: the server reads it too. Nothing keeps it: the entry lives in Realtime's memory and goes when the
 game closes, the setting goes off, or the app does. A change is one more
 rationed presence publish (`PresenceRation`); games start and stop too

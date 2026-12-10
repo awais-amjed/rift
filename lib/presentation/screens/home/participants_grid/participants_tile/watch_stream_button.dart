@@ -15,7 +15,9 @@ class WatchStreamButton extends StatelessWidget {
   const WatchStreamButton({super.key, required this.onTap});
 
   /// Below this a tile gets the short label and a shorter button.
-  static const _compactHeight = 150.0;
+  /// Below this a tile's Watch button is a small one, and its top row has
+  /// no room for what the share shows (`StreamTileTopRow`).
+  static const compactHeight = 150.0;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,7 @@ class WatchStreamButton extends StatelessWidget {
         // An unopened stream is a tile about the size of a person's, so in a
         // busy call it is small. Still centred: the name badge sits over it
         // the way it sits over an avatar.
-        final compact = constraints.maxHeight < _compactHeight;
+        final compact = constraints.maxHeight < compactHeight;
         final button = AppButton(
           label: compact ? 'Watch' : 'Watch stream',
           variant: AppButtonVariant.secondary,

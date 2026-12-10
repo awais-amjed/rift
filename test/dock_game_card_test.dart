@@ -72,14 +72,38 @@ void main() {
       expect(shows(share: ScreenshareStatus.sharing), DockGameShows.nothing);
     });
 
-    for (final status in [
-      ScreenshareStatus.connecting,
-      ScreenshareStatus.stopping,
-    ]) {
-      test('nothing while a share is ${status.name}', () {
-        expect(shows(share: status, sharedPid: 40), DockGameShows.nothing);
-      });
-    }
+    // Folding the card away and opening it again moved the channel list
+    // above it twice on every start and every stop.
+    test('stays while a share starts, unless it is plainly something else', () {
+      expect(
+        shows(share: ScreenshareStatus.connecting, sharedPid: 40),
+        DockGameShows.starting,
+      );
+      expect(
+        shows(share: ScreenshareStatus.connecting),
+        DockGameShows.starting,
+      );
+      expect(
+        shows(share: ScreenshareStatus.connecting, sharedPid: 99),
+        DockGameShows.nothing,
+      );
+      expect(
+        shows(share: ScreenshareStatus.connecting, mayShare: false),
+        DockGameShows.nothing,
+      );
+    });
+
+    test('stays while the game\'s share stops, and only then', () {
+      expect(
+        shows(share: ScreenshareStatus.stopping, sharedPid: 40),
+        DockGameShows.stopping,
+      );
+      expect(
+        shows(share: ScreenshareStatus.stopping, sharedPid: 99),
+        DockGameShows.nothing,
+      );
+      expect(shows(share: ScreenshareStatus.stopping), DockGameShows.nothing);
+    });
   });
 
   group('the card', () {

@@ -10,14 +10,15 @@ import '../../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../../logic/cubits/running_game/running_game_cubit.dart';
 import '../../../../../../logic/cubits/screenshare/screenshare_cubit.dart';
 import '../../../../../theme/app_motion.dart';
-import '../../../../../theme/app_shadows.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import '../../../controls/screen_share/share_starter.dart';
 import 'dock_icon_button.dart';
 
-/// What [DockGameCard] shows.
-enum DockGameShows { nothing, offer, sharing }
+/// What [DockGameCard] shows: [starting] and [stopping] keep the card, its
+/// button off, so a share starting or stopping does not fold it away and
+/// open it again.
+enum DockGameShows { nothing, offer, starting, sharing, stopping }
 
 /// The game you are playing, on a card above the call in the sidebar's dock
 /// (#26), with a button to share it. Above the call rather than in the call
@@ -30,9 +31,11 @@ class DockGameCard extends StatelessWidget {
   const DockGameCard({super.key});
 
   /// Shown in a call while a [game] runs: the offer while nothing is shared
-  /// or on its way and the channel lets you share, "Sharing" while the share
-  /// is the game's window ([sharedPid], which a Wayland portal never tells),
-  /// and nothing while something else is shared.
+  /// and the channel lets you share, "Sharing" while the share is the game's
+  /// window ([sharedPid], which a Wayland portal and the Mac never tell), and
+  /// nothing while something else is shared. While a share starts the card
+  /// stays unless it is plainly another window's; while one stops it stays
+  /// only if it was the game's.
   static DockGameShows showsFor({
     required PlayedGame? game,
     required bool inCall,
@@ -41,20 +44,30 @@ class DockGameCard extends StatelessWidget {
     required int? sharedPid,
   }) {
     if (game == null || !inCall) return DockGameShows.nothing;
-    if (share == ScreenshareStatus.sharing) {
-      return sharedPid != null && game.pids.contains(sharedPid)
-          ? DockGameShows.sharing
-          : DockGameShows.nothing;
-    }
-    final idle =
-        share == ScreenshareStatus.idle || share == ScreenshareStatus.error;
-    return idle && mayShare ? DockGameShows.offer : DockGameShows.nothing;
+    final isGame = sharedPid != null && game.pids.contains(sharedPid);
+    return switch (share) {
+      ScreenshareStatus.idle || ScreenshareStatus.error =>
+        mayShare ? DockGameShows.offer : DockGameShows.nothing,
+      ScreenshareStatus.connecting =>
+        mayShare && (sharedPid == null || isGame)
+            ? DockGameShows.starting
+            : DockGameShows.nothing,
+      ScreenshareStatus.sharing =>
+        isGame ? DockGameShows.sharing : DockGameShows.nothing,
+      ScreenshareStatus.stopping =>
+        isGame ? DockGameShows.stopping : DockGameShows.nothing,
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final game = context.select<RunningGameCubit, PlayedGame?>(
       (c) => c.state.game,
+    );
+    // Read here and handed down, so a card fading out after the game quits
+    // keeps its icon rather than the fallback.
+    final icon = context.select<RunningGameCubit, Uint8List?>(
+      (c) => c.state.icon,
     );
     final inCall = context.select<LiveKitCubit, bool>(
       (c) => c.state.connectionState == LiveKitConnectionState.connected,
@@ -88,7 +101,8 @@ class DockGameCard extends StatelessWidget {
           : _Card(
               key: const ValueKey('game'),
               game: game,
-              sharing: shows == DockGameShows.sharing,
+              icon: icon,
+              shows: shows,
             ),
     );
   }
@@ -96,30 +110,48 @@ class DockGameCard extends StatelessWidget {
 
 class _Card extends StatelessWidget {
   final PlayedGame game;
-  final bool sharing;
+  final Uint8List? icon;
+  final DockGameShows shows;
 
-  const _Card({super.key, required this.game, required this.sharing});
+  const _Card({
+    super.key,
+    required this.game,
+    required this.icon,
+    required this.shows,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final icon = context.select<RunningGameCubit, Uint8List?>(
-      (c) => c.state.icon,
-    );
+    final sharing =
+        shows == DockGameShows.sharing || shows == DockGameShows.stopping;
+    final words = switch (shows) {
+      DockGameShows.starting => 'Starting a share…',
+      DockGameShows.sharing => 'Sharing',
+      DockGameShows.stopping => 'Stopping…',
+      _ => 'Not sharing',
+    };
+    final busy =
+        shows == DockGameShows.starting || shows == DockGameShows.stopping;
     return Container(
-      // None above, like the dock's: the list above ends at its edge.
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      padding: const EdgeInsets.all(8),
+      // None above, like the dock's: the list above ends at its edge. Flat,
+      // as the dock is since it stopped floating.
+      margin: const EdgeInsets.fromLTRB(
+        K.dockInset,
+        0,
+        K.dockInset,
+        K.dockPadding,
+      ),
+      padding: const EdgeInsets.all(K.dockPadding),
       decoration: ShapeDecoration(
         color: theme.bgHover,
-        shadows: AppShadows.floatingBar,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(K.radiusCard),
           side: BorderSide(color: theme.borderElevated),
         ),
       ),
       child: Row(
-        spacing: 9,
+        spacing: K.dockRowSpacing,
         children: [
           SizedBox.square(
             dimension: K.avatarDock,
@@ -137,7 +169,7 @@ class _Card extends StatelessWidget {
                   style: AppText.strong.copyWith(color: theme.textPrimary),
                 ),
                 Text(
-                  sharing ? 'Sharing' : 'Not sharing',
+                  words,
                   maxLines: 1,
                   style: AppText.meta.copyWith(color: theme.textTertiary),
                 ),
@@ -149,14 +181,19 @@ class _Card extends StatelessWidget {
               icon: Icons.stop_screen_share_outlined,
               tooltip: 'Stop sharing',
               isError: true,
-              onTap: () =>
-                  unawaited(context.read<ScreenshareCubit>().stopScreenShare()),
+              onTap: busy
+                  ? null
+                  : () => unawaited(
+                      context.read<ScreenshareCubit>().stopScreenShare(),
+                    ),
             )
           else
             DockIconButton(
               icon: Icons.screen_share_outlined,
               tooltip: 'Share ${game.name}',
-              onTap: () => ShareStarter.start(context, game: game),
+              onTap: busy
+                  ? null
+                  : () => ShareStarter.start(context, game: game),
             ),
         ],
       ),

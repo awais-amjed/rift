@@ -66,7 +66,7 @@ class UserDock extends StatelessWidget {
     return Container(
       margin: docked
           ? EdgeInsets.zero
-          : const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          : const EdgeInsets.fromLTRB(K.dockInset, 0, K.dockInset, K.dockInset),
       padding: docked
           ? EdgeInsets.fromLTRB(
               12,
@@ -74,7 +74,7 @@ class UserDock extends StatelessWidget {
               12,
               18 + MediaQuery.paddingOf(context).bottom,
             )
-          : const EdgeInsets.all(8),
+          : const EdgeInsets.all(K.dockPadding),
       decoration: ShapeDecoration(
         color: themeState.bgHover,
         shape: RoundedRectangleBorder(
@@ -89,7 +89,7 @@ class UserDock extends StatelessWidget {
         children: [
           if (showCall) DockCallPanel(inline: docked),
           Row(
-            spacing: 9,
+            spacing: K.dockRowSpacing,
             children: [
               DockAvatarButton(
                 user: user,
