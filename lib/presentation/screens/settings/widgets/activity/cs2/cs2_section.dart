@@ -51,7 +51,9 @@ class Cs2Section extends StatelessWidget {
           ),
           // Its own line, as it is about somewhere else: the menu offers it
           // only for a player whose Rift tells the call (`reportsCs2`).
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: context.theme.borderPrimary),
+          const SizedBox(height: 10),
           Text(
             'To set it for one person, right-click them in a call.',
             style: AppText.secondary.copyWith(
