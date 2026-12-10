@@ -3277,6 +3277,19 @@ fifteen seconds before the static, so the rejoin usually beats it. Pictures
 sharing an id are only logged: they are held now too, so this client does not
 cause it, and it costs one picture.
 
+**One voice silent to one listener, not yet explained.** Reported Dec 6 2026
+from Linux on 2.2.1, and by a tester before: one member nobody else had
+trouble with went silent for one listener until that listener rejoined. Their
+mic was still subscribed when the call was left, and the log said nothing of
+it — no failed key, no shared receiver id, no key move. So the log now says
+when a voice's frame cryptor stops decrypting (and when it starts again), when
+a subscription fails, and when this client holds or lets through a voice; and
+a bug report sent from a call first writes every remote voice's state
+(`logVoiceReception`): subscribed, asked to send, switched on, muted, its last
+decryption state, and what its receiver took in over one second. Nothing
+arriving, arriving undecrypted, and arriving but switched off each read
+differently there.
+
 ## Receiving a stream's picture — [Implemented November 2026]
 
 **A picture nobody here is looking at is held, never unsubscribed.** An

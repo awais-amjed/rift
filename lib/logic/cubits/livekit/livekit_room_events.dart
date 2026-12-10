@@ -44,6 +44,8 @@ mixin _RoomEventsMixin
   void _letGoOfUnwatchedPictures();
   void _syncPictureReception();
   void _noteDecryption(TrackE2EEStateEvent e);
+  void _noteVoiceDecryption(TrackE2EEStateEvent e);
+  void _noteSubscriptionFailed(TrackSubscriptionExceptionEvent e);
 
   /// Public because the connection mixin wires this up when a room is
   /// created — cubit-internal, not part of the UI-facing API.
@@ -93,6 +95,8 @@ mixin _RoomEventsMixin
         if (channelId != null) unawaited(_onKeyDoorbell(channelId));
       })
       ..on<TrackE2EEStateEvent>(_noteDecryption)
+      ..on<TrackE2EEStateEvent>(_noteVoiceDecryption)
+      ..on<TrackSubscriptionExceptionEvent>(_noteSubscriptionFailed)
       ..on<ParticipantConnectedEvent>((e) {
         final identity = e.participant.identity;
         if (ParticipantIdentity.isWatch(identity)) {

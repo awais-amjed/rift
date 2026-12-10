@@ -90,6 +90,14 @@ mixin _AudioReceptionMixin on Cubit<LiveKitState> {
         if (!hear) pub.track?.mediaStreamTrack.enabled = false;
         if (pub.enabled == hear) continue;
         turnedOn |= hear;
+        // Streams say so themselves; a voice held or let through is rare,
+        // and the log a bug report carries has to show it.
+        if (pub.source == TrackSource.microphone) {
+          HelperMethods.printDebug(
+            '[LiveKit] ${hear ? 'hearing' : 'holding'} the voice of '
+            '${participant.identity}',
+          );
+        }
         unawaited(hear ? pub.enable() : pub.disable());
       }
     }

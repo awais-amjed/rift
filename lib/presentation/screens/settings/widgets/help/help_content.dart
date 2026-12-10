@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/repositories/bug_report_repository.dart';
+import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../logic/cubits/supabase_backup/supabase_backup_cubit.dart';
 import '../../../../../logic/helper_methods.dart';
 import '../../../../../logic/services/app_log.dart';
@@ -58,10 +59,18 @@ class HelpContent extends StatelessWidget {
   void _report(BuildContext context) {
     final signedIn = context.read<SupabaseBackupCubit>().state.isSignedIn;
     final repository = BugReportRepository();
+    final call = context.read<LiveKitCubit>();
     showCustomDialog<void>(
       context: context,
-      build: (_) =>
-          BugReportDialog(signedIn: signedIn, onSend: repository.send),
+      build: (_) => BugReportDialog(
+        signedIn: signedIn,
+        // Sent from a call, the log says first how each voice in it is
+        // being received: someone only you cannot hear is a common report.
+        onSend: (description) async {
+          await call.logVoiceReception();
+          return repository.send(description);
+        },
+      ),
     );
   }
 }

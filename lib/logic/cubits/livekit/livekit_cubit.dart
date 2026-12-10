@@ -73,6 +73,7 @@ import '../../services/speech_detector.dart';
 import '../../services/steady_clock.dart';
 import '../../services/viewer_codecs.dart';
 import '../../services/voice_attributes.dart';
+import '../../services/voice_check.dart';
 import '../../services/voice_keys.dart';
 import '../../services/voice_privacy.dart';
 import '../../services/voice_rejoin.dart';
@@ -104,6 +105,7 @@ part 'livekit_screenshare.dart';
 part 'livekit_share_started.dart';
 part 'livekit_state.dart';
 part 'livekit_voice_activity.dart';
+part 'livekit_voice_check.dart';
 part 'livekit_watch_request.dart';
 
 /// Over the cubit-hub budget and one job: one call. What is left here after
@@ -131,7 +133,8 @@ class LiveKitCubit extends Cubit<LiveKitState>
         _CaptureReviveMixin,
         _DefaultDevicesMixin,
         _WatchRequestMixin,
-        _ClippingMixin {
+        _ClippingMixin,
+        _VoiceCheckMixin {
   @override
   final AppCubit _appCubit;
 
