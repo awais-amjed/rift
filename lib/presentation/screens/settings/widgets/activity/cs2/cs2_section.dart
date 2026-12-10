@@ -38,7 +38,8 @@ class Cs2Section extends StatelessWidget {
             // it the dead stay lowered for you after you die (`deadVolume`).
             description:
                 'Only for players who have this on too. Dead players still '
-                'hear each other.',
+                'hear each other. Right-click a player to choose for them '
+                'alone.',
             choices: DeadHearing.values,
             value: settings.hearing,
             percent: settings.hearingPercent,

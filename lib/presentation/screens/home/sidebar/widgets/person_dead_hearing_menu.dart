@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/classes/dead_player_settings.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
+import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/context_menu/context_menu_item.dart';
 import '../../../../common/context_menu/context_menu_panel.dart';
@@ -18,8 +19,10 @@ import 'person_dead_hearing_control.dart';
 /// longer row was cut off. A submenu, like "Move to", so the four choices and
 /// a slider do not crowd the menu itself.
 ///
-/// Shown only while this computer tells the call when you die: you mute
-/// others for dying only if they can do the same to you (`deadVolume`).
+/// Shown only while this computer tells the call when you die, as you mute
+/// others for dying only if they can do the same to you (`deadVolume`), and
+/// only for someone whose Rift tells the call too (`reportsCs2`): for
+/// anyone else the choice does nothing.
 class PersonDeadHearingMenuItem extends StatelessWidget {
   final String userId;
 
@@ -30,7 +33,10 @@ class PersonDeadHearingMenuItem extends StatelessWidget {
     final settings = context.select<AppCubit, DeadPlayerSettings>(
       (app) => app.state.deadPlayers,
     );
-    if (!settings.report) return const SizedBox.shrink();
+    final theyReport = context.select<LiveKitCubit, bool>(
+      (call) => call.state.reportsCs2(userId),
+    );
+    if (!settings.report || !theyReport) return const SizedBox.shrink();
     // Read here, not in the builder: in a sheet this row is gone by the time
     // its submenu is built in its place.
     final app = context.read<AppCubit>();

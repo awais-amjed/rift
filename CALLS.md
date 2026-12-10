@@ -3088,7 +3088,9 @@ running and they are in the call (`Cs2DeadListener`).
   said something that was not happening.
 - **What shows:** nothing says who tells the call; the person's menu offers
   the choice for them (*CS2*, its submenu headed *When dead in CS2*) only
-  while yours does. While they are dead their row and tile show a red
+  while yours does and theirs does too (`LiveKitState.reportsCs2`), as for
+  anyone else it changes nothing; their profile card's row likewise.
+  Settings says a player can be right-clicked for it. While they are dead their row and tile show a red
   controller (`VoiceStatusIcon.cs2Dead`,
   in place of the grey one that says they are playing a game) and their card
   says "Dead in CS2", with "· muted for you" or "· lowered for you" while

@@ -72,8 +72,10 @@ class ProfileLocalAudio extends StatelessWidget {
                   context.read<LiveKitCubit>().setParticipantMute(userId, next),
             ),
           ),
-          // Only once CS2 is set up here, so the gap goes with it.
-          if (app.deadPlayers.report) PersonDeadHearingControl(userId: userId),
+          // Only once CS2 is set up here and their Rift tells the call
+          // they died, so the gap goes with it.
+          if (app.deadPlayers.report && call.reportsCs2(userId))
+            PersonDeadHearingControl(userId: userId),
           ProfileSettingRow(
             title: 'Hide my voice from them',
             hint: "They won't hear you in any call. Everyone else still does.",

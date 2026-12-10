@@ -318,6 +318,13 @@ class LiveKitState extends Equatable {
   bool withholdsVoiceFrom(String userId) =>
       voiceOnlyFor != null && !voiceOnlyFor!.contains(userId);
 
+  /// Whether [userId]'s Rift tells this call when they die in CS2: CS2
+  /// running beside it with "Know when players die" on. A choice of how you
+  /// hear them dead is offered only then; for anyone else it does nothing,
+  /// and showing it made people think it did.
+  bool reportsCs2(String userId) =>
+      deadReportOf(deadReports, userId)?.reporting ?? false;
+
   /// Why the voice controls won't move, or null when nothing is holding them.
   ///
   /// The button already carries this as a tooltip, which is no use at all on a
