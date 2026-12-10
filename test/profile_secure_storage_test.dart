@@ -187,6 +187,54 @@ void main() {
     );
   });
 
+  test('a stale copy is brought up to date at the first read', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+    final older = goodCopy('wa').readAsBytesSync();
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'b', options: options);
+    goodCopy('wa').writeAsBytesSync(older);
+
+    await storage('wa').read(key: 'wa.master_seed', options: options);
+
+    expect(goodCopy('wa').readAsBytesSync(), local('wa').readAsBytesSync());
+  });
+
+  test('a missing file comes back from its copy', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+    local('wa').deleteSync();
+
+    expect(
+      await storage('wa').read(key: 'wa.master_seed', options: options),
+      'a',
+    );
+    expect(local('wa').existsSync(), isTrue);
+  });
+
+  test(
+    'a file and copy alike that do not open: unreadable, not empty',
+    () async {
+      await storage(
+        'wa',
+      ).write(key: 'wa.master_seed', value: 'a', options: options);
+      // What DPAPI refusing both looks like: the same bytes, neither opens.
+      final refused = [9, 9, 9];
+      local('wa').writeAsBytesSync(refused);
+      goodCopy('wa').writeAsBytesSync(refused);
+
+      await expectLater(
+        storage('wa').read(key: 'wa.master_seed', options: options),
+        throwsA(isA<FormatException>()),
+      );
+      expect(local('wa').readAsBytesSync(), refused);
+      expect(File('${local('wa').path}.unreadable').existsSync(), isFalse);
+    },
+  );
+
   test('wiping the device takes the copy too', () async {
     await storage(
       'wa',

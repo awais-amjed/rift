@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -126,5 +127,70 @@ void main() {
 
     expect(storage.read('AppCubit'), app);
     expect(storage.read('ServerCubit'), moved);
+  });
+
+  group('damage Hive would cut silently', () {
+    Future<void> withCopy() async {
+      await save({'AppCubit': app, 'ServerCubit': server, 'ThemeCubit': theme});
+      await openHydratedStore(dir.path);
+      await Hive.close();
+    }
+
+    test('a damaged later record: nothing after it is lost', () async {
+      await withCopy();
+      final bytes = box.readAsBytesSync();
+      final first = bytes.buffer.asByteData().getUint32(0, Endian.little);
+      bytes[first + 12] ^= 0xFF; // inside the second record
+      box.writeAsBytesSync(bytes);
+
+      final storage = await openHydratedStore(dir.path);
+
+      expect(storage.read('AppCubit'), app);
+      expect(storage.read('ServerCubit'), server);
+      expect(storage.read('ThemeCubit'), theme);
+      expect(setAside().readAsBytesSync(), bytes);
+    });
+
+    test('a first length damaged upward: the box is not emptied', () async {
+      await withCopy();
+      final bytes = box.readAsBytesSync();
+      bytes[3] ^= 0x40;
+      box.writeAsBytesSync(bytes);
+
+      final storage = await openHydratedStore(dir.path);
+
+      expect(storage.read('ServerCubit'), server);
+      expect(goodCopy().lengthSync(), greaterThan(0));
+    });
+
+    test('an emptied box is filled from the copy', () async {
+      await withCopy();
+      box.writeAsBytesSync([]);
+
+      final storage = await openHydratedStore(dir.path);
+
+      expect(storage.read('ServerCubit'), server);
+    });
+
+    test('a missing box is filled from the copy', () async {
+      await withCopy();
+      box.deleteSync();
+
+      final storage = await openHydratedStore(dir.path);
+
+      expect(storage.read('ThemeCubit'), theme);
+    });
+
+    test('the copy is not replaced by a damaged box', () async {
+      await withCopy();
+      final good = goodCopy().readAsBytesSync();
+      final bytes = box.readAsBytesSync();
+      bytes[bytes.length - 6] ^= 0xFF; // inside the last record
+      box.writeAsBytesSync(bytes);
+
+      await openHydratedStore(dir.path);
+
+      expect(goodCopy().readAsBytesSync(), good);
+    });
   });
 }

@@ -103,8 +103,10 @@ These properties are load-bearing:
   plugin's own file in Roaming AppData, which a domain copies to every PC the
   person signs in to. Every write leaves a copy beside it, sealed the same
   (`secure_storage.dat.good`), which goes back in place if the file's bytes
-  are ever damaged and goes with it when the vault is wiped; it is no help
-  when DPAPI itself will not open them. On the Mac it is the login keychain; the Mac's dev build
+  are ever damaged and goes with it when the vault is wiped. File and copy
+  alike that neither open are DPAPI refusing them (an admin's password reset,
+  a domain key out of reach), not damage: they stay in place and the vault
+  says it cannot read its keys, below. On the Mac it is the login keychain; the Mac's dev build
   (Rift Dev) keeps its own in a plain file in its folder instead, since without
   an Apple Team ID the keychain asks for the password after every rebuild, and
   a release build never keeps them unsealed

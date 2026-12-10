@@ -37,18 +37,29 @@ class PreferencesFile {
 
   /// Moves [file] to `<name>.unreadable` when it holds something the plugin
   /// would fail on, puts the last good copy in its place if there is a good
-  /// one, and says whether it did. Not deleted, as with
+  /// one, and says whether it changed the file. Not deleted, as with
   /// `ProfileSecureStorage`: the bytes stay for whoever can make sense of
   /// them. A file read whole becomes the last good copy (`LastGoodCopy`).
   @visibleForTesting
   static Future<bool> check(File file) async {
     if (!await file.exists()) return false;
+    final good = LastGoodCopy.of(file);
     switch (await _read(file)) {
-      case _Read.empty:
-        return false;
       case _Read.whole:
         await LastGoodCopy.keep(file);
         return false;
+      case _Read.inaccessible:
+        // Held by another program, say: nothing says it is damaged.
+        return false;
+      case _Read.empty:
+        // The plugin truncates before it writes, so a power cut can leave
+        // nothing at all. Without a copy, it reads as no preferences.
+        if (!await _restore(good, file)) return false;
+        HelperMethods.printDebug(
+          '[Preferences] ${file.uri.pathSegments.last} empty; '
+          'the last good copy put back',
+        );
+        return true;
       case _Read.unreadable:
     }
     try {
@@ -56,30 +67,37 @@ class PreferencesFile {
     } on FileSystemException {
       await file.delete();
     }
-    final good = LastGoodCopy.of(file);
-    final restored = await good.exists() && await _read(good) == _Read.whole;
-    if (restored) await good.copy(file.path);
+    final restored = await _restore(good, file);
     HelperMethods.printDebug(
       '[Preferences] ${file.uri.pathSegments.last} unreadable; set aside, '
-      '${restored ? 'the last good copy put back' : 'central signs in again'}',
+      '${restored ? 'the last good copy put back' : 'started without it'}',
     );
     return true;
   }
 
+  static Future<bool> _restore(File good, File file) async {
+    if (!await good.exists() || await _read(good) != _Read.whole) return false;
+    await good.copy(file.path);
+    return true;
+  }
+
   static Future<_Read> _read(File file) async {
+    final List<int> bytes;
     try {
-      // The plugin's own test: an empty file is no preferences, not a fault.
-      final text = await file.readAsString();
-      if (text.isEmpty) return _Read.empty;
-      jsonDecode(text);
+      bytes = await file.readAsBytes();
+    } on FileSystemException {
+      return _Read.inaccessible;
+    }
+    // The plugin's own test: an empty file is no preferences, not a fault.
+    if (bytes.isEmpty) return _Read.empty;
+    try {
+      jsonDecode(utf8.decode(bytes));
       return _Read.whole;
     } on FormatException {
-      // Not JSON.
-    } on FileSystemException {
-      // Not UTF-8, which is how a read of torn bytes fails.
+      // Not UTF-8, which is how torn bytes fail, or not JSON.
+      return _Read.unreadable;
     }
-    return _Read.unreadable;
   }
 }
 
-enum _Read { empty, whole, unreadable }
+enum _Read { empty, whole, unreadable, inaccessible }

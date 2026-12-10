@@ -33,36 +33,84 @@ Future<Storage> openHydratedStore(String? directory) async {
 
 const _boxName = 'hydrated_box';
 
-/// Opens the box, or, when Hive refuses its file, sets the file aside with
-/// what can still be read put back (`UnreadableBox`) and opens that. Only a
-/// [HiveError] means the file: anything else, such as a second Rift holding
-/// it, leaves the file where it is. A box that opens is copied as the last
-/// good one (`LastGoodCopy`), which fills in what damage takes later.
+/// Opens the box, after rebuilding its file if it is not whole
+/// (`UnreadableBox`): Hive refuses some damage and silently cuts the file at
+/// the rest. A box missing or emptied beside a last good copy that holds
+/// records is filled from the copy too, since nothing in Rift empties the
+/// box on purpose. A box read whole is copied as the last good one.
 Future<Box<dynamic>> _openBox(String? directory) async {
+  if (directory == null) return Hive.openBox<dynamic>(_boxName);
   final file = File('$directory/$_boxName.hive');
+  final good = LastGoodCopy.of(file);
+  Uint8List? bytes;
+  var whole = false;
+  try {
+    // Not while another Rift holds the box: what it is writing would look
+    // cut short. Hive's own open then fails on the lock, as it always did.
+    if (!await _heldElsewhere(directory)) {
+      bytes = await _readIfThere(file);
+      final scan = UnreadableBox.intactRecords(bytes ?? Uint8List(0));
+      whole = bytes != null && scan.whole && scan.count > 0;
+      final lost =
+          bytes != null && !scan.whole ||
+          scan.count == 0 && await _hasRecords(good);
+      if (lost) {
+        final (:kept, :fromCopy) = await UnreadableBox.rebuild(
+          file,
+          bytes,
+          lastGood: good,
+        );
+        HelperMethods.printDebug(
+          '[Storage] saved state ${bytes == null ? 'missing' : 'not whole'}; '
+          'rebuilt, $kept records kept, $fromCopy from the last good copy',
+        );
+      }
+    }
+  } on FileSystemException catch (e) {
+    // Hive's own open below is the start's best chance.
+    HelperMethods.printDebug('[Storage] saved state not checked: ${e.message}');
+  }
   try {
     final box = await Hive.openBox<dynamic>(_boxName);
-    // Hive reads it all in as it opens and writes only by appending, so the
-    // file read here is the one it just found whole.
-    if (directory != null) await LastGoodCopy.keep(file);
+    if (whole) await LastGoodCopy.keep(file, bytes);
     return box;
   } on HiveError catch (e) {
-    if (directory == null) rethrow;
-    final (:kept, :fromCopy) = await UnreadableBox.setAside(
-      file,
-      lastGood: LastGoodCopy.of(file),
-    );
-    HelperMethods.printDebug(
-      '[Storage] saved state unreadable ($e); set aside, $kept records '
-      'kept, $fromCopy from the last good copy',
-    );
-    try {
-      return await Hive.openBox<dynamic>(_boxName);
-    } on HiveError catch (e) {
-      HelperMethods.printDebug('[Storage] kept records unreadable too ($e)');
-      await file.delete();
-      return Hive.openBox<dynamic>(_boxName);
-    }
+    // Checked above and still refused: start with nothing saved rather than
+    // not at all. The bytes are in `.unreadable` if the check set them aside.
+    HelperMethods.printDebug('[Storage] saved state unreadable ($e); emptied');
+    await file.delete();
+    return Hive.openBox<dynamic>(_boxName);
+  }
+}
+
+Future<Uint8List?> _readIfThere(File file) async {
+  try {
+    return await file.readAsBytes();
+  } on PathNotFoundException {
+    return null;
+  }
+}
+
+Future<bool> _hasRecords(File file) async {
+  final bytes = await _readIfThere(file);
+  return bytes != null && UnreadableBox.intactRecords(bytes).count > 0;
+}
+
+/// Whether another process holds the box's lock, which Hive takes as it
+/// opens. Released at once, for Hive to take.
+Future<bool> _heldElsewhere(String directory) async {
+  final lock = File('$directory/$_boxName.lock');
+  if (!await lock.exists()) return false;
+  RandomAccessFile? file;
+  try {
+    file = await lock.open(mode: FileMode.append);
+    await file.lock();
+    await file.unlock();
+    return false;
+  } on FileSystemException {
+    return true;
+  } finally {
+    await file?.close();
   }
 }
 

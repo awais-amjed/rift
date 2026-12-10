@@ -86,4 +86,14 @@ void main() {
 
     expect(file.existsSync(), isFalse);
   });
+
+  test('an emptied file is filled from the last good copy', () async {
+    await file.writeAsString('{"flutter.a":"b"}');
+    await PreferencesFile.check(file);
+    await file.writeAsString('');
+
+    await PreferencesFile.check(file);
+
+    expect(file.readAsStringSync(), '{"flutter.a":"b"}');
+  });
 }

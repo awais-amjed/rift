@@ -1,58 +1,78 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
-
-/// A Hive box file Hive will not open, set aside with what can still be read
-/// put back in its place.
+/// A Hive box file that is not whole, rebuilt from what can still be read
+/// before Hive opens it.
 ///
-/// Hive mends a box whose *last* record was cut short, which is what a crash
-/// mid-write leaves. One whose *first* record fails its checksum it refuses
-/// outright ("The encryption cipher may be wrong or the box may be
-/// corrupted"), and the saved-state box failing to open ended the start
-/// before the first frame: a white window at every launch, on a friend's
-/// Windows PC (Dec 2026). The records after a damaged one are usually whole,
-/// and each carries its own checksum, so they are kept, and what the damage
-/// took comes from the last good copy (`LastGoodCopy`).
+/// Hive refuses a box whose *first* record fails its checksum ("The
+/// encryption cipher may be wrong or the box may be corrupted"), and the
+/// saved-state box failing to open ended the start before the first frame: a
+/// white window at every launch, on a friend's Windows PC (Dec 2026). Damage
+/// anywhere else it does not refuse: it cuts the file at the first record that
+/// fails, silently, and everything after is gone. So the box is checked here
+/// first. The records around a damaged one are usually whole, and each
+/// carries its own checksum, so they are kept, and what the damage took comes
+/// from the last good copy (`LastGoodCopy`).
 class UnreadableBox {
   const UnreadableBox._();
 
-  /// Moves [file] to `<name>.unreadable`, the bytes kept for whoever can make
-  /// sense of them, and writes in its place the records that still check
-  /// out, after those of [lastGood], a copy taken when the box last opened
-  /// whole. Hive keeps the last record written under a key, so the damaged
-  /// file's own records win and the copy fills in what the damage took.
-  /// Returns how many records each gave.
-  static Future<({int kept, int fromCopy})> setAside(
-    File file, {
-    File? lastGood,
+  /// Puts in [file]'s place the records that still check out in [damaged]
+  /// (its bytes, null when it is missing), after those of [lastGood], a copy
+  /// taken when the box last read whole. Hive keeps the last record written
+  /// under a key, so the file's own records win and the copy fills in what
+  /// the damage took. The damaged bytes go to `<name>.unreadable` for whoever
+  /// can make sense of them. Returns how many records each gave.
+  ///
+  /// Everything is read and built before the file is touched, and the new
+  /// file goes in by a rename, so a failure midway leaves the old one.
+  static Future<({int kept, int fromCopy})> rebuild(
+    File file,
+    Uint8List? damaged, {
+    required File lastGood,
   }) async {
-    final bytes = await file.readAsBytes();
-    final aside = File('${file.path}.unreadable');
-    await file.rename(aside.path);
-    final own = intactRecords(bytes);
-    final copy = lastGood != null && await lastGood.exists()
-        ? intactRecords(await lastGood.readAsBytes())
-        : null;
+    final own = intactRecords(damaged ?? Uint8List(0));
+    final copy = intactRecords(await _readIfThere(lastGood) ?? Uint8List(0));
     final records = BytesBuilder(copy: false)
-      ..add(copy?.records ?? Uint8List(0))
+      ..add(copy.records)
       ..add(own.records);
-    await file.writeAsBytes(records.takeBytes(), flush: true);
-    return (kept: own.count, fromCopy: copy?.count ?? 0);
+    if (damaged != null && damaged.isNotEmpty) {
+      try {
+        await File('${file.path}.unreadable').writeAsBytes(damaged);
+      } on FileSystemException {
+        // Kept for a reader only; the rebuild matters more.
+      }
+    }
+    final temp = File('${file.path}.tmp');
+    await temp.writeAsBytes(records.takeBytes(), flush: true);
+    await temp.rename(file.path);
+    return (kept: own.count, fromCopy: copy.count);
   }
 
-  /// The records in [bytes] whose checksum holds, in the order written.
+  /// [file]'s bytes, or null when there is none.
+  static Future<Uint8List?> _readIfThere(File file) async {
+    try {
+      return await file.readAsBytes();
+    } on PathNotFoundException {
+      return null;
+    }
+  }
+
+  /// The records in [bytes] whose checksum holds, in the order written, and
+  /// whether they are the whole of it: every byte in a record that checks
+  /// out.
   ///
   /// Hive writes each as its length (four bytes, little-endian), a key whose
   /// first byte says its kind (0, a number; 1, a string), the value, and a
   /// CRC-32 of everything before it. Past one that does not check out the
   /// scan moves a byte at a time until one does.
-  @visibleForTesting
-  static ({Uint8List records, int count}) intactRecords(Uint8List bytes) {
+  static ({Uint8List records, int count, bool whole}) intactRecords(
+    Uint8List bytes,
+  ) {
     final data = ByteData.sublistView(bytes);
     final kept = BytesBuilder(copy: false);
     var count = 0;
     var offset = 0;
+    var whole = true;
     while (offset + _shortest <= bytes.length) {
       final length = data.getUint32(offset, Endian.little);
       final end = offset + length;
@@ -65,10 +85,12 @@ class UnreadableBox {
         count++;
         offset = end;
       } else {
+        whole = false;
         offset++;
       }
     }
-    return (records: kept.takeBytes(), count: count);
+    if (offset < bytes.length) whole = false;
+    return (records: kept.takeBytes(), count: count, whole: whole);
   }
 
   /// Length, key kind, a one-byte key and the checksum.

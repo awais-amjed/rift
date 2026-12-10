@@ -82,24 +82,37 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
 
   Future<Map<String, String>> _load() async {
     await _ensureMoved();
-    if (!await _file.exists()) return {};
+    final sealed = await _readIfThere(_file);
+    // A file gone with its copy still there is never a wipe: deleteAll takes
+    // the copy first, and a key-by-key wipe leaves both.
+    if (sealed == null) return _putCopyBack(await _readIfThere(_copy));
     try {
-      final sealed = await _file.readAsBytes();
       final values = _decode(sealed);
-      // A file from before the copy, or one whose copy went missing.
+      // A file from before the copy, or a copy left behind by a write whose
+      // copy failed: brought up to date once a run.
       if (!_copyChecked) {
         _copyChecked = true;
-        if (!await _copy.exists()) await _keepCopy(sealed);
+        final copy = await _readIfThere(_copy);
+        if (copy == null || !listEquals(copy, sealed)) await _keepCopy(sealed);
       }
       return values;
     } on FormatException catch (e) {
+      final copy = await _readIfThere(_copy);
+      // The copy is the file's bytes written twice, so the two alike and
+      // neither opening is Windows refusing them (an admin's password reset,
+      // a domain key out of reach), not damage. Left in place, unreadable,
+      // never a device with no vault to make a new identity over.
+      if (copy != null && listEquals(copy, sealed)) {
+        _log('unreadable, the copy alike (${e.message}); left in place');
+        throw FormatException('Secure storage cannot be opened: ${e.message}');
+      }
       // Not deleted, as the plugin did: set aside, so the bytes are still
       // there for whoever can make sense of them. The copy goes back in its
       // place if it opens; if not, the app carries on as a device with no
       // vault, which a backup or recovery key restores.
       _log('unreadable (${e.message}); set aside');
       await _file.rename('${_file.path}.unreadable');
-      return _putCopyBack();
+      return _putCopyBack(copy);
     }
   }
 
@@ -108,28 +121,48 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
   File get _copy => LastGoodCopy.of(_file);
   bool _copyChecked = false;
 
-  Future<Map<String, String>> _putCopyBack() async {
+  static Future<Uint8List?> _readIfThere(File file) async {
     try {
-      final sealed = await _copy.readAsBytes();
-      final values = _decode(sealed);
-      await _replace(_file, sealed);
-      _log('the copy put back');
-      return values;
-    } on FormatException catch (e) {
-      _log('the copy unreadable too (${e.message})');
-    } on FileSystemException {
-      // No copy.
+      return await file.readAsBytes();
+    } on PathNotFoundException {
+      return null;
     }
-    return {};
   }
 
-  /// A failed copy leaves the file, which was written, as the one place
-  /// the values are; the next start tries again.
+  /// The values in [copy], written back in the file's place. A copy that
+  /// opens is kept even when writing it back fails: the values are what the
+  /// vault needs, and an empty answer would offer a new identity whose first
+  /// write replaced the last copy of the old one.
+  Future<Map<String, String>> _putCopyBack(Uint8List? copy) async {
+    if (copy == null) return {};
+    final Map<String, String> values;
+    try {
+      values = _decode(copy);
+    } on FormatException catch (e) {
+      _log('the copy unreadable too (${e.message})');
+      return {};
+    }
+    try {
+      await _replace(_file, copy);
+      _log('the copy put back');
+    } on FileSystemException catch (e) {
+      _log('the copy read, not put back: ${e.message}');
+    }
+    return values;
+  }
+
+  /// A copy that cannot be brought up to date is removed rather than left
+  /// stale: a stale one could hold a seed a wipe took out of the file.
   Future<void> _keepCopy(Uint8List sealed) async {
     try {
       await _replace(_copy, sealed);
     } on FileSystemException catch (e) {
       _log('copy not kept: ${e.message}');
+      try {
+        await _copy.delete();
+      } on FileSystemException catch (e) {
+        _log('stale copy not removed: ${e.message}');
+      }
     }
   }
 
