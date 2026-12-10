@@ -464,6 +464,10 @@ class AppState extends Equatable {
         PlayingReach.only => playingOnlyOn.contains(serverId),
       };
 
+  /// Whether what you play reaches any of [serverIds].
+  bool showsPlayingOnAny(Iterable<String> serverIds) =>
+      serverIds.any(showsPlayingOn);
+
   /// The servers picked for the mode chosen: none under [PlayingReach.all].
   List<String> get playingPicked => switch (playingReach) {
     PlayingReach.all => const [],

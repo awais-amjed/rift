@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../logic/services/cs2/cs2_config.dart';
 import '../../../../logic/services/host_platform.dart';
+import '../../../../logic/services/running_games.dart';
 
 /// The settings screen's tabs, in the order the sidebar lists them.
 enum SettingsTab {
@@ -16,12 +18,14 @@ enum SettingsTab {
 
   /// The tabs this device has. Keybinds are push-to-talk and the call keys,
   /// which a phone and the web have none of; clips are the desktop's
-  /// ([HostPlatform.clipsCalls]).
+  /// ([HostPlatform.clipsCalls]); activity is what you play, which only a
+  /// computer that can see its games has.
   static List<SettingsTab> get available => [
     for (final tab in values)
       if (switch (tab) {
         keybinds => HostPlatform.isDesktop,
         clips => HostPlatform.clipsCalls,
+        activity => RunningGames.supported || Cs2Config.supported,
         _ => true,
       })
         tab,

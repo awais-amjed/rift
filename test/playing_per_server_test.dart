@@ -106,6 +106,61 @@ void main() {
     expect(app.state.playingOnlyOn, isEmpty);
   });
 
+  test('a server that leaves the list is forgotten from both lists', () {
+    // Picked under "only", left, and rejoined later (or another server
+    // answering with its id): it must not be reached without a new pick.
+    final app = AppCubit()..setPlayingReach(PlayingReach.only);
+    addTearDown(app.close);
+    app.pickPlayingServer('a', picked: true);
+    app.pickPlayingServer('b', picked: true);
+    app
+      ..setPlayingReach(PlayingReach.except)
+      ..pickPlayingServer('a', picked: true);
+    app.forgetPlayingServers({'a'});
+    expect(app.state.playingOnlyOn, ['b']);
+    expect(app.state.playingHiddenOn, isEmpty);
+  });
+
+  test('a saved reach this build does not know reaches nobody new', () {
+    expect(PlayingReach.fromJson('everywhere'), PlayingReach.only);
+    expect(PlayingReach.fromJson(null), PlayingReach.all);
+    expect(PlayingReach.fromJson('except'), PlayingReach.except);
+  });
+
+  test('each server hears only when its own answer changes', () async {
+    final app = AppCubit()
+      ..setShowPlaying(true)
+      ..setPlayingReach(PlayingReach.only);
+    addTearDown(app.close);
+    final a = <bool>[];
+    final b = <bool>[];
+    final subs = [
+      app.showsPlayingOnChanges('a').listen(a.add),
+      app.showsPlayingOnChanges('b').listen(b.add),
+    ];
+    app.pickPlayingServer('a', picked: true);
+    app.setClipSeconds(45); // any other change
+    await Future<void>.delayed(Duration.zero);
+    for (final sub in subs) {
+      await sub.cancel();
+    }
+    expect(a, [true]);
+    expect(b, isEmpty);
+  });
+
+  test(
+    'the game is looked for only while it reaches a server, or in a call',
+    () {
+      final on = AppState(showPlaying: true, playingReach: PlayingReach.only);
+      expect(on.showsPlayingOnAny(['a', 'b']), isFalse);
+      expect(
+        on.copyWith(playingOnlyOn: ['b']).showsPlayingOnAny(['a', 'b']),
+        isTrue,
+      );
+      expect(const AppState(showPlaying: true).showsPlayingOnAny([]), isFalse);
+    },
+  );
+
   Future<AppCubit> pump(WidgetTester tester, PlayingReach reach) async {
     final app = AppCubit()
       ..setShowPlaying(true)

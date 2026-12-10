@@ -146,7 +146,7 @@ class MobileSettingsList extends StatelessWidget {
                       onTap: () => onTabSelected(SettingsTab.voiceAndAudio),
                     ),
                     // A desktop window narrowed to a phone's width lists these
-                    // too; a phone has neither.
+                    // too; a phone has none of them.
                     if (SettingsTab.available.contains(SettingsTab.clips))
                       SettingsLinkRow(
                         icon: SettingsTab.clips.icon,
@@ -154,12 +154,13 @@ class MobileSettingsList extends StatelessWidget {
                         subtitle: 'Clip length, the shortcut, recent clips',
                         onTap: () => onTabSelected(SettingsTab.clips),
                       ),
-                    SettingsLinkRow(
-                      icon: SettingsTab.activity.icon,
-                      label: SettingsTab.activity.label,
-                      subtitle: 'What others see you play and share',
-                      onTap: () => onTabSelected(SettingsTab.activity),
-                    ),
+                    if (SettingsTab.available.contains(SettingsTab.activity))
+                      SettingsLinkRow(
+                        icon: SettingsTab.activity.icon,
+                        label: SettingsTab.activity.label,
+                        subtitle: 'Who sees what you play',
+                        onTap: () => onTabSelected(SettingsTab.activity),
+                      ),
                     if (SettingsTab.available.contains(SettingsTab.keybinds))
                       SettingsLinkRow(
                         icon: SettingsTab.keybinds.icon,

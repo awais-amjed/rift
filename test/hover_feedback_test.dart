@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/api_response.dart';
 import 'package:rift/data/classes/attachment.dart';
 import 'package:rift/data/classes/channel.dart';
+import 'package:rift/data/classes/server.dart';
 import 'package:rift/data/classes/server_user.dart';
 import 'package:rift/data/classes/user_permissions.dart';
 import 'package:rift/data/enums/channel_type.dart';
@@ -25,6 +26,8 @@ import 'package:rift/presentation/common/popover_surface.dart';
 import 'package:rift/presentation/common/tag_editor.dart';
 import 'package:rift/presentation/screens/home/channels/channel_list/widgets/voice_channel_tile/voice_channel_tile.dart';
 import 'package:rift/presentation/screens/home/profile/user_dock/widgets/dock_avatar_button.dart';
+import 'package:rift/presentation/screens/settings/widgets/activity/playing_servers/playing_server_chip.dart';
+import 'package:rift/presentation/screens/settings/widgets/activity/playing_servers/playing_server_result.dart';
 
 class _MemoryStorage implements Storage {
   final Map<String, dynamic> _data = {};
@@ -168,6 +171,40 @@ void main() {
     );
 
     final (idle, lit) = await hover(tester, find.byType(ComposerIconButton));
+    expect(lit, isNot(idle));
+  });
+
+  final server = Server(
+    id: 'a',
+    name: 'Alpha',
+    supabaseUrl: 'https://a.invalid',
+    token: 't',
+  );
+
+  testWidgets('a picked server chip\'s × lights up under the pointer', (
+    tester,
+  ) async {
+    await host(
+      tester,
+      (_) => PlayingServerChip(server: server, onRemove: () {}),
+    );
+
+    final (idle, lit) = await hover(tester, find.byIcon(Icons.close_rounded));
+    expect(lit, isNot(idle));
+  });
+
+  testWidgets('a server in "Add a server" lights up under the pointer', (
+    tester,
+  ) async {
+    await host(
+      tester,
+      (_) => SizedBox(
+        width: 220,
+        child: PlayingServerResult(server: server, onTap: () {}),
+      ),
+    );
+
+    final (idle, lit) = await hover(tester, find.byType(PlayingServerResult));
     expect(lit, isNot(idle));
   });
 

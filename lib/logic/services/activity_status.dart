@@ -7,9 +7,10 @@ import '../../data/classes/played_game.dart';
 ///
 /// The game's name rides in the Realtime presence entry, beside who you are,
 /// so it goes when you do and is kept nowhere. Presence is not sealed: the
-/// server reads it as well as its members, which the setting says. And each
-/// change is one of the few publishes presence allows (`PresenceRation`), so
-/// only a short name goes, and only when it changes.
+/// server reads it as well as its members (ARCHITECTURE.md's threat table;
+/// the setting's line names only the people, by the owner's choice). And
+/// each change is one of the few publishes presence allows
+/// (`PresenceRation`), so only a short name goes, and only when it changes.
 ///
 /// Pure, so the rules can be tested without a socket.
 class ActivityStatus {

@@ -731,7 +731,8 @@ and iOS leave out of backups; not on the web.
   1.9.0, **which stored files a message carries** (`attachment_paths`), so its files can be freed
   when anyone deletes it. The server already saw each file's size, time, uploader and
   conversation, and the message that followed it; it still sees no name, type or byte of one.
-- **What you are playing is visible** to the server, while the activity status is on: it
+- **What you are playing is visible** to each server the activity status reaches (Settings
+  → Activity, *Show on*), while it is on: it
   rides in the presence entry, which is not sealed (§5, *The game you are playing*). Kept nowhere.
   It is signed, but a signature does not say when it was copied: for a day after you played
   something, a member who kept your entry can show it under your name again.
@@ -1005,7 +1006,7 @@ sharer seals it under a key derived from the channel's
 (`VoiceKeys.forShareAbout`) and it rides the share's connection as an
 attribute, the `here` broadcast and the server's roster read, so channel
 members read it before joining and the server and LiveKit carry ciphertext.
-A switch in the share dialog turns it off. How it is named, sealed and opened
+There is no switch for it (`CALLS.md`). How it is named, sealed and opened
 is in `CALLS.md`, *What a share says it shows*.
 
 ### In depth

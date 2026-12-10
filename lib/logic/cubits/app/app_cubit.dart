@@ -306,6 +306,32 @@ class AppCubit extends HydratedCubit<AppState> {
     }
   }
 
+  /// [serverIds] left the server list: taken off both lists, so a server
+  /// joined again, or another answering with the same id, is not reached
+  /// without being picked again.
+  void forgetPlayingServers(Set<String> serverIds) {
+    bool kept(String id) => !serverIds.contains(id);
+    final hidden = state.playingHiddenOn.where(kept).toList();
+    final only = state.playingOnlyOn.where(kept).toList();
+    if (hidden.length == state.playingHiddenOn.length &&
+        only.length == state.playingOnlyOn.length) {
+      return;
+    }
+    emit(state.copyWith(playingHiddenOn: hidden, playingOnlyOn: only));
+  }
+
+  /// Whether [serverId] is shown what you play, each time that changes from
+  /// what it is now: what its presence entry follows. Every other change to
+  /// the settings (a call's roster moves at speech rate) stops here.
+  Stream<bool> showsPlayingOnChanges(String serverId) {
+    var last = state.showsPlayingOn(serverId);
+    return stream.map((s) => s.showsPlayingOn(serverId)).where((shows) {
+      if (shows == last) return false;
+      last = shows;
+      return true;
+    });
+  }
+
   // ── Persisted: Windows ducking ───────────────────────────
 
   void setShowDuckingHint(bool value) =>

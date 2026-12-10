@@ -64,7 +64,7 @@ class ChannelPresenceState extends Equatable {
 
   /// userId → the game their presence entry says they are playing (#25), for
   /// everyone online who has the activity status on, ourselves included. Not
-  /// sealed: presence never is, and the setting says the server reads it.
+  /// sealed: presence never is, so the server reads it too.
   final Map<String, String> playing;
 
   const ChannelPresenceState({

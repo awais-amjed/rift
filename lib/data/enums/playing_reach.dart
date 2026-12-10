@@ -15,8 +15,11 @@ enum PlayingReach {
     only => 'Only these servers…',
   };
 
+  /// A save from before the setting has none, which is [all], as it was
+  /// then. A value this build does not know is [only]: it reaches nobody
+  /// new, where [all] would show the game to servers left out.
   static PlayingReach fromJson(Object? value) =>
-      value is String ? values.asNameMap()[value] ?? all : all;
+      value == null ? all : values.asNameMap()[value] ?? only;
 
   String toJson() => name;
 }

@@ -10,9 +10,9 @@ class ShareAboutSend {
   const ShareAboutSend._();
 
   /// [about] sealed for [shareIdentity] under the call's channel key, or
-  /// null when nothing is to be said: nothing is described yet, the share has no connection yet, or the call
-  /// has no channel key ([key] null: a DM call, which has no voice list and
-  /// keeps its own key).
+  /// null when nothing is to be said: nothing is described yet, the share
+  /// has no connection yet, or the call has no channel key ([key] null: a DM
+  /// call, which has no voice list and keeps its own key).
   static Future<String?> sealFor(
     CryptoRepository crypto, {
     required ShareAbout? about,

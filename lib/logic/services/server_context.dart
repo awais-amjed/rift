@@ -77,8 +77,6 @@ class ServerContext {
     required ChannelChatCubit chatCubit,
     required RunningGameCubit gamesCubit,
   }) {
-    // What our entry here says we are playing (#25), from the setting and
-    // the game.
     final crypto = CryptoRepository();
     // Signs our game and voice place here, and checks everybody else's.
     final signer = ClaimSigner(
@@ -89,22 +87,25 @@ class ServerContext {
     );
     final presence =
         ChannelPresenceCubit(
-          livekitCubit: livekitCubit,
-          session: session,
-          serverId: serverId,
-          signer: signer,
-        )..watchPlaying(
-          ActivityStatus.changes(
-            on: appCubit.stream.map((state) => state.showsPlayingOn(serverId)),
-            onNow: appCubit.state.showsPlayingOn(serverId),
-            game: gamesCubit.stream.map((state) => state.game),
-            gameNow: gamesCubit.state.game,
-          ),
-          initial: ActivityStatus.published(
-            on: appCubit.state.showsPlayingOn(serverId),
-            game: gamesCubit.state.game,
-          ),
-        );
+            livekitCubit: livekitCubit,
+            session: session,
+            serverId: serverId,
+            signer: signer,
+          )
+          // What our entry here says we are playing (#25), from the setting
+          // and the game.
+          ..watchPlaying(
+            ActivityStatus.changes(
+              on: appCubit.showsPlayingOnChanges(serverId),
+              onNow: appCubit.state.showsPlayingOn(serverId),
+              game: gamesCubit.stream.map((state) => state.game),
+              gameNow: gamesCubit.state.game,
+            ),
+            initial: ActivityStatus.published(
+              on: appCubit.state.showsPlayingOn(serverId),
+              game: gamesCubit.state.game,
+            ),
+          );
     final members = ServerMembersCubit(session: session, serverId: serverId);
     // Presence reports ids; with the roster paged, an id is routinely somebody
     // no page has reached. Resolving them is what keeps the sidebar's Online

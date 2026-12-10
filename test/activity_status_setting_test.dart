@@ -38,12 +38,9 @@ void main() {
 
   group('what Rift looks for', () {
     test('games while in a call, or while the setting is on', () {
-      expect(
-        GameWatchListener.wants(inCall: false, showPlaying: false),
-        isFalse,
-      );
-      expect(GameWatchListener.wants(inCall: true, showPlaying: false), isTrue);
-      expect(GameWatchListener.wants(inCall: false, showPlaying: true), isTrue);
+      expect(GameWatchListener.wants(inCall: false, reaches: false), isFalse);
+      expect(GameWatchListener.wants(inCall: true, reaches: false), isTrue);
+      expect(GameWatchListener.wants(inCall: false, reaches: true), isTrue);
     });
   });
 

@@ -38,22 +38,32 @@ class PlayingServerChip extends StatelessWidget {
             iconPath: server.iconPath,
             size: K.serverIconChip,
           ),
-          Text(
-            server.name,
-            style: AppText.secondary.copyWith(color: theme.textSecondary),
+          Flexible(
+            child: Text(
+              server.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.secondary.copyWith(color: theme.textSecondary),
+            ),
           ),
           Tooltip(
             message: 'Remove ${server.name}',
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              onTap: onRemove,
+            // Inside the chip's fill, or the ink is drawn under it.
+            child: Material(
+              color: Colors.transparent,
               borderRadius: BorderRadius.circular(K.radiusPill),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: K.iconTiny,
-                  color: theme.textTertiary,
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                onTap: onRemove,
+                borderRadius: BorderRadius.circular(K.radiusPill),
+                hoverColor: theme.bgHover,
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: K.iconTiny,
+                    color: theme.textTertiary,
+                  ),
                 ),
               ),
             ),

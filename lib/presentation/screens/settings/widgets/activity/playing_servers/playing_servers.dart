@@ -78,7 +78,7 @@ class PlayingServers extends StatelessWidget {
           const SizedBox(height: 10),
           SearchDropdownField<Server>(
             hintText: 'Add a server',
-            emptyMessage: 'No servers left to add.',
+            emptyMessage: 'No servers found.',
             openOnFocus: true,
             onSearch: (query) async {
               final words = query.trim().toLowerCase();
