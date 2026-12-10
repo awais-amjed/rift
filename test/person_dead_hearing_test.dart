@@ -75,7 +75,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('When dead in CS2'));
+    await tester.tap(find.text('CS2'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -134,10 +134,10 @@ void main() {
         ),
       ),
     );
-    expect(find.text('When dead in CS2'), findsNothing);
+    expect(find.text('CS2'), findsNothing);
     app.setDeadPlayers(const DeadPlayerSettings(report: true));
     await tester.pump();
-    expect(find.text('When dead in CS2'), findsOneWidget);
+    expect(find.text('CS2'), findsOneWidget);
     expect(find.text('Default'), findsOneWidget);
   });
 

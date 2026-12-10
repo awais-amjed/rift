@@ -3087,8 +3087,9 @@ running and they are in the call (`Cs2DeadListener`).
   (`audioHeldOnArrival`). A ring that lit for a voice you could not hear
   said something that was not happening.
 - **What shows:** nothing says who tells the call; the person's menu offers
-  the choice for them (*When dead in CS2*) only while yours does. While they
-  are dead their row and tile show a red controller (`VoiceStatusIcon.cs2Dead`,
+  the choice for them (*CS2*, its submenu headed *When dead in CS2*) only
+  while yours does. While they are dead their row and tile show a red
+  controller (`VoiceStatusIcon.cs2Dead`,
   in place of the grey one that says they are playing a game) and their card
   says "Dead in CS2", with "· muted for you" or "· lowered for you" while
   your choice or theirs does that here (`ParticipantInfo.cs2DeadVolume`,

@@ -13,8 +13,9 @@ import '../../../settings/widgets/activity/cs2/dead_choice.dart';
 import '../../../settings/widgets/voice_audio/volume_row.dart';
 import 'person_dead_hearing_control.dart';
 
-/// "When dead in CS2 ›" at the foot of a person's right-click menu (#27),
-/// saying what it is on. A submenu, like "Move to", so the four choices and
+/// "CS2 ›" at the foot of a person's right-click menu (#27), saying what
+/// it is on; the submenu's heading says the rest ("When dead in CS2"), as a
+/// longer row was cut off. A submenu, like "Move to", so the four choices and
 /// a slider do not crowd the menu itself.
 ///
 /// Shown only while this computer tells the call when you die: you mute
@@ -36,7 +37,7 @@ class PersonDeadHearingMenuItem extends StatelessWidget {
     final theme = context.read<ThemeCubit>();
     return ContextMenuSubmenuItem(
       icon: Icons.sports_esports_outlined,
-      label: 'When dead in CS2',
+      label: 'CS2',
       value: PersonDeadHearingMenu.valueOf(settings, userId),
       // A submenu is its own overlay entry, outside this tree.
       submenuBuilder: (_) => MultiBlocProvider(
