@@ -19,19 +19,22 @@ class _Cs2ReportToggleState extends State<Cs2ReportToggle> {
 
   Future<void> _set(bool on) async {
     final app = context.read<AppCubit>();
-    final settings = app.state.deadPlayers;
     setState(() => _busy = true);
+    // The settings are read again after each wait, so a choice made in the
+    // meantime (one person's, from a menu) is not written back over.
     if (on) {
-      final token = settings.token ?? Cs2Config.newToken();
+      final token = app.state.deadPlayers.token ?? Cs2Config.newToken();
       final result = await Cs2Config.install(token);
       if (result.ok) {
-        app.setDeadPlayers(settings.copyWith(report: true, token: token));
+        app.setDeadPlayers(
+          app.state.deadPlayers.copyWith(report: true, token: token),
+        );
       } else {
         HelperMethods.showError(error: result.error);
       }
     } else {
       await Cs2Config.remove();
-      app.setDeadPlayers(settings.copyWith(report: false));
+      app.setDeadPlayers(app.state.deadPlayers.copyWith(report: false));
     }
     if (mounted) setState(() => _busy = false);
   }

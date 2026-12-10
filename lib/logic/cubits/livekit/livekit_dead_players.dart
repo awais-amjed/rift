@@ -41,14 +41,21 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
     );
   }
 
+  final DeadReportPacer _cs2Pacer = DeadReportPacer();
+  Timer? _cs2PublishLater;
+
   /// The settings changed: your own "When I'm dead" goes out again, and
-  /// everyone is heard by the new choice.
+  /// everyone is heard by the new choice. Sent once the slider rests, not
+  /// on every step of a drag.
   void _deadSettingsChanged() {
     final self = state.cs2Self;
     final next = _selfReport(reporting: self.reporting, dead: self.dead);
     if (next != self) {
       emit(state.copyWith(cs2Self: next));
-      unawaited(_publishCs2());
+      _cs2PublishLater?.cancel();
+      _cs2PublishLater = Timer(const Duration(milliseconds: 300), () {
+        if (!isClosed) unawaited(_publishCs2());
+      });
     }
     _applyStoredSettings();
     // A ring follows whether you hear them, which this may have changed.
@@ -60,6 +67,17 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
   // the unused-element check can't follow.
   // ignore: unused_element
   void _hearCs2(String identity, DeadReport report) {
+    final wait = _cs2Pacer.admit(identity, report, DateTime.now());
+    if (wait == null) return _takeCs2(identity, report);
+    if (wait == Duration.zero) return;
+    Timer(wait, () {
+      if (isClosed) return;
+      final waited = _cs2Pacer.release(identity, DateTime.now());
+      if (waited != null) _takeCs2(identity, waited);
+    });
+  }
+
+  void _takeCs2(String identity, DeadReport report) {
     final reports = applyDeadReport(state.deadReports, identity, report);
     if (mapEquals(reports, state.deadReports)) return;
     emit(state.copyWith(deadReports: reports));
@@ -71,6 +89,7 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
   // the unused-element check can't follow.
   // ignore: unused_element
   void _forgetCs2(String identity) {
+    _cs2Pacer.forget(identity);
     if (!state.deadReports.containsKey(identity)) return;
     emit(
       state.copyWith(
@@ -85,6 +104,7 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
   // the unused-element check can't follow.
   // ignore: unused_element
   void _clearCs2Reports() {
+    _cs2Pacer.clear();
     if (state.deadReports.isEmpty) return;
     emit(state.copyWith(deadReports: const {}));
     _cs2Changed();

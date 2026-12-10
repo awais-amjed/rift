@@ -11,6 +11,7 @@ mixin _RoomEventsMixin
   void _hearCs2(String identity, DeadReport report);
   void _forgetCs2(String identity);
   void _tellJoinerCs2(Participant participant);
+  void _announceCs2();
   ScreenshareCubit? get _screenshareCubit;
   void _syncParticipants({bool speakingOnly});
   Future<void> _publishSelfState();
@@ -82,6 +83,8 @@ mixin _RoomEventsMixin
         _stopWatchingReconnect();
         _releaseMicAfterRestart();
         _syncClipping();
+        // A report sent while the connection was out may never have left.
+        _announceCs2();
         emit(state.copyWith(arrivals: state.arrivals + 1));
         // A key rotated while the connection was out was rung for on a
         // doorbell nobody here heard: asked for now, or the call stays on

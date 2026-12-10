@@ -27,8 +27,7 @@ class PersonDeadHearingControl extends StatelessWidget {
   /// carrying over the percent they had.
   static void pick(AppCubit app, String userId, DeadHearing? hearing) {
     final settings = app.state.deadPlayers;
-    final percent =
-        (settings.choiceFor(userId) ?? settings.hearingFor(userId)).percent;
+    final percent = settings.hearingFor(userId).percent;
     app.setDeadHearingFor(
       userId,
       hearing == null

@@ -8,16 +8,10 @@ void main() {
       identity: 'sam~dev1',
       userId: 'sam',
       name: 'Sam',
-      reportsCs2: true,
       cs2Dead: true,
       cs2DeadVolume: 0,
     ),
-    ParticipantInfo(
-      identity: 'ali~dev1',
-      userId: 'ali',
-      name: 'Ali',
-      reportsCs2: true,
-    ),
+    ParticipantInfo(identity: 'ali~dev1', userId: 'ali', name: 'Ali'),
     ParticipantInfo(identity: 'jo~dev1', userId: 'jo', name: 'Jo'),
   ];
 
@@ -40,5 +34,16 @@ void main() {
       isNull,
     );
     expect(ParticipantRoster.cs2DeadVolume(roster, 'nobody~dev1'), isNull);
+  });
+
+  test('a muted dead player\'s other device does not light either', () {
+    expect(
+      ParticipantRoster.isSpeaking(roster, 'sam~dev2', fallback: true),
+      isFalse,
+    );
+    expect(
+      ParticipantRoster.isSpeaking(roster, 'jo~dev2', fallback: true),
+      isTrue,
+    );
   });
 }

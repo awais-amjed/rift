@@ -71,9 +71,8 @@ class ParticipantInfo {
   /// way round, to show who is in front of it.
   final Set<String> watching;
 
-  /// Their Rift reports their CS2 deaths to the call (#27), so a choice about
-  /// dead players covers them; [cs2Dead] while they are dead in this round.
-  final bool reportsCs2;
+  /// Dead in this round of CS2, by their Rift's report to the call (#27).
+  /// Never a share's: only a person's voice follows their death.
   final bool cs2Dead;
 
   /// How loud this device hears them while [cs2Dead], by the listener's
@@ -102,7 +101,6 @@ class ParticipantInfo {
     this.isSharePaused = false,
     this.shareQuality,
     this.watching = const {},
-    this.reportsCs2 = false,
     this.cs2Dead = false,
     this.cs2DeadVolume = 1.0,
   });
@@ -130,7 +128,6 @@ class ParticipantInfo {
     isSharePaused: isSharePaused,
     shareQuality: shareQuality,
     watching: watching,
-    reportsCs2: reportsCs2,
     cs2Dead: cs2Dead,
     cs2DeadVolume: cs2DeadVolume,
   );
@@ -159,7 +156,6 @@ class ParticipantInfo {
       isClipping == other.isClipping &&
       isSharePaused == other.isSharePaused &&
       shareQuality == other.shareQuality &&
-      reportsCs2 == other.reportsCs2 &&
       cs2Dead == other.cs2Dead &&
       cs2DeadVolume == other.cs2DeadVolume &&
       setEquals(watching, other.watching);

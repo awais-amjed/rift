@@ -11,13 +11,13 @@ import '../services/cs2/cs2_config.dart';
 import '../services/cs2/cs2_death_watch.dart';
 import '../services/cs2/cs2_receiver.dart';
 
-/// Follows CS2 while it matters (#27): you are in a call, you turned "Tell
-/// the call when I'm dead" on (Settings → Activity), and CS2 is running. Then it hears
-/// CS2's posts on this computer and tells the call through
+/// Follows CS2 while it matters (#27): you are in a call, you turned "Know
+/// when players die" on (Settings → Activity), and CS2 is running. Then it
+/// hears CS2's posts on this computer and tells the call through
 /// [LiveKitCubit.reportCs2]; otherwise nothing listens.
 ///
-/// You count as reporting only while CS2 is posting, so the mark beside you
-/// does not claim a CS2 that was never restarted after the file was written.
+/// You count as reporting only while CS2 is posting, so the call is not told
+/// of a CS2 that was never restarted after the file was written.
 class Cs2DeadListener extends StatefulWidget {
   /// CS2's key from the running-game scan (`rust/src/games`).
   static const cs2Key = 'steam:730';

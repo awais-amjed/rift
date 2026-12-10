@@ -141,14 +141,12 @@ void main() {
       userId: 'alice',
       name: 'Alice',
       isMicrophoneEnabled: true,
-      reportsCs2: true,
     );
     const dead = ParticipantInfo(
       identity: 'alice~dev1',
       userId: 'alice',
       name: 'Alice',
       isMicrophoneEnabled: true,
-      reportsCs2: true,
       cs2Dead: true,
     );
     // Reporting CS2 deaths is not a mark of its own: the menu offers the

@@ -9,8 +9,7 @@ import '../../../data/participant_identity.dart';
 /// at all, whether they are dead, and how far they ask to be lowered while
 /// they are. Nothing else from the game leaves their computer.
 class DeadReport extends Equatable {
-  /// This Rift has CS2 set up and running, so [dead] means something. A
-  /// mark beside the person shows who is covered.
+  /// This Rift has CS2 set up and running, so [dead] means something.
   final bool reporting;
   final bool dead;
 
@@ -63,13 +62,13 @@ class DeadSignal {
     final dead = decoded['d'];
     final lowerTo = decoded['l'];
     if (reporting is! bool || dead is! bool) return null;
-    if (lowerTo != null && (lowerTo is! int || lowerTo < 0 || lowerTo > 99)) {
-      return null;
-    }
+    // One this reader does not know is heard at Normal, rather than the
+    // whole report dropped: the death still counts.
+    final known = lowerTo is int && lowerTo >= 0 && lowerTo <= 99;
     return DeadReport(
       reporting: reporting,
       dead: reporting && dead,
-      lowerTo: lowerTo as int?,
+      lowerTo: known ? lowerTo : null,
     );
   }
 }

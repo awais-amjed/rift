@@ -3051,8 +3051,13 @@ running and they are in the call (`Cs2DeadListener`).
   (`ParticipantStateUpdatedEvent`, `active`): data sent to a connection still
   joining is not delivered to it. With the call's encryption on, the outer
   packet names no one, so that resend reaches everyone; receivers drop a
-  report equal to the last. A packet with no sender, another version or a
-  percent outside 0–99 is dropped.
+  report equal to the last. A packet with no sender or another version is
+  dropped; a percent outside 0–99 is read as none, so the death still counts.
+  Any member can write on the channel and each report re-applies every
+  track, so one connection's reports take effect at most every 250 ms, the
+  latest of any sooner ones after the wait (`DeadReportPacer`). Your own
+  "When I'm dead" goes out once its slider rests, and again after a
+  reconnect.
 - **Dead** counts only while the map and the round are both `live`. Once you
   die, CS2 shows the player you spectate, so spectating counts as dead only
   after you were seen alive in that round; Rift starting mid-round, or a
@@ -3073,9 +3078,13 @@ running and they are in the call (`Cs2DeadListener`).
   when it leaves, and are all dropped when this Rift joins or rejoins the
   call, since everyone tells it again.
 - **The rest of a dead player follows their voice** (`deadFactorOf`): muted
-  for you, their speaking ring stays dark (`showsSpeaking`) and their
-  soundboard clips are silent; lowered, their clips are lowered by as much
-  (`SoundboardVolume.resolve`). A ring that lit for a voice you could not hear
+  for you, their speaking ring stays dark (`showsSpeaking`), on their other
+  devices' tiles too, and the clips they press are silent; lowered, those
+  clips are lowered by as much (`SoundboardVolume.resolve`). The volume is
+  read at the press, so a clip already playing as they die plays on. Their
+  sound or screen share is not theirs to lose: it plays and shows its ring.
+  A track that arrives for someone muted this way is held from the start
+  (`audioHeldOnArrival`). A ring that lit for a voice you could not hear
   said something that was not happening.
 - **What shows:** nothing says who tells the call; the person's menu offers
   the choice for them (*When dead in CS2*) only while yours does. While they

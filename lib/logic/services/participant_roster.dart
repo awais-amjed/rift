@@ -77,7 +77,8 @@ class ParticipantRoster {
   /// stays dark while your avatar in the sidebar glows.
   ///
   /// [fallback] answers for an identity the roster doesn't carry: the frames
-  /// before the first sync, and the losing device of a multi-device user.
+  /// before the first sync, and the losing device of a multi-device user,
+  /// unless that user is muted for being dead in CS2, whom nobody hears.
   static bool isSpeaking(
     List<ParticipantInfo> roster,
     String identity, {
@@ -86,7 +87,7 @@ class ParticipantRoster {
     for (final info in roster) {
       if (info.identity == identity) return info.isSpeaking;
     }
-    return fallback;
+    return fallback && cs2DeadVolume(roster, identity) != 0;
   }
 
   /// Whether the participant with [identity] has their ears closed, by their

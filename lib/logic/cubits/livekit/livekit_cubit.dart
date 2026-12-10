@@ -42,6 +42,7 @@ import '../../services/call_steps.dart';
 import '../../services/call_volume.dart';
 import '../../services/channel_keyring.dart';
 import '../../services/connection_failure.dart';
+import '../../services/cs2/dead_report_pacer.dart';
 import '../../services/cs2/dead_signal.dart';
 import '../../services/cs2/dead_volume.dart';
 import '../../services/host_platform.dart';
@@ -380,6 +381,10 @@ class LiveKitCubit extends Cubit<LiveKitState>
     // Sync participant info to AppCubit for the UI.
     final infos = allParticipants.map((p) {
       final userId = ParticipantIdentity.userIdOf(p.identity);
+      // A share is its owner's but plays on while they are dead in CS2
+      // (`_deadFactor`), so it shows its sound playing too.
+      final share = ParticipantIdentity.isShare(p.identity);
+      final dead = p is LocalParticipant || share ? 1.0 : deadFactorOf(userId);
       final moderation = ParticipantInfo.moderationFromMetadata(p.metadata);
       return ParticipantInfo(
         identity: p.identity,
@@ -396,7 +401,7 @@ class LiveKitCubit extends Cubit<LiveKitState>
         // indicator.
         isSpeaking: p is LocalParticipant
             ? localIsSpeaking
-            : showsSpeaking(speaking: p.isSpeaking, dead: deadFactorOf(userId)),
+            : showsSpeaking(speaking: p.isSpeaking, dead: dead),
         isMicrophoneEnabled: VoiceAttributes.isMicOpen(
           p,
           pushToTalkIdle: p is LocalParticipant ? _pushToTalkIdle : null,
@@ -431,13 +436,11 @@ class LiveKitCubit extends Cubit<LiveKitState>
         watching: p is LocalParticipant
             ? state.subscribedScreenshares
             : VoiceAttributes.watchingOf(p.attributes),
-        reportsCs2: p is LocalParticipant
-            ? state.cs2Self.reporting
-            : deadReportOf(state.deadReports, userId) != null,
         cs2Dead: p is LocalParticipant
             ? state.cs2Self.dead
-            : deadReportOf(state.deadReports, userId)?.dead ?? false,
-        cs2DeadVolume: p is LocalParticipant ? 1.0 : deadFactorOf(userId),
+            : !share &&
+                  (deadReportOf(state.deadReports, userId)?.dead ?? false),
+        cs2DeadVolume: dead,
       );
     }).toList();
 
@@ -951,7 +954,8 @@ class LiveKitCubit extends Cubit<LiveKitState>
       !_rustSoundGaveOut.contains(identity);
 
   /// Whether this device has [pub] muted, under the key its setting is
-  /// stored by — see [_applyStoredSettings].
+  /// stored by — see [_applyStoredSettings] — or muted for being dead in
+  /// CS2, which holds a track the same way.
   @override
   bool _mutedHere(Room room, Participant participant, TrackPublication pub) =>
       _appCubit.state
@@ -962,7 +966,8 @@ class LiveKitCubit extends Cubit<LiveKitState>
               localIdentity: room.localParticipant?.identity,
             ),
           )
-          .muted;
+          .muted ||
+      _deadFactor(participant, pub) == 0;
 
   /// Re-applies persisted mute/volume settings to current remote participants.
   @override

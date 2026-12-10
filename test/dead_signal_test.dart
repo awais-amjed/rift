@@ -42,11 +42,20 @@ void main() {
     expect(read(raw({'v': 2, 'r': true, 'd': true})), isNull);
   });
 
-  test('a lower-to outside 0–99 is dropped', () {
-    expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': -1})), isNull);
-    expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': 100})), isNull);
-    expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': '50'})), isNull);
-  });
+  test(
+    'a lower-to outside 0–99 is no lower-to, and the death still counts',
+    () {
+      // A newer sender may widen it again; dropping the whole report then
+      // kept an older reader from ever hearing the death.
+      const deadAtNormal = DeadReport(reporting: true, dead: true);
+      expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': -1})), deadAtNormal);
+      expect(read(raw({'v': 1, 'r': true, 'd': true, 'l': 100})), deadAtNormal);
+      expect(
+        read(raw({'v': 1, 'r': true, 'd': true, 'l': '50'})),
+        deadAtNormal,
+      );
+    },
+  );
 
   test('garbage is dropped', () {
     expect(read(utf8.encode('nope')), isNull);
