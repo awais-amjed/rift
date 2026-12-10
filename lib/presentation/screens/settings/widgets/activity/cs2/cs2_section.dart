@@ -49,8 +49,7 @@ class Cs2Section extends StatelessWidget {
             onPercent: (percent) =>
                 app.setDeadPlayers(settings.copyWith(hearingPercent: percent)),
           ),
-          // Its own line, as it is about somewhere else: the menu offers it
-          // only for a player whose Rift tells the call (`reportsCs2`).
+          // Its own line, as it is about somewhere else: a person's menu.
           const SizedBox(height: 12),
           Divider(height: 1, color: context.theme.borderPrimary),
           const SizedBox(height: 10),

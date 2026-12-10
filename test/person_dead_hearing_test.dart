@@ -4,9 +4,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/dead_player_settings.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
-import 'package:rift/logic/cubits/livekit/livekit_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
-import 'package:rift/logic/services/cs2/dead_signal.dart';
 import 'package:rift/presentation/common/context_menu/context_menu_sheet.dart';
 import 'package:rift/presentation/common/volume_slider.dart';
 import 'package:rift/presentation/screens/home/sidebar/widgets/person_dead_hearing_control.dart';
@@ -17,18 +15,6 @@ import 'support/memory_storage.dart';
 /// One person's own "When dead in CS2" (#27): a submenu at the foot of their
 /// right-click menu, and a row in their profile, once CS2 is set up here,
 /// and saved for them alone.
-class _StubLiveKitCubit extends Cubit<LiveKitState> implements LiveKitCubit {
-  _StubLiveKitCubit(super.state);
-
-  @override
-  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-/// A call in which Ana's Rift tells everyone when she dies in CS2, or not.
-LiveKitState _call({bool anaReports = true}) => LiveKitState(
-  deadReports: {if (anaReports) 'ana': const DeadReport(reporting: true)},
-);
-
 void main() {
   setUp(() => HydratedBloc.storage = MemoryStorage());
 
@@ -72,7 +58,6 @@ void main() {
         providers: [
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
           BlocProvider<AppCubit>.value(value: app),
-          BlocProvider<LiveKitCubit>(create: (_) => _StubLiveKitCubit(_call())),
         ],
         child: MaterialApp(
           theme: ThemeData(extensions: [ThemeState()]),
@@ -90,7 +75,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('CS2'));
+    await tester.tap(find.text('CS2 volume'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
@@ -142,7 +127,6 @@ void main() {
         providers: [
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
           BlocProvider<AppCubit>.value(value: app),
-          BlocProvider<LiveKitCubit>(create: (_) => _StubLiveKitCubit(_call())),
         ],
         child: MaterialApp(
           theme: ThemeData(extensions: [ThemeState()]),
@@ -150,34 +134,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('CS2'), findsNothing);
+    expect(find.text('CS2 volume'), findsNothing);
     app.setDeadPlayers(const DeadPlayerSettings(report: true));
     await tester.pump();
-    expect(find.text('CS2'), findsOneWidget);
+    expect(find.text('CS2 volume'), findsOneWidget);
     expect(find.text('Default'), findsOneWidget);
-  });
-
-  testWidgets('the menu row is hidden for someone whose Rift does not tell '
-      'the call when they die', (tester) async {
-    final app = AppCubit();
-    addTearDown(app.close);
-    app.setDeadPlayers(const DeadPlayerSettings(report: true));
-    await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
-          BlocProvider<AppCubit>.value(value: app),
-          BlocProvider<LiveKitCubit>(
-            create: (_) => _StubLiveKitCubit(_call(anaReports: false)),
-          ),
-        ],
-        child: MaterialApp(
-          theme: ThemeData(extensions: [ThemeState()]),
-          home: const Scaffold(body: PersonDeadHearingMenuItem(userId: 'ana')),
-        ),
-      ),
-    );
-    expect(find.text('CS2'), findsNothing);
   });
 
   testWidgets('starts on Default, which keeps nothing for them', (

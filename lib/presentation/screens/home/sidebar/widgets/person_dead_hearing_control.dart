@@ -65,6 +65,7 @@ class PersonDeadHearingControl extends StatelessWidget {
           style: AppText.row.copyWith(color: theme.textSecondary),
         ),
         Text(
+          'Only works if they have "Know when players die" on too. '
           'Default follows Settings.',
           style: AppText.secondary.copyWith(color: theme.textTertiary),
         ),

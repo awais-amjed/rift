@@ -3087,10 +3087,11 @@ running and they are in the call (`Cs2DeadListener`).
   (`audioHeldOnArrival`). A ring that lit for a voice you could not hear
   said something that was not happening.
 - **What shows:** nothing says who tells the call; the person's menu offers
-  the choice for them (*CS2*, its submenu headed *When dead in CS2*) only
-  while yours does and theirs does too (`LiveKitState.reportsCs2`), as for
-  anyone else it changes nothing; their profile card's row likewise.
-  Settings says, on a line of its own, that a player can be right-clicked for it. While they are dead their row and tile show a red
+  the choice for them (*CS2 volume*, its submenu headed *When dead in CS2*)
+  only while yours does, whether or not theirs does: it can be chosen before
+  they play, and the submenu and the profile card's row say it works only if
+  they have it on too. Settings says, on a line of its own, that a player can
+  be right-clicked for it. While they are dead their row and tile show a red
   controller (`VoiceStatusIcon.cs2Dead`,
   in place of the grey one that says they are playing a game) and their card
   says "Dead in CS2", with "· muted for you" or "· lowered for you" while

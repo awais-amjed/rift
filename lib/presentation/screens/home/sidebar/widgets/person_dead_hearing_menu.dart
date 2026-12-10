@@ -4,25 +4,25 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/classes/dead_player_settings.dart';
 import '../../../../../data/constants.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
-import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/context_menu/context_menu_item.dart';
 import '../../../../common/context_menu/context_menu_panel.dart';
 import '../../../../common/context_menu/context_menu_submenu_item.dart';
+import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import '../../../settings/widgets/activity/cs2/dead_choice.dart';
 import '../../../settings/widgets/voice_audio/volume_row.dart';
 import 'person_dead_hearing_control.dart';
 
-/// "CS2 ›" at the foot of a person's right-click menu (#27), saying what
-/// it is on; the submenu's heading says the rest ("When dead in CS2"), as a
-/// longer row was cut off. A submenu, like "Move to", so the four choices and
+/// "CS2 volume ›" at the foot of a person's right-click menu (#27), saying
+/// what it is on; the submenu's heading says the rest ("When dead in CS2"),
+/// as a longer row was cut off. It is offered whether or not they report:
+/// the submenu says it works only if they do, which a person cannot see
+/// before the call and should be able to choose before it. A submenu, like "Move to", so the four choices and
 /// a slider do not crowd the menu itself.
 ///
-/// Shown only while this computer tells the call when you die, as you mute
-/// others for dying only if they can do the same to you (`deadVolume`), and
-/// only for someone whose Rift tells the call too (`reportsCs2`): for
-/// anyone else the choice does nothing.
+/// Shown only while this computer tells the call when you die: you mute
+/// others for dying only if they can do the same to you (`deadVolume`).
 class PersonDeadHearingMenuItem extends StatelessWidget {
   final String userId;
 
@@ -33,17 +33,14 @@ class PersonDeadHearingMenuItem extends StatelessWidget {
     final settings = context.select<AppCubit, DeadPlayerSettings>(
       (app) => app.state.deadPlayers,
     );
-    final theyReport = context.select<LiveKitCubit, bool>(
-      (call) => call.state.reportsCs2(userId),
-    );
-    if (!settings.report || !theyReport) return const SizedBox.shrink();
+    if (!settings.report) return const SizedBox.shrink();
     // Read here, not in the builder: in a sheet this row is gone by the time
     // its submenu is built in its place.
     final app = context.read<AppCubit>();
     final theme = context.read<ThemeCubit>();
     return ContextMenuSubmenuItem(
       icon: Icons.sports_esports_outlined,
-      label: 'CS2',
+      label: 'CS2 volume',
       value: PersonDeadHearingMenu.valueOf(settings, userId),
       // A submenu is its own overlay entry, outside this tree.
       submenuBuilder: (_) => MultiBlocProvider(
@@ -98,7 +95,6 @@ class PersonDeadHearingMenu extends StatelessWidget {
 
     return ContextMenuPanel(
       heading: 'When dead in CS2',
-      caption: 'Default follows Settings.',
       children: [
         ContextMenuItem(
           label: 'Default',
@@ -123,6 +119,15 @@ class PersonDeadHearingMenu extends StatelessWidget {
               ),
             ),
         ],
+        // Below the choices, wrapping: a panel's caption is one line.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+          child: Text(
+            'Only works if they have "Know when players die" on too. '
+            'Default follows Settings.',
+            style: AppText.meta.copyWith(color: theme.textTertiary),
+          ),
+        ),
       ],
     );
   }
