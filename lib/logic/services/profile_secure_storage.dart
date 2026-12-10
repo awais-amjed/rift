@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 
+import 'last_good_copy.dart';
+
 /// Seals bytes so only the person who sealed them can open them again — DPAPI
 /// on Windows ([DpapiCodec]). Throws [FormatException] when bytes do not open.
 abstract interface class SecretCodec {
@@ -81,14 +83,52 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
     await _ensureMoved();
     if (!await _file.exists()) return {};
     try {
-      return _decode(await _file.readAsBytes());
+      final sealed = await _file.readAsBytes();
+      final values = _decode(sealed);
+      // A file from before the copy, or one whose copy went missing.
+      if (!_copyChecked) {
+        _copyChecked = true;
+        if (!await _copy.exists()) await _keepCopy(sealed);
+      }
+      return values;
     } on FormatException catch (e) {
       // Not deleted, as the plugin did: set aside, so the bytes are still
-      // there for whoever can make sense of them. The app carries on as a
-      // device with no vault, which a backup or recovery key restores.
+      // there for whoever can make sense of them. The copy goes back in its
+      // place if it opens; if not, the app carries on as a device with no
+      // vault, which a backup or recovery key restores.
       debugPrint('Secure storage unreadable ($e); set aside');
       await _file.rename('${_file.path}.unreadable');
-      return {};
+      return _putCopyBack();
+    }
+  }
+
+  /// The copy of [_file] every write leaves beside it (`LastGoodCopy`):
+  /// sealed the same, so it hides nothing the file does not.
+  File get _copy => LastGoodCopy.of(_file);
+  bool _copyChecked = false;
+
+  Future<Map<String, String>> _putCopyBack() async {
+    try {
+      final sealed = await _copy.readAsBytes();
+      final values = _decode(sealed);
+      await _replace(_file, sealed);
+      debugPrint('Secure storage: the copy put back');
+      return values;
+    } on FormatException catch (e) {
+      debugPrint('Secure storage copy unreadable too ($e)');
+    } on FileSystemException {
+      // No copy.
+    }
+    return {};
+  }
+
+  /// A failed copy leaves the file, which was written, as the one place
+  /// the values are; the next start tries again.
+  Future<void> _keepCopy(Uint8List sealed) async {
+    try {
+      await _replace(_copy, sealed);
+    } on FileSystemException catch (e) {
+      debugPrint('Secure storage copy not kept: $e');
     }
   }
 
@@ -133,12 +173,18 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
   }
 
   /// Through a temporary file and a rename: a crash mid-write leaves the old
-  /// values rather than half of them. The plugin wrote in place.
+  /// values rather than half of them. The plugin wrote in place. This
+  /// profile's own file is copied as it is written.
   Future<void> _write(File file, Map<String, String> values) async {
     await file.parent.create(recursive: true);
-    final temp = File('${file.path}.tmp');
     final sealed = _codec.seal(utf8.encode(jsonEncode(values)));
-    await temp.writeAsBytes(sealed, flush: true);
+    await _replace(file, sealed);
+    if (file.path == _file.path) await _keepCopy(sealed);
+  }
+
+  static Future<void> _replace(File file, Uint8List bytes) async {
+    final temp = File('${file.path}.tmp');
+    await temp.writeAsBytes(bytes, flush: true);
     await temp.rename(file.path);
   }
 
@@ -183,6 +229,9 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
   Future<void> deleteAll({required Map<String, String> options}) =>
       _locked(() async {
         await _ensureMoved();
+        // The copy first: stopped between the two, the file is left without
+        // one, never a copy of a vault that was wiped.
+        if (await _copy.exists()) await _copy.delete();
         if (await _file.exists()) await _file.delete();
       });
 }

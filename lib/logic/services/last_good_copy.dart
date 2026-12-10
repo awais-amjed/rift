@@ -8,7 +8,9 @@ import '../helper_methods.dart';
 /// A file damaged where Rift cannot make sense of it is set aside so Rift
 /// still starts (`PreferencesFile`, `UnreadableBox`), and without a copy what
 /// it held is gone: the server list, every setting. Twice a friend's Windows
-/// PC lost one that way (Oct and Dec 2026).
+/// PC lost one that way (Oct and Dec 2026). Windows' secure storage keeps its
+/// own copy, written with every change (`ProfileSecureStorage`), since losing
+/// it loses the identity.
 class LastGoodCopy {
   const LastGoodCopy._();
 
@@ -23,8 +25,6 @@ class LastGoodCopy {
     final temp = File('${good.path}.tmp');
     try {
       await temp.writeAsBytes(await file.readAsBytes(), flush: true);
-      // Windows will not rename over a file that is there.
-      if (await good.exists()) await good.delete();
       await temp.rename(good.path);
     } catch (e) {
       HelperMethods.printDebug(

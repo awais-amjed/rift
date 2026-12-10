@@ -101,7 +101,10 @@ These properties are load-bearing:
   storage — never in HydratedBloc state. On Windows that is a DPAPI-sealed file
   in the profile's folder under Local AppData (`ProfileSecureStorage`), not the
   plugin's own file in Roaming AppData, which a domain copies to every PC the
-  person signs in to. On the Mac it is the login keychain; the Mac's dev build
+  person signs in to. Every write leaves a copy beside it, sealed the same
+  (`secure_storage.dat.good`), which goes back in place if the file's bytes
+  are ever damaged and goes with it when the vault is wiped; it is no help
+  when DPAPI itself will not open them. On the Mac it is the login keychain; the Mac's dev build
   (Rift Dev) keeps its own in a plain file in its folder instead, since without
   an Apple Team ID the keychain asks for the password after every rebuild, and
   a release build never keeps them unsealed

@@ -29,8 +29,6 @@ class UnreadableBox {
   }) async {
     final bytes = await file.readAsBytes();
     final aside = File('${file.path}.unreadable');
-    // Windows will not rename over a file that is there.
-    if (await aside.exists()) await aside.delete();
     await file.rename(aside.path);
     final own = intactRecords(bytes);
     final copy = lastGood != null && await lastGood.exists()

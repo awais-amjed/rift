@@ -138,6 +138,70 @@ void main() {
     expect(setAside.readAsBytesSync(), [1, 2, 3]);
   });
 
+  File goodCopy(String profile) => File('${local(profile).path}.good');
+
+  test('every write is kept twice, the copy sealed the same', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+    expect(goodCopy('wa').readAsBytesSync(), local('wa').readAsBytesSync());
+    await storage('wa').delete(key: 'wa.master_seed', options: options);
+    expect(goodCopy('wa').readAsBytesSync(), local('wa').readAsBytesSync());
+  });
+
+  test('a file from before the copy gets one when read', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+    goodCopy('wa').deleteSync();
+
+    await storage('wa').read(key: 'wa.master_seed', options: options);
+
+    expect(goodCopy('wa').readAsBytesSync(), local('wa').readAsBytesSync());
+  });
+
+  test('a damaged file is set aside and the copy put back', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+    local('wa').writeAsBytesSync(List.filled(64, 0));
+
+    expect(
+      await storage('wa').read(key: 'wa.master_seed', options: options),
+      'a',
+    );
+    expect(local('wa').readAsBytesSync(), goodCopy('wa').readAsBytesSync());
+    expect(File('${local('wa').path}.unreadable').lengthSync(), 64);
+  });
+
+  test('a copy that is damaged too leaves no vault, as before', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+    local('wa').writeAsBytesSync([1, 2, 3]);
+    goodCopy('wa').writeAsBytesSync([4, 5, 6]);
+
+    expect(
+      await storage('wa').read(key: 'wa.master_seed', options: options),
+      isNull,
+    );
+  });
+
+  test('wiping the device takes the copy too', () async {
+    await storage(
+      'wa',
+    ).write(key: 'wa.master_seed', value: 'a', options: options);
+
+    await storage('wa').deleteAll(options: options);
+
+    expect(local('wa').existsSync(), isFalse);
+    expect(goodCopy('wa').existsSync(), isFalse);
+    expect(
+      await storage('wa').read(key: 'wa.master_seed', options: options),
+      isNull,
+    );
+  });
+
   test('an unreadable roaming file is left as it is', () async {
     await roamingFile().parent.create(recursive: true);
     await roamingFile().writeAsBytes([9, 9, 9]);
