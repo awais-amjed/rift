@@ -161,4 +161,22 @@ void main() {
 
     expect(siblingTaps, 1);
   });
+
+  // Lower's slider lives in a submenu: a drag that overshoots the panel
+  // closed it under the pointer, and the value stopped where it left.
+  testWidgets('a press that drags out of the panel keeps it open until it '
+      'lets go', (tester) async {
+    await pump(tester);
+    final gesture = await hoverOver(tester, find.byKey(rowKey));
+    await gesture.moveTo(tester.getCenter(find.byKey(panelKey)));
+    await tester.pumpAndSettle();
+    await gesture.down(tester.getCenter(find.byKey(panelKey)));
+    await gesture.moveTo(const Offset(700, 500));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(panelKey), findsOneWidget);
+
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(panelKey), findsNothing);
+  });
 }

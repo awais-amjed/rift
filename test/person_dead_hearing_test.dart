@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/dead_player_settings.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
+import 'package:rift/presentation/common/context_menu/context_menu_sheet.dart';
 import 'package:rift/presentation/common/volume_slider.dart';
 import 'package:rift/presentation/screens/home/sidebar/widgets/person_dead_hearing_control.dart';
 import 'package:rift/presentation/screens/home/sidebar/widgets/person_dead_hearing_menu.dart';
@@ -46,6 +47,40 @@ void main() {
     );
     return app;
   }
+
+  testWidgets('opens in a phone-width sheet, where the row it hangs from '
+      'is gone by then', (tester) async {
+    final app = AppCubit();
+    addTearDown(app.close);
+    app.setDeadPlayers(const DeadPlayerSettings(report: true));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+          BlocProvider<AppCubit>.value(value: app),
+        ],
+        child: MaterialApp(
+          theme: ThemeData(extensions: [ThemeState()]),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showContextMenuSheet(
+                context,
+                const PersonDeadHearingMenuItem(userId: 'ana'),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('When dead in CS2'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Mute'), findsOneWidget);
+  });
 
   testWidgets('hidden until CS2 is set up here', (tester) async {
     await pump(tester, report: false, menu: false);

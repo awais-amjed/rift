@@ -92,14 +92,30 @@ class _ContextMenuSubmenuItemState extends State<ContextMenuSubmenuItem> {
         child: CustomSingleChildLayout(
           delegate: ContextMenuLayout(anchor: anchor),
           child: MouseRegion(
-            onEnter: (_) => _closeTimer?.cancel(),
-            onExit: (_) => _scheduleClose(),
-            child: ContextMenuScope(
-              dismiss: () {
-                _close();
-                dismissAll?.call();
-              },
-              child: carry(Builder(builder: widget.submenuBuilder)),
+            onEnter: (_) {
+              _leftWhilePressed = false;
+              _closeTimer?.cancel();
+            },
+            onExit: (_) {
+              if (_pressed) {
+                _leftWhilePressed = true;
+              } else {
+                _scheduleClose();
+              }
+            },
+            // A press that drags out of the panel, as a slider's does, holds
+            // it open until it lets go.
+            child: Listener(
+              onPointerDown: (_) => _pressed = true,
+              onPointerUp: (_) => _released(),
+              onPointerCancel: (_) => _released(),
+              child: ContextMenuScope(
+                dismiss: () {
+                  _close();
+                  dismissAll?.call();
+                },
+                child: carry(Builder(builder: widget.submenuBuilder)),
+              ),
             ),
           ),
         ),
@@ -107,6 +123,17 @@ class _ContextMenuSubmenuItemState extends State<ContextMenuSubmenuItem> {
     );
 
     overlayState.insert(_entry!);
+  }
+
+  bool _pressed = false;
+  bool _leftWhilePressed = false;
+
+  void _released() {
+    _pressed = false;
+    if (_leftWhilePressed) {
+      _leftWhilePressed = false;
+      _scheduleClose();
+    }
   }
 
   void _scheduleClose() {

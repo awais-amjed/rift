@@ -30,6 +30,10 @@ class PersonDeadHearingMenuItem extends StatelessWidget {
       (app) => app.state.deadPlayers,
     );
     if (!settings.report) return const SizedBox.shrink();
+    // Read here, not in the builder: in a sheet this row is gone by the time
+    // its submenu is built in its place.
+    final app = context.read<AppCubit>();
+    final theme = context.read<ThemeCubit>();
     return ContextMenuSubmenuItem(
       icon: Icons.sports_esports_outlined,
       label: 'When dead in CS2',
@@ -37,8 +41,8 @@ class PersonDeadHearingMenuItem extends StatelessWidget {
       // A submenu is its own overlay entry, outside this tree.
       submenuBuilder: (_) => MultiBlocProvider(
         providers: [
-          BlocProvider.value(value: context.read<AppCubit>()),
-          BlocProvider.value(value: context.read<ThemeCubit>()),
+          BlocProvider.value(value: app),
+          BlocProvider.value(value: theme),
         ],
         child: PersonDeadHearingMenu(userId: userId),
       ),

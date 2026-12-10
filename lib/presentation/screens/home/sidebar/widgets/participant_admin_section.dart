@@ -107,6 +107,11 @@ class ParticipantAdminSection extends StatelessWidget {
     if (!_showsAnything) return const SizedBox.shrink();
 
     final themeState = context.theme;
+    // Read here, not in the submenu builders: in a sheet this menu is gone
+    // by the time a submenu is built in its place.
+    final servers = context.read<ServerCubit>();
+    final theme = context.read<ThemeCubit>();
+    final members = isServerAdmin ? context.read<ServerMembersCubit>() : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,8 +155,8 @@ class ParticipantAdminSection extends StatelessWidget {
             label: 'Move to',
             submenuBuilder: (_) => MultiBlocProvider(
               providers: [
-                BlocProvider.value(value: context.read<ServerCubit>()),
-                BlocProvider.value(value: context.read<ThemeCubit>()),
+                BlocProvider.value(value: servers),
+                BlocProvider.value(value: theme),
               ],
               child: ParticipantMoveMenu(
                 userId: targetUserId,
@@ -167,9 +172,9 @@ class ParticipantAdminSection extends StatelessWidget {
               // A submenu is its own overlay entry, so it starts outside
               // this tree and has to be handed the cubits it reads.
               providers: [
-                BlocProvider.value(value: context.read<ServerCubit>()),
-                BlocProvider.value(value: context.read<ServerMembersCubit>()),
-                BlocProvider.value(value: context.read<ThemeCubit>()),
+                BlocProvider.value(value: servers),
+                BlocProvider.value(value: members!),
+                BlocProvider.value(value: theme),
               ],
               child: ParticipantRolesMenu(userId: targetUserId),
             ),
