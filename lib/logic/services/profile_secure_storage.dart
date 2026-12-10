@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 
+import '../helper_methods.dart';
 import 'last_good_copy.dart';
 
 /// Seals bytes so only the person who sealed them can open them again — DPAPI
@@ -96,7 +97,7 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
       // there for whoever can make sense of them. The copy goes back in its
       // place if it opens; if not, the app carries on as a device with no
       // vault, which a backup or recovery key restores.
-      debugPrint('Secure storage unreadable ($e); set aside');
+      _log('unreadable (${e.message}); set aside');
       await _file.rename('${_file.path}.unreadable');
       return _putCopyBack();
     }
@@ -112,10 +113,10 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
       final sealed = await _copy.readAsBytes();
       final values = _decode(sealed);
       await _replace(_file, sealed);
-      debugPrint('Secure storage: the copy put back');
+      _log('the copy put back');
       return values;
     } on FormatException catch (e) {
-      debugPrint('Secure storage copy unreadable too ($e)');
+      _log('the copy unreadable too (${e.message})');
     } on FileSystemException {
       // No copy.
     }
@@ -128,7 +129,7 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
     try {
       await _replace(_copy, sealed);
     } on FileSystemException catch (e) {
-      debugPrint('Secure storage copy not kept: $e');
+      _log('copy not kept: ${e.message}');
     }
   }
 
@@ -141,7 +142,7 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
     try {
       old = _decode(await legacy.readAsBytes());
     } on FormatException catch (e) {
-      debugPrint('Old secure storage unreadable ($e); left in place');
+      _log('old file unreadable (${e.message}); left in place');
       return;
     }
     final mine = {for (final key in _legacyKeys) key: ?old[key]};
@@ -159,9 +160,15 @@ class ProfileSecureStorage extends FlutterSecureStoragePlatform {
       }
     } on FileSystemException catch (e) {
       // This profile already has its copy; the next launch tries again.
-      debugPrint('Old secure storage not cleaned up: $e');
+      _log('old file not cleaned up: ${e.message}');
     }
   }
+
+  /// Into the app's log, which goes in bug reports: only an error's
+  /// message, since a [FormatException]'s whole text quotes what it failed
+  /// on, which here is the opened secrets.
+  static void _log(String line) =>
+      HelperMethods.printDebug('[Secure storage] $line');
 
   Map<String, String> _decode(Uint8List sealed) {
     final decoded = jsonDecode(utf8.decode(_codec.open(sealed)));
