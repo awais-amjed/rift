@@ -188,34 +188,43 @@ class DmChatHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onCall case final call?)
-                ChatHeaderButton(
-                  icon: Icons.call_outlined,
-                  tooltip: 'Start a call',
-                  onTap: call,
-                ),
-              if (onSearch case final search?)
-                MessageSearchButton(onOpen: search),
-              if (onShowPins case final show?)
-                // A Builder, so the list can hang from this button's own box.
-                Builder(
-                  builder: (button) => ChatHeaderButton(
-                    icon: Icons.push_pin_outlined,
-                    tooltip: 'Pinned messages',
-                    onTap: () => show(button),
-                  ),
-                ),
-              // On a phone back is the way out, so a close beside it would
-              // be a second button for the same thing — the rule the
-              // channel header already follows. Nothing takes the slot: a
-              // conversation's one other destination is the person, and
-              // tapping their name is how you get there.
-              if (!compact)
-                ChatHeaderButton(
-                  icon: Icons.close_rounded,
-                  tooltip: 'Close conversation',
-                  onTap: onClose,
-                ),
+              // Side by side on a phone, as in a channel's header: each is
+              // a thumb's whole target already.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: compact ? 0 : 10,
+                children: [
+                  if (onCall case final call?)
+                    ChatHeaderButton(
+                      icon: Icons.call_outlined,
+                      tooltip: 'Start a call',
+                      onTap: call,
+                    ),
+                  if (onSearch case final search?)
+                    MessageSearchButton(onOpen: search),
+                  if (onShowPins case final show?)
+                    // A Builder, so the list can hang from this button's own
+                    // box.
+                    Builder(
+                      builder: (button) => ChatHeaderButton(
+                        icon: Icons.push_pin_outlined,
+                        tooltip: 'Pinned messages',
+                        onTap: () => show(button),
+                      ),
+                    ),
+                  // On a phone back is the way out, so a close beside it would
+                  // be a second button for the same thing — the rule the
+                  // channel header already follows. Nothing takes the slot: a
+                  // conversation's one other destination is the person, and
+                  // tapping their name is how you get there.
+                  if (!compact)
+                    ChatHeaderButton(
+                      icon: Icons.close_rounded,
+                      tooltip: 'Close conversation',
+                      onTap: onClose,
+                    ),
+                ],
+              ),
             ],
           );
         },

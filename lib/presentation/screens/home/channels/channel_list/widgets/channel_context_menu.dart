@@ -28,7 +28,12 @@ import 'channel_menu_actions.dart';
 class ChannelContextMenu extends StatelessWidget {
   final Channel channel;
 
-  const ChannelContextMenu({super.key, required this.channel});
+  /// Open the channel's pinned messages. Given by a phone's channel header,
+  /// which keeps the pins here rather than in its crowded bar; null leaves
+  /// the row out.
+  final VoidCallback? onShowPins;
+
+  const ChannelContextMenu({super.key, required this.channel, this.onShowPins});
 
   /// Wraps [child] in the menu. Everyone gets one — see the class comment for
   /// why this stopped being a permission check.
@@ -64,6 +69,16 @@ class ChannelContextMenu extends StatelessWidget {
         color: context.theme.textTertiary,
       ),
       children: [
+        if (onShowPins case final show?)
+          ContextMenuItem(
+            icon: Icons.push_pin_outlined,
+            label: 'Pinned messages',
+            onTap: () {
+              // Shut first, or the pinned page opens under the sheet.
+              ContextMenuScope.of(context)?.call();
+              show();
+            },
+          ),
         // Voice channels have no messages, so there is nothing here to be
         // notified about and a menu row that did nothing would be worse than
         // no row.

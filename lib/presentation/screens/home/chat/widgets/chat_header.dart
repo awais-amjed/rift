@@ -164,35 +164,59 @@ class ChatHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (onSearch case final search?) MessageSearchButton(onOpen: search),
-          if (onShowPins case final show?)
-            // A Builder, so the list can hang from this button's own box.
-            Builder(
-              builder: (button) => ChatHeaderButton(
-                icon: Icons.push_pin_outlined,
-                tooltip: 'Pinned messages',
-                onTap: () => show(button),
-              ),
-            ),
-          if (ShowMembersButton.shows(context)) const ShowMembersButton(),
-          // On a phone back is the way out, so a close beside it would be a
-          // second button for the same thing. The channel's menu takes the
-          // slot instead: there is no sidebar row there to long-press.
-          if (compact && channel != null)
-            ChatHeaderButton(
-              icon: Icons.more_vert_rounded,
-              tooltip: 'Channel options',
-              onTap: () => showContextMenuSheet(
-                context,
-                ChannelContextMenu(channel: channel),
-              ),
-            )
-          else if (!compact)
-            ChatHeaderButton(
-              icon: Icons.close_rounded,
-              tooltip: 'Close chat',
-              onTap: () => context.read<ChannelChatCubit>().closeChannel(),
-            ),
+          // On a phone each control is a thumb's whole target already, so
+          // they sit side by side: a gap between them is only width the
+          // channel's name could have had.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: compact ? 0 : 10,
+            children: [
+              if (onSearch case final search?)
+                MessageSearchButton(onOpen: search),
+              // In the channel's menu on a phone instead: four controls
+              // left the name a third of the bar, and the pins are opened
+              // far less than search or the members.
+              if (!compact)
+                if (onShowPins case final show?)
+                  // A Builder, so the list can hang from this button's own
+                  // box.
+                  Builder(
+                    builder: (button) => ChatHeaderButton(
+                      icon: Icons.push_pin_outlined,
+                      tooltip: 'Pinned messages',
+                      onTap: () => show(button),
+                    ),
+                  ),
+              if (ShowMembersButton.shows(context)) const ShowMembersButton(),
+              // On a phone back is the way out, so a close beside it would be
+              // a second button for the same thing. The channel's menu takes
+              // the slot instead: there is no sidebar row there to
+              // long-press.
+              if (compact && channel != null)
+                ChatHeaderButton(
+                  icon: Icons.more_vert_rounded,
+                  tooltip: 'Channel options',
+                  onTap: () => showContextMenuSheet(
+                    context,
+                    ChannelContextMenu(
+                      channel: channel,
+                      // A page on a phone, so it needs no button to hang
+                      // from; the header stands in.
+                      onShowPins: switch (onShowPins) {
+                        final show? => () => show(context),
+                        null => null,
+                      },
+                    ),
+                  ),
+                )
+              else if (!compact)
+                ChatHeaderButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Close chat',
+                  onTap: () => context.read<ChannelChatCubit>().closeChannel(),
+                ),
+            ],
+          ),
         ],
       ),
     );
