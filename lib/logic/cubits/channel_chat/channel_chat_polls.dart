@@ -11,6 +11,7 @@ part of 'channel_chat_cubit.dart';
 /// Votes are counted by the server and read back as totals: nothing here, or
 /// anywhere a member can reach, learns who voted for what.
 mixin _ChannelChatPollsMixin on Cubit<ChannelChatState> {
+  MessageCacheSlot? _searchSlot(String channelId);
   Server? get _server;
   ChannelMessagesApi get _channelMessages;
   PinsPollsApi get _pinsPolls;
@@ -141,6 +142,8 @@ mixin _ChannelChatPollsMixin on Cubit<ChannelChatState> {
         inPlainChannel: plain,
         poll: PollOps.fromRow(data, body),
       );
+      final slot = _searchSlot(channelId);
+      if (slot != null) unawaited(SearchFeed.instance.messages(slot, [posted]));
       emit(
         state.copyWith(
           // Claimed already: a poll has no pending bubble, and its empty text

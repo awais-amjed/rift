@@ -17,10 +17,23 @@ mixin _DmDecryptMixin on Cubit<DmState> {
   Future<ServerIdentity> _vaultIdentityFor(Server server);
   String? get _localUserId;
 
+  /// Where the conversation with [peerId] sits in the search index: on the
+  /// server this cubit is on now, so name it before any wait.
+  MessageCacheSlot? _searchSlot(String peerId) {
+    final server = _server;
+    if (server == null) return null;
+    return MessageCacheSlot.serverDm(
+      supabaseUrl: server.supabaseUrl,
+      serverId: server.id,
+      peerId: peerId,
+    );
+  }
+
   Future<List<ChatMessage>> _decryptRows(
     String peerId,
     List<Map<String, dynamic>> rows,
   ) async {
+    final slot = _searchSlot(peerId);
     final result = <ChatMessage>[];
     for (final row in rows) {
       final message = await _decryptDmRow(
@@ -32,6 +45,8 @@ mixin _DmDecryptMixin on Cubit<DmState> {
       );
       if (message != null) result.add(message);
     }
+    // What opened, and what is locked; never a row that failed to verify.
+    if (slot != null) unawaited(SearchFeed.instance.messages(slot, result));
     return result;
   }
 

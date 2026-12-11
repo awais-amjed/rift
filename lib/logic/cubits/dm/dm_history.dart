@@ -547,6 +547,10 @@ mixin _DmHistoryMixin on Cubit<DmState>, _DmDecryptMixin {
     final row = (response.data as Map<String, dynamic>)['message'];
     if (row == null) {
       _saved.remove(messageId);
+      final slot = _searchSlot(peerId);
+      if (slot != null) {
+        unawaited(SearchFeed.instance.removed(slot, [messageId]));
+      }
       emit(
         state.copyWith(
           messages: ChatMessageOps.removeMessage(state.messages, messageId),

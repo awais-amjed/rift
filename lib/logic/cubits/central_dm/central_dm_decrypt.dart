@@ -34,6 +34,13 @@ mixin _CentralDmDecryptMixin on Cubit<CentralDmState> {
       );
       if (message != null) result.add(message);
     }
+    // What opened, and what is locked; never a row that failed to verify.
+    unawaited(
+      SearchFeed.instance.messages(
+        MessageCacheSlot.centralDm(peerId: peerId),
+        result,
+      ),
+    );
     return result;
   }
 

@@ -516,6 +516,12 @@ mixin _CentralDmHistoryMixin on Cubit<CentralDmState>, _CentralDmDecryptMixin {
     final row = (response.data as Map<String, dynamic>)['message'];
     if (row == null) {
       _saved.remove(messageId);
+      unawaited(
+        SearchFeed.instance.removed(
+          MessageCacheSlot.centralDm(peerId: peerId),
+          [messageId],
+        ),
+      );
       emit(
         state.copyWith(
           messages: ChatMessageOps.removeMessage(state.messages, messageId),

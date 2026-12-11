@@ -400,6 +400,10 @@ mixin _ChannelChatHistoryMixin
     final row = (response.data as Map<String, dynamic>)['message'];
     if (row == null) {
       _saved.remove(messageId);
+      final slot = _searchSlot(channelId);
+      if (slot != null) {
+        unawaited(SearchFeed.instance.removed(slot, [messageId]));
+      }
       _updateLive(messageId, null);
       emit(
         state.copyWith(

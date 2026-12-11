@@ -6,6 +6,7 @@ part of 'dm_cubit.dart';
 /// the message's existing attachments) and the server overwrites the envelope
 /// in place. DM key_version is always 1 — DMs don't rotate.
 mixin _DmEditMixin on Cubit<DmState> {
+  MessageCacheSlot? _searchSlot(String peerId);
   Server? get _server;
   DmsApi get _dms;
   AttachmentsApi get _attachments;
@@ -106,9 +107,14 @@ mixin _DmEditMixin on Cubit<DmState> {
     final doomed = state.messages.where((m) => m.id == messageId).firstOrNull;
     // And the server it is on, before the await.
     final attachments = _attachments;
+    final slot = _searchSlot(peerId);
 
     try {
       final response = await _dms.deleteDm(messageId: id);
+      // Gone from search even if the conversation was left meanwhile.
+      if (response.success && slot != null) {
+        unawaited(SearchFeed.instance.removed(slot, [messageId]));
+      }
       if (state.openPeerId != peerId) return;
 
       if (!response.success) {

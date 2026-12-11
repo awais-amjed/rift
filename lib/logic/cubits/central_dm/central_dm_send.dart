@@ -278,6 +278,13 @@ mixin _CentralDmSendMixin on Cubit<CentralDmState> {
         sentAt: DateTime.parse(data['created_at'] as String),
         isMine: true,
       );
+      // Searchable from the moment it is stored, here or not.
+      unawaited(
+        SearchFeed.instance.messages(
+          MessageCacheSlot.centralDm(peerId: peerId),
+          [acked],
+        ),
+      );
       // Sent from a stretch of history: added to its end, paging on from
       // there skipped everything between it and the live end. The live end
       // is where it is, so the conversation goes there instead.

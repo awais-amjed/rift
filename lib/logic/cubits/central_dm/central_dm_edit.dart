@@ -93,6 +93,15 @@ mixin _CentralDmEditMixin on Cubit<CentralDmState> {
 
     try {
       final response = await _repo.deleteDm(messageId: id);
+      // Gone from search even if the conversation was left meanwhile.
+      if (response.success) {
+        unawaited(
+          SearchFeed.instance.removed(
+            MessageCacheSlot.centralDm(peerId: peerId),
+            [messageId],
+          ),
+        );
+      }
       if (state.openPeerId != peerId) return;
 
       if (!response.success) {

@@ -6,6 +6,7 @@ part of 'dm_cubit.dart';
 /// Sending a DM (seal → upload attachments → post) and fetching attachment
 /// bytes back for rendering.
 mixin _DmSendMixin on Cubit<DmState> {
+  MessageCacheSlot? _searchSlot(String peerId);
   Server? get _server;
   DmsApi get _dms;
   AttachmentsApi get _attachments;
@@ -108,6 +109,7 @@ mixin _DmSendMixin on Cubit<DmState> {
     final attachmentsApi = _attachments;
     final peerName = state.openPeerName;
     final serverId = _readyServerId;
+    final searchSlot = _searchSlot(peerId);
     final trimmed = text.trim();
     if (trimmed.isEmpty && attachments.isEmpty) return _DmSendOutcome.notSent;
     // Where the conversation stood when this message was first sent, for
@@ -265,6 +267,10 @@ mixin _DmSendMixin on Cubit<DmState> {
         sentAt: DateTime.parse(data['created_at'] as String),
         isMine: true,
       );
+      // Searchable from the moment it is stored, here or not.
+      if (searchSlot != null) {
+        unawaited(SearchFeed.instance.messages(searchSlot, [acked]));
+      }
       unawaited(refreshConversations());
       // Away, there is nothing to swap: the next open's page has it.
       if (!open()) return _DmSendOutcome.sent;

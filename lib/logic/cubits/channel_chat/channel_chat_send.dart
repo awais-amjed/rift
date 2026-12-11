@@ -6,6 +6,7 @@ part of 'channel_chat_cubit.dart';
 ///
 /// Sending into a channel, and fetching attachment bytes back for rendering.
 mixin _ChannelChatSendMixin on Cubit<ChannelChatState> {
+  MessageCacheSlot? _searchSlot(String channelId);
   Server? get _server;
   AttachmentsApi get _attachments;
   ChannelMessagesApi get _channelMessages;
@@ -153,6 +154,7 @@ mixin _ChannelChatSendMixin on Cubit<ChannelChatState> {
     if (!_sendable || channelId == null || server == null || user == null) {
       return false;
     }
+    final searchSlot = _searchSlot(channelId);
     // Where the conversation stood when this message was first sent, for
     // telling it apart from an earlier one should its answer be lost.
     final storedAfter =
@@ -439,6 +441,10 @@ mixin _ChannelChatSendMixin on Cubit<ChannelChatState> {
         // give this sender `@all` drops it on the way in.
         mentionsAll: data['mentions_all'] == true,
       );
+      // Searchable from the moment it is stored, here or not.
+      if (searchSlot != null) {
+        unawaited(SearchFeed.instance.messages(searchSlot, [acked]));
+      }
       // Away, there is nothing to swap: the next open's page has it.
       if (!open()) return false;
       emit(

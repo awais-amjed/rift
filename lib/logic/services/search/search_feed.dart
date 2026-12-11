@@ -1,0 +1,62 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../data/classes/chat_message.dart';
+import '../../../data/classes/message_cache_slot.dart';
+import '../../../data/classes/search_doc.dart';
+import 'search_index.dart';
+import 'search_support.dart';
+
+/// What the chats hand the search index: every row they decrypt, and every
+/// message they learn went away.
+///
+/// Like the saved copy, the index is fed by the code that fetches rows
+/// (`AGENTS.md`, *A conversation's saved copy*), so a cubit calls [messages]
+/// with what its decrypt step returned — rows that opened, and locked ones,
+/// never one whose signature failed, which that step drops — and [removed]
+/// wherever it learns of a delete. Unlike the saved copy it merges, which is
+/// safe only because the catch-up tells it what was deleted while it was not
+/// looking (`SearchCatchUp`). Nothing on the web.
+class SearchFeed {
+  final SearchIndex _index;
+  final SearchSupport _support;
+
+  SearchFeed({SearchIndex? index, SearchSupport? support})
+    : _index = index ?? SearchIndex.instance,
+      _support = support ?? SearchSupport.instance;
+
+  static final SearchFeed instance = SearchFeed();
+
+  /// The feed's work, one after another in the order it was handed in. A page
+  /// waits on its support check before it writes, and a delete heard while it
+  /// waited must not run first and leave the deleted message findable.
+  Future<void> _tail = Future.value();
+
+  Future<void> _then(Future<void> Function() work) {
+    final next = _tail.then((_) => work());
+    // One failure must not stop everything queued after it.
+    _tail = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> messages(MessageCacheSlot slot, List<ChatMessage> decrypted) {
+    if (kIsWeb || decrypted.isEmpty) return Future.value();
+    // Taken now: a reset while this waits must drop the write.
+    final generation = _index.generation;
+    final docs = [
+      for (final m in decrypted)
+        if (!m.isEphemeral) SearchDoc.fromMessage(m, slot),
+    ].nonNulls.toList();
+    if (docs.isEmpty) return Future.value();
+    return _then(() async {
+      if (!await _support.allows(slot.scope)) return;
+      await _index.put(docs, generation: generation);
+    });
+  }
+
+  Future<void> removed(MessageCacheSlot slot, Iterable<String> messageIds) {
+    if (kIsWeb) return Future.value();
+    final ids = messageIds.map(int.tryParse).nonNulls.toList();
+    if (ids.isEmpty) return Future.value();
+    return _then(() => _index.remove(slot, ids));
+  }
+}

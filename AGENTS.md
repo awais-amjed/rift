@@ -173,6 +173,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   sees in a test. One that is not open is brought up to date by `SavedCopyRefresh`
   when a message rings for it. The copy is a head start that the fresh page *replaces*.
   Never merge it into live state (`ARCHITECTURE.md` §4, *Saved on the device*).
+  Message search is fed beside it: each cubit's `_decryptRows` hands what it
+  returned to `SearchFeed.messages` (opened and locked rows, never a dropped
+  one), and every place that hears of a delete calls `SearchFeed.removed`.
 
 ## Crypto rules
 

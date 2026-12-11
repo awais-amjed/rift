@@ -9,6 +9,7 @@ part of 'channel_chat_cubit.dart';
 /// in the clear is edited in the clear, and signed again: an edit never
 /// changes whether a message was encrypted, in either direction.
 mixin _ChannelChatEditMixin on Cubit<ChannelChatState> {
+  MessageCacheSlot? _searchSlot(String channelId);
   Server? get _server;
   AttachmentsApi get _attachments;
   ChannelMessagesApi get _channelMessages;
@@ -96,12 +97,13 @@ mixin _ChannelChatEditMixin on Cubit<ChannelChatState> {
         editedAt: DateTime.tryParse('${data['edited_at']}') ?? DateTime.now(),
       );
       emit(state.copyWith(messages: edited));
-      unawaited(
-        _resolveMentionNames([
-          for (final message in edited)
-            if (message.id == messageId) message,
-        ]),
-      );
+      final mine = [
+        for (final message in edited)
+          if (message.id == messageId) message,
+      ];
+      unawaited(_resolveMentionNames(mine));
+      final slot = _searchSlot(channelId);
+      if (slot != null) unawaited(SearchFeed.instance.messages(slot, mine));
     } catch (e) {
       HelperMethods.printDebug('[Chat] edit failed: $e');
       if (state.channelId == channelId) {
@@ -122,9 +124,14 @@ mixin _ChannelChatEditMixin on Cubit<ChannelChatState> {
     final doomed = state.messages.where((m) => m.id == messageId).firstOrNull;
     // And the server it is on, before the await.
     final attachments = _attachments;
+    final slot = _searchSlot(channelId);
 
     try {
       final response = await _channelMessages.deleteChatMessage(messageId: id);
+      // Gone from search even if the channel was left meanwhile.
+      if (response.success && slot != null) {
+        unawaited(SearchFeed.instance.removed(slot, [messageId]));
+      }
       if (state.channelId != channelId) return;
 
       if (!response.success) {

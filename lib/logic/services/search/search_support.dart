@@ -1,0 +1,25 @@
+import 'search_index.dart';
+
+/// Whether a server (or central) can tell this device what was deleted while
+/// it was away: answered by the catch-up (`SearchCatchUp`), which asks the
+/// server and keeps the answer in the index (`supported:<scope>`).
+///
+/// A scope never asked is **not** supported. An older server answers no, and
+/// gets no search at all: a deleted message there could stay findable on a
+/// device that was away for the delete (`docs/message-search/DESIGN.md`,
+/// *Older servers*).
+class SearchSupport {
+  final SearchIndex _index;
+
+  SearchSupport({SearchIndex? index}) : _index = index ?? SearchIndex.instance;
+
+  static final SearchSupport instance = SearchSupport();
+
+  static String keyOf(String scope) => 'supported:$scope';
+
+  Future<bool> allows(String scope) async =>
+      await _index.meta(keyOf(scope)) == 'true';
+
+  Future<void> set(String scope, bool supported) =>
+      _index.setMeta(keyOf(scope), supported ? 'true' : 'false');
+}

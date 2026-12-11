@@ -52,6 +52,7 @@ import '../../services/quote_lookup.dart';
 import '../../services/saved_conversation.dart';
 import '../../services/saved_copy_refresh.dart';
 import '../../services/sealed_open.dart';
+import '../../services/search/search_feed.dart';
 import '../../services/search/search_index.dart';
 import '../../services/sound_service.dart';
 import '../../services/window_focus_service.dart';

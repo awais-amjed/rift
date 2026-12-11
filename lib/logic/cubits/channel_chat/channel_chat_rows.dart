@@ -44,11 +44,28 @@ mixin _ChannelChatRowsMixin on Cubit<ChannelChatState> {
   /// CODE_STYLE §5.
   Future<void> refreshTalliesFor(List<ChatMessage> messages, {bool again});
 
+  /// Where [channelId]'s messages sit in the search index: on the server
+  /// open now, so name it before any wait.
+  MessageCacheSlot? _searchSlot(String channelId) {
+    final server = _server;
+    if (server == null) return null;
+    return MessageCacheSlot.channel(
+      supabaseUrl: server.supabaseUrl,
+      serverId: server.id,
+      channelId: channelId,
+    );
+  }
+
   Future<List<ChatMessage>> _decryptRows(
     String channelId,
     List<Map<String, dynamic>> rows,
   ) async {
+    // Named before the wait: the channel belongs to the server open now.
+    final slot = _searchSlot(channelId);
     final result = await _openRows(channelId, rows, _keys);
+    // What opened, and what is locked, goes to search; what failed its
+    // signature never got this far.
+    if (slot != null) unawaited(SearchFeed.instance.messages(slot, result));
     // The names these rows say, resolved in the background — see
     // [_resolveMentionNames]. Not awaited: a message must render now, and a
     // mention nobody has resolved yet draws as the text somebody typed.
