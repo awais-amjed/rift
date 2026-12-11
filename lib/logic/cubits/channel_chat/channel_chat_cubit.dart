@@ -51,6 +51,7 @@ import '../../services/link_preview_fetcher.dart';
 import '../../services/live_items.dart';
 import '../../services/mention_name_cache.dart';
 import '../../services/mentions.dart';
+import '../../services/message_around.dart';
 import '../../services/message_cache.dart';
 import '../../services/notification_ids.dart';
 import '../../services/notification_service.dart';
@@ -660,6 +661,7 @@ class ChannelChatCubit extends Cubit<ChannelChatState>
     await _saved.flush(leaving: true);
     _saved.dispose();
     await _offPage.close();
+    jumpRequests.dispose();
     await _serverSub?.cancel();
     await _vaultSub?.cancel();
     await _teardownRealtime();

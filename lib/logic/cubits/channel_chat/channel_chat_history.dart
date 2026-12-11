@@ -254,11 +254,35 @@ mixin _ChannelChatHistoryMixin
   /// history rather than at the end of a long crawl through it, and
   /// [ChannelChatState.hasNewerHistory] is what says the list is no longer
   /// the live tail.
-  Future<bool> showAround(String messageId) async {
+  Future<bool> showAround(String messageId) async =>
+      await _around(messageId) == AroundOutcome.shown;
+
+  /// Asks the open list to go to a message from outside it: the pinned list,
+  /// or [openAt]. The list takes a request and sets it back to null, and one
+  /// made before the list was built waits for it.
+  final ValueNotifier<String?> jumpRequests = ValueNotifier(null);
+
+  /// Go to [messageId] in the open conversation — a search result — and say
+  /// what was found. A message already loaded is gone to at once; one further
+  /// back is loaded with the history round it first, as [showAround] does.
+  /// The conversation is opened first, the usual way, and this follows.
+  Future<AroundOutcome> openAt(String messageId) async {
+    final outcome = await _around(messageId);
+    if (outcome == AroundOutcome.shown && !isClosed) {
+      jumpRequests.value = messageId;
+    }
+    return outcome;
+  }
+
+  /// [showAround], saying what it found. A message the server no longer has
+  /// is put right in the search index on the way ([SearchFeed.gone]).
+  Future<AroundOutcome> _around(String messageId) async {
     final channelId = state.channelId;
     final id = int.tryParse(messageId);
-    if (channelId == null || id == null) return false;
-    if (state.messages.any((m) => m.id == messageId)) return true;
+    if (channelId == null || id == null) return AroundOutcome.failed;
+    if (state.messages.any((m) => m.id == messageId)) {
+      return AroundOutcome.shown;
+    }
 
     emit(state.copyWith(isLoadingMore: true));
 
@@ -278,10 +302,10 @@ mixin _ChannelChatHistoryMixin
         limit: ChatMessageOps.windowHalf,
       ),
     ).wait;
-    if (state.channelId != channelId) return false;
+    if (state.channelId != channelId) return AroundOutcome.failed;
     if (!older.success || !newer.success) {
       emit(state.copyWith(isLoadingMore: false));
-      return false;
+      return AroundOutcome.failed;
     }
 
     final olderData = older.data as Map<String, dynamic>;
@@ -293,7 +317,7 @@ mixin _ChannelChatHistoryMixin
 
     final before = await _decryptRows(channelId, olderRows); // newest-first
     final after = await _decryptRows(channelId, newerRows);
-    if (state.channelId != channelId) return false;
+    if (state.channelId != channelId) return AroundOutcome.failed;
 
     final window = ChatMessageOps.windowAround(
       messageId,
@@ -303,7 +327,13 @@ mixin _ChannelChatHistoryMixin
     );
     if (window == null) {
       emit(state.copyWith(isLoadingMore: false));
-      return false;
+      final outcome = AroundOutcome.judge(
+        id,
+        landed: false,
+        olderRows: olderRows,
+      );
+      _noteGone(channelId, id, outcome);
+      return outcome;
     }
 
     emit(
@@ -314,7 +344,14 @@ mixin _ChannelChatHistoryMixin
         isLoadingMore: false,
       ),
     );
-    return true;
+    return AroundOutcome.shown;
+  }
+
+  void _noteGone(String channelId, int id, AroundOutcome outcome) {
+    final slot = _searchSlot(channelId);
+    if (slot == null) return;
+    final follow = _server?.devicesFollow(channelId: channelId) ?? false;
+    unawaited(SearchFeed.instance.gone(slot, id, outcome, follow: follow));
   }
 
   /// Scroll-down pagination, the mirror of [loadMoreHistory]. Only ever runs

@@ -185,6 +185,12 @@ class SearchIndex {
   Future<List<int>> sharedIds(MessageCacheSlot slot) =>
       _read((s) => s.sharedIds(slot), const []);
 
+  /// The whole text the index holds for one message, or null when it holds
+  /// none: what a result only this device has opens to, since a result
+  /// carries only a snippet.
+  Future<String?> textOf(MessageCacheSlot slot, int messageId) =>
+      _read((s) => s.textOf(slot, messageId), null);
+
   Future<List<MessageCacheSlot>> conversations() =>
       _read((s) => s.conversations(), const []);
 

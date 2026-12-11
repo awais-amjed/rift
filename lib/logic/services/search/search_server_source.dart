@@ -126,14 +126,11 @@ class _ServerSource implements CatchUpSource, BackfillSource {
   // ── Retention and rows ────────────────────────────────────
 
   @override
-  bool followsRetention(MessageCacheSlot slot) {
-    final limits = _server.limits;
-    if (slot.scope != scopes.first) return limits.devicesFollowRetention;
-    final channelId = slot.conversation.substring('channel:'.length);
-    final channel = _server.channels.where((c) => c.id == channelId);
-    return channel.firstOrNull?.devicesFollowRetention ??
-        limits.devicesFollowRetention;
-  }
+  bool followsRetention(MessageCacheSlot slot) => _server.devicesFollow(
+    channelId: slot.scope == scopes.first
+        ? slot.conversation.substring('channel:'.length)
+        : null,
+  );
 
   @override
   Future<List<ChatMessage>> decryptPage(

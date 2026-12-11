@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rift_crypto/rift_crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -42,6 +43,7 @@ import '../../services/conversation_splice.dart';
 import '../../services/dm_rows.dart';
 import '../../services/link_preview_fetcher.dart';
 import '../../services/media_store.dart';
+import '../../services/message_around.dart';
 import '../../services/message_cache.dart';
 import '../../services/new_message_notifier.dart';
 import '../../services/notification_ids.dart';
@@ -465,6 +467,7 @@ class CentralDmCubit extends Cubit<CentralDmState>
     await _saved.flush(leaving: true);
     _saved.dispose();
     await _offPage.close();
+    jumpRequests.dispose();
     PushService.instance.token.removeListener(_onPushToken);
     WindowFocusService.instance.focused.removeListener(_onFocusChanged);
     await _authSub?.cancel();

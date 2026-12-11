@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rift_crypto/rift_crypto.dart';
 import 'package:supabase/supabase.dart' show RealtimeSubscribeStatus;
@@ -44,6 +45,7 @@ import '../../services/dm_refusal.dart';
 import '../../services/dm_rows.dart';
 import '../../services/edit_refusal.dart';
 import '../../services/link_preview_fetcher.dart';
+import '../../services/message_around.dart';
 import '../../services/message_cache.dart';
 import '../../services/new_message_notifier.dart';
 import '../../services/notification_ids.dart';
@@ -388,6 +390,7 @@ class DmCubit extends Cubit<DmState>
     await _saved.flush(leaving: true);
     _saved.dispose();
     await _offPage.close();
+    jumpRequests.dispose();
     await _serverSub?.cancel();
     await _vaultSub?.cancel();
     await _teardownRealtime();

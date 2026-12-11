@@ -406,11 +406,35 @@ mixin _DmHistoryMixin on Cubit<DmState>, _DmDecryptMixin {
   /// time until it turns up — see `ChannelChatCubit.showAround` for what
   /// that cost. The reader lands on a stretch of history, and
   /// `hasNewerHistory` is what says the list is no longer the live tail.
-  Future<bool> showAround(String messageId) async {
+  Future<bool> showAround(String messageId) async =>
+      await _around(messageId) == AroundOutcome.shown;
+
+  /// Asks the open list to go to a message from outside it: the pinned list,
+  /// or [openAt]. The list takes a request and sets it back to null, and one
+  /// made before the list was built waits for it.
+  final ValueNotifier<String?> jumpRequests = ValueNotifier(null);
+
+  /// Go to [messageId] in the open conversation — a search result — and say
+  /// what was found. A message already loaded is gone to at once; one further
+  /// back is loaded with the history round it first, as [showAround] does.
+  /// The conversation is opened first, the usual way, and this follows.
+  Future<AroundOutcome> openAt(String messageId) async {
+    final outcome = await _around(messageId);
+    if (outcome == AroundOutcome.shown && !isClosed) {
+      jumpRequests.value = messageId;
+    }
+    return outcome;
+  }
+
+  /// [showAround], saying what it found. A message the server no longer has
+  /// is put right in the search index on the way ([SearchFeed.gone]).
+  Future<AroundOutcome> _around(String messageId) async {
     final peerId = state.openPeerId;
     final id = int.tryParse(messageId);
-    if (peerId == null || id == null) return false;
-    if (state.messages.any((m) => m.id == messageId)) return true;
+    if (peerId == null || id == null) return AroundOutcome.failed;
+    if (state.messages.any((m) => m.id == messageId)) {
+      return AroundOutcome.shown;
+    }
 
     emit(state.copyWith(isLoadingMore: true));
 
@@ -429,10 +453,10 @@ mixin _DmHistoryMixin on Cubit<DmState>, _DmDecryptMixin {
         limit: ChatMessageOps.windowHalf,
       ),
     ).wait;
-    if (state.openPeerId != peerId) return false;
+    if (state.openPeerId != peerId) return AroundOutcome.failed;
     if (!older.success || !newer.success) {
       emit(state.copyWith(isLoadingMore: false));
-      return false;
+      return AroundOutcome.failed;
     }
 
     final olderData = older.data as Map<String, dynamic>;
@@ -440,12 +464,11 @@ mixin _DmHistoryMixin on Cubit<DmState>, _DmDecryptMixin {
     final newerRows = (newerData['messages'] as List)
         .cast<Map<String, dynamic>>();
 
-    final before = await _decryptRows(
-      peerId,
-      (olderData['messages'] as List).cast<Map<String, dynamic>>(),
-    );
+    final olderRows = (olderData['messages'] as List)
+        .cast<Map<String, dynamic>>();
+    final before = await _decryptRows(peerId, olderRows);
     final after = await _decryptRows(peerId, newerRows);
-    if (state.openPeerId != peerId) return false;
+    if (state.openPeerId != peerId) return AroundOutcome.failed;
 
     final window = ChatMessageOps.windowAround(
       messageId,
@@ -455,7 +478,13 @@ mixin _DmHistoryMixin on Cubit<DmState>, _DmDecryptMixin {
     );
     if (window == null) {
       emit(state.copyWith(isLoadingMore: false));
-      return false;
+      final outcome = AroundOutcome.judge(
+        id,
+        landed: false,
+        olderRows: olderRows,
+      );
+      _noteGone(peerId, id, outcome);
+      return outcome;
     }
 
     emit(
@@ -466,7 +495,14 @@ mixin _DmHistoryMixin on Cubit<DmState>, _DmDecryptMixin {
         isLoadingMore: false,
       ),
     );
-    return true;
+    return AroundOutcome.shown;
+  }
+
+  void _noteGone(String peerId, int id, AroundOutcome outcome) {
+    final slot = _searchSlot(peerId);
+    if (slot == null) return;
+    final follow = _server?.devicesFollow() ?? false;
+    unawaited(SearchFeed.instance.gone(slot, id, outcome, follow: follow));
   }
 
   /// Scroll-down pagination, the mirror of [loadMoreHistory]. Only runs

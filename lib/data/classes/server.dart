@@ -272,6 +272,16 @@ class Server extends Equatable {
     );
   }
 
+  /// Whether members' devices drop what this server's retention removes, for
+  /// [channelId], or for the server's DMs when there is none. A channel's own
+  /// choice wins; one with none, or not on the list, takes the server's.
+  bool devicesFollow({String? channelId}) {
+    final channel = channelId == null
+        ? null
+        : channels.where((c) => c.id == channelId).firstOrNull;
+    return channel?.devicesFollowRetention ?? limits.devicesFollowRetention;
+  }
+
   @override
   List<Object?> get props => [
     id,

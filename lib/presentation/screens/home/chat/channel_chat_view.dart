@@ -63,16 +63,6 @@ class ChannelChatView extends StatefulWidget {
 
 class _ChannelChatViewState extends State<ChannelChatView>
     with ChatScrollLoadMore<ChannelChatView>, ChatReplyDraft<ChannelChatView> {
-  /// Where the pinned list sends the reader: set to a message id, and the
-  /// message list goes there.
-  final ValueNotifier<String?> _jumpRequests = ValueNotifier(null);
-
-  @override
-  void dispose() {
-    _jumpRequests.dispose();
-    super.dispose();
-  }
-
   @override
   void loadMoreHistory() => context.read<ChannelChatCubit>().loadMoreHistory();
 
@@ -312,7 +302,7 @@ class _ChannelChatViewState extends State<ChannelChatView>
       showPinnedMessages(
         anchor,
         load: cubit.loadPins,
-        onJump: (message) => _jumpRequests.value = message.id,
+        onJump: (message) => cubit.jumpRequests.value = message.id,
         displayNames: cubit.state.mentionNames,
         onUnpin: canPin
             ? (message) => cubit.setPinned(message, pinned: false)
@@ -680,7 +670,7 @@ class _ChannelChatViewState extends State<ChannelChatView>
               ? cubit.vote
               : null,
           onClosePoll: live ? cubit.closePoll : null,
-          jumpRequests: _jumpRequests,
+          jumpRequests: cubit.jumpRequests,
         );
       },
     );

@@ -52,15 +52,6 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
     with
         ChatScrollLoadMore<CentralDmChatView>,
         ChatReplyDraft<CentralDmChatView> {
-  /// Where the pinned list sends the reader — see `ChatMessageList.jumpRequests`.
-  final ValueNotifier<String?> _jumpRequests = ValueNotifier(null);
-
-  @override
-  void dispose() {
-    _jumpRequests.dispose();
-    super.dispose();
-  }
-
   /// Either of the two may pin in a DM, so unpinning is always offered.
   void _showPins(BuildContext context, BuildContext anchor) {
     final cubit = context.read<CentralDmCubit>();
@@ -68,7 +59,7 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
       showPinnedMessages(
         anchor,
         load: cubit.loadPins,
-        onJump: (message) => _jumpRequests.value = message.id,
+        onJump: (message) => cubit.jumpRequests.value = message.id,
         onUnpin: (message) => cubit.setPinned(message, pinned: false),
       ),
     );
@@ -406,7 +397,7 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
           ? (message) =>
                 unawaited(cubit.setPinned(message, pinned: !message.isPinned))
           : null,
-      jumpRequests: _jumpRequests,
+      jumpRequests: cubit.jumpRequests,
       // The only two people who will ever read this. Naming anyone else
       // would light up a mention that cannot reach them.
       mentionable: {

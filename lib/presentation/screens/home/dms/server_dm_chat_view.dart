@@ -61,15 +61,6 @@ class _ServerDmChatViewState extends State<ServerDmChatView>
     with
         ChatScrollLoadMore<ServerDmChatView>,
         ChatReplyDraft<ServerDmChatView> {
-  /// Where the pinned list sends the reader — see `ChatMessageList.jumpRequests`.
-  final ValueNotifier<String?> _jumpRequests = ValueNotifier(null);
-
-  @override
-  void dispose() {
-    _jumpRequests.dispose();
-    super.dispose();
-  }
-
   /// Either of the two may pin in a DM, so unpinning is always offered.
   void _showPins(BuildContext context, BuildContext anchor) {
     final cubit = context.read<DmCubit>();
@@ -77,7 +68,7 @@ class _ServerDmChatViewState extends State<ServerDmChatView>
       showPinnedMessages(
         anchor,
         load: cubit.loadPins,
-        onJump: (message) => _jumpRequests.value = message.id,
+        onJump: (message) => cubit.jumpRequests.value = message.id,
         onUnpin: (message) => cubit.setPinned(message, pinned: false),
       ),
     );
@@ -573,7 +564,7 @@ class _ServerDmChatViewState extends State<ServerDmChatView>
                   cubit.setPinned(message, pinned: !message.isPinned),
                 )
               : null,
-          jumpRequests: _jumpRequests,
+          jumpRequests: cubit.jumpRequests,
           mentionable: _mentionable(state),
           calls: state.calls,
           myId: context

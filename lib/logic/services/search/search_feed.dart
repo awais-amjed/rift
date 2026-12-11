@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/classes/chat_message.dart';
 import '../../../data/classes/message_cache_slot.dart';
 import '../../../data/classes/search_doc.dart';
+import '../message_around.dart';
 import 'search_index.dart';
 import 'search_support.dart';
 
@@ -88,6 +89,36 @@ class SearchFeed {
     final ids = messageIds.map(int.tryParse).nonNulls.toList();
     if (ids.isEmpty) return Future.value();
     return _then(() => _index.remove(slot, ids));
+  }
+
+  /// A jump to [messageId] found it gone from the server ([AroundOutcome]):
+  /// deleted, so forgotten; or past what the server keeps, so it and
+  /// everything older are kept as "Only on this device", or dropped where
+  /// the owner has devices [follow] the server's retention. Anything else
+  /// changes nothing.
+  ///
+  /// The catch-up would get there on its own for most of these, on its next
+  /// run. This is for a result opened before then, and for a reply removed
+  /// with what it answered, which leaves no record for the catch-up to read.
+  Future<void> gone(
+    MessageCacheSlot slot,
+    int messageId,
+    AroundOutcome outcome, {
+    required bool follow,
+  }) {
+    if (kIsWeb) return Future.value();
+    return switch (outcome) {
+      AroundOutcome.deleted => _then(() => _index.remove(slot, [messageId])),
+      // Nothing at or before it is left on the server, so the line sits just
+      // above it.
+      AroundOutcome.pastHistory when follow => _then(
+        () => _index.dropBelow(slot, messageId + 1),
+      ),
+      AroundOutcome.pastHistory => _then(
+        () => _index.markOnlyHere(slot, messageId + 1),
+      ),
+      _ => Future.value(),
+    };
   }
 }
 

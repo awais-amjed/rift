@@ -336,6 +336,16 @@ class SearchStore {
     );
   }
 
+  String? textOf(MessageCacheSlot slot, int messageId) {
+    final conv = _conversationId(slot);
+    if (conv == null) return null;
+    final rows = _db.select(
+      'SELECT text FROM messages WHERE conversation = ? AND message_id = ?',
+      [conv, messageId],
+    );
+    return rows.isEmpty ? null : rows.first['text'] as String;
+  }
+
   List<int> _ids(MessageCacheSlot slot, String where) {
     final conv = _conversationId(slot);
     if (conv == null) return const [];

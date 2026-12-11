@@ -147,7 +147,9 @@ class ChatMessageList extends StatefulWidget {
   final Stream<String>? quoteChanges;
 
   /// A message somebody asked to be taken to from outside the list — the
-  /// pinned list, today. The list goes there and sets this back to null.
+  /// pinned list, or a search result (`openAt` on the chat cubits). The list
+  /// goes there and sets this back to null, and takes one that was waiting
+  /// when it was built.
   final ValueNotifier<String?>? jumpRequests;
 
   /// Calls this conversation has had, woven in between the messages at the
@@ -308,6 +310,14 @@ class _ChatMessageListState extends State<ChatMessageList>
     super.initState();
     _animating = _computeAnimating();
     widget.jumpRequests?.addListener(_onJumpRequest);
+    // One asked for before this list was built — a search result opened
+    // while its conversation was still loading — is waiting already, and
+    // the rows have to be laid out before there is anywhere to go.
+    if (widget.jumpRequests?.value != null) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onJumpRequest();
+      });
+    }
   }
 
   @override
