@@ -129,11 +129,22 @@ class SearchStore {
         final conv = _conversationId(d.slot, create: true)!;
         touched.add(conv);
         final existing = _db.select(
-          'SELECT id, text FROM messages WHERE conversation = ? AND message_id = ?',
+          'SELECT id, text, locked, edited_at FROM messages '
+          'WHERE conversation = ? AND message_id = ?',
           [conv, d.messageId],
         );
         if (existing.isNotEmpty) {
           final row = existing.first;
+          // The same message, unedited, come back locked: a key that could
+          // not be read this time. What was read before still stands.
+          if (d.locked &&
+              row['locked'] == 0 &&
+              row['edited_at'] == d.editedAt?.microsecondsSinceEpoch) {
+            _db.execute('UPDATE messages SET only_here = 0 WHERE id = ?', [
+              row['id'],
+            ]);
+            continue;
+          }
           _db.execute(
             'UPDATE messages SET sender_id = ?, sender_name = ?, edited_at = ?, '
             'only_here = 0, unencrypted = ?, locked = ? WHERE id = ?',

@@ -29,6 +29,7 @@ SearchDoc _doc(
   int id,
   String text, {
   DateTime? at,
+  DateTime? edited,
   bool locked = false,
 }) => SearchDoc(
   slot: slot,
@@ -36,7 +37,7 @@ SearchDoc _doc(
   senderId: 'u',
   senderName: 'Ann',
   createdAt: at ?? DateTime.utc(2026, 1, 1).add(Duration(minutes: id)),
-  editedAt: null,
+  editedAt: edited,
   text: text,
   unencrypted: false,
   locked: locked,
@@ -111,6 +112,24 @@ void main() {
     expect(store.search('old', const SearchScope.everything()), isEmpty);
     final hit = store.search('new', const SearchScope.everything()).single;
     expect(hit.rowId, row, reason: 'an edit keeps its place');
+  });
+
+  test('a locked copy of a row held open leaves it open', () {
+    // A key read that failed makes the same row come back locked; what was
+    // read before is still what the sender said.
+    store.put([_doc(_a, 1, 'secret plans')], keep: null);
+    store.put([_doc(_a, 1, '', locked: true)], keep: null);
+    expect(_ids(store.search('plans', const SearchScope.everything())), [1]);
+    expect(store.lockedIds(_a), isEmpty);
+  });
+
+  test('a locked edit takes the place of the text it changed', () {
+    store.put([_doc(_a, 1, 'secret plans')], keep: null);
+    store.put([
+      _doc(_a, 1, '', locked: true, edited: DateTime.utc(2026, 2, 1)),
+    ], keep: null);
+    expect(store.search('plans', const SearchScope.everything()), isEmpty);
+    expect(store.lockedIds(_a), [1]);
   });
 
   test('removing what is not there does nothing', () {
