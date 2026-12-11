@@ -29,7 +29,10 @@ class SearchContent extends StatefulWidget {
 
 class _SearchContentState extends State<SearchContent> {
   SearchStats _stats = (bytes: 0, messages: 0, conversations: 0);
-  List<SearchServerRow> _rows = const [];
+
+  /// Null until the first read lands, so the tab never says there are no
+  /// servers, or that search holds nothing, while it is still asking.
+  List<SearchServerRow>? _rows;
 
   @override
   void initState() {
@@ -86,12 +89,14 @@ class _SearchContentState extends State<SearchContent> {
             stats: _stats,
             onChanged: context.read<AppCubit>().setSearchLevel,
           ),
-          const SectionDivider(),
-          const SectionTitle(label: 'On this device'),
-          const SizedBox(height: 12),
-          SearchClearRow(stats: _stats, onClear: _clear),
-          const SectionDivider(),
-          SearchServerList(rows: _rows),
+          if (_rows case final rows?) ...[
+            const SectionDivider(),
+            const SectionTitle(label: 'On this device'),
+            const SizedBox(height: 12),
+            SearchClearRow(stats: _stats, onClear: _clear),
+            const SectionDivider(),
+            SearchServerList(rows: rows),
+          ],
         ],
       ),
     );

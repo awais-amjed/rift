@@ -56,7 +56,8 @@ abstract final class SearchOverview {
   }
 
   /// Those needing an update first, as the ones to act on, then those not
-  /// asked yet, then the rest; each group in the server list's order. Rift
+  /// asked yet, then the rest; each group in the server list's order. A
+  /// server you are banned from is left out. Rift
   /// DMs come last among theirs, and only once central has answered: its
   /// answer goes with the account, so a sign-out takes the row too.
   static List<SearchServerRow> rows({
@@ -66,15 +67,18 @@ abstract final class SearchOverview {
     required bool? central,
   }) {
     final all = [
+      // Banned: the catch-up drops its scopes and asks nothing, so there
+      // is no state to show, and nothing of it is searched.
       for (final s in servers)
-        SearchServerRow(
-          server: s,
-          state: _stateOf(answers[_scopeOf(s)]),
-          messages: MessageCacheSlot.scopesOfServer(
-            s.supabaseUrl,
-            s.id,
-          ).fold(0, (sum, scope) => sum + (counts[scope] ?? 0)),
-        ),
+        if (s.user?.isBanned != true)
+          SearchServerRow(
+            server: s,
+            state: _stateOf(answers[_scopeOf(s)]),
+            messages: MessageCacheSlot.scopesOfServer(
+              s.supabaseUrl,
+              s.id,
+            ).fold(0, (sum, scope) => sum + (counts[scope] ?? 0)),
+          ),
       if (central != null)
         SearchServerRow(
           server: null,

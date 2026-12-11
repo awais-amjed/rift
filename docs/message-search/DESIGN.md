@@ -15,7 +15,8 @@ Search has to run on the device, over text the device has decrypted.
 - Search the text of messages on the device: the body, attachment file names,
   and link titles. This covers channels, server DMs and central DMs.
 - The person chooses how much history the device keeps, per conversation:
-  **newest 50** (the default), **1,000**, **2,000**, or **everything**.
+  the **newest 50** (the default), any number up to **100,000**, or
+  **everything**.
 - Choosing more downloads the older messages in the background. Only the
   searchable text is kept. Files, pictures and media are not downloaded.
 - **Deletes and edits are always followed.** A message its sender or a

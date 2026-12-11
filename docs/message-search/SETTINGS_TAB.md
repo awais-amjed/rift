@@ -35,6 +35,8 @@ servers can be searched and which need an update.
   - **Direct messages** (Rift account DMs) as a row too, shown once central
     has answered; after a sign-out the answer is dropped with the scope, so
     the row goes.
+  - A server you are banned from is left out: its catch-up asks nothing, so
+    it has no state to show.
   - A count beside the title: "1 needs an update" / "2 need an update", only
     when one does.
 
@@ -42,8 +44,8 @@ servers can be searched and which need an update.
 
 `SearchLevel` stays the name and the `searchLevel` key in `AppState`, but
 becomes a value: `keep` is a number, or null for everything. Saved as the
-number, or `"everything"`. The four old saved values read as 50, 1,000,
-2,000 and everything; anything unknown, or nothing, is 50. The index's own
+number, or `"everything"`. The four fixed values development builds saved
+read as 50, 1,000, 2,000 and everything; anything unknown, or nothing, is 50. The index's own
 level note (`SearchStore.applyLevel`) already takes any number.
 
 ## Approaches considered

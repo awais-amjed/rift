@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/message_cache_slot.dart';
 import 'package:rift/data/classes/server.dart';
+import 'package:rift/data/classes/server_user.dart';
+import 'package:rift/data/classes/user_permissions.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
 
 Server _server(String id) => Server(
@@ -61,6 +63,29 @@ void main() {
     expect(dms.messages, 7);
     expect(rows(false).first.server, isNull);
     expect(rows(false).first.state, SearchServerState.needsUpdate);
+  });
+
+  test('a server you are banned from is left out', () {
+    final banned = Server(
+      id: 'x',
+      name: 'Banned',
+      supabaseUrl: 'https://x.test',
+      token: 't',
+      user: const ServerUser(
+        id: 'me',
+        username: 'me',
+        displayName: 'Me',
+        permissions: UserPermissions(),
+        isBanned: true,
+      ),
+    );
+    final rows = SearchOverview.rows(
+      servers: [banned, a],
+      counts: const {},
+      answers: {_scope(a): true},
+      central: null,
+    );
+    expect(rows.map((r) => r.server?.id), ['a']);
   });
 
   test('counts those needing an update', () {

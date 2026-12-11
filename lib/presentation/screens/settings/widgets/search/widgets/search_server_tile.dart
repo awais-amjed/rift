@@ -27,7 +27,7 @@ class SearchServerTile extends StatelessWidget {
     );
     final detail = Text(
       _detail,
-      style: AppText.secondary.copyWith(height: 1.4, color: theme.textTertiary),
+      style: AppText.secondary.copyWith(color: theme.textTertiary),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

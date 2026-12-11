@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:intl/intl.dart';
 
 /// How much of each conversation message search keeps: its newest [keep]
 /// messages, any number from [min] to [max], or all of them
@@ -26,14 +25,10 @@ class SearchLevel extends Equatable {
 
   bool get isEverything => keep == null;
 
-  String get label => switch (keep) {
-    final n? => 'Newest ${NumberFormat.decimalPattern().format(n)}',
-    null => 'Everything',
-  };
-
-  /// Saved as the number, or `everything`. The four levels saved before any
-  /// number could be (2.4.0) still read as theirs; a save from before the
-  /// setting, or a value this build does not know, is the default.
+  /// Saved as the number, or `everything`. The four fixed levels that
+  /// development builds saved before any number could be still read as
+  /// theirs; a save from before the setting, or a value this build does not
+  /// know, is the default.
   static SearchLevel fromJson(Object? value) => switch (value) {
     final int n => SearchLevel.newest(n),
     'everything' => const SearchLevel.everything(),

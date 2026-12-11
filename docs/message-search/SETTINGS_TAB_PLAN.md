@@ -23,7 +23,7 @@
 ## Review Focus
 
 - Typing a number: no level change until Enter/blur (a trim per keystroke would delete history).
-- A saved state from 2.4.0 (`"searchLevel":"thousand"`) must read as 1,000.
+- A saved state from a development build (`"searchLevel":"thousand"`) must read as 1,000.
 - A server answering for its server scope only: the status reads the server scope (as today).
 - Phone width: the number row and quick picks wrap, nothing overflows.
 - The servers list with no servers at all: the section says so rather than an empty box.

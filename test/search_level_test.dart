@@ -79,11 +79,6 @@ void main() {
       expect(SearchLevel.fromJson(null), SearchLevel.fifty);
       expect(SearchLevel.fromJson(12.5), SearchLevel.fifty);
     });
-
-    test('reads as its number', () {
-      expect(SearchLevel.newest(1000).label, 'Newest 1,000');
-      expect(const SearchLevel.everything().label, 'Everything');
-    });
   });
 
   group('AppState', () {
@@ -106,7 +101,7 @@ void main() {
       );
     });
 
-    test('a level saved by 2.4.0 reads as its number', () {
+    test('a fixed level saved by a development build reads as its number', () {
       final json = const AppState().toJson()..['searchLevel'] = 'thousand';
       expect(AppState.fromJson(json).searchLevel, SearchLevel.newest(1000));
     });

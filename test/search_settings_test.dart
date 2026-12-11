@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -118,6 +120,102 @@ void main() {
       await tester.enterText(find.byType(EditableText), '2000');
       await tester.pump();
       expect(find.textContaining('About 7.6 MB'), findsOneWidget);
+    });
+
+    /// A host that takes each level the control asks for, as settings does.
+    Future<void> pumpLive(WidgetTester tester, SearchLevel start) {
+      picked = [];
+      var level = start;
+      return host(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) => SearchKeepControl(
+            level: level,
+            stats: stats,
+            onChanged: (next) {
+              picked.add(next);
+              setState(() => level = next);
+            },
+          ),
+        ),
+      );
+    }
+
+    testWidgets('clicking a quick pick mid-edit applies only the pick', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await pump(tester, SearchLevel.newest(1000));
+        await tester.tap(find.byType(EditableText));
+        await tester.enterText(find.byType(EditableText), '7');
+        await tester.tap(find.text('5,000'), kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        expect(picked, [SearchLevel.newest(5000)]);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('clicking Everything mid-edit applies only Everything', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await pumpLive(tester, SearchLevel.newest(5000));
+        await tester.tap(find.byType(EditableText));
+        await tester.enterText(find.byType(EditableText), '1');
+        await tester.tap(
+          find.text('Everything'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        expect(picked, [const SearchLevel.everything()]);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('the window losing focus applies nothing', (tester) async {
+      await pump(tester, SearchLevel.newest(5000));
+      await tester.enterText(find.byType(EditableText), '1');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pump();
+      expect(picked, isEmpty);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+
+    testWidgets('leaving the tab mid-edit applies what was typed', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '3000');
+      await host(tester, const SizedBox());
+      await tester.pump();
+      expect(picked, [SearchLevel.newest(3000)]);
+    });
+
+    testWidgets('pressing Newest again changes nothing', (tester) async {
+      await pump(tester, SearchLevel.newest(5000));
+      await tester.enterText(find.byType(EditableText), '');
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('Newest after Everything always starts at 1,000', (
+      tester,
+    ) async {
+      await pumpLive(tester, SearchLevel.fifty);
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      expect(picked, [
+        const SearchLevel.everything(),
+        SearchLevel.newest(1000),
+      ]);
     });
 
     testWidgets('fits a phone', (tester) async {
