@@ -23,6 +23,7 @@ import 'logic/services/app_window.dart';
 import 'logic/services/gpu_reset.dart';
 import 'logic/services/host_platform.dart';
 import 'logic/services/login_launch/login_launch.dart';
+import 'logic/services/search/search_listener.dart';
 import 'logic/services/storage_namespace.dart';
 import 'logic/services/window_focus_service.dart';
 import 'logic/services/window_fullscreen.dart';
@@ -220,10 +221,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                                     child: GpuResetListener(
                                       child: NoticeListeners(
                                         child: CentralVaultListener(
-                                          child: PipOverlay(
-                                            child: TitleBarOverlay(
-                                              child: IncomingCallOverlay(
-                                                child: child!,
+                                          child: SearchListener(
+                                            child: PipOverlay(
+                                              child: TitleBarOverlay(
+                                                child: IncomingCallOverlay(
+                                                  child: child!,
+                                                ),
                                               ),
                                             ),
                                           ),

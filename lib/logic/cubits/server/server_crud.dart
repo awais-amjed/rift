@@ -78,10 +78,13 @@ mixin _ServerCrudMixin on Cubit<ServerState> {
     // kept it out of the rail has to go with it.
     _clearServerGone(supabaseUrl: newServer.supabaseUrl, id: newServer.id);
     // And its conversations may be saved on this device again.
-    MessageCacheSlot.scopesOfServer(
+    for (final scope in MessageCacheSlot.scopesOfServer(
       newServer.supabaseUrl,
       newServer.id,
-    ).forEach(MessageCache.instance.reopenScope);
+    )) {
+      MessageCache.instance.reopenScope(scope);
+      SearchIndex.instance.reopenScope(scope);
+    }
     final updated = listed == null
         ? [...state.servers, newServer]
         : [for (final s in state.servers) s.id == newServer.id ? newServer : s];
@@ -247,6 +250,10 @@ mixin _ServerCrudMixin on Cubit<ServerState> {
       server.supabaseUrl,
       server.id,
     ).toList();
+    // At once, so a chat closing because of this saves nothing into it.
+    for (final scope in scopes) {
+      unawaited(SearchIndex.instance.forgetScope(scope));
+    }
     unawaited(() async {
       final seed = await _storage.getMasterSeed();
       if (seed == null) return;

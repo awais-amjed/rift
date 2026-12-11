@@ -52,6 +52,7 @@ import '../../services/quote_lookup.dart';
 import '../../services/saved_conversation.dart';
 import '../../services/saved_copy_refresh.dart';
 import '../../services/sealed_open.dart';
+import '../../services/search/search_index.dart';
 import '../../services/sound_service.dart';
 import '../../services/window_focus_service.dart';
 import '../app/app_cubit.dart';
@@ -182,10 +183,12 @@ class CentralDmCubit extends Cubit<CentralDmState>
   void _followSavedCopies(AuthChangeEvent event) {
     if (event == AuthChangeEvent.signedIn) {
       MessageCache.instance.reopenScope(MessageCacheSlot.centralScope);
+      SearchIndex.instance.reopenScope(MessageCacheSlot.centralScope);
       return;
     }
     if (event != AuthChangeEvent.signedOut) return;
     _saved.discard();
+    unawaited(SearchIndex.instance.forgetScope(MessageCacheSlot.centralScope));
     final seed = _seed;
     if (seed == null) return;
     unawaited(

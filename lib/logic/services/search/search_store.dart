@@ -200,8 +200,38 @@ class SearchStore {
     [slot.scope, slot.conversation],
   );
 
-  void dropScope(String scope) =>
-      _db.execute('DELETE FROM conversations WHERE scope = ?', [scope]);
+  /// Everything kept for [scope], with what the background work noted about
+  /// it: `supported:`, `since:` and each conversation's `cursor:`.
+  void dropScope(String scope) => _inTransaction(() {
+    _db.execute('DELETE FROM conversations WHERE scope = ?', [scope]);
+    _db.execute(
+      'DELETE FROM meta WHERE key IN (?, ?) '
+      'OR substr(key, 1, length(?)) = ?',
+      ['supported:$scope', 'since:$scope', 'cursor:$scope|', 'cursor:$scope|'],
+    );
+  });
+
+  /// Drops the conversations of [scope] not in [keep]: the channels a server
+  /// still lists, so a deleted channel, or a private one this member was
+  /// taken out of, goes.
+  void keepOnly(String scope, List<MessageCacheSlot> keep) {
+    final wanted = {
+      for (final slot in keep)
+        if (slot.scope == scope) slot.conversation,
+    };
+    _inTransaction(() {
+      for (final r in _db.select(
+        'SELECT id, conv FROM conversations WHERE scope = ?',
+        [scope],
+      )) {
+        if (wanted.contains(r['conv'])) continue;
+        _db.execute('DELETE FROM conversations WHERE id = ?', [r['id']]);
+        _db.execute('DELETE FROM meta WHERE key = ?', [
+          'cursor:$scope|${r['conv']}',
+        ]);
+      }
+    });
+  }
 
   /// Rows older than [oldestSurviving] were removed by the server's
   /// retention: kept, and labelled as only on this device.

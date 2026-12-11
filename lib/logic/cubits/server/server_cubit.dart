@@ -28,6 +28,7 @@ import '../../services/hydrated_keys.dart';
 import '../../services/message_cache.dart';
 import '../../services/push_service.dart';
 import '../../services/push_wake/wake_index.dart';
+import '../../services/search/search_index.dart';
 import '../../services/server_import_merge.dart';
 
 part 'server_crud.dart';

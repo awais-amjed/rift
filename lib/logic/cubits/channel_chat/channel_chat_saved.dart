@@ -181,18 +181,18 @@ mixin _ChannelChatSavedMixin on Cubit<ChannelChatState>, _ChannelChatRowsMixin {
   Future<void> _pruneSaved(Server server) async {
     final seed = _vaultCubit.state.masterSeed;
     if (seed == null) return;
-    await _messageCache.keepOnly(
-      seed,
-      MessageCacheSlot.serverScope(server.supabaseUrl, server.id),
-      [
-        for (final channel in server.channels)
-          if (channel.hasMessages)
-            MessageCacheSlot.channel(
-              supabaseUrl: server.supabaseUrl,
-              serverId: server.id,
-              channelId: channel.id,
-            ),
-      ],
-    );
+    final scope = MessageCacheSlot.serverScope(server.supabaseUrl, server.id);
+    final listed = [
+      for (final channel in server.channels)
+        if (channel.hasMessages)
+          MessageCacheSlot.channel(
+            supabaseUrl: server.supabaseUrl,
+            serverId: server.id,
+            channelId: channel.id,
+          ),
+    ];
+    // The search index too: losing a channel takes its history with it.
+    unawaited(SearchIndex.instance.keepOnly(scope, listed));
+    await _messageCache.keepOnly(seed, scope, listed);
   }
 }

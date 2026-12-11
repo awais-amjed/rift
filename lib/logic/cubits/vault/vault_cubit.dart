@@ -21,6 +21,7 @@ import '../../../logic/services/backup_merge.dart';
 import '../../../logic/services/call_clip/clip_library.dart';
 import '../../../logic/services/media_store.dart';
 import '../../../logic/services/message_cache.dart';
+import '../../../logic/services/search/search_index.dart';
 
 part 'vault_auth.dart';
 part 'vault_backup.dart';
@@ -209,6 +210,8 @@ class VaultCubit extends Cubit<VaultState>
     // So do the conversations saved on this device, which the seed going
     // away is the only key to.
     await MessageCache.instance.clear();
+    // And the search index, more of the same history under the same seed.
+    await SearchIndex.instance.clear();
     // And the clips of calls it kept, sealed under the same seed.
     await ClipLibrary.instance.wipe();
   }

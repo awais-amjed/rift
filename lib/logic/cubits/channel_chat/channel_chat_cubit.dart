@@ -63,6 +63,7 @@ import '../../services/reaction_ops.dart';
 import '../../services/saved_conversation.dart';
 import '../../services/saved_copy_refresh.dart';
 import '../../services/sealed_open.dart';
+import '../../services/search/search_index.dart';
 import '../../services/server_realtime.dart';
 import '../../services/server_topics.dart';
 import '../../services/window_focus_service.dart';
