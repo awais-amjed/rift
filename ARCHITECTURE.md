@@ -752,7 +752,8 @@ can draw a result and nothing more. Live messages, opened pages and
 rings for a conversation not open is read by the download whatever the
 conversation's notification level, at most once per conversation every two
 minutes, so a busy channel costs each device one read in that time rather than
-one a message, and a forged ring no more. Unlike the saved copy it merges,
+one a message, and a forged ring no more. Each device waits up to 30 seconds at
+random first, since every one online hears a ring at the same moment. Unlike the saved copy it merges,
 which is safe only because of the catch-up below.
 
 **How much it keeps is the person's choice**, once for all conversations: the

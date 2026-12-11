@@ -149,10 +149,12 @@ void main() {
   late List<bool> working;
 
   var clock = DateTime.utc(2026, 12, 11, 9);
+  var spreadBy = Duration.zero;
 
   SearchBackfill backfill({Future<void> Function(Duration)? wait}) =>
       SearchBackfill(
         now: () => clock,
+        spread: () => spreadBy,
         sources: _Sources(server, central),
         index: index,
         support: support,
@@ -183,6 +185,7 @@ void main() {
     central = _Source([MessageCacheSlot.centralScope], {});
     clock = DateTime.utc(2026, 12, 11, 9);
     waits = [];
+    spreadBy = Duration.zero;
     holds = [];
     working = [];
     await supportAll();
@@ -386,6 +389,33 @@ void main() {
       contains(SearchBackfill.arrivedEvery - const Duration(seconds: 30)),
     );
     expect((await ids(_a)).last, 994);
+  });
+
+  // Every online device hears the same ring at the same moment; read at
+  // once, a hundred members are a hundred reads in one second.
+  test('a ring is read after a spread of its own, not at once', () async {
+    await index.put([
+      for (var id = 951; id <= 990; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(990, null),
+    );
+    server = _Source(_scopes, {_a: 991});
+    spreadBy = const Duration(seconds: 17);
+    final worker = backfill();
+    feed.arrived(_a);
+    await worker.idle;
+    expect(waits.first, const Duration(seconds: 17));
+    expect(server.pages, hasLength(1));
+  });
+
+  test('the spread stays inside its bound', () {
+    for (var i = 0; i < 200; i++) {
+      final d = SearchBackfill.randomSpread();
+      expect(d, greaterThanOrEqualTo(Duration.zero));
+      expect(d, lessThan(SearchBackfill.arrivedSpread));
+    }
   });
 
   test('a gap longer than a page is read from the top down', () async {

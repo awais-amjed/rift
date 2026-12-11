@@ -187,7 +187,8 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   not open itself (`SavedCopyRefresh`, and every channel message that rings for
   a channel not open, whatever its notification level) calls `SearchFeed.arrived`,
   and one that gains a key calls `SearchFeed.keysArrived`, so the download reads
-  them, at most once per conversation every two minutes (`arrivedEvery`).
+  them after a random wait of up to 30 seconds (`arrivedSpread`), and at most
+  once per conversation every two minutes (`arrivedEvery`).
 
 ## Crypto rules
 

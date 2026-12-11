@@ -45,6 +45,7 @@ class SearchBackfill {
   final void Function(bool working) _onWorking;
   final Future<void> Function(Duration) _wait;
   final DateTime Function() _now;
+  final Duration Function() _spread;
 
   SearchBackfill({
     required BackfillSources sources,
@@ -52,6 +53,7 @@ class SearchBackfill {
     void Function(bool working)? onWorking,
     Future<void> Function(Duration)? wait,
     DateTime Function()? now,
+    Duration Function()? spread,
     SearchIndex? index,
     SearchSupport? support,
     SearchFeed? feed,
@@ -60,6 +62,7 @@ class SearchBackfill {
        _onWorking = onWorking ?? ((_) {}),
        _wait = wait ?? ((d) => Future<void>.delayed(d)),
        _now = now ?? DateTime.now,
+       _spread = spread ?? randomSpread,
        _index = index ?? SearchIndex.instance,
        _support = support ?? SearchSupport.instance,
        _feed = feed ?? SearchFeed.instance;
@@ -79,6 +82,17 @@ class SearchBackfill {
   /// a message. Rings are anybody's to send, so a forged flood costs the
   /// same.
   static const arrivedEvery = Duration(minutes: 2);
+
+  /// Up to how long a device waits, at random, before reading what rang:
+  /// every device online hears a ring at the same moment, and read at once
+  /// a hundred members are a hundred reads in the same second on a small
+  /// server.
+  static const arrivedSpread = Duration(seconds: 30);
+
+  static final Random _random = Random();
+
+  static Duration randomSpread() =>
+      Duration(milliseconds: _random.nextInt(arrivedSpread.inMilliseconds));
 
   /// Locked ids asked for at once.
   static const lockedAtOnce = 100;
@@ -199,19 +213,18 @@ class SearchBackfill {
     });
   }
 
-  /// [_arrived] now, or once [arrivedEvery] has passed since the last read
-  /// for [slot]: however often it rings in between, one read.
+  /// [_arrived] after a spread of this device's own ([arrivedSpread]), and
+  /// no sooner than [arrivedEvery] since the last read for [slot]: however
+  /// often it rings in between, one read.
   void _rang(MessageCacheSlot slot) {
     final key = _keyOf(slot);
     if (_owed.containsKey(key)) return;
     final last = _arrivedAt[key];
     final since = last == null ? null : _now().difference(last);
-    if (since == null || since >= arrivedEvery) {
-      _arrivedAt[key] = _now();
-      unawaited(_arrived(slot));
-      return;
-    }
-    _owed[key] = _wait(arrivedEvery - since).then((_) {
+    final due = since == null || since >= arrivedEvery
+        ? Duration.zero
+        : arrivedEvery - since;
+    _owed[key] = _wait(due + _spread()).then((_) {
       _owed.remove(key);
       if (!_running) return null;
       _arrivedAt[key] = _now();
