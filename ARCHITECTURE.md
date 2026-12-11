@@ -217,9 +217,12 @@ minutes: a phone left unlocked is not enough to destroy an account. It also
 refuses for a day after the password changes (`password_changes`), because a
 session under a day old may set a password with no emailed code; the owner is
 emailed about the change and has that day to take the account back. Every central
-row cascades from the Auth user, so the function empties the person's Storage
-folders (the backup, DM files, bug-report logs, directory icons), then deletes the
-user. Auth keeps no record of sign-ins in the database for it to leave behind
+row cascades from the Auth user but one: `dm_tombstones` keeps the account's id
+beside the other person's for up to 90 days, so that person's devices still learn
+what it took back before it went (§4, *Searching messages*). The other person's
+devices may also keep their own copies of the text, which no deletion reaches. The
+function empties the person's Storage folders (the backup, DM files, bug-report
+logs, directory icons), then deletes the user, which takes the rest with it. Auth keeps no record of sign-ins in the database for it to leave behind
 (`GOTRUE_AUDIT_LOG_DISABLE_POSTGRES`, with `central-audit-log-prune` nightly in
 case), and a backup whose account went some other way is removed by the nightly
 sweep (`orphaned_backups`). The servers on the device are untouched, since they never belonged to the
