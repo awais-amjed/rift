@@ -13,6 +13,9 @@ import 'search_store.dart';
 
 export 'search_store.dart' show SearchBounds, SearchScope;
 
+/// Over the helper budget and one job: the index's calls and the one queue
+/// that orders them.
+///
 /// The message search index, as the rest of the app sees it: every call
 /// queued in the order it was made and run on the index's own isolate
 /// (`docs/message-search/DESIGN.md`).
