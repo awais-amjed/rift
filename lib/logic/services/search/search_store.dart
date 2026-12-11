@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
 
 import '../../../data/classes/message_cache_slot.dart';
 import '../../../data/classes/search_doc.dart';
 import '../../../data/classes/search_hit.dart';
 import 'search_query.dart';
+import 'search_store_file.dart';
 
 export 'search_query.dart' show SearchBounds, SearchScope;
 
@@ -27,19 +28,22 @@ export 'search_query.dart' show SearchBounds, SearchScope;
 class SearchStore {
   static const int _schemaVersion = 1;
 
-  final Database _db;
+  final CommonDatabase _db;
 
   SearchStore._(this._db);
 
   /// Opens or creates the file at [path]. Throws if [key] does not open it.
   static SearchStore open(String path, Uint8List key) =>
-      _start(sqlite3.open(path), key, wal: true);
+      _start(openSearchFile(path), key, wal: true);
 
   /// An index in memory, for tests. Unencrypted: the cipher keys files only.
-  static SearchStore memory() =>
-      _start(sqlite3.openInMemory(), null, wal: false);
+  static SearchStore memory() => _start(openSearchMemory(), null, wal: false);
 
-  static SearchStore _start(Database db, Uint8List? key, {required bool wal}) {
+  static SearchStore _start(
+    CommonDatabase db,
+    Uint8List? key, {
+    required bool wal,
+  }) {
     try {
       if (key != null) _key(db, key);
       if (wal) db.execute('PRAGMA journal_mode = WAL');
@@ -54,7 +58,7 @@ class SearchStore {
     }
   }
 
-  static void _key(Database db, Uint8List key) {
+  static void _key(CommonDatabase db, Uint8List key) {
     // A raw key: the cipher uses it as it is, where a passphrase would be
     // stretched first, which a key from the seed has no need of (about
     // 20 ms on every open, measured Dec 11).
