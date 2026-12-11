@@ -77,7 +77,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text("Members' devices"), findsOneWidget);
+      expect(find.text("MEMBERS' DEVICES"), findsOneWidget);
       await tester.tap(find.text('Keep their copies'));
       await tester.pumpAndSettle();
       expect(find.text('Server default'), findsNothing);

@@ -44,7 +44,7 @@ class DeviceCopiesField extends StatelessWidget {
       children: [
         // Styled as [AppTextField]'s label, since it sits among them.
         Text(
-          "Members' devices",
+          "Members' devices".toUpperCase(),
           style: AppText.sectionLabel.copyWith(color: theme.textTertiary),
         ),
         const SizedBox(height: 7),

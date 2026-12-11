@@ -7,6 +7,7 @@ import 'package:rift/data/classes/search_hit.dart';
 import 'package:rift/logic/cubits/message_search/message_search_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/search_query.dart';
+import 'package:rift/presentation/common/chat/search/message_search_field.dart';
 import 'package:rift/presentation/common/chat/search/message_search_panel.dart';
 import 'package:rift/presentation/common/chat/search/search_snippet.dart';
 
@@ -106,5 +107,21 @@ void main() {
     await tester.pump();
     expect(find.text('This server needs an update for search.'), findsNothing);
     expect(find.text('Nothing found'), findsOne);
+  });
+
+  testWidgets('clearing the field keeps the caret in it', (tester) async {
+    String? last;
+    await host(
+      tester,
+      MessageSearchField(initial: 'kiwi', onChanged: (v) => last = v),
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pump();
+    expect(last, '');
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.focusNode.hasFocus, isTrue);
   });
 }

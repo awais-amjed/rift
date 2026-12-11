@@ -108,6 +108,7 @@ class _MessageSearchFieldState extends State<MessageSearchField> {
                   onTap: () {
                     _controller.clear();
                     _changed('');
+                    _focusNode.requestFocus();
                   },
                   child: Icon(
                     Icons.close_rounded,
