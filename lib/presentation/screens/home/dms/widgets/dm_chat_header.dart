@@ -10,6 +10,7 @@ import '../../../../theme/custom_colors.dart';
 import '../../../../theme/theme_context.dart';
 import '../../chat/widgets/chat_header_button.dart';
 import '../../chat/widgets/header_back_button.dart';
+import '../../chat/widgets/message_search_button.dart';
 import '../../pane_toggles/show_sidebar_button.dart';
 import 'dm_list_beside.dart';
 
@@ -50,6 +51,10 @@ class DmChatHeader extends StatelessWidget {
   /// Open the conversation's pinned messages; null hides the button.
   final void Function(BuildContext anchor)? onShowPins;
 
+  /// Open the search panel; null hides the magnifier (on the web, which
+  /// keeps no index, and before a conversation is open).
+  final void Function(BuildContext anchor)? onSearch;
+
   /// Ring the other person; null hides the button — no call to make on this
   /// tier, with this person, or while already in one with them.
   final VoidCallback? onCall;
@@ -65,6 +70,7 @@ class DmChatHeader extends StatelessWidget {
     this.onVerify,
     this.keyChanged = false,
     this.onShowPins,
+    this.onSearch,
     this.onCall,
     this.avatar,
   });
@@ -188,6 +194,8 @@ class DmChatHeader extends StatelessWidget {
                   tooltip: 'Start a call',
                   onTap: call,
                 ),
+              if (onSearch case final search?)
+                MessageSearchButton(onOpen: search),
               if (onShowPins case final show?)
                 // A Builder, so the list can hang from this button's own box.
                 Builder(

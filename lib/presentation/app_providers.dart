@@ -15,6 +15,7 @@ import '../logic/cubits/dm_call/dm_call_cubit.dart';
 import '../logic/cubits/ducking/ducking_cubit.dart';
 import '../logic/cubits/livekit/livekit_cubit.dart';
 import '../logic/cubits/media/media_cubit.dart';
+import '../logic/cubits/message_search/message_search_cubit.dart';
 import '../logic/cubits/models/models_cubit.dart';
 import '../logic/cubits/network/network_cubit.dart';
 import '../logic/cubits/notifications/server_notifications_cubit.dart';
@@ -104,6 +105,9 @@ class AppProviders extends StatelessWidget {
           create: (context) =>
               DmCubit(session: session, vaultCubit: vaultCubit),
         ),
+        // What the search panel last looked for, kept while it is closed to
+        // read a result.
+        BlocProvider(create: (_) => MessageSearchCubit()),
         BlocProvider(
           // Not lazy: a call has to ring whatever is on screen, on every
           // server, from the moment the app is up.

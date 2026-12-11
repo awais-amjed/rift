@@ -17,12 +17,12 @@ import '../../../../logic/cubits/dm/dm_cubit.dart';
 /// first line is a bug you only see as two conversations open at once. The
 /// server DM is set aside rather than just closed, so going back to the
 /// server's DMs finds it open again.
-void openCentralConversation(
+Future<void> openCentralConversation(
   BuildContext context,
   DmConversation conversation,
 ) {
   context.read<DmCubit>().setAsideConversation();
-  context.read<CentralDmCubit>().openConversation(
+  return context.read<CentralDmCubit>().openConversation(
     peerId: conversation.peerId,
     peerHandle: conversation.peerName,
     peerChatKey: conversation.peerChatPublicKey,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +40,7 @@ import '../../../common/chat/typing_indicator.dart';
 import '../../../common/loading_block.dart';
 import '../../../common/server_scope.dart';
 import '../../../theme/theme_context.dart';
+import '../message_search/show_conversation_search.dart';
 import '../mobile/widgets/mini_call_bar.dart';
 import '../profile/person/show_person_profile.dart';
 import '../reports/show_report_dialog.dart';
@@ -122,6 +124,14 @@ class _ChannelChatViewState extends State<ChannelChatView>
           onShowPins: chatState.channelId == null
               ? null
               : (anchor) => _showPins(context, anchor),
+          onSearch: switch (context.read<ChannelChatCubit>().openSlot) {
+            final slot? when !kIsWeb => (anchor) => showConversationSearch(
+              context,
+              anchor,
+              slot: slot,
+            ),
+            _ => null,
+          },
         );
         final body = Expanded(
           child: FetchingLatestOverlay(

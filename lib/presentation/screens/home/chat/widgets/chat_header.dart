@@ -20,6 +20,7 @@ import 'channel_listeners_chip.dart';
 import 'chat_header_button.dart';
 import 'chat_phone_title.dart';
 import 'header_back_button.dart';
+import 'message_search_button.dart';
 
 /// Over the widget budget and one job: a channel chat's top bar and the menu on
 /// its name.
@@ -37,7 +38,11 @@ class ChatHeader extends StatelessWidget {
   /// channel has opened there is nothing to list.
   final void Function(BuildContext anchor)? onShowPins;
 
-  const ChatHeader({super.key, this.onShowPins});
+  /// Open the search panel; null hides the magnifier (on the web, which
+  /// keeps no index, and before a conversation is open).
+  final void Function(BuildContext anchor)? onSearch;
+
+  const ChatHeader({super.key, this.onShowPins, this.onSearch});
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +164,7 @@ class ChatHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (onSearch case final search?) MessageSearchButton(onOpen: search),
           if (onShowPins case final show?)
             // A Builder, so the list can hang from this button's own box.
             Builder(

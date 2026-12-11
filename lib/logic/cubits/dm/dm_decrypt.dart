@@ -17,6 +17,12 @@ mixin _DmDecryptMixin on Cubit<DmState> {
   Future<ServerIdentity> _vaultIdentityFor(Server server);
   String? get _localUserId;
 
+  /// The open conversation as the search index names it, for searching it.
+  MessageCacheSlot? get openSlot => switch (state.openPeerId) {
+    final peer? => _searchSlot(peer),
+    null => null,
+  };
+
   /// Where the conversation with [peerId] sits in the search index: on the
   /// server this cubit is on now, so name it before any wait.
   MessageCacheSlot? _searchSlot(String peerId) {

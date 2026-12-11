@@ -6,6 +6,7 @@ import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/app_text_field.dart';
 import 'package:rift/presentation/common/chat/composer/chat_composer.dart';
+import 'package:rift/presentation/common/chat/search/message_search_field.dart';
 import 'package:rift/presentation/common/search_dropdown_field.dart';
 import 'package:rift/presentation/common/tap_to_focus.dart';
 
@@ -171,6 +172,32 @@ void main() {
     // The field debounces the query and waits out a blur before tearing down
     // its overlay; leave neither timer pending on the way out.
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('the message search field answers across its whole box', (
+    tester,
+  ) async {
+    await host(
+      tester,
+      MessageSearchField(initial: 'stream', onChanged: (_) {}),
+    );
+    await tester.pump();
+
+    final box = tester.getRect(find.byType(TapToFocus));
+    for (final point in corners(box)) {
+      // It takes focus as the panel opens; let go of it to see a tap bring
+      // it back.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.tapAt(point);
+      await tester.pump();
+      expect(focused(tester), isTrue, reason: 'tapped $point in $box');
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.pump();
+    expect(focused(tester), isTrue);
   });
 
   testWidgets('a plain field already answers across its own box', (

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,7 @@ import '../../../theme/theme_context.dart';
 import '../calls/dm_call_stage.dart';
 import '../calls/widgets/dm_call_side_chat_header.dart';
 import '../chat/widgets/chat_status_view.dart';
+import '../message_search/show_conversation_search.dart';
 import '../mobile/widgets/mini_call_bar.dart';
 import '../participants_grid/participants_grid.dart';
 import '../profile/person/show_person_profile.dart';
@@ -313,6 +315,15 @@ class _ServerDmChatViewState extends State<ServerDmChatView>
       onShowPins: state.openPeerId == null
           ? null
           : (anchor) => _showPins(context, anchor),
+      onSearch: switch (context.read<DmCubit>().openSlot) {
+        final slot? when !kIsWeb => (anchor) => showConversationSearch(
+          context,
+          anchor,
+          slot: slot,
+          label: state.openPeerName,
+        ),
+        _ => null,
+      },
       onCall: callHere || !_canCall(state)
           ? null
           : () => context.read<DmCallCubit>().startCall(

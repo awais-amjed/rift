@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/classes/friend.dart';
+import '../../../../data/classes/message_cache_slot.dart';
 import '../../../../data/classes/pending_attachment.dart';
 import '../../../../data/classes/server_limits.dart';
 import '../../../../data/enums/friendship_state.dart';
@@ -26,6 +28,7 @@ import '../../../common/loading_block.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../chat/widgets/chat_status_view.dart';
+import '../message_search/show_conversation_search.dart';
 import '../mobile/widgets/mini_call_bar.dart';
 import '../profile/person/show_person_profile.dart';
 import '../profile/person/verification/key_check_gate.dart';
@@ -151,6 +154,15 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
               onShowPins: state.openPeerId == null
                   ? null
                   : (anchor) => _showPins(context, anchor),
+              onSearch: switch (state.openPeerId) {
+                final peer? when !kIsWeb => (anchor) => showConversationSearch(
+                  context,
+                  anchor,
+                  slot: MessageCacheSlot.centralDm(peerId: peer),
+                  label: '@${state.openPeerHandle ?? ''}',
+                ),
+                _ => null,
+              },
               onClose: () => context.read<CentralDmCubit>().closeConversation(),
             ),
             Expanded(

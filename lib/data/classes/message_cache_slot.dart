@@ -55,6 +55,37 @@ class MessageCacheSlot {
   /// Every central conversation.
   static const String centralScope = 'central';
 
+  /// A central conversation.
+  bool get isCentral => scope == centralScope;
+
+  /// The server a channel or server DM is on, read back from [scope]; null
+  /// for central. The id is after the last colon, since the address has
+  /// colons of its own.
+  ({String supabaseUrl, String serverId})? get server {
+    final rest = scope.startsWith('server:')
+        ? scope.substring('server:'.length)
+        : scope.startsWith('server-dm:')
+        ? scope.substring('server-dm:'.length)
+        : null;
+    if (rest == null) return null;
+    final cut = rest.lastIndexOf(':');
+    if (cut < 0) return null;
+    return (
+      supabaseUrl: rest.substring(0, cut),
+      serverId: rest.substring(cut + 1),
+    );
+  }
+
+  /// The channel, for a channel's slot.
+  String? get channelId => conversation.startsWith('channel:')
+      ? conversation.substring('channel:'.length)
+      : null;
+
+  /// The other person, for a DM's slot.
+  String? get peerId => conversation.startsWith('dm:')
+      ? conversation.substring('dm:'.length)
+      : null;
+
   /// What the sealed file says it is, so a file moved onto another's name
   /// opens as the wrong conversation and is refused.
   String get label => '$scope|$conversation';

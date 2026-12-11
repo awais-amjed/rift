@@ -103,7 +103,8 @@ void main() {
       'lib/presentation/screens/home/mobile/switcher/switcher_server_list.dart',
       'lib/presentation/screens/home/mobile/switcher/switcher_server_row.dart',
       // Each switches to the server what it opens is on.
-      'lib/presentation/screens/home/conversation_notification_router.dart',
+      // (a pressed notification, a search result)
+      'lib/presentation/screens/home/open_conversation.dart',
       'lib/presentation/screens/home/dms/open_server_dm.dart',
       'lib/presentation/screens/home/calls/open_call_conversation.dart',
       'lib/presentation/screens/home/main_content/widgets/call_resumer.dart',

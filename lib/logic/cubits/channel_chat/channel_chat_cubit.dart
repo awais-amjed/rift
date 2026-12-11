@@ -566,6 +566,12 @@ class ChannelChatCubit extends Cubit<ChannelChatState>
   @override
   String? get openServerId => _openServerId;
 
+  /// The open channel as the search index names it, for searching it.
+  MessageCacheSlot? get openSlot => switch (state.channelId) {
+    final id? => _searchSlot(id),
+    null => null,
+  };
+
   /// The open channel's server, or null with none open.
   @override
   Server? get _server =>
