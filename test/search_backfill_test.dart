@@ -196,7 +196,10 @@ void main() {
     await backfill().server('S');
     expect(server.pages, [(slot: _a, before: null, after: null, limit: 50)]);
     expect((await ids(_a)).length, 50);
-    expect(await index.meta(SearchBackfill.cursorKey(_a)), '951');
+    expect(
+      await index.meta(SearchBackfill.cursorKey(_a)),
+      SearchBackfill.cursorValue(1000, 951),
+    );
   });
 
   test('it stops at the level\'s depth', () async {
@@ -217,7 +220,10 @@ void main() {
     await backfill().server('S');
     expect([for (final p in server.pages) p.before], [null, 151, 51]);
     expect((await ids(_a)).length, 250);
-    expect(await index.meta(SearchBackfill.cursorKey(_a)), 'done');
+    expect(
+      await index.meta(SearchBackfill.cursorKey(_a)),
+      SearchBackfill.cursorValue(250, null),
+    );
 
     final again = backfill();
     server.pages.clear();
@@ -230,7 +236,10 @@ void main() {
     await index.put([
       for (var id = 300; id <= 1000; id++) SearchDoc.fromMessage(_m(id), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), '400');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(1000, 400),
+    );
     await backfill().server('S');
     final back = [
       for (final p in server.pages)
@@ -239,21 +248,78 @@ void main() {
     expect(back.first, 400);
   });
 
-  test('with no cursor it carries on below what the chat fed', () async {
+  test('a first walk starts from the newest, whatever the chat fed', () async {
+    // A jump to an old message feeds a window far back; walking on from
+    // below what is held would skip everything between.
     index.keep = 100;
     await index.put([
-      for (var id = 951; id <= 1000; id++) SearchDoc.fromMessage(_m(id), _a)!,
+      for (var id = 401; id <= 450; id++) SearchDoc.fromMessage(_m(id), _a)!,
     ]);
     await backfill().server('S');
-    expect(server.pages.last, (slot: _a, before: 951, after: null, limit: 50));
-    expect((await ids(_a)).length, 100);
+    expect(server.pages.first, (
+      slot: _a,
+      before: null,
+      after: null,
+      limit: 100,
+    ));
+    final held = await ids(_a);
+    expect(held.where((id) => id > 900), hasLength(100));
+  });
+
+  test(
+    'a conversation empty on its first walk is read once it is not',
+    () async {
+      server = _Source(_scopes, {_a: 0});
+      final worker = backfill();
+      await worker.server('S');
+      expect(await ids(_a), isEmpty);
+      server.rows[_a] = 30;
+      clock = clock.add(const Duration(hours: 2));
+      await worker.server('S');
+      expect(await ids(_a), hasLength(30));
+    },
+  );
+
+  test('what the chat fed above the walk leaves no hole below it', () async {
+    index.keep = null;
+    server = _Source(_scopes, {_a: 300});
+    await index.put([
+      for (var id = 1; id <= 100; id++) SearchDoc.fromMessage(_m(id), _a)!,
+      // The newest page, fed as the conversation was opened.
+      for (var id = 251; id <= 300; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(100, null),
+    );
+    await backfill().server('S');
+    expect(await ids(_a), hasLength(300));
+  });
+
+  test('a walk down from the top cut off is taken up again', () async {
+    index.keep = null;
+    server = _Source(_scopes, {_a: 300});
+    await index.put([
+      for (var id = 1; id <= 100; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(100, null),
+    );
+    // The probe, the newest page, then a refusal before the next.
+    server.failOnCall = {2};
+    await backfill().server('S');
+    expect(await ids(_a), hasLength(300));
   });
 
   test('it walks forward to what is new since', () async {
     await index.put([
       for (var id = 951; id <= 990; id++) SearchDoc.fromMessage(_m(id), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(990, null),
+    );
     await backfill().server('S');
     expect(server.pages.first, (
       slot: _a,
@@ -268,7 +334,10 @@ void main() {
     await index.put([
       for (var id = 1; id <= 10; id++) SearchDoc.fromMessage(_m(id), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(10, null),
+    );
     await backfill().server('S');
     expect(server.pages[1], (slot: _a, before: null, after: null, limit: 50));
     final held = await ids(_a);
@@ -281,7 +350,10 @@ void main() {
     await index.put([
       for (var id = 951; id <= 1000; id++) SearchDoc.fromMessage(_m(id), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(1000, null),
+    );
     await backfill().server('S');
     expect(server.pages, isEmpty);
   });
@@ -400,7 +472,10 @@ void main() {
       for (var id = 951; id <= 1000; id++)
         SearchDoc.fromMessage(_m(id, locked: id.isEven), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(1000, null),
+    );
     expect(await index.lockedIds(_a), hasLength(25));
     final worker = backfill();
     feed.keysArrived(_a);
@@ -417,7 +492,10 @@ void main() {
       for (var id = 951; id <= 1000; id++)
         SearchDoc.fromMessage(_m(id, locked: id == 960), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(1000, null),
+    );
     server.lockedNow = {960};
     final worker = backfill();
     await worker.server('S');
@@ -433,7 +511,10 @@ void main() {
       for (var id = 951; id <= 1000; id++)
         SearchDoc.fromMessage(_m(id, locked: id == 960), _a)!,
     ]);
-    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(1000, null),
+    );
     server.lockedNow = {960};
     final worker = backfill();
     await worker.server('S');

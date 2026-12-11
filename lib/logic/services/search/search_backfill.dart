@@ -27,10 +27,12 @@ export 'backfill_source.dart';
 /// game, a phone on mobile data or a low battery), and says while it has
 /// work ([_onWorking]) so the game watcher can look.
 ///
-/// Each conversation keeps a cursor in the index (`cursor:<scope>|<conv>`):
-/// the oldest id fetched going back, or `done` at the start. A level change
-/// clears the cursors (`SearchLevel`), since a trim leaves them below what
-/// is held.
+/// Each conversation keeps a cursor in the index (`cursor:<scope>|<conv>`,
+/// [cursorValue]): the stretch the download has walked, from the newest id
+/// it read down from to the oldest it reached. Where it stands is never
+/// taken from the ids held: the chat feeds the newest page, and a jump to
+/// an old message a window far back, and walking on from either left holes
+/// for good. A level change clears the cursors (`SearchLevel`).
 class SearchBackfill {
   final BackfillSources _sources;
   final SearchIndex _index;
@@ -81,6 +83,12 @@ class SearchBackfill {
       'cursor:${slot.scope}|${slot.conversation}';
 
   static const _done = 'done';
+
+  /// What [cursorKey] holds: the stretch the download has walked, from
+  /// [top] down to [bottom] (null once it reached the start). A [top] of
+  /// null is a conversation nothing has been read from yet.
+  static String cursorValue(int? top, int? bottom) =>
+      '${bottom ?? _done}|${top ?? ''}';
 
   bool _running = false;
   StreamSubscription<BackfillWanted>? _wanted;
@@ -169,7 +177,7 @@ class SearchBackfill {
       _enqueue('new:${_keyOf(slot)}', () async {
         final source = _sources.backfillFor(slot);
         if (source == null || !await _support.allows(slot.scope)) return;
-        if ((await _index.bounds(slot)).newest == null) {
+        if ((await _walked(slot)).top == null) {
           await _backward(source, slot);
         } else {
           await _forward(source, slot, null);
@@ -185,26 +193,44 @@ class SearchBackfill {
 
   // ── The walks ─────────────────────────────────────────────
 
-  /// What is newer than the newest row held. A page or less is read forward;
-  /// more than that is read from the newest down until it meets what is
-  /// held, or the level's depth, so a long absence never reads a gap the
-  /// level would trim away.
+  Future<({int? top, int? bottom})> _walked(MessageCacheSlot slot) async {
+    final value = await _index.meta(cursorKey(slot)) ?? '';
+    final at = value.indexOf('|');
+    if (at < 0) return (top: null, bottom: null);
+    return (
+      top: int.tryParse(value.substring(at + 1)),
+      bottom: int.tryParse(value.substring(0, at)),
+    );
+  }
+
+  Future<void> _walk(MessageCacheSlot slot, int? top, int? bottom) =>
+      _setMeta(cursorKey(slot), cursorValue(top, bottom));
+
+  /// What is newer than the top of the walk. A page or less is read
+  /// forward; more than that is read from the newest down until it meets
+  /// the walk, or the level's depth, so a long absence never reads a gap
+  /// the level would trim away. Cut off on the way down, the top stays
+  /// where it was, and the next pass reads down again.
   Future<void> _forward(
     BackfillSource source,
     MessageCacheSlot slot,
     int? listedNewest,
   ) async {
-    final newest = (await _index.bounds(slot)).newest;
-    if (newest == null) return;
-    if (listedNewest != null && listedNewest <= newest) return;
+    final walked = await _walked(slot);
+    final top = walked.top;
+    if (top == null) return;
+    if (listedNewest != null && listedNewest <= top) return;
     final probe = await _fetch(
-      () => source.page(slot, afterId: newest, limit: pageSize),
+      () => source.page(slot, afterId: top, limit: pageSize),
     );
     if (!probe.hasMore) {
       await _put(source, slot, probe.rows);
+      final high = _highest(probe.rows);
+      if (high != null) await _walk(slot, high, walked.bottom);
       return;
     }
     int? before;
+    int? newTop;
     var fetched = 0;
     while (true) {
       final keep = _index.keep;
@@ -214,35 +240,54 @@ class SearchBackfill {
       );
       await _put(source, slot, [
         for (final row in page.rows)
-          if ((_idOf(row) ?? 0) > newest) row,
+          if ((_idOf(row) ?? 0) > top) row,
       ]);
+      newTop ??= _highest(page.rows);
       fetched += page.rows.length;
       final low = _lowest(page.rows);
-      if (low == null || !page.hasMore || low <= newest + 1) return;
-      if (keep != null && fetched >= keep) return;
+      if (low == null || !page.hasMore || low <= top + 1) {
+        // Met the walk: one stretch again, from the new top.
+        await _walk(slot, newTop ?? top, walked.bottom);
+        return;
+      }
+      if (keep != null && fetched >= keep) {
+        // The level's depth before meeting it: what is below is trimmed
+        // away, and the walk is this stretch now.
+        await _walk(slot, newTop, low);
+        return;
+      }
       before = low;
     }
   }
 
-  /// Older pages, from the cursor (or below the oldest row held), until the
-  /// level's depth or the start.
+  /// Older pages, down from the bottom of the walk, until the level's depth
+  /// or the start. A conversation nothing has been read from yet is read
+  /// from its newest message.
   Future<void> _backward(BackfillSource source, MessageCacheSlot slot) async {
-    final key = cursorKey(slot);
     while (true) {
-      final cursor = await _index.meta(key);
-      if (cursor == _done) return;
-      final held = await _index.bounds(slot);
+      final walked = await _walked(slot);
       final keep = _index.keep;
-      if (keep != null && held.count >= keep) return;
-      final before = int.tryParse(cursor ?? '') ?? held.oldest;
-      final limit = keep == null ? pageSize : min(pageSize, keep - held.count);
+      int? before;
+      var limit = keep == null ? pageSize : min(pageSize, keep);
+      if (walked.top != null) {
+        if (walked.bottom == null) return;
+        final held = (await _index.bounds(slot)).count;
+        if (keep != null && held >= keep) return;
+        before = walked.bottom;
+        if (keep != null) limit = min(pageSize, keep - held);
+      }
       final page = await _fetch(
         () => source.page(slot, beforeId: before, limit: limit),
       );
       await _put(source, slot, page.rows);
       final low = _lowest(page.rows);
-      await _setMeta(key, low == null || !page.hasMore ? _done : '$low');
-      if (low == null || !page.hasMore) return;
+      final atStart = low == null || !page.hasMore;
+      await _walk(
+        slot,
+        walked.top ?? _highest(page.rows),
+        atStart ? null : low,
+      );
+      if (atStart) return;
     }
   }
 
@@ -391,6 +436,15 @@ class SearchBackfill {
   static int? _idOf(Map<String, dynamic> row) {
     final id = row['id'];
     return id is int ? id : int.tryParse('$id');
+  }
+
+  static int? _highest(List<Map<String, dynamic>> rows) {
+    int? high;
+    for (final row in rows) {
+      final id = _idOf(row);
+      if (id != null && (high == null || id > high)) high = id;
+    }
+    return high;
   }
 
   static int? _lowest(List<Map<String, dynamic>> rows) {
