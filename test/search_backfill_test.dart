@@ -357,6 +357,37 @@ void main() {
     expect((await ids(_a)).last, 1000);
   });
 
+  test('rings for one conversation are read at most once per window', () async {
+    await index.put([
+      for (var id = 951; id <= 990; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(
+      SearchBackfill.cursorKey(_a),
+      SearchBackfill.cursorValue(990, null),
+    );
+    server = _Source(_scopes, {_a: 991});
+    final worker = backfill();
+    feed.arrived(_a);
+    await worker.idle;
+    expect(server.pages, hasLength(1));
+    expect((await ids(_a)).last, 991);
+
+    // A busy channel: three more rings inside the window are one read,
+    // made when the window ends.
+    server.rows[_a] = 994;
+    clock = clock.add(const Duration(seconds: 30));
+    feed.arrived(_a);
+    feed.arrived(_a);
+    feed.arrived(_a);
+    await worker.idle;
+    expect(server.pages, hasLength(2));
+    expect(
+      waits,
+      contains(SearchBackfill.arrivedEvery - const Duration(seconds: 30)),
+    );
+    expect((await ids(_a)).last, 994);
+  });
+
   test('a gap longer than a page is read from the top down', () async {
     await index.put([
       for (var id = 1; id <= 10; id++) SearchDoc.fromMessage(_m(id), _a)!,

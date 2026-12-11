@@ -74,6 +74,12 @@ class SearchBackfill {
   /// What rings in between is read as it rings ([SearchFeed.arrived]).
   static const passEvery = Duration(hours: 1);
 
+  /// How often a conversation that rang is read: a message there rings
+  /// every device, so a busy channel is read once a window by each, not once
+  /// a message. Rings are anybody's to send, so a forged flood costs the
+  /// same.
+  static const arrivedEvery = Duration(minutes: 2);
+
   /// Locked ids asked for at once.
   static const lockedAtOnce = 100;
 
@@ -115,14 +121,30 @@ class SearchBackfill {
   /// may have come while the app was closed.
   final Set<String> _lockedAsked = {};
 
-  /// Finishes when nothing is queued.
-  Future<void> get idle => _loop ?? Future.value();
+  /// When each conversation that rang was last read for it, and the read
+  /// owed for one that rang again inside [arrivedEvery].
+  final Map<String, DateTime> _arrivedAt = {};
+  final Map<String, Future<void>> _owed = {};
+
+  /// Finishes when nothing is queued or owed.
+  Future<void> get idle async {
+    while (true) {
+      final owed = [..._owed.values];
+      if (owed.isNotEmpty) {
+        await Future.wait(owed);
+        continue;
+      }
+      final loop = _loop;
+      if (loop == null) return;
+      await loop;
+    }
+  }
 
   void start() {
     if (_running || kIsWeb) return;
     _running = true;
     _wanted = _feed.wanted.listen((w) {
-      unawaited(w.keys ? _keysArrived(w.slot) : _arrived(w.slot));
+      w.keys ? unawaited(_keysArrived(w.slot)) : _rang(w.slot);
     });
   }
 
@@ -134,6 +156,7 @@ class SearchBackfill {
       job.finish();
     }
     _queue.clear();
+    _arrivedAt.clear();
   }
 
   /// A whole pass over [serverId]'s conversations, unless one ended within
@@ -173,6 +196,26 @@ class SearchBackfill {
         next++;
       }
       if (_passedIn == _index.generation) _passed[key] = _now();
+    });
+  }
+
+  /// [_arrived] now, or once [arrivedEvery] has passed since the last read
+  /// for [slot]: however often it rings in between, one read.
+  void _rang(MessageCacheSlot slot) {
+    final key = _keyOf(slot);
+    if (_owed.containsKey(key)) return;
+    final last = _arrivedAt[key];
+    final since = last == null ? null : _now().difference(last);
+    if (since == null || since >= arrivedEvery) {
+      _arrivedAt[key] = _now();
+      unawaited(_arrived(slot));
+      return;
+    }
+    _owed[key] = _wait(arrivedEvery - since).then((_) {
+      _owed.remove(key);
+      if (!_running) return null;
+      _arrivedAt[key] = _now();
+      return _arrived(slot);
     });
   }
 

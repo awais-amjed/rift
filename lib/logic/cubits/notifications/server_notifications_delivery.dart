@@ -45,6 +45,22 @@ mixin _DeliveryMixin
       return;
     }
 
+    // Search reads it whatever the level says: a channel left at its default,
+    // mentions only, would otherwise wait for the hourly pass. The open
+    // channel is fed as it arrives, focused or not.
+    if (serverId != _openServerId || channelId != _openChannelId) {
+      final server = _serverById(serverId);
+      if (server != null) {
+        SearchFeed.instance.arrived(
+          MessageCacheSlot.channel(
+            supabaseUrl: server.supabaseUrl,
+            serverId: serverId,
+            channelId: channelId,
+          ),
+        );
+      }
+    }
+
     // Named on the row's word, like the ring: the badge it adds is put right
     // by the next count if the word was false.
     final mentioned = _rowNamesMe(serverId, row);

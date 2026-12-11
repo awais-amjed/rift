@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../data/apis/members_api.dart';
 import '../../../data/apis/unread_api.dart';
+import '../../../data/classes/message_cache_slot.dart';
 import '../../../data/classes/server.dart';
 import '../../../data/enums/app_sound.dart';
 import '../../../data/enums/home_surface.dart';
@@ -16,6 +17,7 @@ import '../../services/notification_ids.dart';
 import '../../services/notification_service.dart';
 import '../../services/per_server_map.dart';
 import '../../services/read_marks.dart';
+import '../../services/search/search_feed.dart';
 import '../../services/server_realtime.dart';
 import '../../services/server_topics.dart';
 import '../../services/sound_service.dart';

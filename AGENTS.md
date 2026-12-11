@@ -184,8 +184,10 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   made while the app was closed) and `SearchBackfill` (the background download)
   call too: a new way of opening rows goes there, never beside it, or search and
   the chat can disagree about a forgery. A path that learns of new rows it does
-  not open itself (`SavedCopyRefresh`) calls `SearchFeed.arrived`, and one that
-  gains a key calls `SearchFeed.keysArrived`, so the download reads them.
+  not open itself (`SavedCopyRefresh`, and every channel message that rings for
+  a channel not open, whatever its notification level) calls `SearchFeed.arrived`,
+  and one that gains a key calls `SearchFeed.keysArrived`, so the download reads
+  them, at most once per conversation every two minutes (`arrivedEvery`).
 
 ## Crypto rules
 
