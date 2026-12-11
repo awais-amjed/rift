@@ -77,19 +77,13 @@ class AppModal extends StatelessWidget {
   final bool staysDialogOnPhone;
 
   /// Shows a phone a page rather than a card: the screen edge to edge, an
-  /// arrow for the way back, the title set large, and only the commit in the
-  /// footer. For a step in a flow — adding a server — where each step is a
+  /// arrow for the way back with the title beside it, and only the commit in
+  /// the footer. For a step in a flow — adding a server — where each step is a
   /// place you move between rather than a box over the app.
   ///
   /// When a page has more than one action, the first is taken to be the way
   /// back and is left to the arrow; a single action is the way back itself.
   final bool pageOnPhone;
-
-  /// A [pageOnPhone] page's title beside its arrow, at a header's size, as a
-  /// chat's and settings' are, rather than set large on a line of its own.
-  /// For a page that is a tool rather than a step — search, whose field is
-  /// the thing to reach — where the large title only pushes it down.
-  final bool titleBesideBack;
 
   /// Renders as the body of a **bottom sheet** on a phone: a grabber, the
   /// header, and content only as tall as it needs to be, up to
@@ -128,7 +122,6 @@ class AppModal extends StatelessWidget {
     this.maxHeight,
     this.staysDialogOnPhone = false,
     this.pageOnPhone = false,
-    this.titleBesideBack = false,
     this.sheetOnPhone = false,
     this.onBack,
     this.closable = true,

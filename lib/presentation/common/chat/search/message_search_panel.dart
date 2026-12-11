@@ -118,7 +118,6 @@ class MessageSearchPanel extends StatelessWidget {
       return AppModal(
         title: 'Search',
         pageOnPhone: true,
-        titleBesideBack: true,
         maxWidth: width,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

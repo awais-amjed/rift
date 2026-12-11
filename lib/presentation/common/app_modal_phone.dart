@@ -165,60 +165,43 @@ extension _AppModalPhone on AppModal {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (titleBesideBack)
-                SizedBox(
-                  height: context.layoutMode.paneHeaderHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      spacing: 10,
-                      children: [
-                        backButton,
-                        Expanded(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.panelTitle.copyWith(
-                              color: themeState.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: backButton,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+              // The title beside the arrow, as a chat's and settings' are.
+              // It was set large on a line of its own under the arrow, which
+              // pushed what the page is for down the screen (Dec 12 2026).
+              SizedBox(
+                height: context.layoutMode.paneHeaderHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    spacing: 10,
                     children: [
-                      Text(
-                        title,
-                        style: AppText.modalPageTitle.copyWith(
-                          color: themeState.textPrimary,
+                      backButton,
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.panelTitle.copyWith(
+                            color: themeState.textPrimary,
+                          ),
                         ),
                       ),
-                      if (subtitle != null)
-                        Text(
-                          subtitle!,
-                          style: AppText.body.copyWith(
-                            color: themeState.textTertiary,
-                          ),
-                        ),
                     ],
                   ),
                 ),
-              ],
+              ),
+              // Under the bar rather than in it: it is often a sentence, and
+              // a bar's one line would cut it off.
+              if (subtitle != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                  child: Text(
+                    subtitle!,
+                    style: AppText.body.copyWith(
+                      color: themeState.textTertiary,
+                    ),
+                  ),
+                ),
               Expanded(
                 child:
                     body ??
