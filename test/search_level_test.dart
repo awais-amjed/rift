@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/message_cache_slot.dart';
 import 'package:rift/data/classes/search_doc.dart';
-import 'package:rift/data/enums/search_level.dart';
+import 'package:rift/data/classes/search_level.dart';
 import 'package:rift/logic/cubits/app/app_cubit.dart';
 import 'package:rift/logic/services/search/search_backfill.dart';
 import 'package:rift/logic/services/search/search_index.dart';
@@ -42,22 +42,47 @@ List<SearchDoc> _docs(MessageCacheSlot slot, int count) => [
 
 void main() {
   group('SearchLevel', () {
-    test('keeps 50, 1000, 2000 or everything', () {
+    test('keeps a number, or everything', () {
       expect(SearchLevel.fifty.keep, 50);
-      expect(SearchLevel.thousand.keep, 1000);
-      expect(SearchLevel.twoThousand.keep, 2000);
-      expect(SearchLevel.everything.keep, isNull);
+      expect(SearchLevel.newest(1234).keep, 1234);
+      expect(const SearchLevel.everything().keep, isNull);
+    });
+
+    test('a number outside 50 to 100,000 is held to it', () {
+      expect(SearchLevel.newest(10).keep, 50);
+      expect(SearchLevel.newest(0).keep, 50);
+      expect(SearchLevel.newest(200000).keep, 100000);
+    });
+
+    test('the four levels saved before any number reads as theirs', () {
+      expect(SearchLevel.fromJson('fifty'), SearchLevel.newest(50));
+      expect(SearchLevel.fromJson('thousand'), SearchLevel.newest(1000));
+      expect(SearchLevel.fromJson('twoThousand'), SearchLevel.newest(2000));
+      expect(
+        SearchLevel.fromJson('everything'),
+        const SearchLevel.everything(),
+      );
     });
 
     test('each level reads back as itself', () {
-      for (final level in SearchLevel.values) {
-        expect(SearchLevel.fromString(level.toJson()), level);
+      for (final level in [
+        SearchLevel.fifty,
+        SearchLevel.newest(777),
+        const SearchLevel.everything(),
+      ]) {
+        expect(SearchLevel.fromJson(level.toJson()), level);
       }
     });
 
     test('a value this build does not know is the default', () {
-      expect(SearchLevel.fromString('ten'), SearchLevel.fifty);
-      expect(SearchLevel.fromString(null), SearchLevel.fifty);
+      expect(SearchLevel.fromJson('ten'), SearchLevel.fifty);
+      expect(SearchLevel.fromJson(null), SearchLevel.fifty);
+      expect(SearchLevel.fromJson(12.5), SearchLevel.fifty);
+    });
+
+    test('reads as its number', () {
+      expect(SearchLevel.newest(1000).label, 'Newest 1,000');
+      expect(const SearchLevel.everything().label, 'Everything');
     });
   });
 
@@ -67,11 +92,23 @@ void main() {
     });
 
     test('a level survives a JSON round-trip', () {
-      const state = AppState(searchLevel: SearchLevel.twoThousand);
+      final state = AppState(searchLevel: SearchLevel.newest(3500));
+      final json = jsonDecode(jsonEncode(state.toJson()));
+      expect(AppState.fromJson(json).searchLevel, SearchLevel.newest(3500));
+    });
+
+    test('everything survives a JSON round-trip', () {
+      const state = AppState(searchLevel: SearchLevel.everything());
+      final json = jsonDecode(jsonEncode(state.toJson()));
       expect(
-        AppState.fromJson(state.toJson()).searchLevel,
-        SearchLevel.twoThousand,
+        AppState.fromJson(json).searchLevel,
+        const SearchLevel.everything(),
       );
+    });
+
+    test('a level saved by 2.4.0 reads as its number', () {
+      final json = const AppState().toJson()..['searchLevel'] = 'thousand';
+      expect(AppState.fromJson(json).searchLevel, SearchLevel.newest(1000));
     });
 
     test('a state saved before the setting existed keeps 50', () {
@@ -209,7 +246,7 @@ void main() {
     test('measured bytes per message times conversations times the level', () {
       const stats = (bytes: 100000, messages: 100, conversations: 4);
       expect(SearchEstimate.bytesFor(SearchLevel.fifty, stats), 200000);
-      expect(SearchEstimate.bytesFor(SearchLevel.thousand, stats), 4000000);
+      expect(SearchEstimate.bytesFor(SearchLevel.newest(1000), stats), 4000000);
     });
 
     test('an empty index guesses 700 bytes a message', () {
@@ -219,9 +256,12 @@ void main() {
 
     test('everything has no estimate', () {
       const stats = (bytes: 100000, messages: 100, conversations: 4);
-      expect(SearchEstimate.bytesFor(SearchLevel.everything, stats), isNull);
       expect(
-        SearchEstimate.label(SearchLevel.everything, stats),
+        SearchEstimate.bytesFor(const SearchLevel.everything(), stats),
+        isNull,
+      );
+      expect(
+        SearchEstimate.label(const SearchLevel.everything(), stats),
         'depends on history',
       );
     });

@@ -96,7 +96,7 @@ AppState _$AppStateFromJson(Map<String, dynamic> json) => AppState(
   linkPreviewsEnabled: json['linkPreviewsEnabled'] as bool? ?? true,
   searchLevel: json['searchLevel'] == null
       ? SearchLevel.fifty
-      : SearchLevel.fromString(json['searchLevel'] as String?),
+      : SearchLevel.fromJson(json['searchLevel']),
   showOfflineChip: json['showOfflineChip'] as bool? ?? true,
   gpuScreenCapture: json['gpuScreenCapture'] as bool? ?? true,
   betaUpdates: json['betaUpdates'] as bool?,

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../../data/enums/search_level.dart';
+import '../../../../../../data/classes/search_level.dart';
 import '../../../../../../logic/services/search/search_index.dart';
 import '../../../../../common/app_dropdown.dart';
 import '../../../../../common/setting_row.dart';
@@ -33,7 +33,12 @@ class SearchLevelRow extends StatelessWidget {
         child: AppDropdown<SearchLevel>(
           value: level,
           options: [
-            for (final choice in SearchLevel.values)
+            for (final choice in [
+              SearchLevel.fifty,
+              SearchLevel.newest(1000),
+              SearchLevel.newest(2000),
+              const SearchLevel.everything(),
+            ])
               AppDropdownOption(
                 value: choice,
                 label: choice.label,

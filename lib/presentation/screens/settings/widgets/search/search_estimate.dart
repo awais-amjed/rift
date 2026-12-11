@@ -1,4 +1,4 @@
-import '../../../../../data/enums/search_level.dart';
+import '../../../../../data/classes/search_level.dart';
 import '../../../../../logic/services/byte_format.dart';
 import '../../../../../logic/services/search/search_index.dart';
 

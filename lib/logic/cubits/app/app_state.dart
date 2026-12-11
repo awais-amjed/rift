@@ -107,7 +107,7 @@ class AppState extends Equatable {
   final bool linkPreviewsEnabled;
 
   /// How much of each conversation message search keeps on this device.
-  @JsonKey(fromJson: SearchLevel.fromString)
+  @JsonKey(fromJson: SearchLevel.fromJson)
   final SearchLevel searchLevel;
 
   /// Whether the title bar says "No internet". On by default; a machine whose

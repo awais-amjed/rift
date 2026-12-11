@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/classes/message_cache_slot.dart';
-import '../../../../../data/enums/search_level.dart';
+import '../../../../../data/classes/search_level.dart';
 import '../../../../../data/repositories/session_repository.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/services/search/search_index.dart';
