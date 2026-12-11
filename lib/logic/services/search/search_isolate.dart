@@ -38,11 +38,19 @@ class SearchHost {
     _path = null;
   }
 
+  /// Each file tried on its own, so one held open (a scanner, on Windows)
+  /// does not keep the rest; the first failure is answered after.
   static void _delete(String path) {
+    Object? failed;
     for (final suffix in const ['', '-wal', '-shm', '-journal']) {
-      final file = File('$path$suffix');
-      if (file.existsSync()) file.deleteSync();
+      try {
+        final file = File('$path$suffix');
+        if (file.existsSync()) file.deleteSync();
+      } catch (e) {
+        failed ??= e;
+      }
     }
+    if (failed != null) throw failed;
   }
 }
 

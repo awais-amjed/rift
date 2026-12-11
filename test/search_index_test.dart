@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/message_cache_slot.dart';
 import 'package:rift/data/classes/search_doc.dart';
@@ -75,6 +77,29 @@ void main() {
     });
     await Future.wait([f1, f2, f3, f4]);
     expect(order, ['put', 'search:1', 'remove', 'search:0']);
+  });
+
+  // A reset must go on to the clips and the fresh state whatever the index
+  // does: secure storage is already gone by then.
+  test('clear answers even when the wipe throws', () async {
+    final broken = SearchIndex(
+      runner: _ThrowingRunner(),
+      path: () async => '${dir.path}/broken.db',
+    );
+    await expectLater(broken.clear(), completes);
+  });
+
+  test('clear answers when the index never does', () {
+    fakeAsync((async) {
+      final stuck = SearchIndex(
+        runner: _SilentRunner(),
+        path: () async => '${dir.path}/stuck.db',
+      );
+      var done = false;
+      stuck.clear().then((_) => done = true);
+      async.elapse(SearchIndex.clearWithin + const Duration(seconds: 1));
+      expect(done, isTrue);
+    });
   });
 
   test('clear wipes, and a write queued behind it lands nowhere', () async {
@@ -210,4 +235,24 @@ void main() {
     await iso.clear();
     expect(await iso.search('wall', const SearchScope.everything()), isEmpty);
   });
+}
+
+/// A runner whose every job fails, as a wipe does on Windows when a scanner
+/// holds the file.
+class _ThrowingRunner implements SearchRunner {
+  @override
+  Future<T> run<T>(T Function(SearchHost host) op) =>
+      Future.error(const FileSystemException('held'));
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// A runner whose isolate has died: nothing it is sent is ever answered.
+class _SilentRunner implements SearchRunner {
+  @override
+  Future<T> run<T>(T Function(SearchHost host) op) => Completer<T>().future;
+
+  @override
+  Future<void> dispose() async {}
 }

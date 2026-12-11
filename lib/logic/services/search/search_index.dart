@@ -91,15 +91,28 @@ class SearchIndex {
     }
   }
 
+  /// How long [clear] waits on the index before going on without it.
+  static const clearWithin = Duration(seconds: 10);
+
   /// Deletes the index, and keeps nothing more until a seed is adopted: a
   /// vault reset.
   Future<void> clear() {
     _seed = null;
     _generation++;
     if (kIsWeb) return Future.value();
+    // Never throws and never waits for good: a reset goes on to the clips and
+    // the fresh state after this, and secure storage is already gone by then.
+    // A file left behind is sealed under the old seed, which will not open it
+    // for the next one, so it is deleted when that one is adopted.
     return _inTurn(() async {
-      final path = await _path();
-      await _runner.run(_wipeJob(path));
+      try {
+        final path = await _path();
+        await _runner.run(_wipeJob(path)).timeout(clearWithin);
+      } catch (e) {
+        HelperMethods.printDebug(
+          '[SearchIndex] clear failed: ${e.runtimeType}',
+        );
+      }
     });
   }
 
