@@ -164,6 +164,66 @@ void main() {
     expect(snippet.text.toPlainText(), '@Mac Final icon');
   });
 
+  testWidgets('on a phone the field and the count keep off the edges', (
+    tester,
+  ) async {
+    // The page gives its body no padding, and the field ran edge to edge
+    // with "3 results" cut off at the right (Dec 12, on a phone).
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SearchHit hit(int id) => SearchHit(
+      slot: _slot,
+      messageId: id,
+      senderId: 'u',
+      senderName: 'Cara',
+      createdAt: DateTime.utc(2026, 12, 7),
+      snippet: '${SearchHit.markStart}icon${SearchHit.markEnd} test',
+      onlyHere: false,
+      unencrypted: false,
+      rowId: id,
+    );
+    final cubit = MessageSearchCubit(
+      search: (_, _, {limit = 50, beforeRowId}) async => [
+        for (var id = 1; id <= 3; id++) hit(id),
+      ],
+    )..openIn(SearchScope.conversation(_slot));
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+          BlocProvider<ServerMembersCubit>(
+            create: (_) =>
+                ServerMembersCubit(session: SessionRepository(), serverId: 'S'),
+          ),
+          BlocProvider.value(value: cubit),
+        ],
+        child: MaterialApp(
+          home: MessageSearchPanel(
+            choices: [
+              (label: '#random', scope: SearchScope.conversation(_slot)),
+              (label: 'This server', scope: const SearchScope.everything()),
+              (label: 'Everywhere', scope: const SearchScope.everything()),
+            ],
+            whereOf: (_) => null,
+            onOpen: (_) {},
+            asPage: true,
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'icon');
+    await tester.pump(MessageSearchCubit.debounce);
+    await tester.pump();
+
+    final field = tester.getRect(find.byType(MessageSearchField));
+    expect(field.left, greaterThanOrEqualTo(12));
+    expect(field.right, lessThanOrEqualTo(390 - 12));
+    final count = tester.getRect(find.text('3 results'));
+    expect(count.right, lessThanOrEqualTo(390 - 12));
+  });
+
   testWidgets('clearing the field keeps the caret in it', (tester) async {
     String? last;
     await host(

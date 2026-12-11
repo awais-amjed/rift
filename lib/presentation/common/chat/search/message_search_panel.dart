@@ -59,8 +59,10 @@ class MessageSearchPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<MessageSearchCubit>();
     final top = Padding(
+      // A page gives its body no padding of its own; 16 lines the field up
+      // with the results' rows (6 round the list, 10 in each row).
       padding: asPage
-          ? const EdgeInsets.only(bottom: 10)
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 10)
           : const EdgeInsets.fromLTRB(12, 12, 12, 10),
       child: Column(
         spacing: 10,
