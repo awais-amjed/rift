@@ -21,7 +21,25 @@ mixin _CentralDmDecryptMixin on Cubit<CentralDmState> {
   static String _context(String a, String b) =>
       MessageEnvelope.conversationContext(a, b);
 
+  /// Rows fetched from central, opened, and fed to search.
   Future<List<ChatMessage>> _decryptRows(
+    String peerId,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    final result = await _openRows(peerId, rows);
+    // What opened, and what is locked; never a row that failed to verify.
+    unawaited(
+      SearchFeed.instance.messages(
+        MessageCacheSlot.centralDm(peerId: peerId),
+        result,
+      ),
+    );
+    return result;
+  }
+
+  /// Rows opened without feeding search: a saved copy's, which can still
+  /// hold a message deleted since it was saved.
+  Future<List<ChatMessage>> _openRows(
     String peerId,
     List<Map<String, dynamic>> rows,
   ) async {
@@ -34,13 +52,6 @@ mixin _CentralDmDecryptMixin on Cubit<CentralDmState> {
       );
       if (message != null) result.add(message);
     }
-    // What opened, and what is locked; never a row that failed to verify.
-    unawaited(
-      SearchFeed.instance.messages(
-        MessageCacheSlot.centralDm(peerId: peerId),
-        result,
-      ),
-    );
     return result;
   }
 

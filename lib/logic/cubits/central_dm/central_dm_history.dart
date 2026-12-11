@@ -180,10 +180,8 @@ mixin _CentralDmHistoryMixin on Cubit<CentralDmState>, _CentralDmDecryptMixin {
       },
     );
     if (saved == null || state.openPeerId != peerId) return;
-    final messages = await _decryptRows(
-      peerId,
-      SavedConversation.rowsOf(saved),
-    );
+    // Not fed to search: the copy may hold what was deleted since.
+    final messages = await _openRows(peerId, SavedConversation.rowsOf(saved));
     if (state.openPeerId != peerId ||
         state.chatStatus != DmChatStatus.loading) {
       return;

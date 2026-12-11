@@ -29,11 +29,24 @@ mixin _DmDecryptMixin on Cubit<DmState> {
     );
   }
 
+  /// Rows fetched from the server, opened, and fed to search.
   Future<List<ChatMessage>> _decryptRows(
     String peerId,
     List<Map<String, dynamic>> rows,
   ) async {
     final slot = _searchSlot(peerId);
+    final result = await _openRows(peerId, rows);
+    // What opened, and what is locked; never a row that failed to verify.
+    if (slot != null) unawaited(SearchFeed.instance.messages(slot, result));
+    return result;
+  }
+
+  /// Rows opened without feeding search: a saved copy's, which can still
+  /// hold a message deleted since it was saved.
+  Future<List<ChatMessage>> _openRows(
+    String peerId,
+    List<Map<String, dynamic>> rows,
+  ) async {
     final result = <ChatMessage>[];
     for (final row in rows) {
       final message = await _decryptDmRow(
@@ -45,8 +58,6 @@ mixin _DmDecryptMixin on Cubit<DmState> {
       );
       if (message != null) result.add(message);
     }
-    // What opened, and what is locked; never a row that failed to verify.
-    if (slot != null) unawaited(SearchFeed.instance.messages(slot, result));
     return result;
   }
 
