@@ -8,8 +8,7 @@ import '../theme/app_shadows.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_context.dart';
 import './scroll_lane.dart';
-import 'context_menu/text_field_context_menu.dart';
-import 'tap_to_focus.dart';
+import 'search_field/search_pill.dart';
 
 /// Over the widget budget and one job: a search field and the results it drops
 /// beneath itself, which open, update and close with the field.
@@ -186,79 +185,18 @@ class _SearchDropdownFieldState<T> extends State<SearchDropdownField<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final themeState = context.theme;
-    return CompositedTransformTarget(
-      link: _link,
-      child: _buildField(themeState),
-    );
+    return CompositedTransformTarget(link: _link, child: _buildField());
   }
 
-  /// The whole field focuses, magnifier and padding, magnifier included — the text
-  /// itself is only about half its height, and the icon reads as part of the
-  /// field to everyone who is not looking at the widget tree.
-  Widget _buildField(ThemeState themeState) {
-    return TapToFocus(focusNode: _focusNode, child: _buildFieldBox(themeState));
-  }
-
-  Widget _buildFieldBox(ThemeState themeState) {
-    return Container(
-      // The shared field height: this is a field, and at its own 32 it sat
-      // shorter than the rows beneath it and under a thumb's minimum.
-      height: K.fieldHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: themeState.bgHover,
-        borderRadius: BorderRadius.circular(K.radiusRow),
-        border: Border.all(
-          color: _focusNode.hasFocus
-              ? themeState.primary.withValues(alpha: 0.55)
-              : themeState.borderPrimary,
-        ),
-      ),
-      child: Row(
-        spacing: 8,
-        children: [
-          Icon(
-            Icons.search_rounded,
-            size: K.iconRow,
-            color: themeState.textQuaternary,
-          ),
-          Expanded(
-            child: TextField(
-              contextMenuBuilder: TextFieldContextMenu.builder,
-              controller: _controller,
-              focusNode: _focusNode,
-              style: AppText.secondary.copyWith(color: themeState.textPrimary),
-              cursorColor: themeState.primary,
-              cursorWidth: 1.5,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: widget.hintText,
-                hintStyle: AppText.secondary.copyWith(
-                  color: themeState.textQuaternary,
-                ),
-              ),
-            ),
-          ),
-          if (_controller.text.isNotEmpty)
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: _dismiss,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: K.iconInline,
-                  color: themeState.textQuaternary,
-                ),
-              ),
-            ),
-        ],
-      ),
+  Widget _buildField() {
+    // The shared field height: this is a field, and at its own 32 it sat
+    // shorter than the rows beneath it and under a thumb's minimum.
+    return SearchPill(
+      controller: _controller,
+      focusNode: _focusNode,
+      hint: widget.hintText,
+      onClear: _dismiss,
+      onInset: true,
     );
   }
 

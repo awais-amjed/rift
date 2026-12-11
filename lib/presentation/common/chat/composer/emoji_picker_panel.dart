@@ -8,9 +8,9 @@ import '../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../theme/app_motion.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
-import '../../context_menu/text_field_context_menu.dart';
 import '../../loading_dots.dart';
 import '../../scroll_lane.dart';
+import '../../search_field/search_text_field.dart';
 import '../../tap_to_focus.dart';
 import 'emoji_category_button.dart';
 import 'emoji_picker_cell.dart';
@@ -196,26 +196,11 @@ class _EmojiPickerPanelState extends State<EmojiPickerPanel> {
             color: themeState.textQuaternary,
           ),
           Expanded(
-            child: TextField(
-              contextMenuBuilder: TextFieldContextMenu.builder,
+            child: SearchTextField(
               controller: _searchController,
               focusNode: _searchFocus,
+              hint: 'Search emoji',
               onChanged: _onSearch,
-              style: AppText.secondary.copyWith(color: themeState.textPrimary),
-              cursorColor: themeState.primary,
-              cursorWidth: 1.5,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: 'Search emoji',
-                hintStyle: AppText.secondary.copyWith(
-                  color: themeState.textQuaternary,
-                ),
-              ),
             ),
           ),
         ],

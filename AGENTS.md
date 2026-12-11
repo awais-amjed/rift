@@ -338,6 +338,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   `SharedBackdrop` (round the frosted glass over one picture, each piece a
   `BackdropFilter.grouped`, so they blur one copy of it; what paints later gets its own),
   `AppDropdown` (a choice from a list — never Material's `DropdownButton`),
+  `SearchPill` (a search box: magnifier, text, clear cross) or `SearchTextField` (its text alone,
+  for a search that is a row of a panel) — never a bare `TextField` beside a magnifier, which takes
+  no size from the theme (`test/search_field_size_test.dart`),
   `RisingPanel` (a volume's track standing up over its speaker on hover, drawn in the overlay —
   never a track sliding out sideways, which pushes the controls beside it), `ViewerActions` (Save
   and Close on a dark pill, over a picture or video opened in the window). Avatar gradients come

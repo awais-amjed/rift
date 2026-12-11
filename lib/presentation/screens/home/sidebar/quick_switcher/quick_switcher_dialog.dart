@@ -13,8 +13,8 @@ import '../../../../../logic/cubits/channel_chat/channel_chat_cubit.dart';
 import '../../../../../logic/cubits/server/server_cubit.dart';
 import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../../logic/services/channel_search.dart';
-import '../../../../common/context_menu/text_field_context_menu.dart';
 import '../../../../common/scroll_lane.dart';
+import '../../../../common/search_field/search_text_field.dart';
 import '../../../../common/server_scope.dart';
 import '../../../../common/tap_to_focus.dart';
 import '../../../../theme/app_shadows.dart';
@@ -199,28 +199,15 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
           Expanded(
             child: Focus(
               onKeyEvent: _onKey,
-              child: TextField(
-                contextMenuBuilder: TextFieldContextMenu.builder,
+              child: SearchTextField(
                 controller: _controller,
                 focusNode: _focusNode,
                 autofocus: true,
                 onChanged: (_) => setState(() => _highlighted = 0),
                 onSubmitted: (_) => _openHighlighted(),
-                style: AppText.body.copyWith(color: themeState.textPrimary),
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                  hintText: widget.onSearchMessages == null
-                      ? 'Jump to a channel…'
-                      : 'Jump to a channel or search…',
-                  hintStyle: AppText.body.copyWith(
-                    color: themeState.textQuaternary,
-                  ),
-                ),
+                hint: widget.onSearchMessages == null
+                    ? 'Jump to a channel…'
+                    : 'Jump to a channel or search…',
               ),
             ),
           ),
