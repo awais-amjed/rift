@@ -174,6 +174,13 @@ class ChannelKeyring with _KeyringSealingMixin {
     return data?[publishedChatKeyIsNew] == true;
   }
 
+  /// Whether the last [absorbNewVersions] got an answer from the server.
+  /// Its own answer is whether a key was gained, which is false as well for
+  /// a member who holds none; a reader that must not take "could not ask"
+  /// for "no key" (the search index) asks this.
+  bool get lastAskAnswered => _lastAskAnswered;
+  bool _lastAskAnswered = false;
+
   /// Pick up key versions sealed to this member since the channel was opened,
   /// and answer whether there were any.
   ///
@@ -205,6 +212,7 @@ class ChannelKeyring with _KeyringSealingMixin {
     String? serverId,
     bool sealBots = false,
   }) async {
+    _lastAskAnswered = false;
     // A ring loaded for another channel is not this one's to add to.
     if (_channelId != null && _channelId != channelId) return false;
     final load = _load;
@@ -216,6 +224,7 @@ class ChannelKeyring with _KeyringSealingMixin {
 
     final response = await _keysOn(server.id).getChannelKey(channelId);
     if (!response.success) return false;
+    _lastAskAnswered = true;
 
     final data = response.data as Map<String, dynamic>;
     final version = data['current_version'] as int;

@@ -155,6 +155,12 @@ class _ServerSource implements CatchUpSource, BackfillSource {
         crypto: _crypto,
       );
       await ring.absorbNewVersions(channelId, serverId: _server.id);
+      if (!ring.lastAskAnswered) {
+        // Not "no key": opened without one, every row would be stored
+        // locked. Asked again on the next try.
+        _rings.remove(channelId);
+        throw const ChangesUnavailable('key read failed');
+      }
     }
     final channel = _server.channels.where((c) => c.id == channelId);
     return ChannelRows.open(
