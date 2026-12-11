@@ -220,6 +220,22 @@ void main() {
       expect(stats.bytes, greaterThan(0));
     });
 
+    test('counts each scope\'s messages', () async {
+      final other = MessageCacheSlot.channel(
+        supabaseUrl: 'https://t.test',
+        serverId: 'T',
+        channelId: 'c',
+      );
+      await index.put(_docs(_a, 3));
+      await index.put(_docs(_b, 2));
+      await index.put(_docs(other, 4));
+      expect(await index.countsByScope(), {_a.scope: 5, other.scope: 4});
+    });
+
+    test('an empty index counts nothing', () async {
+      expect(await index.countsByScope(), isEmpty);
+    });
+
     test('clearing history empties it and opens it again', () async {
       await index.put(_docs(_a, 3));
       final cleared = index.cleared.first;

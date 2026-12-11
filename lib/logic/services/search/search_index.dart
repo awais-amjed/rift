@@ -228,6 +228,9 @@ class SearchIndex {
   Future<SearchStats> stats() =>
       _read((s) => s.stats(), (bytes: 0, messages: 0, conversations: 0));
 
+  Future<Map<String, int>> countsByScope() =>
+      _read((s) => s.countsByScope(), const {});
+
   Future<String?> meta(String key) => _read((s) => s.meta(key), null);
 
   /// [generation] as for [put].

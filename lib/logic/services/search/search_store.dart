@@ -526,6 +526,16 @@ class SearchStore {
             as int,
   );
 
+  /// How many messages each scope holds: settings' count beside each
+  /// server. A scope holding none is left out.
+  Map<String, int> countsByScope() => {
+    for (final r in _db.select(
+      'SELECT c.scope, count(*) AS n FROM messages m '
+      'JOIN conversations c ON m.conversation = c.id GROUP BY c.scope',
+    ))
+      r['scope'] as String: r['n'] as int,
+  };
+
   int sizeBytes() {
     final count = _db.select('PRAGMA page_count').first.columnAt(0) as int;
     final size = _db.select('PRAGMA page_size').first.columnAt(0) as int;
