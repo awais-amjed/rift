@@ -20,6 +20,10 @@ class MessageSearchState extends Equatable {
   /// The last page came back full, so there may be more below it.
   final bool hasMore;
 
+  /// Per channel, lower-cased username → name, for the `@names` in its
+  /// results.
+  final Map<MessageCacheSlot, Map<String, String>> mentionNames;
+
   const MessageSearchState({
     this.query = '',
     this.scope = const SearchScope.everything(),
@@ -27,6 +31,7 @@ class MessageSearchState extends Equatable {
     this.hits = const [],
     this.loading = false,
     this.hasMore = false,
+    this.mentionNames = const {},
   });
 
   /// The field holds something to search for.
@@ -39,6 +44,7 @@ class MessageSearchState extends Equatable {
     List<SearchHit>? hits,
     bool? loading,
     bool? hasMore,
+    Map<MessageCacheSlot, Map<String, String>>? mentionNames,
   }) => MessageSearchState(
     query: query ?? this.query,
     scope: scope ?? this.scope,
@@ -46,8 +52,17 @@ class MessageSearchState extends Equatable {
     hits: hits ?? this.hits,
     loading: loading ?? this.loading,
     hasMore: hasMore ?? this.hasMore,
+    mentionNames: mentionNames ?? this.mentionNames,
   );
 
   @override
-  List<Object?> get props => [query, scope, home, hits, loading, hasMore];
+  List<Object?> get props => [
+    query,
+    scope,
+    home,
+    hits,
+    loading,
+    hasMore,
+    mentionNames,
+  ];
 }

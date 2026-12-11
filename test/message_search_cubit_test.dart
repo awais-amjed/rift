@@ -18,17 +18,18 @@ final _b = MessageCacheSlot.channel(
   channelId: 'b',
 );
 
-SearchHit _hit(int rowId, {String text = 'x'}) => SearchHit(
-  slot: _a,
-  messageId: rowId,
-  senderId: 'u',
-  senderName: 'Ann',
-  createdAt: DateTime.utc(2026, 3, 3),
-  snippet: text,
-  onlyHere: false,
-  unencrypted: false,
-  rowId: rowId,
-);
+SearchHit _hit(int rowId, {String text = 'x', MessageCacheSlot? slot}) =>
+    SearchHit(
+      slot: slot ?? _a,
+      messageId: rowId,
+      senderId: 'u',
+      senderName: 'Ann',
+      createdAt: DateTime.utc(2026, 3, 3),
+      snippet: text,
+      onlyHere: false,
+      unencrypted: false,
+      rowId: rowId,
+    );
 
 /// One search the cubit asked for, answered when the test says.
 class _Ask {
@@ -194,6 +195,78 @@ void main() {
       time.flushMicrotasks();
       cubit.drop(cubit.state.hits.first);
       expect(cubit.state.hits.map((h) => h.rowId), [20]);
+    });
+  });
+  group('mentions in results', () {
+    late List<(MessageCacheSlot, List<String>)> lookups;
+    late Map<String, String> answer;
+    late MessageSearchCubit named;
+
+    setUp(() {
+      lookups = [];
+      answer = {'macfinal': 'Mac Final'};
+      named = MessageSearchCubit(
+        search: search,
+        pageSize: 3,
+        names: (slot, names) async {
+          lookups.add((slot, names));
+          return answer;
+        },
+      )..openIn(SearchScope.conversation(_a));
+    });
+    tearDown(() => named.close());
+
+    test('a channel result\'s names are looked up in its channel, once', () {
+      fakeAsync((time) {
+        named.setQuery('icon');
+        time.elapse(const Duration(milliseconds: 150));
+        asks.last.answer.complete([
+          _hit(30, text: '@macfinal icon'),
+          _hit(20, text: '@MacFinal and @ann icon'),
+          _hit(10, text: '@ann icon', slot: _b),
+        ]);
+        time.flushMicrotasks();
+        expect(lookups.map((l) => (l.$1, l.$2.join(','))), [
+          (_a, 'macfinal,ann'),
+          (_b, 'ann'),
+        ]);
+        expect(named.state.mentionNames[_a], {'macfinal': 'Mac Final'});
+
+        named.loadMore();
+        asks.last.answer.complete([_hit(5, text: '@macfinal again')]);
+        time.flushMicrotasks();
+        expect(lookups, hasLength(2), reason: 'asked already');
+      });
+    });
+
+    test('a DM result\'s names are not looked up, as its chat does not', () {
+      fakeAsync((time) {
+        final dm = MessageCacheSlot.serverDm(
+          supabaseUrl: 'https://s.test',
+          serverId: 'S',
+          peerId: 'p',
+        );
+        named.setQuery('icon');
+        time.elapse(const Duration(milliseconds: 150));
+        asks.last.answer.complete([_hit(30, text: '@macfinal', slot: dm)]);
+        time.flushMicrotasks();
+        expect(lookups, isEmpty);
+      });
+    });
+
+    test('a lookup that found nobody is asked again by the next search', () {
+      fakeAsync((time) {
+        answer = {};
+        named.setQuery('icon');
+        time.elapse(const Duration(milliseconds: 150));
+        asks.last.answer.complete([_hit(30, text: '@macfinal icon')]);
+        time.flushMicrotasks();
+        named.setQuery('icons');
+        time.elapse(const Duration(milliseconds: 150));
+        asks.last.answer.complete([_hit(30, text: '@macfinal icon')]);
+        time.flushMicrotasks();
+        expect(lookups, hasLength(2));
+      });
     });
   });
 }

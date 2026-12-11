@@ -73,6 +73,7 @@ class SearchResults extends StatelessWidget {
               key: ValueKey((hit.slot, hit.messageId)),
               hit: hit,
               where: wide ? whereOf(hit) : null,
+              names: state.mentionNames[hit.slot] ?? const {},
               onOpen: () => onOpen(hit),
             );
           },

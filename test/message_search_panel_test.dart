@@ -4,7 +4,9 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/message_cache_slot.dart';
 import 'package:rift/data/classes/search_hit.dart';
+import 'package:rift/data/repositories/session_repository.dart';
 import 'package:rift/logic/cubits/message_search/message_search_cubit.dart';
+import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/search_query.dart';
 import 'package:rift/presentation/common/chat/search/message_search_field.dart';
@@ -107,6 +109,59 @@ void main() {
     await tester.pump();
     expect(find.text('This server needs an update for search.'), findsNothing);
     expect(find.text('Nothing found'), findsOne);
+  });
+
+  testWidgets('a result names a mentioned member as the chat does', (
+    tester,
+  ) async {
+    final cubit = MessageSearchCubit(
+      search: (_, _, {limit = 50, beforeRowId}) async => [
+        SearchHit(
+          slot: _slot,
+          messageId: 1,
+          senderId: 'u',
+          senderName: 'Cara',
+          createdAt: DateTime.utc(2026, 12, 7),
+          snippet: '@macfinal ${SearchHit.markStart}icon${SearchHit.markEnd}',
+          onlyHere: false,
+          unencrypted: false,
+          rowId: 1,
+        ),
+      ],
+      names: (_, _) async => {'macfinal': 'Mac Final'},
+    )..openIn(SearchScope.conversation(_slot));
+    addTearDown(cubit.close);
+    final members = ServerMembersCubit(
+      session: SessionRepository(),
+      serverId: 'S',
+    );
+    addTearDown(members.close);
+    await host(
+      tester,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cubit),
+          BlocProvider.value(value: members),
+        ],
+        child: MessageSearchPanel(
+          choices: [(label: '#a', scope: SearchScope.conversation(_slot))],
+          whereOf: (_) => null,
+          onOpen: (_) {},
+          needsUpdate: false,
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'icon');
+    await tester.pump(MessageSearchCubit.debounce);
+    await tester.pump();
+    await tester.pump();
+    final snippet = tester.widget<RichText>(
+      find.descendant(
+        of: find.byType(SearchSnippet),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(snippet.text.toPlainText(), '@Mac Final icon');
   });
 
   testWidgets('clearing the field keeps the caret in it', (tester) async {

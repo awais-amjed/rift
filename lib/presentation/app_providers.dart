@@ -31,6 +31,7 @@ import '../logic/cubits/theme/theme_cubit.dart';
 import '../logic/cubits/update/update_cubit.dart';
 import '../logic/cubits/vault/vault_cubit.dart';
 import '../logic/cubits/voice_stats/voice_stats_cubit.dart';
+import '../logic/services/search/search_mention_names.dart';
 import '../logic/services/server_context.dart';
 import '../logic/services/server_hub.dart';
 
@@ -107,7 +108,10 @@ class AppProviders extends StatelessWidget {
         ),
         // What the search panel last looked for, kept while it is closed to
         // read a result.
-        BlocProvider(create: (_) => MessageSearchCubit()),
+        BlocProvider(
+          create: (_) =>
+              MessageSearchCubit(names: SearchMentionNames.lookupOn(session)),
+        ),
         BlocProvider(
           // Not lazy: a call has to ring whatever is on screen, on every
           // server, from the moment the app is up.

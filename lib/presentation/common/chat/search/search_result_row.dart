@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../data/classes/search_hit.dart';
 import '../../../../data/constants.dart';
 import '../../../../logic/services/conversation_time.dart';
+import '../../../../logic/services/search/search_mention_names.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/custom_colors.dart';
 import '../../../theme/theme_context.dart';
@@ -22,6 +23,9 @@ class SearchResultRow extends StatelessWidget {
   /// The conversation, when the search looks wider than the one it was
   /// opened in. Null leaves it out.
   final String? where;
+
+  /// Lower-cased username → name for the `@names` in [hit]'s text.
+  final Map<String, String> names;
   final VoidCallback onOpen;
 
   const SearchResultRow({
@@ -29,6 +33,7 @@ class SearchResultRow extends StatelessWidget {
     required this.hit,
     required this.onOpen,
     this.where,
+    this.names = const {},
   });
 
   @override
@@ -60,7 +65,9 @@ class SearchResultRow extends StatelessWidget {
                   spacing: 4,
                   children: [
                     _header(context),
-                    SearchSnippet(snippet: hit.snippet),
+                    SearchSnippet(
+                      snippet: SearchMentionNames.apply(hit.snippet, names),
+                    ),
                   ],
                 ),
               ),

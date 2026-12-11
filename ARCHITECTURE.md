@@ -797,6 +797,11 @@ the server). Central DMs are always kept past central's 30 days (decided Dec 11
 around its id (`openAt`). A result whose message turns out deleted is removed
 from the index there and then, which is also what covers the seconds after start
 before the first catch-up.
+A result names a mentioned member as the chat does: its `@names` are looked up
+in the result's channel (`members_by_usernames`, as the open channel asks), once
+per channel while the panel lasts. The server learns which names were asked
+about, as it does when the channel is opened. A DM's are shown as typed, as in
+its chat.
 
 ### Decisions locked in for day one
 1. **Every message is Ed25519-signed by the sender** — a shared channel key must not allow
