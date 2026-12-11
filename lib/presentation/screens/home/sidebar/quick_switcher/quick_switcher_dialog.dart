@@ -22,16 +22,25 @@ import '../../../../theme/app_text.dart';
 import '../../../../theme/theme_context.dart';
 import '../../channels/confirm_voice_switch.dart';
 import 'widgets/quick_switcher_row.dart';
+import 'widgets/quick_switcher_search_row.dart';
 
 /// Over the widget budget and one job: type-to-jump over the server's channels.
 ///
-/// Type-to-jump over the current server's channels.
+/// Type-to-jump over the current server's channels, and a search of the
+/// messages for the same words.
 ///
 /// Deliberately not an [AppModal]: it has no title, no buttons, and its body
 /// scrolls internally — it is a command surface, and the modal chrome would
 /// be most of what you'd see.
 class QuickSwitcherDialog extends StatefulWidget {
-  const QuickSwitcherDialog({super.key});
+  /// Search the messages for what was typed, after the box shuts. Null
+  /// leaves the row out: the web keeps nothing to search.
+  ///
+  /// The box finds channels by name only, so without it finding a message
+  /// meant opening a channel first, which on a phone nobody would guess.
+  final void Function(String words)? onSearchMessages;
+
+  const QuickSwitcherDialog({super.key, this.onSearchMessages});
 
   @override
   State<QuickSwitcherDialog> createState() => _QuickSwitcherDialogState();
@@ -59,8 +68,14 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
     _controller.text,
   );
 
+  /// What the search row would look for; null while there is no row.
+  String? get _words {
+    final words = _controller.text.trim();
+    return words.isEmpty || widget.onSearchMessages == null ? null : words;
+  }
+
   void _move(int delta) {
-    final count = _results.length;
+    final count = _results.length + (_words == null ? 0 : 1);
     if (count == 0) return;
     // Wraps, so holding the arrow key can't strand the highlight at an end.
     setState(() => _highlighted = (_highlighted + delta + count) % count);
@@ -68,8 +83,18 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
 
   void _openHighlighted() {
     final results = _results;
+    final words = _words;
+    if (words != null && _highlighted >= results.length) {
+      return _searchMessages(words);
+    }
     if (results.isEmpty) return;
     _open(results[_highlighted.clamp(0, results.length - 1)]);
+  }
+
+  void _searchMessages(String words) {
+    final search = widget.onSearchMessages;
+    Navigator.of(context).pop();
+    search?.call(words);
   }
 
   Future<void> _open(Channel channel) async {
@@ -189,7 +214,9 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
-                  hintText: 'Jump to a channel…',
+                  hintText: widget.onSearchMessages == null
+                      ? 'Jump to a channel…'
+                      : 'Jump to a channel or search…',
                   hintStyle: AppText.body.copyWith(
                     color: themeState.textQuaternary,
                   ),
@@ -203,7 +230,8 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
   }
 
   Widget _buildResults(ThemeState themeState, List<Channel> results) {
-    if (results.isEmpty) {
+    final words = _words;
+    if (results.isEmpty && words == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 28),
         child: Text(
@@ -218,12 +246,18 @@ class _QuickSwitcherDialogState extends State<QuickSwitcherDialog> {
         controller: scroll,
         shrinkWrap: true,
         padding: ScrollLane.pad(const EdgeInsets.all(8), lane),
-        itemCount: results.length,
-        itemBuilder: (context, index) => QuickSwitcherRow(
-          channel: results[index],
-          isHighlighted: index == _highlighted,
-          onTap: () => _open(results[index]),
-        ),
+        itemCount: results.length + (words == null ? 0 : 1),
+        itemBuilder: (context, index) => index < results.length
+            ? QuickSwitcherRow(
+                channel: results[index],
+                isHighlighted: index == _highlighted,
+                onTap: () => _open(results[index]),
+              )
+            : QuickSwitcherSearchRow(
+                words: words!,
+                isHighlighted: index == _highlighted,
+                onTap: () => _searchMessages(words),
+              ),
       ),
     );
   }

@@ -111,6 +111,58 @@ void main() {
     expect(find.text('Nothing found'), findsOne);
   });
 
+  testWidgets('a search begun over a whole server names each channel', (
+    tester,
+  ) async {
+    // From the quick switcher: no conversation to start in, so the first
+    // scope is already wide and every result needs its place.
+    const server = SearchScope.scopes(['server:https://s.test:S']);
+    final cubit = MessageSearchCubit(
+      search: (_, _, {limit = 50, beforeRowId}) async => [
+        SearchHit(
+          slot: _slot,
+          messageId: 1,
+          senderId: 'u',
+          senderName: 'Cara',
+          createdAt: DateTime.utc(2026, 12, 7),
+          snippet: '${SearchHit.markStart}kiwi${SearchHit.markEnd}',
+          onlyHere: false,
+          unencrypted: false,
+          rowId: 1,
+        ),
+      ],
+    )..openIn(server);
+    addTearDown(cubit.close);
+    final members = ServerMembersCubit(
+      session: SessionRepository(),
+      serverId: 'S',
+    );
+    addTearDown(members.close);
+    await host(
+      tester,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: cubit),
+          BlocProvider.value(value: members),
+        ],
+        child: MessageSearchPanel(
+          choices: const [
+            (label: 'This server', scope: server),
+            (label: 'Everywhere', scope: SearchScope.everything()),
+          ],
+          whereOf: (_) => '#random',
+          onOpen: (_) {},
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(EditableText), 'kiwi');
+    await tester.pump(MessageSearchCubit.debounce);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('#random'), findsOneWidget);
+  });
+
   testWidgets('a result names a mentioned member as the chat does', (
     tester,
   ) async {

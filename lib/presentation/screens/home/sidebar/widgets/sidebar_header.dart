@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +12,7 @@ import '../../../../../logic/cubits/theme/theme_cubit.dart';
 import '../../../../common/app_modal.dart';
 import '../../../../common/server_scope.dart';
 import '../../invites/show_invite_modal.dart';
+import '../../message_search/show_place_search.dart';
 import '../../servers/add_server/show_add_server_dialog.dart';
 import '../../servers/profile/show_server_profile.dart';
 import '../../servers/widgets/no_server_button.dart';
@@ -70,7 +74,11 @@ void openQuickSwitcher(BuildContext context) {
         BlocProvider.value(value: context.read<ChannelChatCubit>()),
         BlocProvider.value(value: context.read<ThemeCubit>()),
       ],
-      child: const QuickSwitcherDialog(),
+      child: QuickSwitcherDialog(
+        onSearchMessages: kIsWeb
+            ? null
+            : (words) => unawaited(showPlaceSearch(context, words)),
+      ),
     ),
   );
 }

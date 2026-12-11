@@ -304,7 +304,13 @@ someone reopened that conversation.
 - **A search field** opens from a magnifier in the conversation header and
   from Ctrl+F (Cmd+F on the Mac). It searches the open conversation by
   default, and one tap widens it to this server or to everything.
-- **Results:** newest first, each with the sender, the conversation, the time
+- **From the quick switcher** (Ctrl+K, or the magnifier over a phone's list),
+  the last row searches the messages for what was typed, over the server on
+  screen (Home: the Rift DMs) and then everything. Nothing is open there, so
+  on a desktop the panel opens where the switcher was. Added Dec 12 2026:
+  before it, a phone had to open a channel to search at all.
+- **Results:** newest first, each with the sender, the conversation (left
+  out inside one conversation, where every result is in it), the time
   (`formatClock`), and a snippet with the match marked. Messages are flagged
   **Only on this device** or **Not encrypted** where it applies.
 - **A query of three or more characters** uses the index. A shorter one falls

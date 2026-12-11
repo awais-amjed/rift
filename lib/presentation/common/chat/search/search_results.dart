@@ -50,7 +50,10 @@ class SearchResults extends StatelessWidget {
         ),
       );
     }
-    final wide = state.scope != state.home;
+    // Inside one conversation every result is in it, and saying so on each
+    // row is noise; any wider and each row needs its place, the first scope
+    // included when search began over a whole server (the quick switcher).
+    final wide = state.scope is! ConversationScope;
     final cubit = context.read<MessageSearchCubit>();
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {

@@ -57,12 +57,16 @@ class JumpField extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    // What the switcher it opens finds, which is channels —
-                    // its own box says the same. "Jump to anything…" promised
-                    // people too, and typing a name found nothing. Keep it
-                    // short: the sidebar is a fixed width and the Ctrl K hint
-                    // takes a bite out of it.
-                    HostPlatform.isMobile ? 'Jump to…' : 'Jump to a channel…',
+                    // What the switcher it opens finds: channels, and the
+                    // messages where this device keeps them (not the web).
+                    // "Jump to anything…" promised people too, and typing a
+                    // name found nothing. Keep it short: the sidebar is a
+                    // fixed width and the Ctrl K hint takes a bite out of it.
+                    kIsWeb
+                        ? (HostPlatform.isMobile
+                              ? 'Jump to…'
+                              : 'Jump to a channel…')
+                        : 'Jump or search…',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.secondary.copyWith(
