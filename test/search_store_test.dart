@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/classes/message_cache_slot.dart';
 import 'package:rift/data/classes/search_doc.dart';
+import 'package:rift/data/classes/search_hit.dart';
 import 'package:rift/logic/services/search/search_store.dart';
 
 final _key = Uint8List.fromList(List.generate(32, (i) => i));
@@ -263,6 +264,28 @@ void main() {
     ], keep: null);
     final hit = store.search('raspberr', const SearchScope.everything()).single;
     expect(hit.snippet, contains('raspberr'));
+  });
+
+  test('a short message shows whole in its snippet', () {
+    store.put([_doc(_a, 1, 'lt4 deep quote five')], keep: null);
+    final hit = store.search('quote', const SearchScope.everything()).single;
+    expect(
+      hit.snippet,
+      'lt4 deep ${SearchHit.markStart}quote${SearchHit.markEnd} five',
+    );
+  });
+
+  test('a long message shows a window round its first match', () {
+    final text = '${'a' * 200} needle ${'b' * 200}';
+    store.put([_doc(_a, 1, text)], keep: null);
+    final hit = store.search('needle', const SearchScope.everything()).single;
+    final plain = hit.snippet
+        .replaceAll(SearchHit.markStart, '')
+        .replaceAll(SearchHit.markEnd, '');
+    expect(hit.snippet, contains('${SearchHit.markStart}needle'));
+    expect(plain, startsWith('…'));
+    expect(plain, endsWith('…'));
+    expect(plain.length, lessThan(200));
   });
 
   test('meta is kept, and cleared with null', () {

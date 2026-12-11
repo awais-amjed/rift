@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:sqlite3/common.dart';
@@ -406,8 +407,8 @@ class SearchStore {
     if (q.match != null) {
       sql =
           'SELECT m.*, c.scope, c.conv, '
-          "snippet(messages_fts, 0, '${SearchHit.markStart}', "
-          "'${SearchHit.markEnd}', '…', 16) AS snip "
+          "highlight(messages_fts, 0, '${SearchHit.markStart}', "
+          "'${SearchHit.markEnd}') AS snip "
           'FROM messages_fts f JOIN messages m ON m.id = f.rowid '
           'JOIN conversations c ON c.id = m.conversation '
           'WHERE messages_fts MATCH ? AND ${where.join(' AND ')} '
@@ -436,9 +437,10 @@ class SearchStore {
             r['created_at'] as int,
             isUtc: true,
           ),
-          snippet:
-              (r['snip'] as String?) ??
-              _likeSnippet(r['text'] as String, firstShort),
+          snippet: switch (r['snip']) {
+            final String marked => _window(marked),
+            _ => _likeSnippet(r['text'] as String, firstShort),
+          },
           onlyHere: r['only_here'] == 1,
           unencrypted: r['unencrypted'] == 1,
           rowId: r['id'] as int,
@@ -451,23 +453,46 @@ class SearchStore {
       .replaceAll(r'\_', '_')
       .replaceAll(r'\\', r'\');
 
-  /// What FTS5's snippet does, for a search made only of short terms: a
-  /// window round the first match, the match marked.
+  /// For a search made only of short terms, which FTS5 cannot mark: the
+  /// first match marked, then the same window.
   static String _likeSnippet(String text, String? term) {
-    const width = 120;
     final at = term == null
         ? -1
         : text.toLowerCase().indexOf(term.toLowerCase());
-    if (at < 0) {
-      return text.length <= width ? text : '${text.substring(0, width)}…';
-    }
-    final start = (at - 40).clamp(0, text.length);
-    final end = (at + term!.length + 80).clamp(0, text.length);
-    return '${start > 0 ? '…' : ''}${text.substring(start, at)}'
-        '${SearchHit.markStart}${text.substring(at, at + term.length)}'
-        '${SearchHit.markEnd}${text.substring(at + term.length, end)}'
-        '${end < text.length ? '…' : ''}';
+    if (at < 0) return _window(text);
+    final end = at + term!.length;
+    return _window(
+      '${text.substring(0, at)}${SearchHit.markStart}'
+      '${text.substring(at, end)}${SearchHit.markEnd}${text.substring(end)}',
+    );
   }
+
+  /// A result's text, its matches marked: whole when it is short, else a
+  /// window from a little before the first match. FTS5's own snippet counts
+  /// trigrams, not words, so it cut a four-word message short.
+  static String _window(String marked) {
+    const before = 40;
+    const width = 160;
+    final s = SearchHit.markStart;
+    final e = SearchHit.markEnd;
+    if (marked.replaceAll(s, '').replaceAll(e, '').length <= width) {
+      return marked;
+    }
+    final at = marked.indexOf(s);
+    var start = at < 0 ? 0 : max(0, at - before);
+    var end = min(marked.length, start + width);
+    // Never end inside a mark, nor split a character in two.
+    final cut = marked.substring(start, end);
+    if (s.allMatches(cut).length > e.allMatches(cut).length) {
+      end = marked.indexOf(e, end) + 1;
+    }
+    if (start > 0 && _lowSurrogate(marked.codeUnitAt(start))) start++;
+    if (end < marked.length && _lowSurrogate(marked.codeUnitAt(end))) end--;
+    return '${start > 0 ? '…' : ''}${marked.substring(start, end)}'
+        '${end < marked.length ? '…' : ''}';
+  }
+
+  static bool _lowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 
   SearchStats stats() => (
     bytes: sizeBytes(),
