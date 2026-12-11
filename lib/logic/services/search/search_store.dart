@@ -1,0 +1,426 @@
+import 'dart:typed_data';
+
+import 'package:sqlite3/sqlite3.dart';
+
+import '../../../data/classes/message_cache_slot.dart';
+import '../../../data/classes/search_doc.dart';
+import '../../../data/classes/search_hit.dart';
+import 'search_query.dart';
+
+export 'search_query.dart' show SearchScope;
+
+/// The message search index: one SQLite3MultipleCiphers database per profile,
+/// encrypted whole under a key from the seed, with an FTS5 trigram index over
+/// each message's text (`docs/message-search/DESIGN.md`).
+///
+/// Synchronous, and owned by one isolate (`SearchIndex`), so the UI never
+/// waits on it. Nothing here logs: a query, a snippet or a message's text
+/// must never reach the app's log.
+///
+/// A message's row id is its `created_at` in microseconds, nudged up past any
+/// row already there, so `ORDER BY id DESC` is newest first however late
+/// older history is downloaded, and FTS5 answers "the newest 50 matches"
+/// without reading every match.
+class SearchStore {
+  static const int _schemaVersion = 1;
+
+  final Database _db;
+
+  SearchStore._(this._db);
+
+  /// Opens or creates the file at [path]. Throws if [key] does not open it.
+  static SearchStore open(String path, Uint8List key) =>
+      _start(sqlite3.open(path), key, wal: true);
+
+  /// An index in memory, for tests. Unencrypted: the cipher keys files only.
+  static SearchStore memory() =>
+      _start(sqlite3.openInMemory(), null, wal: false);
+
+  static SearchStore _start(Database db, Uint8List? key, {required bool wal}) {
+    try {
+      if (key != null) _key(db, key);
+      if (wal) db.execute('PRAGMA journal_mode = WAL');
+      db.execute('PRAGMA synchronous = NORMAL');
+      db.execute('PRAGMA foreign_keys = ON');
+      final store = SearchStore._(db);
+      store._migrate();
+      return store;
+    } catch (_) {
+      db.close();
+      rethrow;
+    }
+  }
+
+  static void _key(Database db, Uint8List key) {
+    // A raw key: the cipher uses it as it is, where a passphrase would be
+    // stretched first, which a key from the seed has no need of (about
+    // 20 ms on every open, measured Dec 11).
+    final hex = [
+      for (final b in key) b.toRadixString(16).padLeft(2, '0'),
+    ].join();
+    db.execute("PRAGMA key = 'raw:$hex'");
+    // The first read is where a wrong key shows: "file is not a database".
+    db.select('SELECT count(*) FROM sqlite_master');
+  }
+
+  void _migrate() {
+    final hasMeta = _db
+        .select(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'",
+        )
+        .isNotEmpty;
+    if (hasMeta && meta('schema') == '$_schemaVersion') return;
+    _db.execute('''
+      CREATE TABLE IF NOT EXISTS conversations(
+        id INTEGER PRIMARY KEY,
+        scope TEXT NOT NULL,
+        conv TEXT NOT NULL,
+        UNIQUE(scope, conv));
+      CREATE TABLE IF NOT EXISTS messages(
+        id INTEGER PRIMARY KEY,
+        conversation INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+        message_id INTEGER NOT NULL,
+        sender_id TEXT,
+        sender_name TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        edited_at INTEGER,
+        only_here INTEGER NOT NULL DEFAULT 0,
+        unencrypted INTEGER NOT NULL DEFAULT 0,
+        locked INTEGER NOT NULL DEFAULT 0,
+        text TEXT NOT NULL,
+        UNIQUE(conversation, message_id));
+      CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+        text, content='messages', content_rowid='id', tokenize='trigram');
+      CREATE TRIGGER IF NOT EXISTS messages_ai AFTER INSERT ON messages BEGIN
+        INSERT INTO messages_fts(rowid, text) VALUES (new.id, new.text);
+      END;
+      CREATE TRIGGER IF NOT EXISTS messages_ad AFTER DELETE ON messages BEGIN
+        INSERT INTO messages_fts(messages_fts, rowid, text)
+          VALUES ('delete', old.id, old.text);
+      END;
+      CREATE TRIGGER IF NOT EXISTS messages_au AFTER UPDATE OF text ON messages BEGIN
+        INSERT INTO messages_fts(messages_fts, rowid, text)
+          VALUES ('delete', old.id, old.text);
+        INSERT INTO messages_fts(rowid, text) VALUES (new.id, new.text);
+      END;
+      CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+    ''');
+    setMeta('schema', '$_schemaVersion');
+  }
+
+  // ── Writing ────────────────────────────────────────────────
+
+  /// Stores [docs], replacing what is there for the same message, then keeps
+  /// each conversation they touch to its newest [keep] (null: everything).
+  /// A row put again is one the server still has, so it is no longer only on
+  /// this device.
+  void put(List<SearchDoc> docs, {required int? keep}) {
+    if (docs.isEmpty) return;
+    final touched = <int>{};
+    _inTransaction(() {
+      for (final d in docs) {
+        final conv = _conversationId(d.slot, create: true)!;
+        touched.add(conv);
+        final existing = _db.select(
+          'SELECT id, text FROM messages WHERE conversation = ? AND message_id = ?',
+          [conv, d.messageId],
+        );
+        if (existing.isNotEmpty) {
+          final row = existing.first;
+          _db.execute(
+            'UPDATE messages SET sender_id = ?, sender_name = ?, edited_at = ?, '
+            'only_here = 0, unencrypted = ?, locked = ? WHERE id = ?',
+            [
+              d.senderId,
+              d.senderName,
+              d.editedAt?.microsecondsSinceEpoch,
+              d.unencrypted ? 1 : 0,
+              d.locked ? 1 : 0,
+              row['id'],
+            ],
+          );
+          if (row['text'] != d.text) {
+            _db.execute('UPDATE messages SET text = ? WHERE id = ?', [
+              d.text,
+              row['id'],
+            ]);
+          }
+          continue;
+        }
+        var rowId = d.createdAt.microsecondsSinceEpoch;
+        while (_db.select('SELECT 1 FROM messages WHERE id = ?', [
+          rowId,
+        ]).isNotEmpty) {
+          rowId++;
+        }
+        _db.execute(
+          'INSERT INTO messages(id, conversation, message_id, sender_id, '
+          'sender_name, created_at, edited_at, unencrypted, locked, text) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            rowId,
+            conv,
+            d.messageId,
+            d.senderId,
+            d.senderName,
+            d.createdAt.microsecondsSinceEpoch,
+            d.editedAt?.microsecondsSinceEpoch,
+            d.unencrypted ? 1 : 0,
+            d.locked ? 1 : 0,
+            d.text,
+          ],
+        );
+      }
+      if (keep != null) {
+        for (final conv in touched) {
+          _trim(conv, keep);
+        }
+      }
+    });
+  }
+
+  void remove(MessageCacheSlot slot, Iterable<int> ids) {
+    final conv = _conversationId(slot);
+    if (conv == null) return;
+    final all = ids.toList();
+    _inTransaction(() {
+      for (var i = 0; i < all.length; i += 500) {
+        final chunk = all.sublist(i, (i + 500).clamp(0, all.length));
+        _db.execute(
+          'DELETE FROM messages WHERE conversation = ? AND message_id IN '
+          '(${List.filled(chunk.length, '?').join(',')})',
+          [conv, ...chunk],
+        );
+      }
+    });
+  }
+
+  void dropConversation(MessageCacheSlot slot) => _db.execute(
+    'DELETE FROM conversations WHERE scope = ? AND conv = ?',
+    [slot.scope, slot.conversation],
+  );
+
+  void dropScope(String scope) =>
+      _db.execute('DELETE FROM conversations WHERE scope = ?', [scope]);
+
+  /// Rows older than [oldestSurviving] were removed by the server's
+  /// retention: kept, and labelled as only on this device.
+  void markOnlyHere(MessageCacheSlot slot, int oldestSurviving) {
+    final conv = _conversationId(slot);
+    if (conv == null) return;
+    _db.execute(
+      'UPDATE messages SET only_here = 1 '
+      'WHERE conversation = ? AND message_id < ? AND only_here = 0',
+      [conv, oldestSurviving],
+    );
+  }
+
+  /// As [markOnlyHere], for a server whose owner has devices follow its
+  /// retention: those rows go.
+  void dropBelow(MessageCacheSlot slot, int oldestSurviving) {
+    final conv = _conversationId(slot);
+    if (conv == null) return;
+    _db.execute(
+      'DELETE FROM messages WHERE conversation = ? AND message_id < ?',
+      [conv, oldestSurviving],
+    );
+  }
+
+  /// Keeps every conversation to its newest [keep]; null keeps everything.
+  void trimAll(int? keep) {
+    if (keep == null) return;
+    _inTransaction(() {
+      for (final row in _db.select('SELECT id FROM conversations')) {
+        _trim(row['id'] as int, keep);
+      }
+    });
+  }
+
+  void _trim(int conv, int keep) => _db.execute(
+    'DELETE FROM messages WHERE conversation = ? AND message_id < '
+    '(SELECT message_id FROM messages WHERE conversation = ? '
+    'ORDER BY message_id DESC LIMIT 1 OFFSET ?)',
+    [conv, conv, keep - 1],
+  );
+
+  // ── Reading ────────────────────────────────────────────────
+
+  List<int> lockedIds(MessageCacheSlot slot) => _ids(slot, 'AND locked = 1');
+
+  List<int> storedIds(MessageCacheSlot slot) => _ids(slot, '');
+
+  List<int> _ids(MessageCacheSlot slot, String where) {
+    final conv = _conversationId(slot);
+    if (conv == null) return const [];
+    return [
+      for (final r in _db.select(
+        'SELECT message_id FROM messages WHERE conversation = ? $where '
+        'ORDER BY message_id',
+        [conv],
+      ))
+        r['message_id'] as int,
+    ];
+  }
+
+  /// Every conversation this index holds.
+  List<MessageCacheSlot> conversations() => [
+    for (final r in _db.select('SELECT scope, conv FROM conversations'))
+      MessageCacheSlot.stored(r['scope'] as String, r['conv'] as String),
+  ];
+
+  /// Newest first, [limit] at a time; the next page passes the last hit's
+  /// [SearchHit.rowId] as [beforeRowId].
+  List<SearchHit> search(
+    String input,
+    SearchScope scope, {
+    int limit = 50,
+    int? beforeRowId,
+  }) {
+    final q = SearchQuery.compile(input);
+    if (q.match == null && q.likes.isEmpty) return const [];
+    final where = <String>['m.locked = 0'];
+    final args = <Object?>[];
+    switch (scope) {
+      case ConversationScope(:final slot):
+        where.add(
+          'm.conversation = (SELECT id FROM conversations WHERE scope = ? AND conv = ?)',
+        );
+        args.addAll([slot.scope, slot.conversation]);
+      case ScopesScope(:final scopes):
+        if (scopes.isEmpty) return const [];
+        where.add(
+          'm.conversation IN (SELECT id FROM conversations WHERE scope IN '
+          '(${List.filled(scopes.length, '?').join(',')}))',
+        );
+        args.addAll(scopes);
+      case EverythingScope():
+        break;
+    }
+    for (final like in q.likes) {
+      where.add(r"m.text LIKE '%' || ? || '%' ESCAPE '\'");
+      args.add(like);
+    }
+    if (beforeRowId != null) {
+      where.add('m.id < ?');
+      args.add(beforeRowId);
+    }
+    final String sql;
+    final List<Object?> params;
+    if (q.match != null) {
+      sql =
+          'SELECT m.*, c.scope, c.conv, '
+          "snippet(messages_fts, 0, '${SearchHit.markStart}', "
+          "'${SearchHit.markEnd}', '…', 16) AS snip "
+          'FROM messages_fts f JOIN messages m ON m.id = f.rowid '
+          'JOIN conversations c ON c.id = m.conversation '
+          'WHERE messages_fts MATCH ? AND ${where.join(' AND ')} '
+          'ORDER BY f.rowid DESC LIMIT ?';
+      params = [q.match, ...args, limit];
+    } else {
+      sql =
+          'SELECT m.*, c.scope, c.conv, NULL AS snip FROM messages m '
+          'JOIN conversations c ON c.id = m.conversation '
+          'WHERE ${where.join(' AND ')} ORDER BY m.id DESC LIMIT ?';
+      params = [...args, limit];
+    }
+    final rows = _db.select(sql, params);
+    final firstShort = q.likes.isEmpty ? null : _unescape(q.likes.first);
+    return [
+      for (final r in rows)
+        SearchHit(
+          slot: MessageCacheSlot.stored(
+            r['scope'] as String,
+            r['conv'] as String,
+          ),
+          messageId: r['message_id'] as int,
+          senderId: r['sender_id'] as String?,
+          senderName: r['sender_name'] as String,
+          createdAt: DateTime.fromMicrosecondsSinceEpoch(
+            r['created_at'] as int,
+            isUtc: true,
+          ),
+          snippet:
+              (r['snip'] as String?) ??
+              _likeSnippet(r['text'] as String, firstShort),
+          onlyHere: r['only_here'] == 1,
+          unencrypted: r['unencrypted'] == 1,
+          rowId: r['id'] as int,
+        ),
+    ];
+  }
+
+  static String _unescape(String like) => like
+      .replaceAll(r'\%', '%')
+      .replaceAll(r'\_', '_')
+      .replaceAll(r'\\', r'\');
+
+  /// What FTS5's snippet does, for a search made only of short terms: a
+  /// window round the first match, the match marked.
+  static String _likeSnippet(String text, String? term) {
+    const width = 120;
+    final at = term == null
+        ? -1
+        : text.toLowerCase().indexOf(term.toLowerCase());
+    if (at < 0) {
+      return text.length <= width ? text : '${text.substring(0, width)}…';
+    }
+    final start = (at - 40).clamp(0, text.length);
+    final end = (at + term!.length + 80).clamp(0, text.length);
+    return '${start > 0 ? '…' : ''}${text.substring(start, at)}'
+        '${SearchHit.markStart}${text.substring(at, at + term.length)}'
+        '${SearchHit.markEnd}${text.substring(at + term.length, end)}'
+        '${end < text.length ? '…' : ''}';
+  }
+
+  int sizeBytes() {
+    final count = _db.select('PRAGMA page_count').first.columnAt(0) as int;
+    final size = _db.select('PRAGMA page_size').first.columnAt(0) as int;
+    return count * size;
+  }
+
+  // ── Bookkeeping ────────────────────────────────────────────
+
+  String? meta(String key) {
+    final r = _db.select('SELECT value FROM meta WHERE key = ?', [key]);
+    return r.isEmpty ? null : r.first['value'] as String?;
+  }
+
+  void setMeta(String key, String? value) {
+    if (value == null) {
+      _db.execute('DELETE FROM meta WHERE key = ?', [key]);
+    } else {
+      _db.execute(
+        'INSERT INTO meta(key, value) VALUES (?, ?) '
+        'ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        [key, value],
+      );
+    }
+  }
+
+  void close() => _db.close();
+
+  int? _conversationId(MessageCacheSlot slot, {bool create = false}) {
+    final r = _db.select(
+      'SELECT id FROM conversations WHERE scope = ? AND conv = ?',
+      [slot.scope, slot.conversation],
+    );
+    if (r.isNotEmpty) return r.first['id'] as int;
+    if (!create) return null;
+    _db.execute('INSERT INTO conversations(scope, conv) VALUES (?, ?)', [
+      slot.scope,
+      slot.conversation,
+    ]);
+    return _db.lastInsertRowId;
+  }
+
+  void _inTransaction(void Function() body) {
+    _db.execute('BEGIN');
+    try {
+      body();
+      _db.execute('COMMIT');
+    } catch (_) {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+}

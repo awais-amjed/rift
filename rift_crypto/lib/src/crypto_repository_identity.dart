@@ -55,6 +55,16 @@ mixin _IdentityCryptoMixin {
   Future<Uint8List> deriveClipKey(Uint8List masterSeed) =>
       hmacSha256(key: masterSeed, message: 'local-cache/clips:v1');
 
+  /// Derive the key that encrypts the message search index on this device.
+  ///
+  /// key = HMAC-SHA256(masterSeed, "local-cache/search:v1")
+  ///
+  /// A rung of its own beside [deriveMessageCacheKey]: the index holds more
+  /// decrypted history than the saved pages do, behind the same seed, and is
+  /// derived rather than stored so it adds nothing to the keychain.
+  Future<Uint8List> deriveSearchIndexKey(Uint8List masterSeed) =>
+      hmacSha256(key: masterSeed, message: 'local-cache/search:v1');
+
   /// Derive the full server identity from the master seed and host.
   ///
   /// Returns the Ed25519 keypair (for auth/signing) and the stable ID (for

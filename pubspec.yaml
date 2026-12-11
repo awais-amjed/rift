@@ -41,6 +41,11 @@ dependencies:
 
   permission_handler: ^13.0.2
   path_provider: ^2.1.5
+  # Message search: SQLite with its full-text index, called over FFI, built as
+  # SQLite3MultipleCiphers (the `hooks` below) so the index file is encrypted
+  # whole. The hook downloads the package's own prebuilt libraries, checked
+  # against hashes in the package (docs/message-search/DESIGN.md).
+  sqlite3: ^3.9.3
   # Direct, for the push background isolate: it reads the central session the
   # app persisted without going through Supabase's client, which would refresh
   # and rotate a token the still-running app is holding.
@@ -173,6 +178,13 @@ dependency_overrides:
   # when this can go.
   audioplayers_windows:
     path: third_party/audioplayers_windows
+
+# The sqlite3 package bundles SQLite3MultipleCiphers instead of plain SQLite:
+# the search index is encrypted with a key derived from the seed.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
 
 flutter:
 

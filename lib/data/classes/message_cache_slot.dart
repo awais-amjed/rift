@@ -14,6 +14,10 @@ class MessageCacheSlot {
 
   const MessageCacheSlot._(this.scope, this.conversation);
 
+  /// A slot read back from where it was stored by its two halves: the search
+  /// index keeps them as they are, inside its encrypted file.
+  const MessageCacheSlot.stored(this.scope, this.conversation);
+
   /// A server's text channel. Keyed by the server's address *and* id, because
   /// several servers can share one project (see `Server`).
   MessageCacheSlot.channel({

@@ -66,7 +66,8 @@ master seed (random 32 B) ◄──AES-256-GCM decrypt┘        (EncryptedSeed 
    ├─ HMAC-SHA256(seed, "<host>:chat:<version>")        ──► X25519 keypair (sealing: DMs, channel keys)
    ├─ HMAC-SHA256(seed, "vault:v1")                     ──► vault blob key (AES-256-GCM)
    ├─ HMAC-SHA256(seed, "local-cache/messages:v1")      ──► saved-conversations key (this device only)
-   └─ HMAC-SHA256(seed, "local-cache/clips:v1")         ──► kept call clips key (this device only)
+   ├─ HMAC-SHA256(seed, "local-cache/clips:v1")         ──► kept call clips key (this device only)
+   └─ HMAC-SHA256(seed, "local-cache/search:v1")        ──► message search index key (this device only)
 ```
 
 These properties are load-bearing:
