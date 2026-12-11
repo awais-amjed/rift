@@ -65,14 +65,14 @@ class SearchCatchUpSchedule {
   /// Rift DMs signed in and ready.
   void centralReady() => unawaited(_central());
 
+  /// The download only after a catch-up that went through: one that
+  /// failed found the server out of reach, or refusing.
   Future<void> _server(String id) async {
-    await _catchUp.server(id);
-    unawaited(_backfill.server(id));
+    if (await _catchUp.server(id)) unawaited(_backfill.server(id));
   }
 
   Future<void> _central() async {
-    await _catchUp.central();
-    unawaited(_backfill.central());
+    if (await _catchUp.central()) unawaited(_backfill.central());
   }
 
   void _onReach() {

@@ -22,8 +22,11 @@ export 'backfill_source.dart';
 ///
 /// Paced so a small server barely notices: one job at a time, so one server
 /// at a time and one page in flight; a pause after every page is put; and on any
-/// refusal a wait that doubles from [firstBackoff] to [lastBackoff] before
-/// anything is asked again. It waits while [_holding] says so (a call, a
+/// refusal a wait before anything is asked again, doubling from
+/// [firstBackoff] while the same job is refused, whatever other servers
+/// answer meanwhile. A job refused [triesPerJob] times running is let go,
+/// and a whole pass then waits [passEvery], so a server that keeps refusing
+/// is asked a few times an hour rather than all session. It waits while [_holding] says so (a call, a
 /// game, a phone on mobile data or a low battery), and says while it has
 /// work ([_onWorking]) so the game watcher can look.
 ///
@@ -64,8 +67,8 @@ class SearchBackfill {
   static const pageSize = 100;
   static const pause = Duration(milliseconds: 1500);
   static const firstBackoff = Duration(seconds: 30);
-  static const lastBackoff = Duration(minutes: 10);
   static const holdRecheck = Duration(seconds: 30);
+  static const triesPerJob = 3;
 
   /// How long after a whole pass over a server another one is worth making.
   /// What rings in between is read as it rings ([SearchFeed.arrived]).
@@ -94,7 +97,7 @@ class SearchBackfill {
   StreamSubscription<BackfillWanted>? _wanted;
   final List<_Job> _queue = [];
   Future<void>? _loop;
-  Duration? _backoff;
+  _Job? _current;
   int _generation = 0;
 
   /// When the last request was answered, and whether its pause is still
@@ -152,7 +155,7 @@ class SearchBackfill {
     }
     List<BackfillConversation>? list;
     var next = 0;
-    return _enqueue(key, () async {
+    return _enqueue(key, pass: true, () async {
       final source = find();
       if (source == null || !await _anySupported(source.scopes)) return;
       list ??= await _fetch(source.conversations);
@@ -336,7 +339,8 @@ class SearchBackfill {
     _checkStillWanted();
     final answer = await request();
     _checkStillWanted();
-    _backoff = null;
+    final job = _current;
+    if (job != null) job.tries = 0;
     _answeredAt = _now();
     _pauseOwed = true;
     return answer;
@@ -363,12 +367,16 @@ class SearchBackfill {
     }
   }
 
-  Future<void> _enqueue(String key, Future<void> Function() work) {
+  Future<void> _enqueue(
+    String key,
+    Future<void> Function() work, {
+    bool pass = false,
+  }) {
     if (!_running || kIsWeb) return Future.value();
     for (final job in _queue) {
       if (job.key == key) return job.done.future;
     }
-    final job = _Job(key, work);
+    final job = _Job(key, work, pass: pass);
     _queue.add(job);
     // A block, not an arrow: an arrow answers the loop itself, and a loop
     // waiting on its own end never ends.
@@ -382,22 +390,20 @@ class SearchBackfill {
     _onWorking(true);
     try {
       while (_running && _queue.isNotEmpty) {
-        final job = _queue.removeAt(0);
+        final job = _current = _queue.removeAt(0);
         final ended = await _attempt(job);
+        _current = null;
         await _payPause();
         if (!ended) {
-          // Refused: everything waits, then this goes to the back, so one
-          // server out of reach does not keep the others from their turn.
-          final backoff = _backoff = _backoff == null
-              ? firstBackoff
-              : _backoff! * 2 > lastBackoff
-              ? lastBackoff
-              : _backoff! * 2;
-          await _wait(backoff);
-          if (_running) {
+          // Refused: everything waits, as the design asks of any refusal.
+          await _wait(firstBackoff * (1 << job.tries));
+          // Then this goes to the back, so one server out of reach does not
+          // keep the others from their turn, or is let go.
+          if (_running && ++job.tries < triesPerJob) {
             _queue.add(job);
             continue;
           }
+          if (job.pass) _passed[job.key] = _now();
         }
         job.finish();
       }
@@ -460,9 +466,15 @@ class SearchBackfill {
 class _Job {
   final String key;
   final Future<void> Function() work;
+
+  /// A whole pass over a server, let go for [SearchBackfill.passEvery].
+  final bool pass;
   final Completer<void> done = Completer<void>();
 
-  _Job(this.key, this.work);
+  /// Refusals in a row; a page answered starts it over.
+  int tries = 0;
+
+  _Job(this.key, this.work, {this.pass = false});
 
   void finish() {
     if (!done.isCompleted) done.complete();

@@ -358,24 +358,49 @@ void main() {
     expect(server.pages, isEmpty);
   });
 
-  test('it backs off after a refusal, doubling up to ten minutes', () async {
-    server.failures = 6;
-    await backfill().server('S');
+  test(
+    'it backs off after a refusal, then lets the pass go for an hour',
+    () async {
+      List<Duration> backoffs() => [
+        for (final w in waits)
+          if (w >= SearchBackfill.firstBackoff) w,
+      ];
+      server.failures = 3;
+      final worker = backfill();
+      await worker.server('S');
+      expect(backoffs(), const [
+        Duration(seconds: 30),
+        Duration(seconds: 60),
+        Duration(seconds: 120),
+      ]);
+      expect(await ids(_a), isEmpty);
+      await worker.server('S');
+      expect(backoffs(), hasLength(3));
+      expect(server.pages, isEmpty);
+
+      clock = clock.add(const Duration(minutes: 61));
+      await worker.server('S');
+      expect((await ids(_a)).length, 50);
+    },
+  );
+
+  test('another server answering does not start the backoff over', () async {
+    central = _Source([MessageCacheSlot.centralScope], {_p: 10});
+    server.failures = 3;
+    final worker = backfill();
+    await Future.wait([worker.server('S'), worker.central()]);
+    expect(await ids(_p), hasLength(10));
     expect(
       [
         for (final w in waits)
           if (w >= SearchBackfill.firstBackoff) w,
       ],
-      [
-        const Duration(seconds: 30),
-        const Duration(seconds: 60),
-        const Duration(seconds: 120),
-        const Duration(seconds: 240),
-        const Duration(seconds: 480),
-        const Duration(minutes: 10),
+      const [
+        Duration(seconds: 30),
+        Duration(seconds: 60),
+        Duration(seconds: 120),
       ],
     );
-    expect((await ids(_a)).length, 50);
   });
 
   test('a page that answers starts the backoff over', () async {

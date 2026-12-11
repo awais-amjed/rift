@@ -79,21 +79,22 @@ class SearchCatchUp {
   /// Where a scope keeps the time to ask from next.
   static String sinceKey(String scope) => 'since:$scope';
 
-  final Map<String, Future<void>> _running = {};
+  final Map<String, Future<bool>> _running = {};
 
-  /// Catches up on the server [serverId]. A run already going for it is
-  /// answered with that run.
-  Future<void> server(String serverId) {
+  /// Catches up on the server [serverId], answering whether the run went
+  /// through: the background download sets out only after one that did. A
+  /// run already going for it is answered with that run.
+  Future<bool> server(String serverId) {
     final source = _sources.serverSource(serverId);
-    return source == null ? Future.value() : run(source);
+    return source == null ? Future.value(false) : run(source);
   }
 
-  Future<void> central() {
+  Future<bool> central() {
     final source = _sources.centralSource();
-    return source == null ? Future.value() : run(source);
+    return source == null ? Future.value(false) : run(source);
   }
 
-  Future<void> run(CatchUpSource source) {
+  Future<bool> run(CatchUpSource source) {
     final key = source.scopes.first;
     final going = _running[key];
     if (going != null) return going;
@@ -105,8 +106,8 @@ class SearchCatchUp {
     return _running[key] = work;
   }
 
-  Future<void> _run(CatchUpSource source) async {
-    if (kIsWeb || !_index.isOpen) return;
+  Future<bool> _run(CatchUpSource source) async {
+    if (kIsWeb || !_index.isOpen) return false;
     // A reset or another vault while this waited on the network: what it
     // learned is about an index that is gone.
     final generation = _index.generation;
@@ -116,7 +117,7 @@ class SearchCatchUp {
       final stored = await _index.meta(key);
       final since = stored == null ? null : DateTime.tryParse(stored);
       final changes = await source.since(since);
-      if (!stillHere()) return;
+      if (!stillHere()) return false;
 
       if (changes == null) {
         // Dropped first: dropping a scope forgets what it said as well.
@@ -124,7 +125,7 @@ class SearchCatchUp {
           await _index.dropScope(scope);
           await _support.set(scope, false);
         }
-        return;
+        return true;
       }
       for (final scope in source.scopes) {
         await _support.set(scope, true);
@@ -132,15 +133,17 @@ class SearchCatchUp {
 
       await _removeDeleted(changes.deleted);
       if (since != null) await _followEdits(source, since, stillHere);
-      if (!stillHere()) return;
+      if (!stillHere()) return false;
       await _followRetention(source, changes.oldest);
       if (changes.stale) await _recheck(source, stillHere);
-      if (!stillHere()) return;
+      if (!stillHere()) return false;
 
       await _index.setMeta(key, changes.now.toUtc().toIso8601String());
+      return true;
     } catch (e) {
       // Asked again from the same time on the next run.
       HelperMethods.printDebug('[SearchCatchUp] stopped: ${e.runtimeType}');
+      return false;
     }
   }
 

@@ -266,7 +266,7 @@ void main() {
   });
 
   test('a failure keeps the old time to ask from', () async {
-    await catchUp.server('S');
+    expect(await catchUp.server('S'), isTrue);
     final before = await index.meta(SearchCatchUp.sinceKey(_scopes[0]));
     expect(before, isNotNull);
     server.changes = MessageChanges(
@@ -278,7 +278,8 @@ void main() {
       oldest: const {},
     );
     server.throwOnEdits = StateError('offline');
-    await catchUp.server('S');
+    // Answered false, so the download does not set out after it.
+    expect(await catchUp.server('S'), isFalse);
     expect(await index.meta(SearchCatchUp.sinceKey(_scopes[0])), before);
   });
 
