@@ -34,6 +34,26 @@ mixin _DmConversationsMixin on Cubit<DmState> {
 
   String? get _localUserId => _server?.user?.id;
 
+  /// Implemented by the cubit.
+  MembersApi get _members;
+
+  /// Who a conversation with [peerId] opens as, wherever it is: from the
+  /// list when it holds them, or else from their member row, since a long
+  /// list is paged and a search result can name somebody far down it. Null
+  /// for somebody no longer a member here, or when the read failed.
+  Future<({String name, String? chatKey})?> peerToOpen(String peerId) async {
+    final listed = state.conversations
+        .where((c) => c.peerId == peerId)
+        .firstOrNull;
+    if (listed != null) {
+      return (name: listed.peerName, chatKey: listed.peerChatPublicKey);
+    }
+    final found = await _members.membersByIdsOrNull([peerId]);
+    final member = found?.where((m) => m.id == peerId).firstOrNull;
+    if (member == null) return null;
+    return (name: member.displayName, chatKey: member.chatPublicKey);
+  }
+
   /// The server these DMs are set up for. A read that comes back after a
   /// switch is the last server's and is dropped: drawn, it listed that
   /// server's conversations on this one.

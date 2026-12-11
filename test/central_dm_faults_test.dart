@@ -528,4 +528,45 @@ void main() {
       },
     );
   });
+
+  // A long list is paged, so a search result can name somebody it does not
+  // hold yet. Read on its own, and not put in the list: the pages after
+  // would bring it again.
+  group('the conversation a result opens', () {
+    Map<String, dynamic> row(String peer) => {
+      'peer_id': peer,
+      'handle': peer,
+      'chat_public_key': _seed(5),
+      'signing_public_key': _seed(6),
+      'state': 'friends',
+      'unread': 0,
+      'latest_inbound': 0,
+      'last_message': null,
+    };
+
+    test('past the listed page, read by its peer', () async {
+      await start();
+      central.rows = [row('far')];
+      final found = await dms.conversationWith('far');
+      expect(found?.peerId, 'far');
+      expect(central.rowReads, 1);
+      expect(
+        dms.state.conversations.map((c) => c.peerId),
+        isNot(contains('far')),
+      );
+    });
+
+    test('listed, without a read', () async {
+      central.rows = [row('near')];
+      await start();
+      final reads = central.rowReads;
+      expect((await dms.conversationWith('near'))?.peerId, 'near');
+      expect(central.rowReads, reads);
+    });
+
+    test('none where there is none', () async {
+      await start();
+      expect(await dms.conversationWith('gone'), isNull);
+    });
+  });
 }

@@ -164,6 +164,20 @@ mixin _CentralDmConversationsMixin on Cubit<CentralDmState> {
     if (updated != null) _notifyFromConversations([updated], partial: true);
   }
 
+  /// The conversation with [peerId], wherever it is: from the list when it
+  /// holds it, or else read on its own, since a long list is paged and a
+  /// search result can name somebody far down it. Not put in the list, which
+  /// the pages after would bring it in again. Null when there is none, or
+  /// the read failed.
+  Future<DmConversation?> conversationWith(String peerId) async {
+    final listed = state.conversations
+        .where((c) => c.peerId == peerId)
+        .firstOrNull;
+    if (listed != null) return listed;
+    final page = await _fetchConversations(peer: peerId);
+    return page?.conversations.where((c) => c.peerId == peerId).firstOrNull;
+  }
+
   /// Append the next page — what the list asks for as it is scrolled.
   ///
   /// Safe to call on every scroll frame: a call while one is in flight, or

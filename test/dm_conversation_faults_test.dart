@@ -82,6 +82,28 @@ class _DmServer extends ServerRepository {
   bool hasDmOpen = true;
   String linkState = 'open';
 
+  /// `members_by_ids`: these rows, or a failure while null.
+  List<Map<String, dynamic>>? members = const [];
+  int memberReads = 0;
+
+  @override
+  Future<APIResponse> membersByIds(
+    String supabaseUrl, {
+    required String anonKey,
+    String? bearerToken,
+    required List<String> ids,
+  }) async {
+    memberReads++;
+    final rows = members;
+    if (rows == null) return APIResponse.error('offline');
+    return APIResponse.success({
+      'users': [
+        for (final r in rows)
+          if (ids.contains(r['id'])) r,
+      ],
+    });
+  }
+
   @override
   Future<APIResponse> listDmConversations(
     String supabaseUrl, {
@@ -393,5 +415,53 @@ void main() {
       [for (final c in dms.state.conversations) c.peerId],
       ['forged', 'older'],
     );
+  });
+
+  // A long list is paged, so a search result can name somebody it does not
+  // hold yet: opened from the list alone, it could not be opened at all.
+  group('who a conversation opens with', () {
+    test('somebody past the listed page, from their member row', () async {
+      server.members = [
+        {
+          'id': 'far',
+          'username': 'far',
+          'display_name': 'Far',
+          'chat_public_key': _bytes(5),
+        },
+      ];
+      dms.showServer('server');
+      await _settle();
+      final peer = await dms.peerToOpen('far');
+      expect(peer?.name, 'Far');
+      expect(peer?.chatKey, _bytes(5));
+    });
+
+    test('somebody listed, from the list without a read', () async {
+      server.conversationPages[null] = {
+        'conversations': [
+          {
+            'peer_id': 'near',
+            'peer_name': 'Near',
+            'peer_chat_public_key': _bytes(4),
+            'peer_public_key': _bytes(1),
+          },
+        ],
+        'has_more': true,
+      };
+      dms.showServer('server');
+      await _settle();
+      final peer = await dms.peerToOpen('near');
+      expect(peer?.name, 'Near');
+      expect(peer?.chatKey, _bytes(4));
+      expect(server.memberReads, 0);
+    });
+
+    test('nobody for someone no longer a member, or a failed read', () async {
+      dms.showServer('server');
+      await _settle();
+      expect(await dms.peerToOpen('gone'), isNull);
+      server.members = null;
+      expect(await dms.peerToOpen('gone'), isNull);
+    });
   });
 }
