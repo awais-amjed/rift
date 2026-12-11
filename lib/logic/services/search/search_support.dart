@@ -25,6 +25,14 @@ class SearchSupport {
   Future<bool> refuses(String scope) async =>
       await _index.meta(keyOf(scope)) == 'false';
 
+  /// What [scope] answered: null if it was never asked.
+  Future<bool?> answer(String scope) async =>
+      switch (await _index.meta(keyOf(scope))) {
+        'true' => true,
+        'false' => false,
+        _ => null,
+      };
+
   Future<void> set(String scope, bool supported) =>
       _index.setMeta(keyOf(scope), supported ? 'true' : 'false');
 }
