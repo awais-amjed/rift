@@ -76,12 +76,7 @@ class _SearchContentState extends State<SearchContent> {
           ),
           const SizedBox(height: 24),
           const SectionTitle(label: 'Messages kept'),
-          const SizedBox(height: 4),
-          Text(
-            'For each conversation, newest first. Older ones are dropped.',
-            style: AppText.secondary.copyWith(color: theme.textTertiary),
-          ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           SearchKeepControl(
             level: context.select<AppCubit, SearchLevel>(
               (c) => c.state.searchLevel,

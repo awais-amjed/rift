@@ -8,6 +8,7 @@ import 'package:rift/data/classes/search_level.dart';
 import 'package:rift/data/classes/server.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
+import 'package:rift/presentation/common/segmented_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_keep_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_server_list.dart';
 
@@ -221,6 +222,28 @@ void main() {
     testWidgets('fits a phone', (tester) async {
       await pump(tester, SearchLevel.newest(1000), w: 320);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a wide tab the controls sit at the trailing edge', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000), w: 640);
+      final label = tester.getTopLeft(find.text('Per conversation'));
+      final segments = tester.getRect(find.byType(SegmentedControl<bool>));
+      final box = tester.getRect(find.byType(EditableText));
+      expect(label.dx, 0);
+      expect(segments.right, 640);
+      expect(segments.left, greaterThan(320));
+      expect(box.top, greaterThan(segments.bottom));
+      expect(box.left, greaterThan(320));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a phone they stack from the leading edge', (tester) async {
+      await pump(tester, SearchLevel.newest(1000), w: 320);
+      final segments = tester.getRect(find.byType(SegmentedControl<bool>));
+      expect(segments.left, 0);
+      expect(find.text('Per conversation'), findsNothing);
     });
   });
 

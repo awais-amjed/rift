@@ -12,6 +12,7 @@ import '../../../../../common/segmented_control.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import 'search_keep_estimate.dart';
+import 'search_keep_layout.dart';
 
 /// Over the widget budget and one job: the number box and the rules for
 /// when what it holds is applied, which only work kept together.
@@ -154,22 +155,17 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
     final shown =
         _typedLevel ?? (everything ? widget.level : SearchLevel.fifty);
     return TextFieldTapRegion(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 320),
-            child: SegmentedControl<bool>(
-              options: const [
-                SegmentOption(value: false, label: 'Newest'),
-                SegmentOption(value: true, label: 'Everything'),
-              ],
-              value: everything,
-              onChanged: _pickAll,
-            ),
-          ),
+      child: SearchKeepLayout(
+        mode: SegmentedControl<bool>(
+          options: const [
+            SegmentOption(value: false, label: 'Newest'),
+            SegmentOption(value: true, label: 'Everything'),
+          ],
+          value: everything,
+          onChanged: _pickAll,
+        ),
+        count: [
           if (!everything) ...[
-            const SizedBox(height: 14),
             Wrap(
               spacing: 10,
               runSpacing: 8,
@@ -192,7 +188,6 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
                 Text('messages', style: quiet),
               ],
             ),
-            const SizedBox(height: 10),
             ChipSelector(
               options: [
                 for (final n in SearchKeepControl.presets)
@@ -204,9 +199,8 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
               onSelected: _pickPreset,
             ),
           ],
-          const SizedBox(height: 12),
-          SearchKeepEstimate(level: shown, stats: widget.stats),
         ],
+        estimate: SearchKeepEstimate(level: shown, stats: widget.stats),
       ),
     );
   }
