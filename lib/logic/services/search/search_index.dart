@@ -11,7 +11,7 @@ import '../storage_namespace.dart';
 import 'search_isolate.dart';
 import 'search_store.dart';
 
-export 'search_store.dart' show SearchBounds, SearchScope;
+export 'search_store.dart' show SearchBounds, SearchScope, SearchStats;
 
 /// Over the helper budget and one job: the index's calls and the one queue
 /// that orders them.
@@ -49,13 +49,19 @@ class SearchIndex {
   String? _seed;
   final Set<String> _shutScopes = {};
 
-  /// Bumped by every [clear] and [adopt]; see the class comment.
+  /// Bumped by every [clear], [adopt] and [setLevel]; see the class comment.
   int get generation => _generation;
   int _generation = 0;
 
   /// How many of each conversation's newest messages to keep: the person's
-  /// level (`SearchLevel.keep`); null keeps everything.
+  /// level (`SearchLevel.keep`); null keeps everything. Set before the
+  /// first [adopt], and changed through [setLevel] after.
   int? keep = 50;
+
+  /// Rings after [clearHistory], so the catch-up and the download start
+  /// over on the empty index.
+  Stream<void> get cleared => _cleared.stream;
+  final _cleared = StreamController<void>.broadcast();
 
   Future<void> _last = Future.value();
 
@@ -73,7 +79,12 @@ class SearchIndex {
         CryptoRepository.fromBase64(seedB64),
       );
       final path = await _path();
-      await _inTurn(() => _runner.run(_openJob(path, key)));
+      await _inTurn(() async {
+        await _runner.run(_openJob(path, key));
+        // The level as it stands when the file is open: a change asked for
+        // while the key was derived ran its write before there was a file.
+        await _runner.run(_levelJob(keep));
+      });
     } catch (e) {
       // Search is then empty for this run; nothing else depends on it.
       HelperMethods.printDebug('[SearchIndex] open failed: ${e.runtimeType}');
@@ -90,6 +101,31 @@ class SearchIndex {
       final path = await _path();
       await _runner.run(_wipeJob(path));
     });
+  }
+
+  /// "Clear search history": the index deleted and opened again, empty,
+  /// under the same seed. Nothing if a reset or another vault came while it
+  /// was being deleted.
+  Future<void> clearHistory() async {
+    final seed = _seed;
+    if (kIsWeb || seed == null) return;
+    final done = clear();
+    final mine = _generation;
+    await done;
+    if (_generation != mine) return;
+    await adopt(seed);
+    _cleared.add(null);
+  }
+
+  /// The person chose another level: every conversation trimmed to it, and
+  /// the download's cursors forgotten (`SearchStore.applyLevel`). What was
+  /// fetched or walked under the old level lands nowhere, as across a
+  /// [clear], and the download's passes start over.
+  Future<void> setLevel(int? keep) {
+    if (keep == this.keep) return Future.value();
+    this.keep = keep;
+    _generation++;
+    return _write((s) => s.applyLevel(keep));
   }
 
   /// Drops everything kept for [scope] and keeps nothing more there until
@@ -164,6 +200,9 @@ class SearchIndex {
 
   Future<int> sizeBytes() => _read((s) => s.sizeBytes(), 0);
 
+  Future<SearchStats> stats() =>
+      _read((s) => s.stats(), (bytes: 0, messages: 0, conversations: 0));
+
   Future<String?> meta(String key) => _read((s) => s.meta(key), null);
 
   /// [generation] as for [put].
@@ -223,6 +262,9 @@ class SearchIndex {
 
   static void Function(SearchHost) _openJob(String path, Uint8List key) =>
       (host) => host.open(path, key);
+
+  static void Function(SearchHost) _levelJob(int? keep) =>
+      (host) => host.store?.applyLevel(keep);
 
   static void Function(SearchHost) _wipeJob(String path) =>
       (host) => host.wipe(path);

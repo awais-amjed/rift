@@ -35,7 +35,7 @@ export 'backfill_source.dart';
 /// it read down from to the oldest it reached. Where it stands is never
 /// taken from the ids held: the chat feeds the newest page, and a jump to
 /// an old message a window far back, and walking on from either left holes
-/// for good. A level change clears the cursors (`SearchLevel`).
+/// for good. A level change clears the cursors (`SearchIndex.setLevel`).
 class SearchBackfill {
   final BackfillSources _sources;
   final SearchIndex _index;

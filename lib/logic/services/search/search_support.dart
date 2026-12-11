@@ -20,6 +20,11 @@ class SearchSupport {
   Future<bool> allows(String scope) async =>
       await _index.meta(keyOf(scope)) == 'true';
 
+  /// Asked, and answered no: an older server, which settings name. One
+  /// never asked (out of reach so far) is not counted.
+  Future<bool> refuses(String scope) async =>
+      await _index.meta(keyOf(scope)) == 'false';
+
   Future<void> set(String scope, bool supported) =>
       _index.setMeta(keyOf(scope), supported ? 'true' : 'false');
 }

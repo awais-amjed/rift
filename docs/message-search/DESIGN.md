@@ -164,6 +164,14 @@ history** button.
 - **More:** older pages are downloaded in the background back to the chosen
   depth, or to the start for "everything".
 - **Lowering the level** trims the oldest rows down to the new depth.
+- **Any change of level** also forgets where the background download had got
+  to in each conversation, so a higher level walks down from the newest again
+  (re-reading the newest page once) rather than from below a trim. The index
+  notes the level it was kept at, so a change made while it was shut applies
+  when it opens.
+- **The estimate** is what a message takes in the index now (its file size
+  over the messages it holds, or 700 bytes before it holds any) × the
+  conversations it holds × the level. "Everything" says "depends on history".
 - **Everything the device sees anyway goes in as it arrives:** live messages,
   pages opened, and `SavedCopyRefresh`'s reads, up to the limit. Like the
   saved copy, the index is fed by the code that fetches rows. Unlike the saved
@@ -373,4 +381,3 @@ The doc changes in the commit that makes it wrong:
   person reads. Note that a webhook or panel update does not set `edited_at`,
   so indexing panels means the changes RPC has to see those updates some
   other way.
-- How the size estimate is worked out.

@@ -62,6 +62,17 @@ class SearchCatchUpSchedule {
     await _central();
   }
 
+  /// The download over every server in reach and central again, with no
+  /// catch-up first: after a level change, what the last catch-ups found
+  /// still stands, and the download itself skips what was not supported.
+  void downloadAgain() {
+    final away = _session.unreachable.value;
+    for (final server in [..._session.servers]) {
+      if (!away.contains(server.id)) unawaited(_backfill.server(server.id));
+    }
+    unawaited(_backfill.central());
+  }
+
   /// Rift DMs signed in and ready.
   void centralReady() => unawaited(_central());
 

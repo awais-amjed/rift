@@ -201,6 +201,12 @@ void main() {
     await iso.forgetScope(_c.scope);
     await iso.dropScope(_a.scope);
     expect(await iso.conversations(), isEmpty);
+    await iso.setLevel(1000);
+    expect((await iso.stats()).conversations, 0);
+    await iso.clearHistory();
+    expect(iso.isOpen, isTrue);
+    await iso.put([_doc(_a, 3, 'after the clear')]);
+    expect(await iso.storedIds(_a), [3]);
     await iso.clear();
     expect(await iso.search('wall', const SearchScope.everything()), isEmpty);
   });

@@ -202,6 +202,33 @@ void main() {
     );
   });
 
+  test('a higher level walks on at once, inside the hour', () async {
+    final b = backfill();
+    await b.server('S');
+    expect((await ids(_a)).length, 50);
+
+    await index.setLevel(150);
+    server.pages.clear();
+    await b.server('S');
+    final held = await ids(_a);
+    expect(held.length, 150);
+    expect(held.first, 851);
+  });
+
+  test('a lower level then a higher one leaves no hole', () async {
+    await index.setLevel(150);
+    final b = backfill();
+    await b.server('S');
+    await index.setLevel(50);
+    expect((await ids(_a)).length, 50);
+
+    await index.setLevel(150);
+    await b.server('S');
+    final held = await ids(_a);
+    expect(held.length, 150);
+    expect(held, [for (var id = 851; id <= 1000; id++) id]);
+  });
+
   test('it stops at the level\'s depth', () async {
     index.keep = 150;
     await backfill().server('S');

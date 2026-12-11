@@ -106,6 +106,10 @@ class AppState extends Equatable {
   /// a choice about what this device reaches out to.
   final bool linkPreviewsEnabled;
 
+  /// How much of each conversation message search keeps on this device.
+  @JsonKey(fromJson: SearchLevel.fromString)
+  final SearchLevel searchLevel;
+
   /// Whether the title bar says "No internet". On by default; a machine whose
   /// platform keeps doubting a connection that works can turn it off. A
   /// server that can't be reached is still shown — that one is about Rift.
@@ -400,6 +404,7 @@ class AppState extends Equatable {
     this.callPipWidth = 320,
     this.sensitiveContentMode = SensitiveContentMode.blur,
     this.linkPreviewsEnabled = true,
+    this.searchLevel = SearchLevel.fifty,
     this.showOfflineChip = true,
     this.gpuScreenCapture = true,
     this.betaUpdates,
@@ -526,6 +531,7 @@ class AppState extends Equatable {
     double? callPipWidth,
     SensitiveContentMode? sensitiveContentMode,
     bool? linkPreviewsEnabled,
+    SearchLevel? searchLevel,
     bool? showOfflineChip,
     bool? gpuScreenCapture,
     bool? betaUpdates,
@@ -620,6 +626,7 @@ class AppState extends Equatable {
       callPipWidth: callPipWidth ?? this.callPipWidth,
       sensitiveContentMode: sensitiveContentMode ?? this.sensitiveContentMode,
       linkPreviewsEnabled: linkPreviewsEnabled ?? this.linkPreviewsEnabled,
+      searchLevel: searchLevel ?? this.searchLevel,
       showOfflineChip: showOfflineChip ?? this.showOfflineChip,
       gpuScreenCapture: gpuScreenCapture ?? this.gpuScreenCapture,
       betaUpdates: betaUpdates ?? this.betaUpdates,
@@ -749,6 +756,7 @@ class AppState extends Equatable {
     callPipWidth,
     sensitiveContentMode,
     linkPreviewsEnabled,
+    searchLevel,
     showOfflineChip,
     gpuScreenCapture,
     betaUpdates,

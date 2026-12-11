@@ -81,3 +81,7 @@ final class EverythingScope extends SearchScope {
 /// How many messages a conversation holds in the index, and its oldest and
 /// newest ids (null when it holds none).
 typedef SearchBounds = ({int count, int? oldest, int? newest});
+
+/// The index's file size, and what it holds: what settings' estimates are
+/// worked out from.
+typedef SearchStats = ({int bytes, int messages, int conversations});

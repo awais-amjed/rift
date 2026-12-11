@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../data/repositories/central_dm_repository.dart';
 import '../../../data/repositories/session_repository.dart';
+import '../../cubits/app/app_cubit.dart';
 import '../../cubits/central_dm/central_dm_cubit.dart';
 import '../../cubits/livekit/livekit_cubit.dart';
 import '../../cubits/running_game/running_game_cubit.dart';
@@ -21,7 +22,9 @@ import 'search_sources.dart';
 /// open and again whenever the seed changes (a restore, a new vault), and
 /// keeps it caught up with the servers from then on ([SearchCatchUpSchedule]),
 /// with older messages downloaded beside that ([SearchBackfill]). A reset
-/// clears the index itself (`VaultCubit`). Nothing on the web.
+/// clears the index itself (`VaultCubit`). It hands the index the person's
+/// level (`AppState.searchLevel`) and downloads again when it changes, and
+/// starts over after settings' "Clear search history". Nothing on the web.
 class SearchListener extends StatefulWidget {
   final Widget child;
 
@@ -37,6 +40,8 @@ class _SearchListenerState extends State<SearchListener> {
 
   /// Whether the download holds the game watcher, so it can wait out a game.
   bool _watchingGames = false;
+
+  StreamSubscription<void>? _cleared;
 
   @override
   void initState() {
@@ -66,7 +71,17 @@ class _SearchListenerState extends State<SearchListener> {
         onWorking: _watchGames,
       ),
     );
+    // Before the index opens, which applies it (`SearchStore.applyLevel`).
+    SearchIndex.instance.keep = context.read<AppCubit>().state.searchLevel.keep;
+    _cleared = SearchIndex.instance.cleared.listen((_) {
+      if (mounted && _schedule.running) unawaited(_schedule.everything());
+    });
     unawaited(_follow(context.read<VaultCubit>().state.masterSeed));
+  }
+
+  Future<void> _levelChanged(int? keep) async {
+    await SearchIndex.instance.setLevel(keep);
+    if (mounted && _schedule.running) _schedule.downloadAgain();
   }
 
   Future<void> _follow(String? seed) async {
@@ -95,6 +110,7 @@ class _SearchListenerState extends State<SearchListener> {
   @override
   void dispose() {
     if (!kIsWeb) _schedule.stop();
+    unawaited(_cleared?.cancel());
     if (_watchingGames) _games.release();
     super.dispose();
   }
@@ -107,6 +123,12 @@ class _SearchListenerState extends State<SearchListener> {
         BlocListener<VaultCubit, VaultState>(
           listenWhen: (before, after) => before.masterSeed != after.masterSeed,
           listener: (_, state) => unawaited(_follow(state.masterSeed)),
+        ),
+        BlocListener<AppCubit, AppState>(
+          listenWhen: (before, after) =>
+              before.searchLevel != after.searchLevel,
+          listener: (_, state) =>
+              unawaited(_levelChanged(state.searchLevel.keep)),
         ),
         BlocListener<CentralDmCubit, CentralDmState>(
           listenWhen: (before, after) =>

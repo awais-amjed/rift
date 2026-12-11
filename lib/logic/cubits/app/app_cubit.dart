@@ -22,6 +22,7 @@ import '../../../data/enums/home_surface.dart';
 import '../../../data/enums/noise_filter_work.dart';
 import '../../../data/enums/noise_suppression.dart';
 import '../../../data/enums/playing_reach.dart';
+import '../../../data/enums/search_level.dart';
 import '../../../data/enums/sensitive_content_mode.dart';
 import '../../../data/enums/stream_pip_corner.dart';
 import '../../../data/participant_identity.dart';
@@ -237,6 +238,9 @@ class AppCubit extends HydratedCubit<AppState> {
 
   void setLinkPreviewsEnabled(bool value) =>
       emit(state.copyWith(linkPreviewsEnabled: value));
+
+  void setSearchLevel(SearchLevel level) =>
+      emit(state.copyWith(searchLevel: level));
 
   void setShowOfflineChip(bool value) =>
       emit(state.copyWith(showOfflineChip: value));

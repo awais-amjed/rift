@@ -8,7 +8,7 @@ import '../../../data/classes/search_hit.dart';
 import 'search_query.dart';
 import 'search_store_file.dart';
 
-export 'search_query.dart' show SearchBounds, SearchScope;
+export 'search_query.dart' show SearchBounds, SearchScope, SearchStats;
 
 /// Over the helper budget and one job: the index's schema and every statement
 /// run on it, kept together so a query is read beside the tables it uses.
@@ -275,13 +275,32 @@ class SearchStore {
   }
 
   /// Keeps every conversation to its newest [keep]; null keeps everything.
-  void trimAll(int? keep) {
-    if (keep == null) return;
+  void trimAll(int? keep) => _inTransaction(() => _trimEach(keep));
+
+  /// Keeps the index at the person's level ([keep], null for everything).
+  /// At a level other than the one it was last kept at, every conversation
+  /// is trimmed to it and the background download's cursors are forgotten:
+  /// a trim leaves a cursor below what is held, and a higher level has to
+  /// be walked to from the top again. The level is noted here, not only in
+  /// settings, so a change made while the index was shut applies when it
+  /// opens.
+  void applyLevel(int? keep) {
+    final level = keep == null ? 'all' : '$keep';
+    if (meta(_levelKey) == level) return;
     _inTransaction(() {
-      for (final row in _db.select('SELECT id FROM conversations')) {
-        _trim(row['id'] as int, keep);
-      }
+      _trimEach(keep);
+      _db.execute("DELETE FROM meta WHERE substr(key, 1, 7) = 'cursor:'");
+      setMeta(_levelKey, level);
     });
+  }
+
+  static const _levelKey = 'level';
+
+  void _trimEach(int? keep) {
+    if (keep == null) return;
+    for (final row in _db.select('SELECT id FROM conversations')) {
+      _trim(row['id'] as int, keep);
+    }
   }
 
   void _trim(int conv, int keep) => _db.execute(
@@ -439,6 +458,15 @@ class SearchStore {
         '${SearchHit.markEnd}${text.substring(at + term.length, end)}'
         '${end < text.length ? '…' : ''}';
   }
+
+  SearchStats stats() => (
+    bytes: sizeBytes(),
+    messages:
+        _db.select('SELECT count(*) FROM messages').first.columnAt(0) as int,
+    conversations:
+        _db.select('SELECT count(*) FROM conversations').first.columnAt(0)
+            as int,
+  );
 
   int sizeBytes() {
     final count = _db.select('PRAGMA page_count').first.columnAt(0) as int;
