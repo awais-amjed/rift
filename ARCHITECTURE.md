@@ -777,6 +777,9 @@ and asks which of the ids it holds still exist instead. **A server too old to
 answer gets no search at all** (`SearchSupport`): with no log, a message deleted
 while a device was away would stay findable there, so nothing of that server's
 is kept, and the app says "This server needs an update for search."
+**Losing access drops what was kept**: leaving a server, being banned or
+removed from it (the server stays on the rail, shut), and a channel the server
+no longer lists as readable.
 
 **What retention removed stays, marked "Only on this device".** A kept row
 older than where its conversation now begins is marked, and opening it shows it

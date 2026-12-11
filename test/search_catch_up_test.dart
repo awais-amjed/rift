@@ -67,6 +67,8 @@ class _Source implements CatchUpSource {
   Set<int> present = const {};
   Set<int> forged = const {};
   bool follows = false;
+  bool banned = false;
+  var asks = 0;
   DateTime? askedSince;
   final List<List<int>> idsAsked = [];
 
@@ -77,6 +79,7 @@ class _Source implements CatchUpSource {
 
   @override
   Future<MessageChanges?> since(DateTime? since) async {
+    asks++;
     askedSince = since;
     return changes;
   }
@@ -104,6 +107,9 @@ class _Source implements CatchUpSource {
 
   @override
   bool followsRetention(MessageCacheSlot slot) => follows;
+
+  @override
+  bool get shutOut => banned;
 }
 
 class _Sources implements CatchUpSources {
@@ -229,6 +235,18 @@ void main() {
     expect(await ids(_a), [1]);
     expect(await ids(_b), isEmpty);
     expect(await ids(_dm), [1]);
+  });
+
+  // DESIGN, *Losing access*: a ban or a kick drops the rows, as leaving
+  // does. The server stays on the rail, shut, and its deletes are no longer
+  // told to this member.
+  test('a server that shut this member out keeps nothing of it', () async {
+    await index.put([_doc(_a, 1, 'hello there'), _doc(_dm, 2, 'a word')]);
+    server.banned = true;
+    expect(await catchUp.server('S'), isFalse);
+    expect(server.asks, 0);
+    expect(await ids(_a), isEmpty);
+    expect(await ids(_dm), isEmpty);
   });
 
   test('central lists no conversations to keep only', () async {

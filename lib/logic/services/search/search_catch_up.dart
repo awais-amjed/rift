@@ -43,6 +43,10 @@ abstract class CatchUpSource {
   /// Whether the owner has devices drop what retention removed in [slot]
   /// rather than keep it as "only on this device".
   bool followsRetention(MessageCacheSlot slot);
+
+  /// This member is banned or was removed: nothing of it is kept, as for a
+  /// server left (DESIGN, *Losing access*). Always false for central.
+  bool get shutOut;
 }
 
 /// Where the catch-up finds its sources: null for a server no longer on the
@@ -121,6 +125,14 @@ class SearchCatchUp {
     bool stillHere() => _index.generation == generation;
     final key = sinceKey(source.scopes.first);
     try {
+      if (source.shutOut) {
+        // Asked nothing: the server refuses a banned member. Not shut in the
+        // index either, so a lifted ban fills it again.
+        for (final scope in source.scopes) {
+          await _index.dropScope(scope);
+        }
+        return false;
+      }
       final stored = await _index.meta(key);
       final since = stored == null ? null : DateTime.tryParse(stored);
       final changes = await source.since(since);

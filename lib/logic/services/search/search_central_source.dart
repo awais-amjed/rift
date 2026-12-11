@@ -38,6 +38,9 @@ class _CentralSource implements CatchUpSource, BackfillSource {
 
   /// Central's DMs are kept on devices past its 30 days (decided Dec 11).
   @override
+  bool get shutOut => false;
+
+  @override
   bool followsRetention(MessageCacheSlot slot) => false;
 
   @override

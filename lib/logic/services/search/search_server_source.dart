@@ -126,6 +126,9 @@ class _ServerSource implements CatchUpSource, BackfillSource {
   // ── Retention and rows ────────────────────────────────────
 
   @override
+  bool get shutOut => !_server.admitsUs;
+
+  @override
   bool followsRetention(MessageCacheSlot slot) => _server.devicesFollow(
     channelId: slot.scope == scopes.first
         ? slot.conversation.substring('channel:'.length)
