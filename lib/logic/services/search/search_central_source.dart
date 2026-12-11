@@ -33,6 +33,9 @@ class _CentralSource implements CatchUpSource, BackfillSource {
   @override
   List<String> get scopes => const [MessageCacheSlot.centralScope];
 
+  @override
+  String? get listedScope => null;
+
   /// Central's DMs are kept on devices past its 30 days (decided Dec 11).
   @override
   bool followsRetention(MessageCacheSlot slot) => false;

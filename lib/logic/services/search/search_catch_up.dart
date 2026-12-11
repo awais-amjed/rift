@@ -16,6 +16,13 @@ abstract class CatchUpSource {
   /// central.
   List<String> get scopes;
 
+  /// The scope whose conversations [MessageChanges.oldest] lists in full: a
+  /// server's channels, every one this member can read. One the index holds
+  /// that is not listed was deleted, or this member was taken out of it,
+  /// and its deletes are no longer told to them. Null for central, whose
+  /// DMs with a deleted account stay as "only on this device".
+  String? get listedScope;
+
   /// Every page of what changed since [since]; null from a server too old
   /// to say. Throws [ChangesUnavailable] when it cannot be asked.
   Future<MessageChanges?> since(DateTime? since);
@@ -135,6 +142,8 @@ class SearchCatchUp {
       if (since != null) await _followEdits(source, since, stillHere);
       if (!stillHere()) return false;
       await _followRetention(source, changes.oldest);
+      final listed = source.listedScope;
+      if (listed != null) await _index.keepOnly(listed, changes.oldest.keys);
       if (changes.stale) await _recheck(source, stillHere);
       if (!stillHere()) return false;
 

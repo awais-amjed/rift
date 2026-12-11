@@ -24,6 +24,11 @@ final _b = MessageCacheSlot.channel(
   channelId: 'b',
 );
 final _p = MessageCacheSlot.centralDm(peerId: 'p');
+final _dm = MessageCacheSlot.serverDm(
+  supabaseUrl: _url,
+  serverId: 'S',
+  peerId: 'q',
+);
 final _scopes = MessageCacheSlot.scopesOfServer(_url, 'S');
 
 ChatMessage _m(int id, String text) => ChatMessage(
@@ -41,14 +46,15 @@ SearchDoc _doc(MessageCacheSlot slot, int id, String text) =>
 MessageChanges _changes({
   bool stale = false,
   List<({MessageCacheSlot slot, int id})> deleted = const [],
-  Map<MessageCacheSlot, int?> oldest = const {},
+  // Every channel the member can read is listed, as a server lists them.
+  Map<MessageCacheSlot, int?>? oldest,
 }) => MessageChanges(
   now: DateTime.utc(2026, 12, 11, 10),
   stale: stale,
   deleted: deleted,
   more: false,
   last: 0,
-  oldest: oldest,
+  oldest: oldest ?? {_a: 1, _b: 1},
 );
 
 /// A server or central, answering from what the test sets.
@@ -64,7 +70,10 @@ class _Source implements CatchUpSource {
   DateTime? askedSince;
   final List<List<int>> idsAsked = [];
 
-  _Source(this.scopes, this.changes);
+  @override
+  final String? listedScope;
+
+  _Source(this.scopes, this.changes, {this.listedScope});
 
   @override
   Future<MessageChanges?> since(DateTime? since) async {
@@ -132,7 +141,7 @@ void main() {
     );
     await index.adopt(base64Encode(List.filled(32, 4)));
     support = SearchSupport(index: index);
-    server = _Source(_scopes, _changes());
+    server = _Source(_scopes, _changes(), listedScope: _scopes.first);
     central = _Source([MessageCacheSlot.centralScope], _changes());
     catchUp = SearchCatchUp(
       sources: _Sources(server, central),
@@ -205,6 +214,29 @@ void main() {
       await index.search('after', SearchScope.conversation(_a)),
       hasLength(1),
     );
+  });
+
+  test('a channel the server no longer lists as readable goes', () async {
+    // Taken out of a private channel, or the channel deleted, while another
+    // server was on screen: its deletes are no longer told to this member.
+    await index.put([
+      _doc(_a, 1, 'hello kept'),
+      _doc(_b, 1, 'hello gone'),
+      _doc(_dm, 1, 'hello dm'),
+    ]);
+    server.changes = _changes(oldest: {_a: 1});
+    await catchUp.server('S');
+    expect(await ids(_a), [1]);
+    expect(await ids(_b), isEmpty);
+    expect(await ids(_dm), [1]);
+  });
+
+  test('central lists no conversations to keep only', () async {
+    // A deleted account's DMs stay, as "Only on this device".
+    await index.put([_doc(_p, 1, 'hello there')]);
+    central.changes = _changes(oldest: const {});
+    await catchUp.central();
+    expect(await ids(_p), [1]);
   });
 
   test('what retention removed is marked by default', () async {

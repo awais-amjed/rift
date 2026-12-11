@@ -21,6 +21,9 @@ class _ServerSource implements CatchUpSource, BackfillSource {
       MessageCacheSlot.scopesOfServer(_server.supabaseUrl, _server.id);
 
   @override
+  String get listedScope => scopes.first;
+
+  @override
   Future<MessageChanges?> since(DateTime? since) => _api.since(since);
 
   @override
