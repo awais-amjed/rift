@@ -60,9 +60,10 @@ class MessageSearchPanel extends StatelessWidget {
     final cubit = context.read<MessageSearchCubit>();
     final top = Padding(
       // A page gives its body no padding of its own; 16 lines the field up
-      // with the results' rows (6 round the list, 10 in each row).
+      // with the results' rows (6 round the list, 10 in each row), and 12
+      // keeps it off the bar above.
       padding: asPage
-          ? const EdgeInsets.fromLTRB(16, 0, 16, 10)
+          ? const EdgeInsets.fromLTRB(16, 12, 16, 10)
           : const EdgeInsets.fromLTRB(12, 12, 12, 10),
       child: Column(
         spacing: 10,
@@ -117,6 +118,7 @@ class MessageSearchPanel extends StatelessWidget {
       return AppModal(
         title: 'Search',
         pageOnPhone: true,
+        titleBesideBack: true,
         maxWidth: width,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

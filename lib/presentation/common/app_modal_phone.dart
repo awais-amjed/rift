@@ -144,6 +144,9 @@ extension _AppModalPhone on AppModal {
     final commit = actions.length >= 2 ? actions.last : null;
 
     final onBack = this.onBack;
+    final backButton = BackChevronButton(
+      onPressed: closable ? onBack ?? () => Navigator.of(context).pop() : null,
+    );
     return PopScope(
       // The system back gesture is the arrow: a step goes back a step rather
       // than closing the whole flow out from under it.
@@ -162,39 +165,60 @@ extension _AppModalPhone on AppModal {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: BackChevronButton(
-                    onPressed: closable
-                        ? onBack ?? () => Navigator.of(context).pop()
-                        : null,
+              if (titleBesideBack)
+                SizedBox(
+                  height: context.layoutMode.paneHeaderHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        backButton,
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.panelTitle.copyWith(
+                              color: themeState.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: backButton,
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      title,
-                      style: AppText.modalPageTitle.copyWith(
-                        color: themeState.textPrimary,
-                      ),
-                    ),
-                    if (subtitle != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
                       Text(
-                        subtitle!,
-                        style: AppText.body.copyWith(
-                          color: themeState.textTertiary,
+                        title,
+                        style: AppText.modalPageTitle.copyWith(
+                          color: themeState.textPrimary,
                         ),
                       ),
-                  ],
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: AppText.body.copyWith(
+                            color: themeState.textTertiary,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
               Expanded(
                 child:
                     body ??

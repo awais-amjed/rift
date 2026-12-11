@@ -9,6 +9,7 @@ import 'package:rift/logic/cubits/message_search/message_search_cubit.dart';
 import 'package:rift/logic/cubits/server_members/server_members_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/search_query.dart';
+import 'package:rift/presentation/common/back_chevron_button.dart';
 import 'package:rift/presentation/common/chat/search/message_search_field.dart';
 import 'package:rift/presentation/common/chat/search/message_search_panel.dart';
 import 'package:rift/presentation/common/chat/search/search_snippet.dart';
@@ -274,6 +275,15 @@ void main() {
     expect(field.right, lessThanOrEqualTo(390 - 12));
     final count = tester.getRect(find.text('3 results'));
     expect(count.right, lessThanOrEqualTo(390 - 12));
+
+    // The title rides beside the back arrow, as a chat's and settings' do,
+    // rather than set large on a line of its own with the field hard under
+    // it (Dec 12, the owner on a phone).
+    final back = tester.getRect(find.byType(BackChevronButton));
+    final title = tester.getRect(find.text('Search'));
+    expect((title.center.dy - back.center.dy).abs(), lessThan(2));
+    expect(title.left, greaterThan(back.right));
+    expect(field.top - back.bottom, greaterThanOrEqualTo(12));
   });
 
   testWidgets('clearing the field keeps the caret in it', (tester) async {

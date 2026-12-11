@@ -85,6 +85,12 @@ class AppModal extends StatelessWidget {
   /// back and is left to the arrow; a single action is the way back itself.
   final bool pageOnPhone;
 
+  /// A [pageOnPhone] page's title beside its arrow, at a header's size, as a
+  /// chat's and settings' are, rather than set large on a line of its own.
+  /// For a page that is a tool rather than a step — search, whose field is
+  /// the thing to reach — where the large title only pushes it down.
+  final bool titleBesideBack;
+
   /// Renders as the body of a **bottom sheet** on a phone: a grabber, the
   /// header, and content only as tall as it needs to be, up to
   /// [_sheetMaxFraction] of the window.
@@ -122,6 +128,7 @@ class AppModal extends StatelessWidget {
     this.maxHeight,
     this.staysDialogOnPhone = false,
     this.pageOnPhone = false,
+    this.titleBesideBack = false,
     this.sheetOnPhone = false,
     this.onBack,
     this.closable = true,
