@@ -48,6 +48,9 @@ class _Source implements BackfillSource {
   int _calls = 0;
   int inFlight = 0;
   int mostInFlight = 0;
+
+  /// Run as a page is opened: between its answer and its put.
+  Future<void> Function()? beforeDecrypt;
   final List<({MessageCacheSlot slot, int? before, int? after, int limit})>
   pages = [];
   final List<List<int>> byIds = [];
@@ -109,10 +112,13 @@ class _Source implements BackfillSource {
   Future<List<ChatMessage>> decryptPage(
     MessageCacheSlot slot,
     List<Map<String, dynamic>> rows,
-  ) async => [
-    for (final r in rows)
-      _m(r['id'] as int, locked: lockedNow.contains(r['id'])),
-  ];
+  ) async {
+    await beforeDecrypt?.call();
+    return [
+      for (final r in rows)
+        _m(r['id'] as int, locked: lockedNow.contains(r['id'])),
+    ];
+  }
 }
 
 class _Sources implements BackfillSources {
@@ -144,16 +150,17 @@ void main() {
 
   var clock = DateTime.utc(2026, 12, 11, 9);
 
-  SearchBackfill backfill() => SearchBackfill(
-    now: () => clock,
-    sources: _Sources(server, central),
-    index: index,
-    support: support,
-    feed: feed,
-    holding: () async => holds.isNotEmpty && holds.removeAt(0),
-    onWorking: working.add,
-    wait: (d) async => waits.add(d),
-  )..start();
+  SearchBackfill backfill({Future<void> Function(Duration)? wait}) =>
+      SearchBackfill(
+        now: () => clock,
+        sources: _Sources(server, central),
+        index: index,
+        support: support,
+        feed: feed,
+        holding: () async => holds.isNotEmpty && holds.removeAt(0),
+        onWorking: working.add,
+        wait: wait ?? (d) async => waits.add(d),
+      )..start();
 
   Future<List<int>> ids(MessageCacheSlot slot) => index.storedIds(slot);
 
@@ -433,6 +440,41 @@ void main() {
     clock = clock.add(const Duration(hours: 2));
     await worker.server('S');
     expect(server.byIds, hasLength(1));
+  });
+
+  test('a page fetched before another vault opened lands nowhere', () async {
+    server.beforeDecrypt = () async {
+      server.beforeDecrypt = null;
+      await index.adopt(base64Encode(List.filled(32, 9)));
+      await supportAll();
+    };
+    await backfill().server('S');
+    expect(await ids(_a), isEmpty);
+    expect(await index.meta(SearchBackfill.cursorKey(_a)), isNull);
+  });
+
+  test('a page is put before the pause after it', () async {
+    final heldAtPause = <int>[];
+    await backfill(
+      wait: (d) async {
+        waits.add(d);
+        heldAtPause.add((await ids(_a)).length);
+      },
+    ).server('S');
+    // The list, then the page: by the page's pause it is in the index.
+    expect(heldAtPause.last, 50);
+  });
+
+  test('a page answered long before it could be put is dropped', () async {
+    // The laptop slept between the answer and the put: a catch-up on waking
+    // may already have removed what this page still holds.
+    server.beforeDecrypt = () async {
+      server.beforeDecrypt = null;
+      clock = clock.add(const Duration(minutes: 3));
+    };
+    await backfill().server('S');
+    expect(await ids(_a), isEmpty);
+    expect(await index.meta(SearchBackfill.cursorKey(_a)), isNull);
   });
 
   test('stopped, it fetches nothing more', () async {

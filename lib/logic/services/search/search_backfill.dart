@@ -21,7 +21,7 @@ export 'backfill_source.dart';
 /// download*).
 ///
 /// Paced so a small server barely notices: one job at a time, so one server
-/// at a time and one page in flight; a pause after every page; and on any
+/// at a time and one page in flight; a pause after every page is put; and on any
 /// refusal a wait that doubles from [firstBackoff] to [lastBackoff] before
 /// anything is asked again. It waits while [_holding] says so (a call, a
 /// game, a phone on mobile data or a low battery), and says while it has
@@ -72,6 +72,11 @@ class SearchBackfill {
   /// Locked ids asked for at once.
   static const lockedAtOnce = 100;
 
+  /// How old an answer may be when it is put. Older, the laptop slept
+  /// between the two, and a catch-up on waking may already have removed
+  /// what the page still holds.
+  static const staleAfter = Duration(minutes: 2);
+
   static String cursorKey(MessageCacheSlot slot) =>
       'cursor:${slot.scope}|${slot.conversation}';
 
@@ -83,6 +88,12 @@ class SearchBackfill {
   Future<void>? _loop;
   Duration? _backoff;
   int _generation = 0;
+
+  /// When the last request was answered, and whether its pause is still
+  /// owed: taken before the next request, or when the job ends, so a page
+  /// is put before it, not held through it.
+  DateTime? _answeredAt;
+  bool _pauseOwed = false;
 
   /// When each server's (and central's) last whole pass ended, in the index
   /// of [_passedIn]: a new one (a restore, a reset) starts them over.
@@ -230,7 +241,7 @@ class SearchBackfill {
       );
       await _put(source, slot, page.rows);
       final low = _lowest(page.rows);
-      await _index.setMeta(key, low == null || !page.hasMore ? _done : '$low');
+      await _setMeta(key, low == null || !page.hasMore ? _done : '$low');
       if (low == null || !page.hasMore) return;
     }
   }
@@ -243,7 +254,8 @@ class SearchBackfill {
       final chunk = ids.sublist(i, min(i + lockedAtOnce, ids.length));
       final rows = await _fetch(() => source.rowsByIds(slot, chunk));
       final opened = await source.decryptPage(slot, rows);
-      await _feed.messages(slot, opened);
+      _checkFresh();
+      await _feed.messages(slot, opened, generation: _generation);
       final kept = {for (final m in opened) m.id};
       await _feed.removed(slot, [
         for (final id in chunk)
@@ -258,14 +270,20 @@ class SearchBackfill {
     List<Map<String, dynamic>> rows,
   ) async {
     if (rows.isEmpty) return;
-    await _feed.messages(slot, await source.decryptPage(slot, rows));
+    final opened = await source.decryptPage(slot, rows);
+    _checkFresh();
+    await _feed.messages(slot, opened, generation: _generation);
   }
+
+  Future<void> _setMeta(String key, String value) =>
+      _index.setMeta(key, value, generation: _generation);
 
   // ── Pacing ────────────────────────────────────────────────
 
-  /// Every request goes through here: it waits while something holds it,
-  /// and pauses after each answer.
+  /// Every request goes through here: it takes the pause the last answer
+  /// owes, and waits while something holds it.
   Future<T> _fetch<T>(Future<T> Function() request) async {
+    await _payPause();
     while (await _holding()) {
       _checkStillWanted();
       await _wait(holdRecheck);
@@ -274,12 +292,28 @@ class SearchBackfill {
     final answer = await request();
     _checkStillWanted();
     _backoff = null;
-    await _wait(pause);
+    _answeredAt = _now();
+    _pauseOwed = true;
     return answer;
+  }
+
+  Future<void> _payPause() async {
+    if (!_pauseOwed) return;
+    _pauseOwed = false;
+    await _wait(pause);
   }
 
   void _checkStillWanted() {
     if (!_running || !_index.isOpen || _index.generation != _generation) {
+      throw const _Abandoned();
+    }
+  }
+
+  /// Before a page is put: still wanted, and answered recently enough.
+  void _checkFresh() {
+    _checkStillWanted();
+    final at = _answeredAt;
+    if (at != null && _now().difference(at) > staleAfter) {
       throw const _Abandoned();
     }
   }
@@ -304,7 +338,9 @@ class SearchBackfill {
     try {
       while (_running && _queue.isNotEmpty) {
         final job = _queue.removeAt(0);
-        if (!await _attempt(job)) {
+        final ended = await _attempt(job);
+        await _payPause();
+        if (!ended) {
           // Refused: everything waits, then this goes to the back, so one
           // server out of reach does not keep the others from their turn.
           final backoff = _backoff = _backoff == null

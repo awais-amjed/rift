@@ -40,10 +40,16 @@ class SearchFeed {
     return next;
   }
 
-  Future<void> messages(MessageCacheSlot slot, List<ChatMessage> decrypted) {
+  /// [generation] is the index's when the rows were fetched, where that was
+  /// longer ago than this call (the background download); otherwise taken
+  /// now. A reset since drops the write.
+  Future<void> messages(
+    MessageCacheSlot slot,
+    List<ChatMessage> decrypted, {
+    int? generation,
+  }) {
     if (kIsWeb || decrypted.isEmpty) return Future.value();
-    // Taken now: a reset while this waits must drop the write.
-    final generation = _index.generation;
+    final asOf = generation ?? _index.generation;
     final docs = [
       for (final m in decrypted)
         if (!m.isEphemeral) SearchDoc.fromMessage(m, slot),
@@ -51,7 +57,7 @@ class SearchFeed {
     if (docs.isEmpty) return Future.value();
     return _then(() async {
       if (!await _support.allows(slot.scope)) return;
-      await _index.put(docs, generation: generation);
+      await _index.put(docs, generation: asOf);
     });
   }
 

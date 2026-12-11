@@ -160,8 +160,13 @@ class SearchIndex {
 
   Future<String?> meta(String key) => _read((s) => s.meta(key), null);
 
-  Future<void> setMeta(String key, String? value) =>
-      _write((s) => s.setMeta(key, value));
+  /// [generation] as for [put].
+  Future<void> setMeta(String key, String? value, {int? generation}) {
+    if (generation != null && generation != _generation) {
+      return Future.value();
+    }
+    return _write((s) => s.setMeta(key, value));
+  }
 
   /// Closes the index without deleting it.
   Future<void> close() {
