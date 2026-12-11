@@ -164,42 +164,42 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
           value: everything,
           onChanged: _pickAll,
         ),
-        count: [
-          if (!everything) ...[
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('Keep the newest', style: quiet),
-                SizedBox(
-                  width: 112,
-                  child: AppTextField(
-                    controller: _box,
-                    focusNode: _focus,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(6),
-                    ],
-                    onSubmitted: (_) => _commit(),
+        number: everything
+            ? null
+            : Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Keep the newest', style: quiet),
+                  SizedBox(
+                    width: 112,
+                    child: AppTextField(
+                      controller: _box,
+                      focusNode: _focus,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(6),
+                      ],
+                      onSubmitted: (_) => _commit(),
+                    ),
                   ),
-                ),
-                Text('messages', style: quiet),
-              ],
-            ),
-            ChipSelector(
-              options: [
-                for (final n in SearchKeepControl.presets)
-                  NumberFormat.decimalPattern().format(n),
-              ],
-              selectedIndex: SearchKeepControl.presets.indexOf(
-                widget.level.keep ?? -1,
+                  Text('messages', style: quiet),
+                ],
               ),
-              onSelected: _pickPreset,
-            ),
-          ],
-        ],
+        picks: everything
+            ? null
+            : ChipSelector(
+                options: [
+                  for (final n in SearchKeepControl.presets)
+                    NumberFormat.decimalPattern().format(n),
+                ],
+                selectedIndex: SearchKeepControl.presets.indexOf(
+                  widget.level.keep ?? -1,
+                ),
+                onSelected: _pickPreset,
+              ),
         estimate: SearchKeepEstimate(level: shown, stats: widget.stats),
       ),
     );

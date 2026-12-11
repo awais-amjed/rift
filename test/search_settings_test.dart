@@ -224,18 +224,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('on a wide tab the controls sit at the trailing edge', (
-      tester,
-    ) async {
-      await pump(tester, SearchLevel.newest(1000), w: 640);
+    testWidgets('on a wide tab the mode sits at the trailing edge, and the '
+        'number in a panel across the width under it', (tester) async {
+      // Wider than the default window: the test font draws every letter
+      // a full square, so the number and the picks need more than Geist.
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, SearchLevel.newest(1000), w: 1000);
       final label = tester.getTopLeft(find.text('Per conversation'));
       final segments = tester.getRect(find.byType(SegmentedControl<bool>));
       final box = tester.getRect(find.byType(EditableText));
+      final lastPick = tester.getRect(find.text('5,000'));
       expect(label.dx, 0);
-      expect(segments.right, 640);
-      expect(segments.left, greaterThan(320));
+      expect(segments.right, 1000);
+      expect(segments.left, greaterThan(500));
       expect(box.top, greaterThan(segments.bottom));
-      expect(box.left, greaterThan(320));
+      expect(box.left, lessThan(500));
+      expect(lastPick.right, greaterThan(950));
+      expect((lastPick.center.dy - box.center.dy).abs(), lessThan(4));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the panel fits at the narrowest wide tab', (tester) async {
+      await pump(tester, SearchLevel.newest(1000), w: 560);
       expect(tester.takeException(), isNull);
     });
 

@@ -19,10 +19,13 @@ servers can be searched and which need an update.
   **50 · 500 · 1,000 · 5,000** under it. Any whole number from **50 to
   100,000**; outside that it is clamped. A line under it estimates the
   space, worked out as today (`SearchEstimate`), and follows the box as it is
-  typed. On a wide tab it is a settings row: "Per conversation" and its
-  line on the left, the segments, box and picks stacked at the right edge,
-  and the estimate across the width under them. On a phone it is one
-  column.
+  typed. On a wide tab (design D on the canvas) it is a settings row,
+  "Per conversation" and its line on the left and the segments at the right
+  edge, then a bordered panel across the width: the box on the left, the
+  picks on the right of the same line (under it where they do not fit), and
+  the estimate below a hairline. With Everything the panel holds only the
+  estimate. Stacked at the right edge, the controls were cramped. On a phone
+  it is one column.
 - **The box applies on Enter or when it loses focus, never per keystroke.**
   A level change trims at once, so typing "5000" must not pass through 5
   (trimmed to 50) on the way.
