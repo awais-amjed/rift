@@ -122,6 +122,15 @@ class ServerLimits {
   /// What the column starts at (`servers.dm_openings_per_hour`).
   static const int defaultDmOpeningsPerHour = 10;
 
+  /// Whether members' devices drop the copies they keep for search of what
+  /// retention or the history cap removed, rather than keeping them marked
+  /// "only on this device". Off by default. A channel may override it — see
+  /// [Channel.devicesFollowRetention]. Server DMs follow this.
+  ///
+  /// Honoured by Rift's own apps; a modified one can ignore it, as it can a
+  /// delete (`ARCHITECTURE.md`).
+  final bool devicesFollowRetention;
+
   const ServerLimits({
     this.maxAttachmentBytes = defaultMaxAttachmentBytes,
     this.messageRetentionDays = unlimited,
@@ -133,6 +142,7 @@ class ServerLimits {
     this.maxMembers = unlimited,
     this.maxStorageBytes = unlimited,
     this.dmOpeningsPerHour = defaultDmOpeningsPerHour,
+    this.devicesFollowRetention = false,
   });
 
   /// True when [bytes] more will fit, given [used] already held.
@@ -215,6 +225,7 @@ class ServerLimits {
       maxMembers: read('max_members', unlimited),
       maxStorageBytes: read('max_storage_bytes', unlimited),
       dmOpeningsPerHour: read('dm_openings_per_hour', defaultDmOpeningsPerHour),
+      devicesFollowRetention: json['devices_follow_retention'] == true,
     );
   }
 
@@ -232,6 +243,7 @@ class ServerLimits {
     'max_members': maxMembers,
     'max_storage_bytes': maxStorageBytes,
     'dm_openings_per_hour': dmOpeningsPerHour,
+    'devices_follow_retention': devicesFollowRetention,
   };
 
   @override
@@ -246,7 +258,8 @@ class ServerLimits {
       other.maxShareMbps == maxShareMbps &&
       other.maxMembers == maxMembers &&
       other.maxStorageBytes == maxStorageBytes &&
-      other.dmOpeningsPerHour == dmOpeningsPerHour;
+      other.dmOpeningsPerHour == dmOpeningsPerHour &&
+      other.devicesFollowRetention == devicesFollowRetention;
 
   @override
   int get hashCode => Object.hash(
@@ -260,5 +273,6 @@ class ServerLimits {
     maxMembers,
     maxStorageBytes,
     dmOpeningsPerHour,
+    devicesFollowRetention,
   );
 }

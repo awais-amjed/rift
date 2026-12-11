@@ -56,72 +56,24 @@ mixin _CentralDmDecryptMixin on Cubit<CentralDmState> {
 
     final senderId = row['sender_id'] as String;
     final isMine = senderId == myId;
-    final authorName = isMine ? (state.myHandle ?? 'me') : peerHandle;
 
     // No DM key at all: the message waits, like a channel's without one.
-    final key = await _dmKeyFor(peerId, _peerChatKeys[peerId]);
-    if (key == null) return _lockedRow(row, authorName, isMine: isMine);
-
-    try {
-      final Uint8List senderKey;
-      if (isMine) {
-        senderKey = (await _signingIdentity()).publicKeyBytes;
-      } else {
+    return DmRows.open(
+      _crypto,
+      row,
+      key: await _dmKeyFor(peerId, _peerChatKeys[peerId]),
+      senderKey: () async {
+        if (isMine) return (await _signingIdentity()).publicKeyBytes;
         final signingKeyB64 = _peerSigningKeys[peerId];
-        if (signingKeyB64 == null) return null;
-        senderKey = CryptoRepository.fromBase64(signingKeyB64);
-      }
-
-      final opened = await openSealed(
-        _crypto,
-        envelope: MessageEnvelope.fromJson(row),
-        messageKey: key,
-        senderPublicKey: senderKey,
-        contextId: _context(myId, peerId),
-      );
-      switch (opened.outcome) {
-        case SealedOutcome.dropped:
-          return null;
-        case SealedOutcome.locked:
-          return _lockedRow(row, authorName, isMine: isMine);
-        case SealedOutcome.opened:
-      }
-
-      final body = MessageBody.decode(opened.plaintext!);
-      return ChatMessage(
-        id: '${row['id']}',
-        authorId: senderId,
-        authorName: authorName,
-        text: body.text,
-        attachments: body.attachments,
-        preview: body.preview,
-        replyToId: body.replyToId,
-        forwarded: body.forwarded,
-        sentAt: DateTime.parse(row['created_at'] as String),
-        isMine: isMine,
-        editedAt: DateTime.tryParse('${row['edited_at']}'),
-        pinnedAt: PinOps.pinnedAtOf(row),
-      );
-    } catch (e) {
-      HelperMethods.printDebug('[CentralDM] dropped ${row['id']}: $e');
-      return null;
-    }
+        return signingKeyB64 == null
+            ? null
+            : CryptoRepository.fromBase64(signingKeyB64);
+      },
+      contextId: _context(myId, peerId),
+      isMine: isMine,
+      authorName: isMine ? (state.myHandle ?? 'me') : peerHandle,
+      reactions: false,
+      logTag: '[CentralDM]',
+    );
   }
-
-  /// A message this device can see but not open. See [ChatMessage.isLocked].
-  ChatMessage _lockedRow(
-    Map<String, dynamic> row,
-    String authorName, {
-    required bool isMine,
-  }) => ChatMessage(
-    id: '${row['id']}',
-    authorId: row['sender_id'] as String,
-    authorName: authorName,
-    text: '',
-    sentAt: DateTime.parse(row['created_at'] as String),
-    isMine: isMine,
-    editedAt: DateTime.tryParse('${row['edited_at']}'),
-    isLocked: true,
-    pinnedAt: PinOps.pinnedAtOf(row),
-  );
 }

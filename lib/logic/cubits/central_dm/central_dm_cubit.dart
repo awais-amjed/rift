@@ -39,6 +39,7 @@ import '../../services/chat_attachment_uploader.dart';
 import '../../services/chat_message_ops.dart';
 import '../../services/coalesced_refresh.dart';
 import '../../services/conversation_splice.dart';
+import '../../services/dm_rows.dart';
 import '../../services/link_preview_fetcher.dart';
 import '../../services/media_store.dart';
 import '../../services/message_cache.dart';

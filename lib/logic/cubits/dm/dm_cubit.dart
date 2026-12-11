@@ -41,6 +41,7 @@ import '../../services/broadcast_payload.dart';
 import '../../services/chat_attachment_uploader.dart';
 import '../../services/chat_message_ops.dart';
 import '../../services/dm_refusal.dart';
+import '../../services/dm_rows.dart';
 import '../../services/edit_refusal.dart';
 import '../../services/link_preview_fetcher.dart';
 import '../../services/message_cache.dart';

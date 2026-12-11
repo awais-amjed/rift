@@ -106,6 +106,7 @@ class _ServerDmSettingsDialogState extends State<ServerDmSettingsDialog> {
         maxMembers: _initial.maxMembers,
         maxStorageBytes: _initial.maxStorageBytes,
         dmOpeningsPerHour: _initial.dmOpeningsPerHour,
+        devicesFollowRetention: _initial.devicesFollowRetention,
       ),
     );
     if (result.success) events.notifyServerChanged(session.serverId);

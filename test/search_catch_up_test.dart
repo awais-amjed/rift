@@ -1,0 +1,291 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rift/data/classes/chat_message.dart';
+import 'package:rift/data/classes/message_cache_slot.dart';
+import 'package:rift/data/classes/message_changes.dart';
+import 'package:rift/data/classes/search_doc.dart';
+import 'package:rift/logic/services/search/search_catch_up.dart';
+import 'package:rift/logic/services/search/search_feed.dart';
+import 'package:rift/logic/services/search/search_index.dart';
+import 'package:rift/logic/services/search/search_isolate.dart';
+import 'package:rift/logic/services/search/search_support.dart';
+
+const _url = 'https://s.test';
+final _a = MessageCacheSlot.channel(
+  supabaseUrl: _url,
+  serverId: 'S',
+  channelId: 'a',
+);
+final _b = MessageCacheSlot.channel(
+  supabaseUrl: _url,
+  serverId: 'S',
+  channelId: 'b',
+);
+final _p = MessageCacheSlot.centralDm(peerId: 'p');
+final _scopes = MessageCacheSlot.scopesOfServer(_url, 'S');
+
+ChatMessage _m(int id, String text) => ChatMessage(
+  id: '$id',
+  authorId: 'u',
+  authorName: 'Ann',
+  text: text,
+  sentAt: DateTime.utc(2026, 3, 3).add(Duration(minutes: id)),
+  isMine: false,
+);
+
+SearchDoc _doc(MessageCacheSlot slot, int id, String text) =>
+    SearchDoc.fromMessage(_m(id, text), slot)!;
+
+MessageChanges _changes({
+  bool stale = false,
+  List<({MessageCacheSlot slot, int id})> deleted = const [],
+  Map<MessageCacheSlot, int?> oldest = const {},
+}) => MessageChanges(
+  now: DateTime.utc(2026, 12, 11, 10),
+  stale: stale,
+  deleted: deleted,
+  more: false,
+  last: 0,
+  oldest: oldest,
+);
+
+/// A server or central, answering from what the test sets.
+class _Source implements CatchUpSource {
+  @override
+  final List<String> scopes;
+  MessageChanges? changes;
+  Object? throwOnEdits;
+  List<EditedRow> edited = const [];
+  Set<int> present = const {};
+  Set<int> forged = const {};
+  bool follows = false;
+  DateTime? askedSince;
+  final List<List<int>> idsAsked = [];
+
+  _Source(this.scopes, this.changes);
+
+  @override
+  Future<MessageChanges?> since(DateTime? since) async {
+    askedSince = since;
+    return changes;
+  }
+
+  @override
+  Future<List<EditedRow>> editedSince(DateTime since) async {
+    if (throwOnEdits != null) throw throwOnEdits!;
+    return edited;
+  }
+
+  @override
+  Future<Set<int>> idsPresent(MessageCacheSlot slot, List<int> ids) async {
+    idsAsked.add(ids);
+    return {...ids.where(present.contains)};
+  }
+
+  @override
+  Future<List<ChatMessage>> decryptPage(
+    MessageCacheSlot slot,
+    List<Map<String, dynamic>> rows,
+  ) async => [
+    for (final r in rows)
+      if (!forged.contains(r['id'])) _m(r['id'] as int, r['text'] as String),
+  ];
+
+  @override
+  bool followsRetention(MessageCacheSlot slot) => follows;
+}
+
+class _Sources implements CatchUpSources {
+  final _Source server;
+  final _Source central;
+  _Sources(this.server, this.central);
+
+  @override
+  CatchUpSource? serverSource(String serverId) => server;
+
+  @override
+  CatchUpSource? centralSource() => central;
+}
+
+void main() {
+  late Directory dir;
+  late SearchIndex index;
+  late SearchSupport support;
+  late _Source server;
+  late _Source central;
+  late SearchCatchUp catchUp;
+
+  Future<List<int>> ids(MessageCacheSlot slot) => index.storedIds(slot);
+
+  Future<List<bool>> onlyHere(MessageCacheSlot slot, String word) async => [
+    for (final h in await index.search(word, SearchScope.conversation(slot)))
+      h.onlyHere,
+  ];
+
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('search_catch_up');
+    index = SearchIndex(
+      runner: InProcessSearchRunner(),
+      path: () async => '${dir.path}/s.db',
+    );
+    await index.adopt(base64Encode(List.filled(32, 4)));
+    support = SearchSupport(index: index);
+    server = _Source(_scopes, _changes());
+    central = _Source([MessageCacheSlot.centralScope], _changes());
+    catchUp = SearchCatchUp(
+      sources: _Sources(server, central),
+      index: index,
+      support: support,
+      feed: SearchFeed(index: index, support: support),
+    );
+  });
+  tearDown(() async {
+    await index.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('a server without the call is unsupported and keeps nothing', () async {
+    await index.put([_doc(_a, 1, 'hello there')]);
+    server.changes = null;
+    await catchUp.server('S');
+    expect(await support.allows(_scopes[0]), isFalse);
+    expect(await support.allows(_scopes[1]), isFalse);
+    expect(await index.meta(SearchSupport.keyOf(_scopes[0])), 'false');
+    expect(await ids(_a), isEmpty);
+  });
+
+  test('one with it is supported, and asked from where it left off', () async {
+    await catchUp.server('S');
+    expect(await support.allows(_scopes[0]), isTrue);
+    expect(await support.allows(_scopes[1]), isTrue);
+    expect(server.askedSince, isNull);
+    await catchUp.server('S');
+    expect(server.askedSince, DateTime.utc(2026, 12, 11, 10));
+  });
+
+  test('a delete removes its message and nothing else', () async {
+    await index.put([
+      _doc(_a, 1, 'hello one'),
+      _doc(_a, 2, 'hello two'),
+      _doc(_b, 2, 'hello other'),
+    ]);
+    server.changes = _changes(deleted: [(slot: _a, id: 2)]);
+    await catchUp.server('S');
+    expect(await ids(_a), [1]);
+    expect(await ids(_b), [2]);
+  });
+
+  test('a delete in a conversation never kept changes nothing', () async {
+    await index.put([_doc(_a, 1, 'hello one')]);
+    final unknown = MessageCacheSlot.channel(
+      supabaseUrl: _url,
+      serverId: 'S',
+      channelId: 'nowhere',
+    );
+    server.changes = _changes(deleted: [(slot: unknown, id: 1)]);
+    await catchUp.server('S');
+    expect(await ids(_a), [1]);
+    expect(await index.conversations(), [_a]);
+  });
+
+  test('an edit replaces the text, and a forged one leaves', () async {
+    await index.put([_doc(_a, 1, 'hello before'), _doc(_a, 2, 'hello kept')]);
+    await catchUp.server('S');
+    server.edited = [
+      (slot: _a, row: {'id': 1, 'text': 'goodbye after'}),
+      (slot: _a, row: {'id': 2, 'text': 'forged words'}),
+    ];
+    server.forged = {2};
+    await catchUp.server('S');
+    expect(await ids(_a), [1]);
+    expect(await index.search('before', SearchScope.conversation(_a)), isEmpty);
+    expect(
+      await index.search('after', SearchScope.conversation(_a)),
+      hasLength(1),
+    );
+  });
+
+  test('what retention removed is marked by default', () async {
+    await index.put([_doc(_a, 1, 'hello old'), _doc(_a, 5, 'hello new')]);
+    server.changes = _changes(oldest: {_a: 5});
+    await catchUp.server('S');
+    expect(await ids(_a), [1, 5]);
+    expect(await onlyHere(_a, 'old'), [true]);
+    expect(await onlyHere(_a, 'new'), [false]);
+  });
+
+  test('a conversation with nothing left is marked whole', () async {
+    await index.put([_doc(_a, 1, 'hello old')]);
+    server.changes = _changes(oldest: {_a: null});
+    await catchUp.server('S');
+    expect(await onlyHere(_a, 'old'), [true]);
+  });
+
+  test('and dropped where the owner has devices follow retention', () async {
+    await index.put([_doc(_a, 1, 'hello old'), _doc(_a, 5, 'hello new')]);
+    server.changes = _changes(oldest: {_a: 5});
+    server.follows = true;
+    await catchUp.server('S');
+    expect(await ids(_a), [5]);
+  });
+
+  test('central marks', () async {
+    await index.put([_doc(_p, 1, 'hello old'), _doc(_p, 5, 'hello new')]);
+    central.changes = _changes(oldest: {_p: 5});
+    await catchUp.central();
+    expect(await ids(_p), [1, 5]);
+    expect(await onlyHere(_p, 'old'), [true]);
+  });
+
+  test(
+    'stale: what the server no longer has goes, and nothing is marked',
+    () async {
+      await index.put([
+        _doc(_a, 1, 'hello one'),
+        _doc(_a, 2, 'hello two'),
+        _doc(_a, 3, 'hello three'),
+      ]);
+      server.changes = _changes(stale: true, oldest: {_a: 2});
+      server.present = {2, 3};
+      await catchUp.server('S');
+      expect(await ids(_a), [2, 3]);
+      expect(await onlyHere(_a, 'hello'), [false, false]);
+    },
+  );
+
+  test('stale: the ids go to the server 5000 at a time', () async {
+    index.keep = null;
+    await index.put([for (var i = 1; i <= 5001; i++) _doc(_a, i, 'hello $i')]);
+    server.changes = _changes(stale: true);
+    server.present = {for (var i = 1; i <= 5001; i++) i};
+    await catchUp.server('S');
+    expect(server.idsAsked.map((a) => a.length), [5000, 1]);
+    expect(await ids(_a), hasLength(5001));
+  });
+
+  test('a failure keeps the old time to ask from', () async {
+    await catchUp.server('S');
+    final before = await index.meta(SearchCatchUp.sinceKey(_scopes[0]));
+    expect(before, isNotNull);
+    server.changes = MessageChanges(
+      now: DateTime.utc(2026, 12, 12),
+      stale: false,
+      deleted: const [],
+      more: false,
+      last: 0,
+      oldest: const {},
+    );
+    server.throwOnEdits = StateError('offline');
+    await catchUp.server('S');
+    expect(await index.meta(SearchCatchUp.sinceKey(_scopes[0])), before);
+  });
+
+  test('one run at a time per server', () async {
+    final first = catchUp.server('S');
+    final second = catchUp.server('S');
+    await Future.wait([first, second]);
+    expect(identical(first, second), isTrue);
+  });
+}

@@ -1,14 +1,11 @@
 part of 'channel_chat_cubit.dart';
 
-/// Over the cubit-part budget and one job: what a row becomes, and the three
-/// outcomes are the reason it is one file.
+/// Turning envelope rows into renderable messages, and what follows them: the
+/// search index fed, the mentions resolved, the polls' tallies read.
 ///
-/// Turning envelope rows into renderable messages.
-///
-/// Split out of `_ChannelChatHistoryMixin` because fetching a page and deciding
-/// what a row *is* are two jobs, and only the second one carries the rule that
-/// matters: three outcomes, and two of them used to share a line. See
-/// ARCHITECTURE.md §4, *Three things a client can do with a row*.
+/// What a row *is* — opened, locked or dropped — is [ChannelRows], which
+/// search's catch-up shares. See ARCHITECTURE.md §4, *Three things a client
+/// can do with a row*.
 mixin _ChannelChatRowsMixin on Cubit<ChannelChatState> {
   Server? get _server;
   ChannelMessagesApi get _channelMessages;
@@ -17,22 +14,6 @@ mixin _ChannelChatRowsMixin on Cubit<ChannelChatState> {
   Map<int, Uint8List> get _keys;
   bool get _plainChannel;
 
-  /// Turn envelope rows into renderable messages, preserving input order.
-  ///
-  /// Three outcomes, and keeping them apart is the whole job:
-  ///
-  ///   * **opened** — decrypted and signature-verified, or never sealed at all
-  ///     (key_version 0, a webhook);
-  ///   * **locked** — sealed under a key version this device does not hold,
-  ///     or holds wrong: it verifies and then does not open ([openSealed]).
-  ///     Rendered as a placeholder. Usually nothing is wrong; nobody has
-  ///     wrapped for us yet, and it will open when they do;
-  ///   * **dropped** — the signature does not verify, or the sender's key is
-  ///     gone so it cannot be verified at all. A forged or tampered message is
-  ///     never rendered, and never hinted at either.
-  ///
-  /// The middle one used to share a line with the last, which is why a member
-  /// waiting on a key opened a busy channel and found an empty room.
   /// Names already asked about, so scrolling does not re-ask on every page.
   ///
   /// Holds names that resolved to nobody as well as names that resolved, which
@@ -76,133 +57,18 @@ mixin _ChannelChatRowsMixin on Cubit<ChannelChatState> {
     return result;
   }
 
-  /// The three outcomes, under [keys] — the open channel's, or the ones a
-  /// saved copy was sealed with. Nothing else: no lookups, so a saved copy
-  /// can be drawn without asking the server anything.
+  /// The three outcomes ([ChannelRows]), under [keys] — the open channel's,
+  /// or the ones a saved copy was sealed with.
   Future<List<ChatMessage>> _openRows(
     String channelId,
     List<Map<String, dynamic>> rows,
     Map<int, Uint8List> keys,
-  ) async {
-    final localUserId = _server?.user?.id;
-    final result = <ChatMessage>[];
-
-    for (final row in rows) {
-      final keyVersion = row['key_version'] as int;
-
-      // Version 0 is a body that was never sealed — today, only a webhook.
-      // There is no key to look up and no signature to check,
-      // so it must branch out before any of the envelope machinery below, which
-      // would drop it for being unopenable and unsigned.
-      //
-      // Whether it can be *trusted* is not answered here and is not meant to
-      // be: it is rendered with its origin shown, and the badge is what says
-      // the server could read it. See BOTS.md §3.
-      if (keyVersion == 0) {
-        // Guarded like the sealed branch below, and for the reason that branch
-        // has always been: **one row must never cost the channel.** A single
-        // message with a shape this build did not expect used to throw out of
-        // here and leave the room stuck on its spinner — no list, no error,
-        // nothing to retry.
-        try {
-          final plain = await _plainRow(row, channelId, localUserId);
-          if (plain != null) result.add(plain);
-        } catch (e) {
-          HelperMethods.printDebug('[Chat] dropped row ${row['id']}: $e');
-        }
-        continue;
-      }
-
-      // No key to verify *against* — the sender's row is gone. That is a
-      // verification failure like any other and stays dropped.
-      final senderKeyB64 = row['sender_public_key'] as String?;
-      if (senderKeyB64 == null) continue;
-
-      // No key for this *version*: ordinary, temporary, and not the message's
-      // fault. See [ChatMessage.isLocked] for why this must not share a branch
-      // with a bad signature.
-      final key = keys[keyVersion];
-      if (key == null) {
-        result.add(_lockedRow(row, localUserId));
-        continue;
-      }
-
-      try {
-        final opened = await openSealed(
-          _crypto,
-          envelope: MessageEnvelope.fromJson(row),
-          messageKey: key,
-          senderPublicKey: CryptoRepository.fromBase64(senderKeyB64),
-          contextId: channelId,
-        );
-        if (opened.outcome == SealedOutcome.dropped) {
-          HelperMethods.printDebug(
-            '[Chat] dropped message ${row['id']}: bad signature',
-          );
-          continue;
-        }
-        if (opened.outcome == SealedOutcome.locked) {
-          result.add(_lockedRow(row, localUserId));
-          continue;
-        }
-        final body = MessageBody.decode(opened.plaintext!).keptTo(channelId);
-        result.add(
-          ChatMessage(
-            id: '${row['id']}',
-            authorId: row['sender_id'] as String,
-            authorName: row['sender_name'] as String? ?? 'Unknown',
-            authorAvatarPath: row['sender_avatar_path'] as String?,
-            text: body.text,
-            attachments: body.attachments,
-            preview: body.preview,
-            replyToId: body.replyToId,
-            forwarded: body.forwarded,
-            sentAt: DateTime.parse(row['created_at'] as String),
-            isMine: row['sender_id'] == localUserId,
-            editedAt: DateTime.tryParse('${row['edited_at']}'),
-            reactions: ReactionOps.fromRow(row),
-            poll: PollOps.fromRow(row, body.poll),
-            pinnedAt: PinOps.pinnedAtOf(row),
-            mentionsAll: row['mentions_all'] == true,
-          ),
-        );
-      } catch (e) {
-        HelperMethods.printDebug('[Chat] dropped message ${row['id']}: $e');
-      }
-    }
-    return result;
-  }
-
-  /// A message we can see but not open, rendered as its own kind of row.
-  ///
-  /// Everything here comes from columns the server already stores in the clear,
-  /// so showing it reveals nothing a member without the key could not read off
-  /// the table themselves. What it buys is a channel that looks like what it
-  /// is: forty messages you cannot read yet, rather than an empty room.
-  ChatMessage _lockedRow(Map<String, dynamic> row, String? localUserId) =>
-      ChatMessage(
-        id: '${row['id']}',
-        authorId: row['sender_id'] as String? ?? '',
-        authorName: row['sender_name'] as String? ?? 'Unknown',
-        authorAvatarPath: row['sender_avatar_path'] as String?,
-        text: '',
-        sentAt: DateTime.parse(row['created_at'] as String),
-        isMine: row['sender_id'] == localUserId,
-        editedAt: DateTime.tryParse('${row['edited_at']}'),
-        isLocked: true,
-        pinnedAt: PinOps.pinnedAtOf(row),
-      );
-
-  /// See [PlainRows.open].
-  Future<ChatMessage?> _plainRow(
-    Map<String, dynamic> row,
-    String channelId,
-    String? localUserId,
-  ) => PlainRows.open(
+  ) => ChannelRows.open(
     _crypto,
-    row,
-    channelId: channelId,
-    localUserId: localUserId,
+    channelId,
+    rows,
+    keys,
+    localUserId: _server?.user?.id,
     plainChannel: _plainChannel,
   );
 

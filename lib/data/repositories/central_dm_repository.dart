@@ -20,6 +20,7 @@ import '../enums/notification_level.dart';
 import 'attachment_repository.dart';
 
 part 'central_dm_repository_attachments.dart';
+part 'central_dm_repository_changes.dart';
 part 'central_dm_repository_directory.dart';
 part 'central_dm_repository_friends.dart';
 part 'central_dm_repository_pins.dart';
@@ -55,6 +56,7 @@ APIResponse _rpcFailure(PostgrestException e, List<String> known) {
 class CentralDmRepository
     with
         _CentralDmAttachmentsMixin,
+        _CentralDmChangesMixin,
         _CentralDmPushMixin,
         _CentralDmDirectoryMixin,
         _CentralDmFriendsMixin,

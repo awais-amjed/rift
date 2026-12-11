@@ -69,83 +69,30 @@ mixin _DmDecryptMixin on Cubit<DmState> {
     final authorName = isMine
         ? (_server?.user?.displayName ?? 'Me')
         : (row['sender_name'] as String? ?? peerName);
+    final context = DmCubit.conversationContext(localUserId, peerId);
 
     // No DM key at all — their key is not published, or not yet fetched.
     // Nothing is wrong with the message; it waits, like a channel's.
-    final key = await _dmKeyFor(peerId, peerChatKey);
-    if (key == null) return _lockedDmRow(row, authorName, isMine: isMine);
-    final senderKeyB64 =
-        row['sender_public_key'] as String? ?? (isMine ? null : peerSigningKey);
-    if (senderKeyB64 == null && !isMine) return null;
-
-    try {
-      // For rows lacking an attested sender key (conversation previews of our
-      // own messages), fall back to our own signing key.
-      final Uint8List senderKey;
-      if (senderKeyB64 != null) {
-        senderKey = CryptoRepository.fromBase64(senderKeyB64);
-      } else {
-        final server = _server!;
-        final identity = await _vaultIdentityFor(server);
-        senderKey = identity.publicKeyBytes;
-      }
-
-      final opened = await openSealed(
-        _crypto,
-        envelope: MessageEnvelope.fromJson(row),
-        messageKey: key,
-        senderPublicKey: senderKey,
-        contextId: DmCubit.conversationContext(localUserId, peerId),
-      );
-      switch (opened.outcome) {
-        case SealedOutcome.dropped:
-          return null;
-        case SealedOutcome.locked:
-          return _lockedDmRow(row, authorName, isMine: isMine);
-        case SealedOutcome.opened:
-      }
-
-      final body = MessageBody.decode(opened.plaintext!).keptTo(
-        DmCubit.conversationContext(localUserId, peerId).replaceAll(':', '_'),
-      );
-      return ChatMessage(
-        id: '${row['id']}',
-        authorId: senderId,
-        authorName: authorName,
-        authorAvatarPath: row['sender_avatar_path'] as String?,
-        text: body.text,
-        attachments: body.attachments,
-        preview: body.preview,
-        replyToId: body.replyToId,
-        forwarded: body.forwarded,
-        sentAt: DateTime.parse(row['created_at'] as String),
-        isMine: isMine,
-        editedAt: DateTime.tryParse('${row['edited_at']}'),
-        reactions: ReactionOps.fromRow(row),
-        pinnedAt: PinOps.pinnedAtOf(row),
-      );
-    } catch (e) {
-      HelperMethods.printDebug('[DM] dropped message ${row['id']}: $e');
-      return null;
-    }
+    return DmRows.open(
+      _crypto,
+      row,
+      key: await _dmKeyFor(peerId, peerChatKey),
+      senderKey: () async {
+        final senderKeyB64 =
+            row['sender_public_key'] as String? ??
+            (isMine ? null : peerSigningKey);
+        if (senderKeyB64 != null) {
+          return CryptoRepository.fromBase64(senderKeyB64);
+        }
+        if (!isMine) return null;
+        // For rows lacking an attested sender key (conversation previews of
+        // our own messages), fall back to our own signing key.
+        return (await _vaultIdentityFor(_server!)).publicKeyBytes;
+      },
+      contextId: context,
+      isMine: isMine,
+      authorName: authorName,
+      keptTo: context.replaceAll(':', '_'),
+    );
   }
-
-  /// A message this device can see but not open — its author and time only,
-  /// which the server stores in the clear anyway. See [ChatMessage.isLocked].
-  ChatMessage _lockedDmRow(
-    Map<String, dynamic> row,
-    String authorName, {
-    required bool isMine,
-  }) => ChatMessage(
-    id: '${row['id']}',
-    authorId: row['sender_id'] as String,
-    authorName: authorName,
-    authorAvatarPath: row['sender_avatar_path'] as String?,
-    text: '',
-    sentAt: DateTime.parse(row['created_at'] as String),
-    isMine: isMine,
-    editedAt: DateTime.tryParse('${row['edited_at']}'),
-    isLocked: true,
-    pinnedAt: PinOps.pinnedAtOf(row),
-  );
 }

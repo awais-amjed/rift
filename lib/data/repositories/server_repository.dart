@@ -37,6 +37,7 @@ part 'server_repository_polls.dart';
 part 'server_repository_push.dart';
 part 'server_repository_reactions.dart';
 part 'server_repository_roles.dart';
+part 'server_repository_search.dart';
 part 'server_repository_server.dart';
 part 'server_repository_soundboard.dart';
 part 'server_repository_unread.dart';
@@ -75,6 +76,7 @@ class ServerRepository
         _ChatApiMixin,
         _ChannelKeysApiMixin,
         _ChatReadApiMixin,
+        _SearchChangesApiMixin,
         _DmCallsApiMixin,
         _DmRequestsApiMixin,
         _InviteListApiMixin,

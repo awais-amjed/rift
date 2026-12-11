@@ -1,0 +1,216 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../data/classes/chat_message.dart';
+import '../../../data/classes/message_cache_slot.dart';
+import '../../../data/classes/message_changes.dart';
+import '../../helper_methods.dart';
+import 'search_feed.dart';
+import 'search_index.dart';
+import 'search_support.dart';
+
+/// One server's, or central's, side of a catch-up.
+abstract class CatchUpSource {
+  /// The index scopes it answers for: a server's channels and its DMs, or
+  /// central.
+  List<String> get scopes;
+
+  /// Every page of what changed since [since]; null from a server too old
+  /// to say. Throws [ChangesUnavailable] when it cannot be asked.
+  Future<MessageChanges?> since(DateTime? since);
+
+  Future<List<EditedRow>> editedSince(DateTime since);
+
+  /// Which of [ids] (at most [SearchCatchUp.idsAtOnce]) still exist in
+  /// [slot].
+  Future<Set<int>> idsPresent(MessageCacheSlot slot, List<int> ids);
+
+  /// [rows] of [slot] opened as the chat opens them: opened and locked, a
+  /// row that fails its signature left out.
+  Future<List<ChatMessage>> decryptPage(
+    MessageCacheSlot slot,
+    List<Map<String, dynamic>> rows,
+  );
+
+  /// Whether the owner has devices drop what retention removed in [slot]
+  /// rather than keep it as "only on this device".
+  bool followsRetention(MessageCacheSlot slot);
+}
+
+/// Where the catch-up finds its sources: null for a server no longer on the
+/// list, or for central with nobody signed in.
+abstract class CatchUpSources {
+  CatchUpSource? serverSource(String serverId);
+  CatchUpSource? centralSource();
+}
+
+/// Keeps the search index true to what changed while the device was not
+/// looking: deletes, edits, and what retention removed
+/// (`docs/message-search/DESIGN.md`, *Keeping it true*). One call per server
+/// and one to central, never one per conversation.
+///
+/// It is also what says a server can be searched at all: a server too old to
+/// report its deletes is marked unsupported and nothing of it is kept, since
+/// a message deleted there could otherwise stay findable here.
+class SearchCatchUp {
+  final CatchUpSources _sources;
+  final SearchIndex _index;
+  final SearchSupport _support;
+  final SearchFeed _feed;
+
+  SearchCatchUp({
+    required CatchUpSources sources,
+    SearchIndex? index,
+    SearchSupport? support,
+    SearchFeed? feed,
+  }) : _sources = sources,
+       _index = index ?? SearchIndex.instance,
+       _support = support ?? SearchSupport.instance,
+       _feed = feed ?? SearchFeed.instance;
+
+  /// How many ids one recheck asks about (`message_ids_present`).
+  static const idsAtOnce = 5000;
+
+  /// Below every id there is: where a conversation with nothing left on the
+  /// server puts its oldest.
+  static const _beyondEverything = 1 << 62;
+
+  /// Where a scope keeps the time to ask from next.
+  static String sinceKey(String scope) => 'since:$scope';
+
+  final Map<String, Future<void>> _running = {};
+
+  /// Catches up on the server [serverId]. A run already going for it is
+  /// answered with that run.
+  Future<void> server(String serverId) {
+    final source = _sources.serverSource(serverId);
+    return source == null ? Future.value() : run(source);
+  }
+
+  Future<void> central() {
+    final source = _sources.centralSource();
+    return source == null ? Future.value() : run(source);
+  }
+
+  Future<void> run(CatchUpSource source) {
+    final key = source.scopes.first;
+    final going = _running[key];
+    if (going != null) return going;
+    // A block, not an arrow: `remove` answers the run itself, and a run
+    // waiting on its own end never ends.
+    final work = _run(source).whenComplete(() {
+      _running.remove(key);
+    });
+    return _running[key] = work;
+  }
+
+  Future<void> _run(CatchUpSource source) async {
+    if (kIsWeb || !_index.isOpen) return;
+    // A reset or another vault while this waited on the network: what it
+    // learned is about an index that is gone.
+    final generation = _index.generation;
+    bool stillHere() => _index.generation == generation;
+    final key = sinceKey(source.scopes.first);
+    try {
+      final stored = await _index.meta(key);
+      final since = stored == null ? null : DateTime.tryParse(stored);
+      final changes = await source.since(since);
+      if (!stillHere()) return;
+
+      if (changes == null) {
+        // Dropped first: dropping a scope forgets what it said as well.
+        for (final scope in source.scopes) {
+          await _index.dropScope(scope);
+          await _support.set(scope, false);
+        }
+        return;
+      }
+      for (final scope in source.scopes) {
+        await _support.set(scope, true);
+      }
+
+      await _removeDeleted(changes.deleted);
+      if (since != null) await _followEdits(source, since, stillHere);
+      if (!stillHere()) return;
+      await _followRetention(source, changes.oldest);
+      if (changes.stale) await _recheck(source, stillHere);
+      if (!stillHere()) return;
+
+      await _index.setMeta(key, changes.now.toUtc().toIso8601String());
+    } catch (e) {
+      // Asked again from the same time on the next run.
+      HelperMethods.printDebug('[SearchCatchUp] stopped: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> _removeDeleted(List<DeletedMessage> deleted) async {
+    final bySlot = <MessageCacheSlot, List<String>>{};
+    for (final d in deleted) {
+      (bySlot[d.slot] ??= []).add('${d.id}');
+    }
+    for (final entry in bySlot.entries) {
+      await _feed.removed(entry.key, entry.value);
+    }
+  }
+
+  /// Each edited row opened again and put back over its old text; one that
+  /// no longer verifies is taken out, since its old text is not what the
+  /// sender now says.
+  Future<void> _followEdits(
+    CatchUpSource source,
+    DateTime since,
+    bool Function() stillHere,
+  ) async {
+    final bySlot = <MessageCacheSlot, List<Map<String, dynamic>>>{};
+    for (final e in await source.editedSince(since)) {
+      (bySlot[e.slot] ??= []).add(e.row);
+    }
+    for (final entry in bySlot.entries) {
+      final opened = await source.decryptPage(entry.key, entry.value);
+      if (!stillHere()) return;
+      await _feed.messages(entry.key, opened);
+      final kept = {for (final m in opened) m.id};
+      await _feed.removed(entry.key, [
+        for (final row in entry.value)
+          if (!kept.contains('${row['id']}')) '${row['id']}',
+      ]);
+    }
+  }
+
+  /// What retention or the history cap removed: kept as "only on this
+  /// device", or dropped where the owner has devices follow retention.
+  Future<void> _followRetention(
+    CatchUpSource source,
+    Map<MessageCacheSlot, int?> oldest,
+  ) async {
+    for (final entry in oldest.entries) {
+      final from = entry.value ?? _beyondEverything;
+      if (source.followsRetention(entry.key)) {
+        await _index.dropBelow(entry.key, from);
+      } else {
+        await _index.markOnlyHere(entry.key, from);
+      }
+    }
+  }
+
+  /// Away longer than the log is kept, or never asked: every id held is
+  /// checked, and what the server no longer has goes. Whether a sender or
+  /// retention took it cannot be told now, so none of it is kept as "only
+  /// on this device".
+  Future<void> _recheck(CatchUpSource source, bool Function() stillHere) async {
+    for (final slot in await _index.conversations()) {
+      if (!source.scopes.contains(slot.scope)) continue;
+      final ids = await _index.storedIds(slot);
+      for (var i = 0; i < ids.length; i += idsAtOnce) {
+        final chunk = ids.sublist(i, (i + idsAtOnce).clamp(0, ids.length));
+        final present = await source.idsPresent(slot, chunk);
+        if (!stillHere()) return;
+        await _feed.removed(slot, [
+          for (final id in chunk)
+            if (!present.contains(id)) '$id',
+        ]);
+      }
+    }
+  }
+}

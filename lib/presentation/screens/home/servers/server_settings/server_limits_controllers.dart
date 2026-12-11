@@ -41,6 +41,10 @@ class ServerLimitsControllers {
   int? _dmRetentionDays;
   int? _dmHistoryCap;
 
+  /// Whether members' devices drop what retention removed, carried the same
+  /// way until the dialog shows it.
+  bool _devicesFollowRetention = false;
+
   /// Fill the fields from what the server currently reports.
   void seed(ServerLimits limits) {
     attachmentMb.text = LimitInput.megabytesOf(limits.maxAttachmentBytes);
@@ -55,6 +59,7 @@ class ServerLimitsControllers {
     dmOpenings.text = LimitInput.textOf(limits.dmOpeningsPerHour);
     _dmRetentionDays = limits.dmRetentionDays;
     _dmHistoryCap = limits.dmHistoryCap;
+    _devicesFollowRetention = limits.devicesFollowRetention;
   }
 
   void dispose() {
@@ -145,6 +150,7 @@ class ServerLimitsControllers {
         maxMembers: read['member limit']!,
         maxStorageBytes: storageBytes,
         dmOpeningsPerHour: read['new conversation limit']!,
+        devicesFollowRetention: _devicesFollowRetention,
       ),
       error: null,
     );

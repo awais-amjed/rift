@@ -23,6 +23,11 @@ class Channel extends Equatable {
   /// inherits the server's `messageHistoryCap`; 0 explicitly means no cap.
   final int? historyCap;
 
+  /// Whether members' devices drop what retention removed here, rather than
+  /// keeping it as "only on this device". Null inherits the server's
+  /// `ServerLimits.devicesFollowRetention`.
+  final bool? devicesFollowRetention;
+
   /// Visible only to its members (`channel_members`, or a role granted access).
   ///
   /// Not a display flag. A private channel's key is sealed to a list of people,
@@ -78,6 +83,7 @@ class Channel extends Equatable {
     required this.channelType,
     this.retentionDays,
     this.historyCap,
+    this.devicesFollowRetention,
     this.isPrivate = false,
     bool isEncrypted = true,
     this.canManage = false,
@@ -104,6 +110,7 @@ class Channel extends Equatable {
       ),
       retentionDays: (json['retention_days'] as num?)?.toInt(),
       historyCap: (json['history_cap'] as num?)?.toInt(),
+      devicesFollowRetention: json['devices_follow_retention'] as bool?,
       isPrivate: json['is_private'] == true,
       isEncrypted: json['is_encrypted'] != false,
       canManage: json['can_manage'] == true,
@@ -119,6 +126,7 @@ class Channel extends Equatable {
     'channel_type': channelType.toJson(),
     'retention_days': retentionDays,
     'history_cap': historyCap,
+    'devices_follow_retention': devicesFollowRetention,
     'is_private': isPrivate,
     'is_encrypted': isEncrypted,
     'can_manage': canManage,
@@ -134,6 +142,7 @@ class Channel extends Equatable {
     channelType,
     retentionDays,
     historyCap,
+    devicesFollowRetention,
     isPrivate,
     isEncrypted,
     canManage,
