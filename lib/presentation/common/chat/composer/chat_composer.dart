@@ -228,7 +228,8 @@ class _ChatComposerState extends State<ChatComposer>
         _ComposerMenuKeysMixin {
   // Colours emoji as they are typed, matching how they render once sent.
   @override
-  final EmojiTextEditingController _controller = EmojiTextEditingController();
+  late final EmojiTextEditingController _controller =
+      EmojiTextEditingController(picked: _picked);
   @override
   final FocusNode _focusNode = FocusNode();
   @override

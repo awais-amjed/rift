@@ -5,6 +5,7 @@ import '../../logic/cubits/theme/theme_cubit.dart';
 import '../../logic/services/message_markup.dart';
 import '../theme/app_text.dart';
 import 'emoji_text.dart';
+import 'mention_style.dart';
 
 /// Draws a message body: markup, mentions and emoji in one span tree.
 ///
@@ -84,11 +85,7 @@ TextStyle? _styleFor(
   // Only a name that reaches somebody is lit up. Highlighting `@nobody` would
   // tell the writer they had pinged a person who will never see it.
   if (mention != null && mentionable.contains(mention.toLowerCase())) {
-    return base.copyWith(
-      color: theme.accentBright,
-      fontWeight: FontWeight.w600,
-      backgroundColor: theme.accentBright.withValues(alpha: 0.12),
-    );
+    return mentionStyle(base, theme);
   }
   if (span.marks.isEmpty) return null;
 

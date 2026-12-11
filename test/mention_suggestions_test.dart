@@ -151,6 +151,22 @@ void _wireTests() {
     expect(out, 'hi @animbot');
   });
 
+  test('the field marks what will be sent as a mention, and only that', () {
+    String marked(String text, Map<String, String> picked) => [
+      for (final r in MentionSuggestions.pickedRanges(text, picked.keys))
+        r.textInside(text),
+    ].join('|');
+
+    expect(marked('@Benny hello', {'Benny': 'benny'}), '@Benny');
+    // The longer name wins where one holds the other, as in toWire.
+    expect(
+      marked('@Sam Two and @Sam', {'Sam': 'sam', 'Sam Two': 'sam2'}),
+      '@Sam Two|@Sam',
+    );
+    expect(marked('@Awais hi', const {}), '');
+    expect(marked('Benny hi', {'Benny': 'benny'}), '');
+  });
+
   test('a name typed by hand is left alone', () {
     // The composer never established which person it meant, and guessing is how
     // a message pings a stranger who happens to share a name.

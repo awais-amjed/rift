@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../logic/services/emoji_text.dart';
+import '../../logic/services/mention_suggestions.dart';
 import '../theme/app_text.dart';
 import '../theme/theme_context.dart';
+import 'mention_style.dart';
 
 /// The style an emoji stretch is rendered with. Naming the colour font
 /// directly — rather than adding it as a *fallback* — is the whole point: see
@@ -94,6 +96,13 @@ class EmojiTextEditingController extends TextEditingController {
   /// ordinary message.
   TextRange? command;
 
+  /// The names picked from the mention menu, display name → username: drawn
+  /// as mentions, being what is sent as one (`MentionSuggestions.toWire`).
+  /// The composer's own map, so a pick shows at once.
+  final Map<String, String> picked;
+
+  EmojiTextEditingController({this.picked = const {}});
+
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
@@ -111,7 +120,7 @@ class EmojiTextEditingController extends TextEditingController {
     }
     final verb = command;
     if (verb == null || !verb.isValid || verb.end > text.length) {
-      return emojiTextSpan(text, style: style);
+      return _withMentions(context, style);
     }
     final themeState = context.theme;
     final after = verb.textAfter(text);
@@ -144,5 +153,21 @@ class EmojiTextEditingController extends TextEditingController {
         ),
       ],
     );
+  }
+
+  TextSpan _withMentions(BuildContext context, TextStyle? style) {
+    final ranges = MentionSuggestions.pickedRanges(text, picked.keys);
+    if (ranges.isEmpty) return emojiTextSpan(text, style: style);
+    final lit = mentionStyle(style ?? const TextStyle(), context.theme);
+    final children = <InlineSpan>[];
+    var at = 0;
+    for (final range in ranges) {
+      children
+        ..add(emojiTextSpan(text.substring(at, range.start), style: style))
+        ..add(emojiTextSpan(range.textInside(text), style: lit));
+      at = range.end;
+    }
+    children.add(emojiTextSpan(text.substring(at), style: style));
+    return TextSpan(style: style, children: children);
   }
 }

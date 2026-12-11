@@ -1,3 +1,5 @@
+import 'dart:ui' show TextRange;
+
 import '../../data/classes/server_member.dart';
 
 /// The `@` menu: who you can name, and what typing a name does to the text.
@@ -143,5 +145,28 @@ class MentionSuggestions {
       out = out.replaceAll('@$name', '@$username');
     }
     return out;
+  }
+
+  /// Where [text] says a picked name, for the field to draw it as a mention:
+  /// the same `@name`s [toWire] swaps, longest first, none overlapping.
+  static List<TextRange> pickedRanges(String text, Iterable<String> picked) {
+    if (text.isEmpty) return const [];
+    final names = picked.where((n) => n.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final ranges = <TextRange>[];
+    for (final name in names) {
+      final token = '@$name';
+      var from = 0;
+      while (true) {
+        final at = text.indexOf(token, from);
+        if (at < 0) break;
+        final range = TextRange(start: at, end: at + token.length);
+        if (!ranges.any((r) => r.start < range.end && range.start < r.end)) {
+          ranges.add(range);
+        }
+        from = at + token.length;
+      }
+    }
+    return ranges..sort((a, b) => a.start.compareTo(b.start));
   }
 }
