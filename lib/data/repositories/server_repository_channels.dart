@@ -299,13 +299,14 @@ mixin _ChannelApiMixin {
   /// Update a channel's settings (requires channel manager).
   ///
   /// A plain update — the column grant covers only `name`, `retention_days`,
-  /// `history_cap` and `livekit_node_id`, and `channels_update_managers` decides who may.
+  /// `history_cap`, `livekit_node_id` and `devices_follow_retention`, and
+  /// `channels_update_managers` decides who may.
   /// Nothing else has to happen: a LiveKit room is named by the channel's
   /// **id**, so renaming a voice channel doesn't touch the call inside it.
   ///
-  /// The retention overrides are three-valued, which is why they aren't plain
-  /// `int?`s: omitted leaves the column alone, a value sets it, and the
-  /// matching `clear…` flag writes NULL to go back to inheriting the server's.
+  /// The overrides are three-valued (`ChannelUpdatePatch`): omitted leaves the
+  /// column alone, a value sets it, and the matching `clear…` flag writes NULL
+  /// to go back to inheriting the server's.
   Future<APIResponse> updateChannel(
     String supabaseUrl,
     String channelId, {
@@ -318,25 +319,21 @@ mixin _ChannelApiMixin {
     bool clearHistoryCap = false,
     String? livekitNodeId,
     bool clearLivekitNodeId = false,
+    bool? devicesFollowRetention,
+    bool clearDevicesFollowRetention = false,
   }) {
     return ServerDb.run(() async {
-      final patch = <String, dynamic>{
-        'name': ?name,
-        if (clearRetentionDays)
-          'retention_days': null
-        else
-          'retention_days': ?retentionDays,
-        if (clearHistoryCap)
-          'history_cap': null
-        else
-          'history_cap': ?historyCap,
-        // Null is a value here, not an omission: it is "automatic", which is
-        // a different answer from "leave the pin alone".
-        if (clearLivekitNodeId)
-          'livekit_node_id': null
-        else
-          'livekit_node_id': ?livekitNodeId,
-      };
+      final patch = ChannelUpdatePatch.of(
+        name: name,
+        retentionDays: retentionDays,
+        clearRetentionDays: clearRetentionDays,
+        historyCap: historyCap,
+        clearHistoryCap: clearHistoryCap,
+        livekitNodeId: livekitNodeId,
+        clearLivekitNodeId: clearLivekitNodeId,
+        devicesFollowRetention: devicesFollowRetention,
+        clearDevicesFollowRetention: clearDevicesFollowRetention,
+      );
       if (patch.isEmpty) {
         throw const PostgrestException(message: 'Nothing to update');
       }

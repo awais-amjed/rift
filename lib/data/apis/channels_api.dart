@@ -81,6 +81,8 @@ class ChannelsApi {
     bool clearHistoryCap = false,
     String? livekitNodeId,
     bool clearLivekitNodeId = false,
+    bool? devicesFollowRetention,
+    bool clearDevicesFollowRetention = false,
   }) => changeChannel(
     _target,
     (server, token) => _repository.updateChannel(
@@ -95,6 +97,8 @@ class ChannelsApi {
       clearHistoryCap: clearHistoryCap,
       livekitNodeId: livekitNodeId,
       clearLivekitNodeId: clearLivekitNodeId,
+      devicesFollowRetention: devicesFollowRetention,
+      clearDevicesFollowRetention: clearDevicesFollowRetention,
     ),
     failure: 'Failed to update channel',
   );

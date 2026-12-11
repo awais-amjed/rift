@@ -108,6 +108,7 @@ class _LimitsPanelState extends State<LimitsPanel> {
       ],
       child: ServerLimitsSection(
         controllers: _limits,
+        onChanged: () => setState(() => _error = null),
         enabled: !_isLoading,
         storageUsed: widget.server.storageUsed,
         maxFileBytes: widget.server.maxFileBytes,

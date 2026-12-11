@@ -11,6 +11,7 @@ import '../../../../../../logic/helper_methods.dart';
 import '../../../../../../logic/services/limit_input.dart';
 import '../../../../../common/app_button.dart';
 import '../../../../../common/app_text_field.dart';
+import '../../../../../common/device_copies_field.dart';
 import '../../../../../common/limit_field.dart';
 import '../../../../../common/server_scope.dart';
 import '../../../servers/manage/widgets/manage_panel.dart';
@@ -20,7 +21,7 @@ import '../../widgets/voice_region_field.dart';
 /// one Save.
 ///
 /// The first page of a channel's settings: the name, how much history this
-/// channel keeps, and — for a voice channel — which region its calls are
+/// channel keeps and what members' devices do when it goes, and — for a voice channel — which region its calls are
 /// held in.
 ///
 /// [channel] is the live row, so once a save lands and the server's details
@@ -65,6 +66,9 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
   /// testing for null.
   late String? _nodeId = widget.channel.livekitNodeId;
 
+  /// Null follows the server's setting, like the boxes above it.
+  late bool? _follow = widget.channel.devicesFollowRetention;
+
   bool _isLoading = false;
   String? _error;
 
@@ -80,6 +84,7 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
   bool get _retentionChanged => _retention != widget.channel.retentionDays;
   bool get _capChanged => _cap != widget.channel.historyCap;
   bool get _nodeChanged => _nodeId != widget.channel.livekitNodeId;
+  bool get _followChanged => _follow != widget.channel.devicesFollowRetention;
 
   /// Whether to ask the server to move a call that may be running.
   ///
@@ -97,7 +102,11 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
       widget.channel.voiceNodeId != _nodeId;
 
   bool get _fieldsChanged =>
-      _nameChanged || _retentionChanged || _capChanged || _nodeChanged;
+      _nameChanged ||
+      _retentionChanged ||
+      _capChanged ||
+      _nodeChanged ||
+      _followChanged;
 
   /// The pinned region is saved but a call is still running elsewhere: what
   /// the region field's "Saving moves it" line promises, so Save stays on
@@ -145,6 +154,10 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
         _nodeId == was.livekitNodeId) {
       _nodeId = now.livekitNodeId;
     }
+    if (was.devicesFollowRetention != now.devicesFollowRetention &&
+        _follow == was.devicesFollowRetention) {
+      _follow = now.devicesFollowRetention;
+    }
   }
 
   ServerLimits get _serverLimits =>
@@ -186,6 +199,8 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
     final moveOwed = _moveOwed;
     final moveLiveCall = _shouldMoveLiveCall;
     final nodeId = _nodeId;
+    final followChanged = _followChanged;
+    final follow = _follow;
     // Nothing but the owed move: no row to write, and an empty write is
     // refused.
     if (_fieldsChanged) {
@@ -198,6 +213,8 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
         clearHistoryCap: _capChanged && cap == null,
         livekitNodeId: nodeChanged ? nodeId : null,
         clearLivekitNodeId: nodeChanged && nodeId == null,
+        devicesFollowRetention: followChanged ? follow : null,
+        clearDevicesFollowRetention: followChanged && follow == null,
       );
       if (!mounted) return;
 
@@ -311,6 +328,17 @@ class _ChannelOverviewPanelState extends State<ChannelOverviewPanel> {
               ),
               enabled: !_isLoading,
               onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: 16),
+            DeviceCopiesField(
+              value: _follow,
+              serverValue: _serverLimits.devicesFollowRetention,
+              onChanged: _isLoading
+                  ? null
+                  : (value) => setState(() {
+                      _follow = value;
+                      _error = null;
+                    }),
             ),
           ],
           if (!widget.channel.hasMessages) ...[
