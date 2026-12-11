@@ -141,11 +141,13 @@ class SearchCatchUp {
       await _removeDeleted(changes.deleted);
       if (since != null) await _followEdits(source, since, stillHere);
       if (!stillHere()) return false;
+      // Before the oldest step, so what it marks now is checked like the
+      // rest, and what earlier runs marked is not.
+      if (changes.stale) await _recheck(source, stillHere);
+      if (!stillHere()) return false;
       await _followRetention(source, changes.oldest);
       final listed = source.listedScope;
       if (listed != null) await _index.keepOnly(listed, changes.oldest.keys);
-      if (changes.stale) await _recheck(source, stillHere);
-      if (!stillHere()) return false;
 
       await _index.setMeta(key, changes.now.toUtc().toIso8601String());
       return true;
@@ -209,11 +211,12 @@ class SearchCatchUp {
   /// Away longer than the log is kept, or never asked: every id held is
   /// checked, and what the server no longer has goes. Whether a sender or
   /// retention took it cannot be told now, so none of it is kept as "only
-  /// on this device".
+  /// on this device". What an earlier run marked so is not asked about:
+  /// retention had taken it, and nobody can delete it after that.
   Future<void> _recheck(CatchUpSource source, bool Function() stillHere) async {
     for (final slot in await _index.conversations()) {
       if (!source.scopes.contains(slot.scope)) continue;
-      final ids = await _index.storedIds(slot);
+      final ids = await _index.sharedIds(slot);
       for (var i = 0; i < ids.length; i += idsAtOnce) {
         final chunk = ids.sublist(i, (i + idsAtOnce).clamp(0, ids.length));
         final present = await source.idsPresent(slot, chunk);

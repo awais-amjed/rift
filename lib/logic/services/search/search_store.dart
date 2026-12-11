@@ -297,6 +297,9 @@ class SearchStore {
 
   List<int> storedIds(MessageCacheSlot slot) => _ids(slot, '');
 
+  /// The ids the server should still have: not marked only on this device.
+  List<int> sharedIds(MessageCacheSlot slot) => _ids(slot, 'AND only_here = 0');
+
   /// How many messages [slot] holds, and its oldest and newest ids: where the
   /// background download carries on from.
   SearchBounds bounds(MessageCacheSlot slot) {

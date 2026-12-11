@@ -287,6 +287,28 @@ void main() {
     },
   );
 
+  test('stale: what was already only on this device stays', () async {
+    // Marked in an earlier run, retention had taken it: nobody can delete
+    // it from the server after that. Row 2, found below the oldest only
+    // now, could have been deleted by its sender first, so it goes.
+    await index.put([
+      _doc(_a, 1, 'hello one'),
+      _doc(_a, 2, 'hello two'),
+      _doc(_a, 3, 'hello three'),
+      _doc(_a, 5, 'hello five'),
+    ]);
+    server.changes = _changes(oldest: {_a: 2});
+    await catchUp.server('S');
+    expect(await onlyHere(_a, 'one'), [true]);
+
+    server.changes = _changes(stale: true, oldest: {_a: 3});
+    server.present = {3};
+    await catchUp.server('S');
+    expect(await ids(_a), [1, 3]);
+    expect(await onlyHere(_a, 'one'), [true]);
+    expect(server.idsAsked.last, [2, 3, 5]);
+  });
+
   test('stale: the ids go to the server 5000 at a time', () async {
     index.keep = null;
     await index.put([for (var i = 1; i <= 5001; i++) _doc(_a, i, 'hello $i')]);

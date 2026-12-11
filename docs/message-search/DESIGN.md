@@ -232,7 +232,9 @@ of it.
     a reasonable start). A device whose last catch-up is older than the
     window can't trust the log. It rechecks every stored id against the
     server instead, with an RPC that returns which of a range of ids still
-    exist, in compact form.
+    exist, in compact form. What is already marked "Only on this device" is
+    not rechecked: retention had taken it, and nobody can delete it after
+    that.
   - Grants, revokes and `db_test.sh` cases follow the backend rules in
     `AGENTS.md`. `locked.sha256` gets the new line.
 - **The same in `rift-central`** for central DMs (`dm_messages`, its `send_dm`

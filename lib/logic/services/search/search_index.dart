@@ -146,6 +146,9 @@ class SearchIndex {
   Future<List<int>> storedIds(MessageCacheSlot slot) =>
       _read((s) => s.storedIds(slot), const []);
 
+  Future<List<int>> sharedIds(MessageCacheSlot slot) =>
+      _read((s) => s.sharedIds(slot), const []);
+
   Future<List<MessageCacheSlot>> conversations() =>
       _read((s) => s.conversations(), const []);
 
