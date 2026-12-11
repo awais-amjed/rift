@@ -1,0 +1,195 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hydrated_bloc/hydrated_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rift/data/classes/search_level.dart';
+import 'package:rift/data/classes/server.dart';
+import 'package:rift/logic/cubits/theme/theme_cubit.dart';
+import 'package:rift/logic/services/search/search_overview.dart';
+import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_keep_control.dart';
+import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_server_list.dart';
+
+import 'helpers/memory_storage.dart';
+
+/// Settings' Search tab: the number kept, and each server's state.
+void main() {
+  setUpAll(() => HydratedBloc.storage = MemoryStorage());
+
+  const stats = (bytes: 100000, messages: 100, conversations: 4);
+
+  Future<void> host(WidgetTester tester, Widget child, {double width = 600}) {
+    return tester.pumpWidget(
+      BlocProvider<ThemeCubit>(
+        create: (_) => ThemeCubit(),
+        child: MaterialApp(
+          home: Material(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  group('SearchKeepControl', () {
+    late List<SearchLevel> picked;
+
+    Future<void> pump(WidgetTester tester, SearchLevel level, {double? w}) {
+      picked = [];
+      return host(
+        tester,
+        SearchKeepControl(level: level, stats: stats, onChanged: picked.add),
+        width: w ?? 600,
+      );
+    }
+
+    testWidgets('a typed number applies on Enter, not per key', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '5');
+      await tester.enterText(find.byType(EditableText), '500');
+      await tester.enterText(find.byType(EditableText), '5000');
+      expect(picked, isEmpty);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(picked, [SearchLevel.newest(5000)]);
+    });
+
+    testWidgets('a typed number applies when the box loses focus', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '3000');
+      expect(picked, isEmpty);
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pump();
+      expect(picked, [SearchLevel.newest(3000)]);
+    });
+
+    testWidgets('too few is held to 50, and the box says so', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '10');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(picked, [SearchLevel.newest(50)]);
+      expect(find.text('50'), findsWidgets);
+    });
+
+    testWidgets('the same number again changes nothing', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '1000');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('a quick pick applies at once', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.tap(find.text('5,000'));
+      await tester.pump();
+      expect(picked, [SearchLevel.newest(5000)]);
+    });
+
+    testWidgets('Everything keeps everything', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      expect(picked, [const SearchLevel.everything()]);
+    });
+
+    testWidgets('Everything hides the number, and says why', (tester) async {
+      await pump(tester, const SearchLevel.everything());
+      expect(find.byType(EditableText), findsNothing);
+      expect(find.textContaining('Depends on how long'), findsOneWidget);
+    });
+
+    testWidgets('Newest from Everything keeps 1,000', (tester) async {
+      await pump(tester, const SearchLevel.everything());
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      expect(picked, [SearchLevel.newest(1000)]);
+    });
+
+    testWidgets('the estimate follows the box as it is typed', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      // 1,000 bytes a message × 4 conversations × 1,000.
+      expect(find.textContaining('About 3.8 MB'), findsOneWidget);
+      await tester.enterText(find.byType(EditableText), '2000');
+      await tester.pump();
+      expect(find.textContaining('About 7.6 MB'), findsOneWidget);
+    });
+
+    testWidgets('fits a phone', (tester) async {
+      await pump(tester, SearchLevel.newest(1000), w: 320);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('SearchServerList', () {
+    Server server(String id, String name) =>
+        Server(id: id, name: name, supabaseUrl: 'https://$id.test', token: 't');
+
+    testWidgets('names the servers needing an update first', (tester) async {
+      await host(
+        tester,
+        SearchServerList(
+          rows: [
+            SearchServerRow(
+              server: server('g', 'Gracie'),
+              state: SearchServerState.needsUpdate,
+              messages: 0,
+            ),
+            SearchServerRow(
+              server: server('w', 'Work'),
+              state: SearchServerState.notChecked,
+              messages: 0,
+            ),
+            SearchServerRow(
+              server: server('l', 'Lobby'),
+              state: SearchServerState.searchable,
+              messages: 18402,
+            ),
+            const SearchServerRow(
+              server: null,
+              state: SearchServerState.searchable,
+              messages: 3,
+            ),
+          ],
+        ),
+      );
+      expect(find.text('1 needs an update'), findsOneWidget);
+      expect(find.text('Needs an update'), findsOneWidget);
+      expect(find.text('Not checked yet'), findsOneWidget);
+      expect(find.text('Searchable'), findsNWidgets(2));
+      expect(find.text('18,402 messages'), findsOneWidget);
+      expect(find.text('Direct messages'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Gracie')).dy,
+        lessThan(tester.getTopLeft(find.text('Lobby')).dy),
+      );
+    });
+
+    testWidgets('no servers says so', (tester) async {
+      await host(tester, const SearchServerList(rows: []));
+      expect(find.textContaining('No servers'), findsOneWidget);
+    });
+
+    testWidgets('fits a phone', (tester) async {
+      await host(
+        tester,
+        SearchServerList(
+          rows: [
+            SearchServerRow(
+              server: server('g', 'A server with a rather long name'),
+              state: SearchServerState.needsUpdate,
+              messages: 0,
+            ),
+          ],
+        ),
+        width: 320,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

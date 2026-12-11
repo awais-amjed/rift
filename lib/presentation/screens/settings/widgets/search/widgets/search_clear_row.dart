@@ -1,29 +1,41 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../logic/services/byte_format.dart';
+import '../../../../../../logic/services/search/search_index.dart';
 import '../../../../../common/app_button.dart';
 import '../../../../../common/confirm_dialog.dart';
 import '../../../../../common/setting_row.dart';
 
-/// The space search takes now, and the button that empties it. The
-/// background download then fills it again to the level.
+/// The space search takes now and what it holds, and the button that
+/// empties it. The background download then fills it again to the level.
 class SearchClearRow extends StatelessWidget {
-  final int bytes;
+  final SearchStats stats;
   final Future<void> Function() onClear;
 
-  const SearchClearRow({super.key, required this.bytes, required this.onClear});
+  const SearchClearRow({super.key, required this.stats, required this.onClear});
 
   @override
   Widget build(BuildContext context) {
     return SettingRow(
-      title: 'Search history',
-      description: '${humanSize(bytes)} on this device.',
+      title: humanSize(stats.bytes),
+      description: _held,
       control: AppButton(
         label: 'Clear…',
         variant: AppButtonVariant.secondary,
         onPressed: () => _confirm(context),
       ),
     );
+  }
+
+  String get _held {
+    final n = NumberFormat.decimalPattern();
+    final messages = stats.messages;
+    final conversations = stats.conversations;
+    return '${n.format(messages)} ${messages == 1 ? 'message' : 'messages'} '
+        'from ${n.format(conversations)} '
+        '${conversations == 1 ? 'conversation' : 'conversations'}. '
+        'It fills up in the background.';
   }
 
   Future<void> _confirm(BuildContext context) async {

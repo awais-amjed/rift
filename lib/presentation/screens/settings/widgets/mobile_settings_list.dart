@@ -161,6 +161,13 @@ class MobileSettingsList extends StatelessWidget {
                         subtitle: 'Who sees what you play',
                         onTap: () => onTabSelected(SettingsTab.activity),
                       ),
+                    if (SettingsTab.available.contains(SettingsTab.search))
+                      SettingsLinkRow(
+                        icon: SettingsTab.search.icon,
+                        label: SettingsTab.search.label,
+                        subtitle: 'Messages kept, servers to update',
+                        onTap: () => onTabSelected(SettingsTab.search),
+                      ),
                     if (SettingsTab.available.contains(SettingsTab.keybinds))
                       SettingsLinkRow(
                         icon: SettingsTab.keybinds.icon,

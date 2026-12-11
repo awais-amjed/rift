@@ -148,14 +148,18 @@ about 145 characters each:
 
 ### What gets indexed, and how much
 
-The person picks the level in settings, once for all conversations:
-**Newest 50 / 1,000 / 2,000 / Everything**. The level is a **limit**: each
+The person picks the level in settings (a tab of its own,
+`SETTINGS_TAB.md`), once for all conversations: **Newest n**, any number from
+50 to 100,000 with 50, 500, 1,000 and 5,000 a tap away, or **Everything**.
+A typed number applies on Enter or when the box loses focus, since a change
+trims at once. The level is a **limit**: each
 conversation keeps at most that many of its newest messages, and whatever
 falls past it is trimmed. That covers scrolling back further and newer
-messages arriving. Next to each choice is an
+messages arriving. Under the choice is an
 estimate of the space it will take, worked out from the conversations this
-device can read, and the space used now. There is also a **Clear search
-history** button.
+device can read, following the number as it is typed; then the space used
+now, with a **Clear** button, and each server's state: needs an update, not
+checked yet, or searchable with the messages kept from it.
 
 - **Newest 50 (default):** the newest page of every conversation this device
   can read, whether or not it was ever opened. Search then finds recent
@@ -171,7 +175,7 @@ history** button.
   when it opens.
 - **The estimate** is what a message takes in the index now (its file size
   over the messages it holds, or 700 bytes before it holds any) × the
-  conversations it holds × the level. "Everything" says "depends on history".
+  conversations it holds × the level. "Everything" says it depends on how long each history is.
 - **Everything the device sees anyway goes in as it arrives:** live messages,
   pages opened, and `SavedCopyRefresh`'s reads, up to the limit. Like the
   saved copy, the index is fed by the code that fetches rows. Unlike the saved
@@ -258,8 +262,8 @@ of it.
 **Older servers** (consoles from before the migration) have no
 `message_changes_since`, so a device cannot learn what was deleted there
 while it was away. **Those servers get no search at all** until they update:
-nothing of theirs is indexed, and settings and the search field say "This
-server needs an update for search." Updating is one button in the console.
+nothing of theirs is indexed, settings lists them first as "Needs an update",
+and the search field says "This server needs an update for search." Updating is one button in the console.
 Keeping even the newest page would let a deleted message be found until
 someone reopened that conversation.
 

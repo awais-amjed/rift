@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../logic/services/cs2/cs2_config.dart';
@@ -11,6 +12,7 @@ enum SettingsTab {
   voiceAndAudio,
   clips,
   activity,
+  search,
   keybinds,
   backup,
   help,
@@ -19,13 +21,15 @@ enum SettingsTab {
   /// The tabs this device has. Keybinds are push-to-talk and the call keys,
   /// which a phone and the web have none of; clips are the desktop's
   /// ([HostPlatform.clipsCalls]); activity is what you play, which only a
-  /// computer that can see its games has.
+  /// computer that can see its games has; search keeps messages on the
+  /// device, which the web does not.
   static List<SettingsTab> get available => [
     for (final tab in values)
       if (switch (tab) {
         keybinds => HostPlatform.isDesktop,
         clips => HostPlatform.clipsCalls,
         activity => RunningGames.supported || Cs2Config.supported,
+        search => !kIsWeb,
         _ => true,
       })
         tab,
@@ -47,6 +51,7 @@ extension SettingsTabLabel on SettingsTab {
     SettingsTab.voiceAndAudio => 'Voice & audio',
     SettingsTab.clips => 'Clips',
     SettingsTab.activity => 'Activity',
+    SettingsTab.search => 'Search',
     SettingsTab.keybinds => 'Keybinds',
     SettingsTab.backup => 'Account & backup',
     SettingsTab.help => 'Help',
@@ -59,6 +64,7 @@ extension SettingsTabLabel on SettingsTab {
     SettingsTab.voiceAndAudio => Icons.headset_outlined,
     SettingsTab.clips => Icons.content_cut_rounded,
     SettingsTab.activity => Icons.sports_esports_outlined,
+    SettingsTab.search => Icons.search_rounded,
     SettingsTab.keybinds => Icons.keyboard_outlined,
     SettingsTab.backup => Icons.cloud_outlined,
     SettingsTab.help => Icons.help_outline_rounded,

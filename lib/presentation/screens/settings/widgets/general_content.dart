@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,7 +12,6 @@ import '../../../common/segmented_control.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import 'general/startup_section.dart';
-import 'search/search_section.dart';
 import 'section_divider.dart';
 import 'section_title.dart';
 import 'setting_toggle_row.dart';
@@ -47,7 +45,6 @@ class GeneralContent extends StatelessWidget {
           onChanged: (v) => context.read<AppCubit>().setLinkPreviewsEnabled(v),
         ),
       ),
-      if (!kIsWeb) const SearchSection(),
       _titled(
         'Voice channels',
         SettingToggleRow(

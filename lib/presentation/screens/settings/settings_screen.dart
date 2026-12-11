@@ -27,6 +27,7 @@ import 'widgets/general_content.dart';
 import 'widgets/help/help_content.dart';
 import 'widgets/keybinds/keybinds_content.dart';
 import 'widgets/mobile_settings_list.dart';
+import 'widgets/search/search_content.dart';
 import 'widgets/settings_content_scroll.dart';
 import 'widgets/settings_sidebar.dart';
 import 'widgets/settings_tab.dart';
@@ -302,6 +303,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                             const ClipsContent(),
                                           SettingsTab.activity =>
                                             const ActivityContent(),
+                                          SettingsTab.search =>
+                                            const SearchContent(),
                                           SettingsTab.keybinds =>
                                             const KeybindsContent(),
                                           SettingsTab.backup => BackupContent(

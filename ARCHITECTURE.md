@@ -760,7 +760,8 @@ random first, since every one online hears a ring at the same moment. Unlike the
 which is safe only because of the catch-up below.
 
 **How much it keeps is the person's choice**, once for all conversations: the
-newest 50 of each (the default), 1,000, 2,000 or everything. It is a limit, and
+newest 50 of each (the default), any number up to 100,000, or everything
+(Settings → Search). It is a limit, and
 whatever falls past it is trimmed. Every conversation this device can read gets
 its newest page, opened or not. More than that is downloaded in the background
 (`SearchBackfill`): one server at a time, one page in flight, a pause between
