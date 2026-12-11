@@ -5,6 +5,7 @@ import 'chat_message_ops.dart';
 import 'message_cache.dart';
 import 'saved_conversation.dart';
 import 'saved_tail.dart';
+import 'search/search_feed.dart';
 
 /// A conversation's rows newer than [afterId], or its newest page with none;
 /// null when the read failed.
@@ -43,7 +44,11 @@ class SavedCopyRefresh {
 
   /// Read what [slot] lacks with [rowsAfter] and save it there, keeping
   /// whatever else the copy holds (a channel's keys, the names drawn).
+  ///
+  /// The search index is told too, whether or not there is a copy: nothing
+  /// here opens the new rows, so its background download reads them.
   void refresh(String? seed, MessageCacheSlot slot, RowsAfter rowsAfter) {
+    SearchFeed.instance.arrived(slot);
     if (seed == null) return;
     final key = '${slot.scope}|${slot.conversation}';
     if (_running.containsKey(key)) {

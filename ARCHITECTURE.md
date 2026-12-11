@@ -465,8 +465,9 @@ person's key changed. Channels, server DMs and Rift DMs all take this path, and 
 at all shows its rows locked too.
 
 The rule lives in one place per kind, `ChannelRows` and `DmRows`, which the chats and message
-search's catch-up (`SearchCatchUp`, opening edited rows with no conversation open) both call, so
-search never holds a row the chat would not have shown.
+search all call — its catch-up (`SearchCatchUp`, opening edited rows with no conversation open) and
+its background download (`SearchBackfill`) — so search never holds a row the chat would not have
+shown.
 
 The locked row carries the author and the timestamp, which are columns the server already keeps in
 the clear (§4, *metadata is visible*). Showing them reveals nothing a member without the key could

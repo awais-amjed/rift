@@ -1,0 +1,384 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../data/classes/message_cache_slot.dart';
+import '../../helper_methods.dart';
+import 'backfill_source.dart';
+import 'search_feed.dart';
+import 'search_index.dart';
+import 'search_support.dart';
+
+export 'backfill_source.dart';
+
+/// Over the helper budget and one job: the download's walks and its pacing,
+/// which every walk goes through.
+///
+/// Downloads older messages for search in the background, back to the
+/// person's level (`SearchIndex.keep`), and what is new in conversations
+/// nobody has open (`docs/message-search/DESIGN.md`, *The background
+/// download*).
+///
+/// Paced so a small server barely notices: one job at a time, so one server
+/// at a time and one page in flight; a pause after every page; and on any
+/// refusal a wait that doubles from [firstBackoff] to [lastBackoff] before
+/// anything is asked again. It waits while [_holding] says so (a call, a
+/// game, a phone on mobile data or a low battery), and says while it has
+/// work ([_onWorking]) so the game watcher can look.
+///
+/// Each conversation keeps a cursor in the index (`cursor:<scope>|<conv>`):
+/// the oldest id fetched going back, or `done` at the start. A level change
+/// clears the cursors (`SearchLevel`), since a trim leaves them below what
+/// is held.
+class SearchBackfill {
+  final BackfillSources _sources;
+  final SearchIndex _index;
+  final SearchSupport _support;
+  final SearchFeed _feed;
+  final Future<bool> Function() _holding;
+  final void Function(bool working) _onWorking;
+  final Future<void> Function(Duration) _wait;
+  final DateTime Function() _now;
+
+  SearchBackfill({
+    required BackfillSources sources,
+    required Future<bool> Function() holding,
+    void Function(bool working)? onWorking,
+    Future<void> Function(Duration)? wait,
+    DateTime Function()? now,
+    SearchIndex? index,
+    SearchSupport? support,
+    SearchFeed? feed,
+  }) : _sources = sources,
+       _holding = holding,
+       _onWorking = onWorking ?? ((_) {}),
+       _wait = wait ?? ((d) => Future<void>.delayed(d)),
+       _now = now ?? DateTime.now,
+       _index = index ?? SearchIndex.instance,
+       _support = support ?? SearchSupport.instance,
+       _feed = feed ?? SearchFeed.instance;
+
+  static const pageSize = 100;
+  static const pause = Duration(milliseconds: 1500);
+  static const firstBackoff = Duration(seconds: 30);
+  static const lastBackoff = Duration(minutes: 10);
+  static const holdRecheck = Duration(seconds: 30);
+
+  /// How long after a whole pass over a server another one is worth making.
+  /// What rings in between is read as it rings ([SearchFeed.arrived]).
+  static const passEvery = Duration(hours: 1);
+
+  /// Locked ids asked for at once.
+  static const lockedAtOnce = 100;
+
+  static String cursorKey(MessageCacheSlot slot) =>
+      'cursor:${slot.scope}|${slot.conversation}';
+
+  static const _done = 'done';
+
+  bool _running = false;
+  StreamSubscription<BackfillWanted>? _wanted;
+  final List<_Job> _queue = [];
+  Future<void>? _loop;
+  Duration? _backoff;
+  int _generation = 0;
+
+  /// When each server's (and central's) last whole pass ended, in the index
+  /// of [_passedIn]: a new one (a restore, a reset) starts them over.
+  final Map<String, DateTime> _passed = {};
+  int? _passedIn;
+
+  /// Conversations whose locked rows were asked about once this run: keys
+  /// may have come while the app was closed.
+  final Set<String> _lockedAsked = {};
+
+  /// Finishes when nothing is queued.
+  Future<void> get idle => _loop ?? Future.value();
+
+  void start() {
+    if (_running || kIsWeb) return;
+    _running = true;
+    _wanted = _feed.wanted.listen((w) {
+      unawaited(w.keys ? _keysArrived(w.slot) : _arrived(w.slot));
+    });
+  }
+
+  void stop() {
+    _running = false;
+    unawaited(_wanted?.cancel());
+    _wanted = null;
+    for (final job in _queue) {
+      job.finish();
+    }
+    _queue.clear();
+  }
+
+  /// A whole pass over [serverId]'s conversations, unless one ended within
+  /// [passEvery].
+  Future<void> server(String serverId) =>
+      _pass('server:$serverId', () => _sources.backfillServer(serverId));
+
+  Future<void> central() => _pass('central', _sources.backfillCentral);
+
+  Future<void> _pass(String key, BackfillSource? Function() find) {
+    if (_passedIn != _index.generation) {
+      _passedIn = _index.generation;
+      _passed.clear();
+      _lockedAsked.clear();
+    }
+    final last = _passed[key];
+    if (last != null && _now().difference(last) < passEvery) {
+      return Future.value();
+    }
+    List<BackfillConversation>? list;
+    var next = 0;
+    return _enqueue(key, () async {
+      final source = find();
+      if (source == null || !await _anySupported(source.scopes)) return;
+      list ??= await _fetch(source.conversations);
+      final all = list!;
+      while (next < all.length) {
+        final c = all[next];
+        if (await _support.allows(c.slot.scope)) {
+          if (!_lockedAsked.contains(_keyOf(c.slot))) {
+            await _openLocked(source, c.slot);
+            _lockedAsked.add(_keyOf(c.slot));
+          }
+          await _forward(source, c.slot, c.newest);
+          await _backward(source, c.slot);
+        }
+        next++;
+      }
+      if (_passedIn == _index.generation) _passed[key] = _now();
+    });
+  }
+
+  Future<void> _arrived(MessageCacheSlot slot) =>
+      _enqueue('new:${_keyOf(slot)}', () async {
+        final source = _sources.backfillFor(slot);
+        if (source == null || !await _support.allows(slot.scope)) return;
+        if ((await _index.bounds(slot)).newest == null) {
+          await _backward(source, slot);
+        } else {
+          await _forward(source, slot, null);
+        }
+      });
+
+  Future<void> _keysArrived(MessageCacheSlot slot) =>
+      _enqueue('keys:${_keyOf(slot)}', () async {
+        final source = _sources.backfillFor(slot);
+        if (source == null || !await _support.allows(slot.scope)) return;
+        await _openLocked(source, slot);
+      });
+
+  // ── The walks ─────────────────────────────────────────────
+
+  /// What is newer than the newest row held. A page or less is read forward;
+  /// more than that is read from the newest down until it meets what is
+  /// held, or the level's depth, so a long absence never reads a gap the
+  /// level would trim away.
+  Future<void> _forward(
+    BackfillSource source,
+    MessageCacheSlot slot,
+    int? listedNewest,
+  ) async {
+    final newest = (await _index.bounds(slot)).newest;
+    if (newest == null) return;
+    if (listedNewest != null && listedNewest <= newest) return;
+    final probe = await _fetch(
+      () => source.page(slot, afterId: newest, limit: pageSize),
+    );
+    if (!probe.hasMore) {
+      await _put(source, slot, probe.rows);
+      return;
+    }
+    int? before;
+    var fetched = 0;
+    while (true) {
+      final keep = _index.keep;
+      final limit = keep == null ? pageSize : min(pageSize, keep - fetched);
+      final page = await _fetch(
+        () => source.page(slot, beforeId: before, limit: limit),
+      );
+      await _put(source, slot, [
+        for (final row in page.rows)
+          if ((_idOf(row) ?? 0) > newest) row,
+      ]);
+      fetched += page.rows.length;
+      final low = _lowest(page.rows);
+      if (low == null || !page.hasMore || low <= newest + 1) return;
+      if (keep != null && fetched >= keep) return;
+      before = low;
+    }
+  }
+
+  /// Older pages, from the cursor (or below the oldest row held), until the
+  /// level's depth or the start.
+  Future<void> _backward(BackfillSource source, MessageCacheSlot slot) async {
+    final key = cursorKey(slot);
+    while (true) {
+      final cursor = await _index.meta(key);
+      if (cursor == _done) return;
+      final held = await _index.bounds(slot);
+      final keep = _index.keep;
+      if (keep != null && held.count >= keep) return;
+      final before = int.tryParse(cursor ?? '') ?? held.oldest;
+      final limit = keep == null ? pageSize : min(pageSize, keep - held.count);
+      final page = await _fetch(
+        () => source.page(slot, beforeId: before, limit: limit),
+      );
+      await _put(source, slot, page.rows);
+      final low = _lowest(page.rows);
+      await _index.setMeta(key, low == null || !page.hasMore ? _done : '$low');
+      if (low == null || !page.hasMore) return;
+    }
+  }
+
+  /// Rows held locked, read again: a key that came since opens them. One
+  /// that is gone, or no longer verifies, is taken out.
+  Future<void> _openLocked(BackfillSource source, MessageCacheSlot slot) async {
+    final ids = (await _index.lockedIds(slot)).reversed.toList();
+    for (var i = 0; i < ids.length; i += lockedAtOnce) {
+      final chunk = ids.sublist(i, min(i + lockedAtOnce, ids.length));
+      final rows = await _fetch(() => source.rowsByIds(slot, chunk));
+      final opened = await source.decryptPage(slot, rows);
+      await _feed.messages(slot, opened);
+      final kept = {for (final m in opened) m.id};
+      await _feed.removed(slot, [
+        for (final id in chunk)
+          if (!kept.contains('$id')) '$id',
+      ]);
+    }
+  }
+
+  Future<void> _put(
+    BackfillSource source,
+    MessageCacheSlot slot,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return;
+    await _feed.messages(slot, await source.decryptPage(slot, rows));
+  }
+
+  // ── Pacing ────────────────────────────────────────────────
+
+  /// Every request goes through here: it waits while something holds it,
+  /// and pauses after each answer.
+  Future<T> _fetch<T>(Future<T> Function() request) async {
+    while (await _holding()) {
+      _checkStillWanted();
+      await _wait(holdRecheck);
+    }
+    _checkStillWanted();
+    final answer = await request();
+    _checkStillWanted();
+    _backoff = null;
+    await _wait(pause);
+    return answer;
+  }
+
+  void _checkStillWanted() {
+    if (!_running || !_index.isOpen || _index.generation != _generation) {
+      throw const _Abandoned();
+    }
+  }
+
+  Future<void> _enqueue(String key, Future<void> Function() work) {
+    if (!_running || kIsWeb) return Future.value();
+    for (final job in _queue) {
+      if (job.key == key) return job.done.future;
+    }
+    final job = _Job(key, work);
+    _queue.add(job);
+    // A block, not an arrow: an arrow answers the loop itself, and a loop
+    // waiting on its own end never ends.
+    _loop ??= _drain().whenComplete(() {
+      _loop = null;
+    });
+    return job.done.future;
+  }
+
+  Future<void> _drain() async {
+    _onWorking(true);
+    try {
+      while (_running && _queue.isNotEmpty) {
+        final job = _queue.removeAt(0);
+        if (!await _attempt(job)) {
+          // Refused: everything waits, then this goes to the back, so one
+          // server out of reach does not keep the others from their turn.
+          final backoff = _backoff = _backoff == null
+              ? firstBackoff
+              : _backoff! * 2 > lastBackoff
+              ? lastBackoff
+              : _backoff! * 2;
+          await _wait(backoff);
+          if (_running) {
+            _queue.add(job);
+            continue;
+          }
+        }
+        job.finish();
+      }
+    } finally {
+      _onWorking(false);
+    }
+  }
+
+  /// Whether [job] ended, done or abandoned, rather than refused.
+  Future<bool> _attempt(_Job job) async {
+    if (!_index.isOpen) return true;
+    _generation = _index.generation;
+    try {
+      await job.work();
+      return true;
+    } on _Abandoned {
+      return true;
+    } catch (e) {
+      // Never the rows or the conversation: the log goes out with bug
+      // reports.
+      HelperMethods.printDebug('[SearchBackfill] refused: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  Future<bool> _anySupported(List<String> scopes) async {
+    for (final scope in scopes) {
+      if (await _support.allows(scope)) return true;
+    }
+    return false;
+  }
+
+  static String _keyOf(MessageCacheSlot slot) =>
+      '${slot.scope}|${slot.conversation}';
+
+  static int? _idOf(Map<String, dynamic> row) {
+    final id = row['id'];
+    return id is int ? id : int.tryParse('$id');
+  }
+
+  static int? _lowest(List<Map<String, dynamic>> rows) {
+    int? low;
+    for (final row in rows) {
+      final id = _idOf(row);
+      if (id != null && (low == null || id < low)) low = id;
+    }
+    return low;
+  }
+}
+
+class _Job {
+  final String key;
+  final Future<void> Function() work;
+  final Completer<void> done = Completer<void>();
+
+  _Job(this.key, this.work);
+
+  void finish() {
+    if (!done.isCompleted) done.complete();
+  }
+}
+
+class _Abandoned implements Exception {
+  const _Abandoned();
+}

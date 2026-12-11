@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
   audioplayers_windows
+  battery_plus
   connectivity_plus
   desktop_drop
   emoji_picker_flutter

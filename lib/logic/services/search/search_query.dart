@@ -77,3 +77,7 @@ final class EverythingScope extends SearchScope {
   @override
   int get hashCode => 0;
 }
+
+/// How many messages a conversation holds in the index, and its oldest and
+/// newest ids (null when it holds none).
+typedef SearchBounds = ({int count, int? oldest, int? newest});

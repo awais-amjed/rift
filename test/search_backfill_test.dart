@@ -1,0 +1,446 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rift/data/changes_unavailable.dart';
+import 'package:rift/data/classes/chat_message.dart';
+import 'package:rift/data/classes/message_cache_slot.dart';
+import 'package:rift/data/classes/search_doc.dart';
+import 'package:rift/logic/services/search/search_backfill.dart';
+import 'package:rift/logic/services/search/search_feed.dart';
+import 'package:rift/logic/services/search/search_index.dart';
+import 'package:rift/logic/services/search/search_isolate.dart';
+import 'package:rift/logic/services/search/search_support.dart';
+
+const _url = 'https://s.test';
+final _a = MessageCacheSlot.channel(
+  supabaseUrl: _url,
+  serverId: 'S',
+  channelId: 'a',
+);
+final _b = MessageCacheSlot.channel(
+  supabaseUrl: _url,
+  serverId: 'S',
+  channelId: 'b',
+);
+final _p = MessageCacheSlot.centralDm(peerId: 'p');
+final _scopes = MessageCacheSlot.scopesOfServer(_url, 'S');
+
+ChatMessage _m(int id, {bool locked = false}) => ChatMessage(
+  id: '$id',
+  authorId: 'u',
+  authorName: 'Ann',
+  text: locked ? '' : 'word$id',
+  sentAt: DateTime.utc(2026, 3, 3).add(Duration(minutes: id)),
+  isMine: false,
+  isLocked: locked,
+);
+
+/// A server or central with [rows] ids 1..n per conversation.
+class _Source implements BackfillSource {
+  @override
+  final List<String> scopes;
+  final Map<MessageCacheSlot, int> rows;
+  final Map<MessageCacheSlot, int?> newest;
+  Set<int> lockedNow = const {};
+  int failures = 0;
+  Set<int> failOnCall = const {};
+  int _calls = 0;
+  int inFlight = 0;
+  int mostInFlight = 0;
+  final List<({MessageCacheSlot slot, int? before, int? after, int limit})>
+  pages = [];
+  final List<List<int>> byIds = [];
+
+  _Source(this.scopes, this.rows, {this.newest = const {}});
+
+  @override
+  Future<List<BackfillConversation>> conversations() async => [
+    for (final slot in rows.keys) (slot: slot, newest: newest[slot]),
+  ];
+
+  @override
+  Future<BackfillPage> page(
+    MessageCacheSlot slot, {
+    int? beforeId,
+    int? afterId,
+    required int limit,
+  }) async {
+    inFlight++;
+    mostInFlight = inFlight > mostInFlight ? inFlight : mostInFlight;
+    try {
+      await Future<void>.delayed(Duration.zero);
+      final call = _calls++;
+      if (failures > 0 || failOnCall.contains(call)) {
+        if (failures > 0) failures--;
+        throw const ChangesUnavailable('rate limited');
+      }
+      pages.add((slot: slot, before: beforeId, after: afterId, limit: limit));
+      final all = [for (var i = 1; i <= (rows[slot] ?? 0); i++) i];
+      final List<int> wanted = afterId != null
+          ? all.where((id) => id > afterId).toList()
+          : all.reversed
+                .where((id) => beforeId == null || id < beforeId)
+                .toList();
+      return (
+        rows: [
+          for (final id in wanted.take(limit)) <String, dynamic>{'id': id},
+        ],
+        hasMore: wanted.length > limit,
+      );
+    } finally {
+      inFlight--;
+    }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> rowsByIds(
+    MessageCacheSlot slot,
+    List<int> ids,
+  ) async {
+    byIds.add(ids);
+    return [
+      for (final id in ids)
+        if (id <= (rows[slot] ?? 0)) <String, dynamic>{'id': id},
+    ];
+  }
+
+  @override
+  Future<List<ChatMessage>> decryptPage(
+    MessageCacheSlot slot,
+    List<Map<String, dynamic>> rows,
+  ) async => [
+    for (final r in rows)
+      _m(r['id'] as int, locked: lockedNow.contains(r['id'])),
+  ];
+}
+
+class _Sources implements BackfillSources {
+  final _Source server;
+  final _Source central;
+  _Sources(this.server, this.central);
+
+  @override
+  BackfillSource? backfillServer(String serverId) => server;
+
+  @override
+  BackfillSource? backfillCentral() => central;
+
+  @override
+  BackfillSource? backfillFor(MessageCacheSlot slot) =>
+      slot.scope == MessageCacheSlot.centralScope ? central : server;
+}
+
+void main() {
+  late Directory dir;
+  late SearchIndex index;
+  late SearchSupport support;
+  late SearchFeed feed;
+  late _Source server;
+  late _Source central;
+  late List<Duration> waits;
+  late List<bool> holds;
+  late List<bool> working;
+
+  var clock = DateTime.utc(2026, 12, 11, 9);
+
+  SearchBackfill backfill() => SearchBackfill(
+    now: () => clock,
+    sources: _Sources(server, central),
+    index: index,
+    support: support,
+    feed: feed,
+    holding: () async => holds.isNotEmpty && holds.removeAt(0),
+    onWorking: working.add,
+    wait: (d) async => waits.add(d),
+  )..start();
+
+  Future<List<int>> ids(MessageCacheSlot slot) => index.storedIds(slot);
+
+  Future<void> supportAll() async {
+    for (final scope in [..._scopes, MessageCacheSlot.centralScope]) {
+      await support.set(scope, true);
+    }
+  }
+
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('search_backfill');
+    index = SearchIndex(
+      runner: InProcessSearchRunner(),
+      path: () async => '${dir.path}/s.db',
+    );
+    await index.adopt(base64Encode(List.filled(32, 6)));
+    support = SearchSupport(index: index);
+    feed = SearchFeed(index: index, support: support);
+    server = _Source(_scopes, {_a: 1000});
+    central = _Source([MessageCacheSlot.centralScope], {});
+    clock = DateTime.utc(2026, 12, 11, 9);
+    waits = [];
+    holds = [];
+    working = [];
+    await supportAll();
+  });
+  tearDown(() async {
+    await index.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  test('the default level is one page per conversation', () async {
+    await backfill().server('S');
+    expect(server.pages, [(slot: _a, before: null, after: null, limit: 50)]);
+    expect((await ids(_a)).length, 50);
+    expect(await index.meta(SearchBackfill.cursorKey(_a)), '951');
+  });
+
+  test('it stops at the level\'s depth', () async {
+    index.keep = 150;
+    await backfill().server('S');
+    expect(
+      [for (final p in server.pages) (p.before, p.limit)],
+      [(null, 100), (901, 50)],
+    );
+    final held = await ids(_a);
+    expect(held.length, 150);
+    expect(held.first, 851);
+  });
+
+  test('everything reads to the start and marks it done', () async {
+    index.keep = null;
+    server = _Source(_scopes, {_a: 250});
+    await backfill().server('S');
+    expect([for (final p in server.pages) p.before], [null, 151, 51]);
+    expect((await ids(_a)).length, 250);
+    expect(await index.meta(SearchBackfill.cursorKey(_a)), 'done');
+
+    final again = backfill();
+    server.pages.clear();
+    await again.server('S');
+    expect(server.pages.where((p) => p.after == null), isEmpty);
+  });
+
+  test('it resumes from the cursor', () async {
+    index.keep = null;
+    await index.put([
+      for (var id = 300; id <= 1000; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), '400');
+    await backfill().server('S');
+    final back = [
+      for (final p in server.pages)
+        if (p.after == null) p.before,
+    ];
+    expect(back.first, 400);
+  });
+
+  test('with no cursor it carries on below what the chat fed', () async {
+    index.keep = 100;
+    await index.put([
+      for (var id = 951; id <= 1000; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await backfill().server('S');
+    expect(server.pages.last, (slot: _a, before: 951, after: null, limit: 50));
+    expect((await ids(_a)).length, 100);
+  });
+
+  test('it walks forward to what is new since', () async {
+    await index.put([
+      for (var id = 951; id <= 990; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await backfill().server('S');
+    expect(server.pages.first, (
+      slot: _a,
+      before: null,
+      after: 990,
+      limit: 100,
+    ));
+    expect((await ids(_a)).last, 1000);
+  });
+
+  test('a gap longer than a page is read from the top down', () async {
+    await index.put([
+      for (var id = 1; id <= 10; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await backfill().server('S');
+    expect(server.pages[1], (slot: _a, before: null, after: null, limit: 50));
+    final held = await ids(_a);
+    expect(held.first, 951);
+    expect(held.last, 1000);
+  });
+
+  test('a conversation the list says has nothing new is not asked', () async {
+    server = _Source(_scopes, {_a: 1000}, newest: {_a: 1000});
+    await index.put([
+      for (var id = 951; id <= 1000; id++) SearchDoc.fromMessage(_m(id), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    await backfill().server('S');
+    expect(server.pages, isEmpty);
+  });
+
+  test('it backs off after a refusal, doubling up to ten minutes', () async {
+    server.failures = 6;
+    await backfill().server('S');
+    expect(
+      [
+        for (final w in waits)
+          if (w >= SearchBackfill.firstBackoff) w,
+      ],
+      [
+        const Duration(seconds: 30),
+        const Duration(seconds: 60),
+        const Duration(seconds: 120),
+        const Duration(seconds: 240),
+        const Duration(seconds: 480),
+        const Duration(minutes: 10),
+      ],
+    );
+    expect((await ids(_a)).length, 50);
+  });
+
+  test('a page that answers starts the backoff over', () async {
+    index.keep = 300;
+    server.failOnCall = {0, 2};
+    await backfill().server('S');
+    expect(
+      [
+        for (final w in waits)
+          if (w >= SearchBackfill.firstBackoff) w,
+      ],
+      [const Duration(seconds: 30), const Duration(seconds: 30)],
+    );
+  });
+
+  test('it pauses between pages', () async {
+    index.keep = 300;
+    await backfill().server('S');
+    expect(server.pages.length, 3);
+    // And one after the conversation list, which is a request too.
+    expect(waits.where((w) => w == SearchBackfill.pause).length, 4);
+  });
+
+  test('it never has two pages in flight', () async {
+    server = _Source(_scopes, {_a: 1000, _b: 1000});
+    central = _Source([MessageCacheSlot.centralScope], {_p: 500});
+    index.keep = 300;
+    final worker = backfill();
+    await Future.wait([
+      worker.server('S'),
+      worker.central(),
+      Future(() => feed.arrived(_a)),
+      Future(() => feed.arrived(_p)),
+    ]);
+    await worker.idle;
+    expect(server.pages, isNotEmpty);
+    expect(central.pages, isNotEmpty);
+    expect(server.mostInFlight, 1);
+    expect(central.mostInFlight, 1);
+  });
+
+  test('an unsupported scope is never fetched', () async {
+    await support.set(_scopes[0], false);
+    central = _Source([MessageCacheSlot.centralScope], {_p: 10});
+    await support.set(MessageCacheSlot.centralScope, false);
+    final worker = backfill();
+    await worker.server('S');
+    await worker.central();
+    feed.arrived(_a);
+    await worker.idle;
+    expect(server.pages, isEmpty);
+    expect(central.pages, isEmpty);
+  });
+
+  test('it waits while something holds it', () async {
+    holds = [true, true];
+    await backfill().server('S');
+    expect(waits.take(2), [
+      SearchBackfill.holdRecheck,
+      SearchBackfill.holdRecheck,
+    ]);
+    expect(server.pages, hasLength(1));
+  });
+
+  test('it watches for games only while it has work', () async {
+    final worker = backfill();
+    await worker.server('S');
+    await worker.idle;
+    expect(working, [true, false]);
+  });
+
+  test('a pass within the hour asks nothing again', () async {
+    final worker = backfill();
+    await worker.server('S');
+    server.pages.clear();
+    await worker.server('S');
+    expect(server.pages, isEmpty);
+  });
+
+  test('a new index starts the passes over', () async {
+    final worker = backfill();
+    await worker.server('S');
+    await index.clear();
+    await index.adopt(base64Encode(List.filled(32, 7)));
+    await supportAll();
+    server.pages.clear();
+    await worker.server('S');
+    expect(server.pages, isNotEmpty);
+  });
+
+  test('a key arriving opens what was locked', () async {
+    server = _Source(_scopes, {_a: 1000}, newest: {_a: 1000});
+    await index.put([
+      for (var id = 951; id <= 1000; id++)
+        SearchDoc.fromMessage(_m(id, locked: id.isEven), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    expect(await index.lockedIds(_a), hasLength(25));
+    final worker = backfill();
+    feed.keysArrived(_a);
+    await Future<void>.delayed(Duration.zero);
+    await worker.idle;
+    expect(await index.lockedIds(_a), isEmpty);
+    final hits = await index.search('word952', SearchScope.conversation(_a));
+    expect(hits, hasLength(1));
+  });
+
+  test('the first pass of a run opens what was locked meanwhile', () async {
+    server = _Source(_scopes, {_a: 1000}, newest: {_a: 1000});
+    await index.put([
+      for (var id = 951; id <= 1000; id++)
+        SearchDoc.fromMessage(_m(id, locked: id == 960), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    server.lockedNow = {960};
+    final worker = backfill();
+    await worker.server('S');
+    expect(server.byIds, [
+      [960],
+    ]);
+    expect(await index.lockedIds(_a), [960]);
+  });
+
+  test('locked rows are asked about once a run, not every pass', () async {
+    server = _Source(_scopes, {_a: 1000}, newest: {_a: 1000});
+    await index.put([
+      for (var id = 951; id <= 1000; id++)
+        SearchDoc.fromMessage(_m(id, locked: id == 960), _a)!,
+    ]);
+    await index.setMeta(SearchBackfill.cursorKey(_a), 'done');
+    server.lockedNow = {960};
+    final worker = backfill();
+    await worker.server('S');
+    clock = clock.add(const Duration(hours: 2));
+    await worker.server('S');
+    expect(server.byIds, hasLength(1));
+  });
+
+  test('stopped, it fetches nothing more', () async {
+    index.keep = null;
+    final worker = backfill();
+    final pass = worker.server('S');
+    worker.stop();
+    await pass;
+    expect(server.pages.length, lessThanOrEqualTo(1));
+  });
+}

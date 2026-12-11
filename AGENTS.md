@@ -176,9 +176,12 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   Message search is fed beside it: each cubit's `_decryptRows` hands what it
   returned to `SearchFeed.messages` (opened and locked rows, never a dropped
   one), and every place that hears of a delete calls `SearchFeed.removed`.
-  What a row becomes is `ChannelRows` or `DmRows`, which `SearchCatchUp` calls
-  too, for edits made while the app was closed: a new way of opening rows goes
-  there, never beside it, or search and the chat can disagree about a forgery.
+  What a row becomes is `ChannelRows` or `DmRows`, which `SearchCatchUp` (edits
+  made while the app was closed) and `SearchBackfill` (the background download)
+  call too: a new way of opening rows goes there, never beside it, or search and
+  the chat can disagree about a forgery. A path that learns of new rows it does
+  not open itself (`SavedCopyRefresh`) calls `SearchFeed.arrived`, and one that
+  gains a key calls `SearchFeed.keysArrived`, so the download reads them.
 
 ## Crypto rules
 

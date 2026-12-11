@@ -7,8 +7,11 @@ import '../../../data/classes/search_doc.dart';
 import '../../../data/classes/search_hit.dart';
 import 'search_query.dart';
 
-export 'search_query.dart' show SearchScope;
+export 'search_query.dart' show SearchBounds, SearchScope;
 
+/// Over the helper budget and one job: the index's schema and every statement
+/// run on it, kept together so a query is read beside the tables it uses.
+///
 /// The message search index: one SQLite3MultipleCiphers database per profile,
 /// encrypted whole under a key from the seed, with an FTS5 trigram index over
 /// each message's text (`docs/message-search/DESIGN.md`).
@@ -278,6 +281,23 @@ class SearchStore {
   List<int> lockedIds(MessageCacheSlot slot) => _ids(slot, 'AND locked = 1');
 
   List<int> storedIds(MessageCacheSlot slot) => _ids(slot, '');
+
+  /// How many messages [slot] holds, and its oldest and newest ids: where the
+  /// background download carries on from.
+  SearchBounds bounds(MessageCacheSlot slot) {
+    final conv = _conversationId(slot);
+    if (conv == null) return (count: 0, oldest: null, newest: null);
+    final r = _db.select(
+      'SELECT COUNT(*) AS n, MIN(message_id) AS lo, MAX(message_id) AS hi '
+      'FROM messages WHERE conversation = ?',
+      [conv],
+    ).first;
+    return (
+      count: r['n'] as int,
+      oldest: r['lo'] as int?,
+      newest: r['hi'] as int?,
+    );
+  }
 
   List<int> _ids(MessageCacheSlot slot, String where) {
     final conv = _conversationId(slot);

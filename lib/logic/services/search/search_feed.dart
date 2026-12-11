@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../data/classes/chat_message.dart';
@@ -53,6 +55,28 @@ class SearchFeed {
     });
   }
 
+  /// What the background download should read soon (`SearchBackfill`):
+  /// something new in a conversation that is not open, or a key that opens
+  /// rows held locked. Synchronous, so the worker has it queued by the time
+  /// the call returns.
+  final StreamController<BackfillWanted> _wanted =
+      StreamController<BackfillWanted>.broadcast(sync: true);
+
+  Stream<BackfillWanted> get wanted => _wanted.stream;
+
+  /// A message rang for [slot] while it was not open. Nothing reads its rows
+  /// here, so the download reads what is new.
+  void arrived(MessageCacheSlot slot) {
+    if (kIsWeb) return;
+    _wanted.add((slot: slot, keys: false));
+  }
+
+  /// A key arrived for [slot]: rows the index holds locked may open now.
+  void keysArrived(MessageCacheSlot slot) {
+    if (kIsWeb) return;
+    _wanted.add((slot: slot, keys: true));
+  }
+
   Future<void> removed(MessageCacheSlot slot, Iterable<String> messageIds) {
     if (kIsWeb) return Future.value();
     final ids = messageIds.map(int.tryParse).nonNulls.toList();
@@ -60,3 +84,7 @@ class SearchFeed {
     return _then(() => _index.remove(slot, ids));
   }
 }
+
+/// A conversation the background download should read: what is new in it,
+/// or, with [keys], what it holds locked.
+typedef BackfillWanted = ({MessageCacheSlot slot, bool keys});

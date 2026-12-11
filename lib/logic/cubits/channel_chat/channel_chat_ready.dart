@@ -18,6 +18,7 @@ mixin _ChatReadyMixin on Cubit<ChannelChatState>, _ChatSweepMixin {
   /// Implemented by the cubit class.
   Future<void> retry();
   String? get openServerId;
+  MessageCacheSlot? _searchSlot(String channelId);
   Future<void> openChannel(
     String serverId,
     String channelId, {
@@ -144,6 +145,10 @@ mixin _ChatReadyMixin on Cubit<ChannelChatState>, _ChatSweepMixin {
     final serverId = openServerId;
     if (serverId == null) return;
     final gained = await _keyring.absorbNewVersions(channelId);
+    // The search index may hold this channel's older rows locked, far past
+    // what is on screen; the background download reads them again.
+    final slot = gained ? _searchSlot(channelId) : null;
+    if (slot != null) SearchFeed.instance.keysArrived(slot);
     if (!gained || isClosed || state.channelId != channelId) return;
     if (state.messages.any((m) => m.isLocked)) {
       await openChannel(serverId, channelId, again: true);

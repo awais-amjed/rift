@@ -11,7 +11,7 @@ import '../storage_namespace.dart';
 import 'search_isolate.dart';
 import 'search_store.dart';
 
-export 'search_store.dart' show SearchScope;
+export 'search_store.dart' show SearchBounds, SearchScope;
 
 /// The message search index, as the rest of the app sees it: every call
 /// queued in the order it was made and run on the index's own isolate
@@ -136,6 +136,9 @@ class SearchIndex {
 
   Future<List<int>> lockedIds(MessageCacheSlot slot) =>
       _read((s) => s.lockedIds(slot), const []);
+
+  Future<SearchBounds> bounds(MessageCacheSlot slot) =>
+      _read((s) => s.bounds(slot), (count: 0, oldest: null, newest: null));
 
   Future<List<int>> storedIds(MessageCacheSlot slot) =>
       _read((s) => s.storedIds(slot), const []);
