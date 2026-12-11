@@ -184,6 +184,12 @@ class SearchIndex {
   Future<void> dropBelow(MessageCacheSlot slot, int oldestSurviving) =>
       _write((s) => s.dropBelow(slot, oldestSurviving));
 
+  Future<void> markOnlyHereBefore(MessageCacheSlot slot, DateTime before) =>
+      _write((s) => s.markOnlyHereBefore(slot, before));
+
+  Future<void> dropBefore(MessageCacheSlot slot, DateTime before) =>
+      _write((s) => s.dropBefore(slot, before));
+
   Future<void> trimAll(int? keep) => _write((s) => s.trimAll(keep));
 
   Future<List<int>> lockedIds(MessageCacheSlot slot) =>

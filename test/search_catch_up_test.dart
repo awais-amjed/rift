@@ -48,6 +48,7 @@ MessageChanges _changes({
   List<({MessageCacheSlot slot, int id})> deleted = const [],
   // Every channel the member can read is listed, as a server lists them.
   Map<MessageCacheSlot, int?>? oldest,
+  bool dmsListed = false,
 }) => MessageChanges(
   now: DateTime.utc(2026, 12, 11, 10),
   stale: stale,
@@ -55,6 +56,7 @@ MessageChanges _changes({
   more: false,
   last: 0,
   oldest: oldest ?? {_a: 1, _b: 1},
+  dmsListed: dmsListed,
 );
 
 /// A server or central, answering from what the test sets.
@@ -252,7 +254,7 @@ void main() {
   test('central lists no conversations to keep only', () async {
     // A deleted account's DMs stay, as "Only on this device".
     await index.put([_doc(_p, 1, 'hello there')]);
-    central.changes = _changes(oldest: const {});
+    central.changes = _changes(oldest: const {}, dmsListed: true);
     await catchUp.central();
     expect(await ids(_p), [1]);
   });
@@ -279,6 +281,62 @@ void main() {
     server.follows = true;
     await catchUp.server('S');
     expect(await ids(_a), [5]);
+  });
+
+  // A DM conversation retention emptied has no head left on the server, so
+  // it is missing from the list rather than listed with nothing.
+  test(
+    'a DM conversation missing where DMs are listed is marked whole',
+    () async {
+      await index.put([_doc(_dm, 1, 'hello old')]);
+      server.changes = _changes(dmsListed: true);
+      await catchUp.server('S');
+      expect(await onlyHere(_dm, 'old'), [true]);
+    },
+  );
+
+  test('and dropped where the owner has devices follow retention', () async {
+    await index.put([_doc(_dm, 1, 'hello old')]);
+    server.changes = _changes(dmsListed: true);
+    server.follows = true;
+    await catchUp.server('S');
+    expect(await ids(_dm), isEmpty);
+  });
+
+  test('a server that lists no DMs leaves them as they are', () async {
+    await index.put([_doc(_dm, 1, 'hello old')]);
+    await catchUp.server('S');
+    expect(await onlyHere(_dm, 'old'), [false]);
+  });
+
+  test('a central conversation with nothing left is marked whole', () async {
+    await index.put([_doc(_p, 1, 'hello old')]);
+    central.changes = _changes(oldest: const {}, dmsListed: true);
+    await catchUp.central();
+    expect(await onlyHere(_p, 'old'), [true]);
+  });
+
+  // The answer was worked out before a message the device has since been
+  // given: that one is not what retention removed.
+  test('nothing left marks only what came before the answer', () async {
+    final late = SearchDoc.fromMessage(
+      ChatMessage(
+        id: '9',
+        authorId: 'u',
+        authorName: 'Ann',
+        text: 'hello late',
+        sentAt: DateTime.utc(2026, 12, 11, 10, 3),
+        isMine: false,
+      ),
+      _dm,
+    )!;
+    await index.put([_doc(_dm, 1, 'hello old'), late]);
+    await index.put([_doc(_a, 1, 'channel old')]);
+    server.changes = _changes(oldest: {_a: null, _b: 1}, dmsListed: true);
+    await catchUp.server('S');
+    expect(await onlyHere(_dm, 'old'), [true]);
+    expect(await onlyHere(_dm, 'late'), [false]);
+    expect(await onlyHere(_a, 'old'), [true]);
   });
 
   test('central marks', () async {

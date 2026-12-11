@@ -275,6 +275,29 @@ class SearchStore {
     );
   }
 
+  /// A conversation with nothing left on the server: every row sent before
+  /// [before], the time the server answered at, kept and labelled as only on
+  /// this device. What came after was given to this device since.
+  void markOnlyHereBefore(MessageCacheSlot slot, DateTime before) {
+    final conv = _conversationId(slot);
+    if (conv == null) return;
+    _db.execute(
+      'UPDATE messages SET only_here = 1 '
+      'WHERE conversation = ? AND created_at < ? AND only_here = 0',
+      [conv, before.microsecondsSinceEpoch],
+    );
+  }
+
+  /// As [markOnlyHereBefore], where devices follow retention: those rows go.
+  void dropBefore(MessageCacheSlot slot, DateTime before) {
+    final conv = _conversationId(slot);
+    if (conv == null) return;
+    _db.execute(
+      'DELETE FROM messages WHERE conversation = ? AND created_at < ?',
+      [conv, before.microsecondsSinceEpoch],
+    );
+  }
+
   /// Keeps every conversation to its newest [keep]; null keeps everything.
   void trimAll(int? keep) => _inTransaction(() => _trimEach(keep));
 

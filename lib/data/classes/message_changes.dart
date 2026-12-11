@@ -33,6 +33,12 @@ class MessageChanges extends Equatable {
   /// for a conversation with nothing left. Sent with the first page only.
   final Map<MessageCacheSlot, int?> oldest;
 
+  /// Whether [oldest] lists the DM conversations, so that one a device holds
+  /// and does not find there has nothing left: retention emptied it, and its
+  /// head went with its last message. Central lists them always; a server
+  /// only while its DMs have a retention or a cap, and says so since 090.
+  final bool dmsListed;
+
   const MessageChanges({
     required this.now,
     required this.stale,
@@ -40,6 +46,7 @@ class MessageChanges extends Equatable {
     required this.more,
     required this.last,
     required this.oldest,
+    this.dmsListed = false,
   });
 
   /// A server's answer: a channel's entries carry `channel_id`, a DM's
@@ -48,7 +55,7 @@ class MessageChanges extends Equatable {
     Map<String, dynamic> json, {
     required String supabaseUrl,
     required String serverId,
-  }) => _parse(json, (entry) {
+  }) => _parse(json, dmsListed: json['dms_listed'] == true, (entry) {
     final channelId = entry['channel_id'] as String?;
     return channelId != null
         ? MessageCacheSlot.channel(
@@ -66,13 +73,15 @@ class MessageChanges extends Equatable {
   /// Central's answer, all of it DMs.
   factory MessageChanges.fromCentralJson(Map<String, dynamic> json) => _parse(
     json,
+    dmsListed: true,
     (entry) => MessageCacheSlot.centralDm(peerId: entry['peer_id'] as String),
   );
 
   static MessageChanges _parse(
     Map<String, dynamic> json,
-    MessageCacheSlot Function(Map<String, dynamic> entry) slotOf,
-  ) {
+    MessageCacheSlot Function(Map<String, dynamic> entry) slotOf, {
+    required bool dmsListed,
+  }) {
     List<Map<String, dynamic>> list(String key) =>
         (json[key] as List? ?? const []).cast<Map<String, dynamic>>();
     return MessageChanges(
@@ -87,6 +96,7 @@ class MessageChanges extends Equatable {
       oldest: {
         for (final e in list('oldest')) slotOf(e): (e['id'] as num?)?.toInt(),
       },
+      dmsListed: dmsListed,
     );
   }
 
@@ -99,6 +109,7 @@ class MessageChanges extends Equatable {
     more: next.more,
     last: next.last,
     oldest: oldest,
+    dmsListed: dmsListed,
   );
 
   /// Every page, from [page] asked with each `after` in turn: the first
@@ -144,5 +155,13 @@ class MessageChanges extends Equatable {
   }
 
   @override
-  List<Object?> get props => [now, stale, deleted, more, last, oldest];
+  List<Object?> get props => [
+    now,
+    stale,
+    deleted,
+    more,
+    last,
+    oldest,
+    dmsListed,
+  ];
 }

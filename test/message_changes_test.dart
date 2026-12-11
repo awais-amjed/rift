@@ -22,6 +22,28 @@ MessageCacheSlot _dm(String peer) => MessageCacheSlot.serverDm(
 
 void main() {
   group('MessageChanges', () {
+    test('a server says whether its DM conversations are listed', () {
+      MessageChanges parse(Map<String, dynamic> extra) =>
+          MessageChanges.fromJson(
+            {'now': '2026-12-11T10:00:00+00:00', ...extra},
+            supabaseUrl: _url,
+            serverId: _server,
+          );
+      expect(parse({'dms_listed': true}).dmsListed, isTrue);
+      expect(parse({'dms_listed': false}).dmsListed, isFalse);
+      // A server on 089 alone never says.
+      expect(parse({}).dmsListed, isFalse);
+    });
+
+    test('central lists every conversation with anything left', () {
+      expect(
+        MessageChanges.fromCentralJson({
+          'now': '2026-12-11T10:00:00+00:00',
+        }).dmsListed,
+        isTrue,
+      );
+    });
+
     test('a server page parses channels and DMs apart', () {
       final changes = MessageChanges.fromJson(
         {

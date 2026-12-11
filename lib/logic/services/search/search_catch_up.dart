@@ -83,10 +83,6 @@ class SearchCatchUp {
   /// How many ids one recheck asks about (`message_ids_present`).
   static const idsAtOnce = 5000;
 
-  /// Below every id there is: where a conversation with nothing left on the
-  /// server puts its oldest.
-  static const _beyondEverything = 1 << 62;
-
   /// Where a scope keeps the time to ask from next.
   static String sinceKey(String scope) => 'since:$scope';
 
@@ -157,7 +153,7 @@ class SearchCatchUp {
       // rest, and what earlier runs marked is not.
       if (changes.stale) await _recheck(source, stillHere);
       if (!stillHere()) return false;
-      await _followRetention(source, changes.oldest);
+      await _followRetention(source, changes);
       final listed = source.listedScope;
       if (listed != null) await _index.keepOnly(listed, changes.oldest.keys);
 
@@ -206,16 +202,35 @@ class SearchCatchUp {
 
   /// What retention or the history cap removed: kept as "only on this
   /// device", or dropped where the owner has devices follow retention.
+  ///
+  /// A conversation with nothing left is listed with no oldest, or, for a
+  /// DM, not listed at all where the DMs are: its head went with its last
+  /// message. Either way only what was sent before the server answered is
+  /// taken for removed, since what came after was given to this device
+  /// since.
   Future<void> _followRetention(
     CatchUpSource source,
-    Map<MessageCacheSlot, int?> oldest,
+    MessageChanges changes,
   ) async {
-    for (final entry in oldest.entries) {
-      final from = entry.value ?? _beyondEverything;
-      if (source.followsRetention(entry.key)) {
-        await _index.dropBelow(entry.key, from);
+    final oldest = {...changes.oldest};
+    if (changes.dmsListed) {
+      for (final slot in await _index.conversations()) {
+        if (slot.peerId == null || !source.scopes.contains(slot.scope)) {
+          continue;
+        }
+        oldest.putIfAbsent(slot, () => null);
+      }
+    }
+    for (final MapEntry(key: slot, value: from) in oldest.entries) {
+      final follows = source.followsRetention(slot);
+      if (from == null) {
+        follows
+            ? await _index.dropBefore(slot, changes.now)
+            : await _index.markOnlyHereBefore(slot, changes.now);
       } else {
-        await _index.markOnlyHere(entry.key, from);
+        follows
+            ? await _index.dropBelow(slot, from)
+            : await _index.markOnlyHere(slot, from);
       }
     }
   }
