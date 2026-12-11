@@ -667,6 +667,11 @@ again. They are the decrypted sound of encrypted calls, so each is sealed under
 a key of its own derived from the seed (`deriveClipKey`), in the profile's
 `clips` folder, and goes with the vault reset (`ClipLibrary`).
 
+**Search, the same way** [December 2026]. The text of messages kept for
+search, often far more history than the saved copies hold, is in one database
+sealed under a key of its own from the seed, wiped with the rest (*Searching
+messages*, below).
+
 **Pictures too, in the clear** [October 2026]. Avatars and server and directory
 icons are kept on disk between runs, so a restart draws them without downloading
 each one again (`MediaDiskCache`, behind `MediaStore.images`). They are not
@@ -720,6 +725,72 @@ build cannot play video (iOS for now), has none and stays dark until played, and
 forward carries the poster it came with. In the app's cache folder, which the OS may empty and Android
 and iOS leave out of backups; not on the web.
 
+### Searching messages [Implemented December 2026]
+
+The server holds ciphertext, so search runs on the device, over text the device
+has already opened. Not on the web, which keeps no history. The design and its
+measurements are in `docs/message-search/DESIGN.md`.
+
+**One encrypted database per profile** (`search.db`, beside the saved
+conversations): SQLite built as SQLite3MultipleCiphers, so the whole file,
+schema included, is ChaCha20-Poly1305 under a raw key from its own rung of the
+ladder (§1). The key is derived, never stored, so it adds no keychain item, and
+a new seed deletes the file. Its full-text index is FTS5's trigram tokenizer,
+which finds text inside words and in languages without spaces; a query under
+three characters is a plain scan instead. One isolate owns the connection
+(`SearchIndex`, `SearchStore`), and a row's id is built from its time, so
+"newest first" is the index's own order however late history arrives.
+
+**What goes in is what the chat would show.** Rows reach the index only through
+`ChannelRows` and `DmRows` (*Three things a client can do with a row*, above): a
+dropped row is never stored, and a locked one is kept by id with no text until
+its key arrives. A stored message is the sender, the time, the text (body,
+file names, link titles, a poll's question and options) and two marks: not
+encrypted, and only on this device. No ciphertext, signature or reaction, so it
+can draw a result and nothing more. Live messages, opened pages and
+`SavedCopyRefresh`'s reads feed it as they come (`SearchFeed`). A message that
+rings for a conversation not open is read by the download whatever the
+conversation's notification level, at most once per conversation every two
+minutes, so a busy channel costs each device one read in that time rather than
+one a message, and a forged ring no more. Unlike the saved copy it merges,
+which is safe only because of the catch-up below.
+
+**How much it keeps is the person's choice**, once for all conversations: the
+newest 50 of each (the default), 1,000, 2,000 or everything. It is a limit, and
+whatever falls past it is trimmed. Every conversation this device can read gets
+its newest page, opened or not. More than that is downloaded in the background
+(`SearchBackfill`): one server at a time, one page in flight, a pause between
+pages, a stop and a later retry on any refusal. Only text is kept; no file is
+fetched. It waits during a call or a game, and on a phone on a metered
+connection or a low battery (`BackfillHolds`). It runs only while Rift runs.
+
+**Deletes and edits reach it however long a device was away.** A delete used to
+leave no trace, so each server now logs it (`message_tombstones`, written by a
+trigger on `messages` and `dm_messages`; central's on its `dm_messages`), and
+one call per server, `message_changes_since`, answers what was deleted and
+edited in what the caller can read, and where each conversation's history now
+begins (`SearchCatchUp`, at start, on reconnect and every ten minutes). Removal
+by retention or the history cap, a deleted channel and a deleted account write
+no tombstone. The log is swept after 90 days; a device away longer is told so,
+and asks which of the ids it holds still exist instead. **A server too old to
+answer gets no search at all** (`SearchSupport`): with no log, a message deleted
+while a device was away would stay findable there, so nothing of that server's
+is kept, and the app says "This server needs an update for search."
+
+**What retention removed stays, marked "Only on this device".** A kept row
+older than where its conversation now begins is marked, and opening it shows it
+on its own, read-only, since nobody else can see it anymore. Two devices can
+then disagree: one kept a message the other can no longer download. A server's
+owner can choose instead that members' devices remove them too
+(`servers.devices_follow_retention`, with a channel override; server DMs follow
+the server). Central DMs are always kept past central's 30 days (decided Dec 11
+2026): a record helps somebody being harassed.
+
+**Opening a result** opens its conversation at that message, from a page read
+around its id (`openAt`). A result whose message turns out deleted is removed
+from the index there and then, which is also what covers the seconds after start
+before the first catch-up.
+
 ### Decisions locked in for day one
 1. **Every message is Ed25519-signed by the sender** — a shared channel key must not allow
    member/server forgery. Unsigned history can't be retro-signed, so this ships with message v1.
@@ -762,8 +833,12 @@ and iOS leave out of backups; not on the web.
   directory never fetches it: a listing carries central's copy (`DirectoryIconPublish`).
 - **No forward secrecy — deliberate.** Static keys are what make "recover seed → recover history"
   possible; ratcheting would destroy that. This is a product choice, not an oversight.
-- Search becomes a client-side index; automod is metadata-only; link previews are generated by
+- Search is a client-side index; automod is metadata-only; link previews are generated by
   the sender's client; mobile push is data-only + on-device decryption.
+- **Deletes and "remove with the server" bind Rift's own apps only** [December 2026]. A device
+  that read a message can keep it. Rift's apps drop a deleted message from search, and drop what
+  retention removed where the server's owner asks (§4, *Searching messages*), but a modified app
+  can ignore both. The server can only stop serving what it removed.
 - **A Realtime ring is a claim, not a fact.** Members send on `server:<id>` (the `changed` and
   `sweep` doorbells) and co-members on `user:<id>` (DM typing), and Realtime checks a topic's
   rules once per join, not per event, so the database cannot keep a member from sending a
@@ -1038,7 +1113,7 @@ turning other apps down, and the speaking indicator.
 | A member, later banned | safe | n/a | what they read while a member; nothing the server sends after the ban, and nothing under the next key, which a ban brings within the hour (§4, *The key chain*). A bad key link they mint costs newcomers the history below it (§4, *The key chain*) | safe | ends at the ban |
 | Central server / its host, for a link that needs a Rift account | — | — | sees that an account asked to join that server (the request; nothing kept) | n/a | n/a |
 | Two self-hosted servers comparing members | each identity is per server | n/a | an account's tag differs on every server, so tags cannot be matched | n/a | n/a |
-| Device thief (no password) | Argon2id + secure storage | — | newest page of each channel opened, sealed under the seed (§4, *Saved on the device*); the newest ten call clips, sealed the same way (`CALLS.md`, *Clipping a call*); the avatars and icons drawn in the last month, in the clear | same | — |
+| Device thief (no password) | Argon2id + secure storage | — | newest page of each channel opened, sealed under the seed (§4, *Saved on the device*); the text kept for search — by default the newest 50 messages of every conversation this device can read, up to all of it, including what servers have since removed — sealed the same way (§4, *Searching messages*); the newest ten call clips, sealed the same way (`CALLS.md`, *Clipping a call*); the avatars and icons drawn in the last month, in the clear | same | — |
 
 An update is code that runs with everything above, so it has its own guard
 (§8): the GitHub releases it comes from are not trusted, only the release

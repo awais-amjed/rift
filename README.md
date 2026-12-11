@@ -101,8 +101,9 @@ it.
 - Keeps an encrypted backup of your identity, which it can't open, and lets
   friends find you by name.
 - Lets you message anyone before you share a server. These DMs are for first
-  contact: kept 30 days, with a daily limit. Longer conversations belong on a
-  server you share.
+  contact: central keeps them 30 days, with a daily limit, though the devices
+  in the conversation may keep copies. Longer conversations belong on a server
+  you share.
 - Runs the server browser and the bot directory.
 - Wakes your phone when a message arrives.
 
