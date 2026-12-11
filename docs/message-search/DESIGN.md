@@ -250,8 +250,9 @@ of it.
   for all three, and the changes RPC is limited to the two people in the
   conversation. A tombstone stores both people's ids, so the RPC can still
   check the pair after one account is gone.
-- **When the app catches up:** at start, on reconnect, and every so often
-  while running. It is one call per server and one to central, never one per
+- **When the app catches up:** at start, on reconnect, when a server on the
+  list signs in (a new device lists the account's servers before each has),
+  and every so often while running. It is one call per server and one to central, never one per
   conversation.
 
 **Older servers** (consoles from before the migration) have no

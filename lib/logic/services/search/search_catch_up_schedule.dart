@@ -5,7 +5,9 @@ import 'search_backfill.dart';
 import 'search_catch_up.dart';
 
 /// When [SearchCatchUp] runs: once the index is open, every ten minutes
-/// after, for a server as it comes back in reach or joins the list, and for
+/// after, for a server as it comes back in reach or is signed in on the list
+/// (a new device lists the account's servers before each has signed in, and
+/// one not signed in has nothing to ask with), and for
 /// central as Rift DMs become ready (`docs/message-search/DESIGN.md`, *When
 /// the app catches up*). Each catch-up is followed by the background
 /// download's pass over the same server ([SearchBackfill], which keeps to
@@ -36,7 +38,7 @@ class SearchCatchUpSchedule {
 
   void start() {
     if (running) return;
-    _known = {for (final s in _session.servers) s.id};
+    _known = _signedIn();
     _outOfReach = {..._session.unreachable.value};
     _session.unreachable.addListener(_onReach);
     _listChanges = _session.changes.listen((_) => _onList());
@@ -94,8 +96,14 @@ class SearchCatchUpSchedule {
     _outOfReach = {...now};
   }
 
+  /// The servers on the list that a catch-up can ask (`AppSearchSources`).
+  Set<String> _signedIn() => {
+    for (final s in _session.servers)
+      if (s.user != null) s.id,
+  };
+
   void _onList() {
-    final ids = {for (final s in _session.servers) s.id};
+    final ids = _signedIn();
     for (final id in ids.difference(_known)) {
       unawaited(_server(id));
     }
