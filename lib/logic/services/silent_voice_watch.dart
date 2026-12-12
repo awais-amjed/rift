@@ -55,6 +55,12 @@ class SilentVoiceWatch {
       _voices[sid] = _Voice(now, energy ?? 0);
       return false;
     }
+    if (energy != null && energy < voice.energy) {
+      // Totals only grow: this is a new receiver under the same publication
+      // (hidden and shown again), whose sound has only begun to flow.
+      _voices[sid] = _Voice(now, energy);
+      return false;
+    }
     if (energy != null) {
       final played = energy - voice.energy;
       voice.energy = energy;
@@ -89,6 +95,53 @@ class SilentVoiceWatch {
 
   /// A new connection: every track starts over.
   void clear() => _voices.clear();
+}
+
+/// What a trip may do about the call.
+enum SilentVoiceRejoin {
+  /// Join the call again.
+  rejoin,
+
+  /// Not yet: the last rejoin was too recent to tell whether it helped.
+  wait,
+
+  /// Not again for now: rejoining did not help, and doing it over and over
+  /// would only keep taking the call away.
+  giveUp,
+}
+
+/// How often a silent voice may rejoin the call.
+///
+/// A rejoin is what fixed it each time it was reported, but a fault it
+/// cannot fix (one on the speaker's side, which every listener would trip
+/// on together) must not rejoin the whole room every few minutes for as long
+/// as that person talks.
+class SilentVoiceRejoins {
+  /// The least time between two: long enough to see whether the last helped.
+  final Duration gap;
+
+  /// At most [most] in any [window].
+  final int most;
+  final Duration window;
+
+  SilentVoiceRejoins({
+    this.gap = const Duration(minutes: 2),
+    this.most = 2,
+    this.window = const Duration(minutes: 15),
+  });
+
+  final List<DateTime> _done = [];
+
+  SilentVoiceRejoin decide(DateTime now) {
+    _done.removeWhere((t) => now.difference(t) >= window);
+    if (_done.length >= most) return SilentVoiceRejoin.giveUp;
+    if (_done.isNotEmpty && now.difference(_done.last) < gap) {
+      return SilentVoiceRejoin.wait;
+    }
+    return SilentVoiceRejoin.rejoin;
+  }
+
+  void rejoined(DateTime now) => _done.add(now);
 }
 
 class _Voice {

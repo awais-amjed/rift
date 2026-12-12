@@ -86,6 +86,9 @@ mixin _RoomEventsMixin
       ..on<RoomReconnectedEvent>((e) {
         HelperMethods.printDebug('[LiveKit] reconnected');
         _stopWatchingReconnect();
+        // Who the server said was speaking may be stale: every voice gets
+        // its grace again.
+        _resetSilentVoices();
         _releaseMicAfterRestart();
         _syncClipping();
         // A report sent while the connection was out may never have left.

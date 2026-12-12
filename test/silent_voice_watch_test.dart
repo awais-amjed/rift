@@ -91,6 +91,15 @@ void main() {
       expect(feed(watch, 10, 4), [false, false, false, true]);
     });
 
+    test('a total that went down is a new receiver, with its own grace', () {
+      final watch = SilentVoiceWatch();
+      feed(watch, 0, 1, energy: 5);
+      feed(watch, 6, 3, energy: 5);
+      // Subscribed again under the same publication: its total starts over.
+      expect(feed(watch, 9, 5, energy: 0), everyElement(false));
+      expect(feed(watch, 14, 4, energy: 0), [false, false, false, true]);
+    });
+
     test('each track counts on its own', () {
       final watch = SilentVoiceWatch();
       feed(watch, 0, 1, sid: 'TR_a');
@@ -115,6 +124,26 @@ void main() {
       feed(watch, 6, 3);
       watch.clear();
       expect(feed(watch, 9, 1), [false]);
+    });
+  });
+
+  group('SilentVoiceRejoins', () {
+    test('rejoins, then waits out the gap, then rejoins again', () {
+      final rejoins = SilentVoiceRejoins();
+      expect(rejoins.decide(at(0)), SilentVoiceRejoin.rejoin);
+      rejoins.rejoined(at(0));
+      expect(rejoins.decide(at(119)), SilentVoiceRejoin.wait);
+      expect(rejoins.decide(at(120)), SilentVoiceRejoin.rejoin);
+    });
+
+    test('gives up after two rejoins inside fifteen minutes', () {
+      final rejoins = SilentVoiceRejoins();
+      rejoins.rejoined(at(0));
+      rejoins.rejoined(at(120));
+      expect(rejoins.decide(at(300)), SilentVoiceRejoin.giveUp);
+      expect(rejoins.decide(at(899)), SilentVoiceRejoin.giveUp);
+      // The first has aged out: one rejoin left in the window.
+      expect(rejoins.decide(at(900)), SilentVoiceRejoin.rejoin);
     });
   });
 }

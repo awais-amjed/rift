@@ -59,6 +59,32 @@ void main() {
     });
   });
 
+  group('SubscriberIntake.bytesFrom', () {
+    test('reads what the transport took in', () {
+      expect(
+        SubscriberIntake.bytesFrom([
+          StatsReport('T01', 'transport', 0, {'bytesReceived': 9000}),
+          StatsReport('CP1', 'candidate-pair', 0, {'bytesReceived': 4}),
+        ]),
+        9000,
+      );
+    });
+
+    test('adds up the candidate pairs where there is no transport report', () {
+      expect(
+        SubscriberIntake.bytesFrom([
+          StatsReport('CP1', 'candidate-pair', 0, {'bytesReceived': 4}),
+          StatsReport('CP2', 'candidate-pair', 0, {'bytesReceived': 6}),
+        ]),
+        10,
+      );
+    });
+
+    test('is null with nothing to read it from', () {
+      expect(SubscriberIntake.bytesFrom(const []), isNull);
+    });
+  });
+
   group('VoiceCheck.describe', () {
     test('says how much arrived between the two reads', () {
       const a = VoiceInbound(

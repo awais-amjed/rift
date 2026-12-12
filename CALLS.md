@@ -3309,19 +3309,31 @@ listeners had rejoined, so their voice checks described the call fixed.
 receiver is read once a second for the sound it has played
 (`totalAudioEnergy`, measured after this listener's volume, so it is judged
 as if at full volume). Four such readings with nothing above comfort noise
-played since the last sound trip it, once per track, and never in a track's
-first five seconds. A pause in speech adds nothing, since only readings the
+played since the last sound trip it. The first five seconds after a voice's
+first reading never count, nor those of a new receiver under it (its total
+starts again). A pause in speech adds nothing, since only readings the
 server calls speaking are taken, and any sound heard starts the count again.
 Only voices this listener means to hear are read: not while deafened, not a
 voice held, muted here, or turned below about 37%, and never a stream's
-sound. A trip writes the receivers and the full voice check to the log while
-it is still wrong, joins the call again, at most once every two minutes (a
-trip sooner logs one line and counts again, so a voice still silent once the
-two minutes are up rejoins then), and
-says "You couldn't hear …, so Rift reconnected the call" with a *Send a
-report* button that opens Report a bug with that sentence already in it.
-Nothing reads stats while nobody is speaking. A platform whose stats leave out
-`totalAudioEnergy` is never judged.
+sound. Nothing is judged while this listener's own connection is down or
+coming back: only while LiveKit's room says connected, no reconnect is under
+way, and the subscriber connection took something in since the last reading
+(`SubscriberIntake`). With the network gone, whoever was mid-sentence stays
+"speaking" (the server's word cannot arrive) and plays nothing, and a rejoin
+over a dead network would end the call that LiveKit's own reconnect would
+have kept; found in review before it shipped. After a reconnect every voice
+gets its grace again. A trip writes the receivers and the full voice check to
+the log while it is still wrong, checks it is still the same call, and joins
+it again (`SilentVoiceRejoins`): at most once every two minutes and twice in
+fifteen. A trip sooner logs one line and counts again, so a voice still
+silent once a rejoin is allowed sets one off then. Past two, a fault the
+rejoin does not fix (one on the speaker's side, which every listener would
+trip on together) does not take the call away again: it logs once and says
+"Can't hear …, reconnecting didn't help". Each rejoin that comes back says
+"You couldn't hear …, so Rift reconnected the call". Both notices carry a
+*Send a report* button that opens Report a bug with the sentence already in
+it. Nothing reads stats while nobody is speaking. A platform whose stats leave
+out `totalAudioEnergy` is never judged.
 
 ## Receiving a stream's picture — [Implemented November 2026]
 

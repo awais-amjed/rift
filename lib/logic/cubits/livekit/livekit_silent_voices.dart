@@ -10,27 +10,35 @@ part of 'livekit_cubit.dart';
 /// fixed it. So while the server says somebody is speaking, their receiver is
 /// read once a second ([SilentVoiceWatch]). A few seconds of their talking
 /// with nothing of it played here writes the full voice check to the log,
-/// while it is still wrong, rejoins, and says so with a button to send the
-/// report.
+/// while it is still wrong, rejoins ([SilentVoiceRejoins] says how often),
+/// and says so with a button to send the report.
 ///
 /// Only voices this listener means to hear are read: not while deafened,
 /// not one held, muted here or turned all the way down, and never a stream's
-/// sound. The reads cost a stats call per voice speaking, and none while
-/// nobody is.
+/// sound. Nothing is judged while this listener's own connection is down or
+/// coming back: the server's word that someone is speaking is then stale,
+/// and their silence is the network's. LiveKit's reconnect deals with that.
+/// The reads cost a stats call per voice speaking, and none while nobody is.
 mixin _SilentVoicesMixin on Cubit<LiveKitState> {
   Future<void> retryConnection();
   Future<void> logVoiceReception();
 
+  /// Implemented by `_RoomEventsMixin`: set while LiveKit reconnects.
+  Timer? get _reconnectStall;
+
   final SilentVoiceWatch _silentVoices = SilentVoiceWatch();
+  final SilentVoiceRejoins _silentRejoins = SilentVoiceRejoins();
   Timer? _silentVoiceTimer;
   bool _readingSilentVoices = false;
 
-  /// When this last joined again over a silent voice.
-  DateTime? _lastSilentVoiceRejoin;
+  /// What the subscriber connection had taken in at the last reading. A
+  /// voice can only be told silent while this still grows: frozen, it is
+  /// this listener's network that went, not one voice.
+  int? _subscriberBytes;
 
-  /// Whether the wait after that rejoin has been logged: a voice still
-  /// silent trips every few seconds until the wait is over.
-  bool _saidWaiting = false;
+  /// Whether the current wait, or giving up, has been logged: a voice still
+  /// silent trips every few seconds.
+  bool _saidHolding = false;
 
   /// Below this a voice is turned down too far to tell its silence from the
   /// volume: `CallVolume` cubes the slider, so 0.05 is the slider at about
@@ -61,19 +69,23 @@ mixin _SilentVoicesMixin on Cubit<LiveKitState> {
     );
   }
 
-  /// A new connection, or none: every voice starts over.
+  /// A new connection, none, or one coming back: every voice starts over,
+  /// with its grace again.
   // ignore: unused_element
   void _resetSilentVoices() {
     _silentVoiceTimer?.cancel();
     _silentVoiceTimer = null;
     _silentVoices.clear();
+    _subscriberBytes = null;
   }
 
   Future<void> _readSilentVoices() async {
     if (_readingSilentVoices) return;
     final room = state.room;
     if (room == null ||
-        state.connectionState != LiveKitConnectionState.connected) {
+        state.connectionState != LiveKitConnectionState.connected ||
+        room.connectionState != ConnectionState.connected ||
+        _reconnectStall != null) {
       return _resetSilentVoices();
     }
     final voices = <(RemoteParticipant, RemoteTrackPublication)>[];
@@ -102,15 +114,23 @@ mixin _SilentVoicesMixin on Cubit<LiveKitState> {
     if (state.isDeafenedEffective || voices.isEmpty) return;
     _readingSilentVoices = true;
     try {
+      if (!await _connectionStillTakingIn(room)) {
+        _silentVoices.clear();
+        return;
+      }
       final now = DateTime.now();
       for (final (participant, pub) in voices) {
-        final track = pub.track!;
+        // Read again: what was awaited above may have taken it away.
+        final track = pub.track;
+        final receiver = track?.receiver;
+        if (track == null || receiver == null) continue;
+        if (!identical(state.room, room)) return;
         if (_silenceForTest) {
           await rtc.Helper.setVolume(0, track.mediaStreamTrack);
         }
         final List<rtc.StatsReport> reports;
         try {
-          reports = await track.receiver!.getStats();
+          reports = await receiver.getStats();
         } catch (_) {
           // Nothing read is nothing known: no reading at all.
           continue;
@@ -125,7 +145,7 @@ mixin _SilentVoicesMixin on Cubit<LiveKitState> {
           gain: _volumeSet[track.mediaStreamTrack] ?? 1.0,
         );
         if (tripped) {
-          await _cannotHear(participant, pub);
+          await _cannotHear(room, participant, pub);
           return;
         }
       }
@@ -142,24 +162,59 @@ mixin _SilentVoicesMixin on Cubit<LiveKitState> {
     return (_volumeSet[track.mediaStreamTrack] ?? 1.0) >= _quietestRead;
   }
 
+  /// Whether the subscriber connection took anything in since the last
+  /// reading. False the first time, and wherever it cannot be read: nothing
+  /// is judged without knowing this listener's own connection is alive.
+  Future<bool> _connectionStillTakingIn(Room room) async {
+    // The subscriber connection is the SDK's own; the call stats and the
+    // receiver check read it the same way.
+    // ignore: invalid_use_of_internal_member
+    final pc = room.engine.subscriber?.pc;
+    if (pc == null) return false;
+    final int? bytes;
+    try {
+      bytes = SubscriberIntake.bytesFrom(await pc.getStats());
+    } catch (_) {
+      return false;
+    }
+    final before = _subscriberBytes;
+    _subscriberBytes = bytes;
+    return bytes != null && before != null && bytes > before;
+  }
+
   Future<void> _cannotHear(
+    Room room,
     RemoteParticipant participant,
     RemoteTrackPublication pub,
   ) async {
     final now = DateTime.now();
-    final last = _lastSilentVoiceRejoin;
-    if (last != null && now.difference(last) < K.silentVoiceRejoinGap) {
-      // Said once in full already, at the rejoin. Counted afresh, a voice
-      // still silent once the gap is over joins the call again then.
-      if (!_saidWaiting) {
-        _saidWaiting = true;
-        HelperMethods.printDebug(
-          '[Voice check] still cannot hear ${participant.identity}; joined '
-          'again ${now.difference(last).inSeconds} s ago, so not until '
-          '${K.silentVoiceRejoinGap.inMinutes} min after that',
+    final decision = _silentRejoins.decide(now);
+    if (decision != SilentVoiceRejoin.rejoin) {
+      // Said in full at the rejoin. Counted afresh, a voice still silent
+      // once a rejoin is allowed again sets one off then.
+      _silentVoices.rearm(pub.sid);
+      if (_saidHolding) return;
+      _saidHolding = true;
+      final giveUp = decision == SilentVoiceRejoin.giveUp;
+      HelperMethods.printDebug(
+        giveUp
+            ? '[Voice check] still cannot hear ${participant.identity} after '
+                  '${_silentRejoins.most} rejoins; not joining again for now'
+            : '[Voice check] still cannot hear ${participant.identity}; '
+                  'joined again moments ago, so not yet',
+      );
+      if (giveUp) {
+        emit(
+          state.copyWith(
+            notice: Notice.info(
+              "Can't hear ${_nameOf(participant)}",
+              "Reconnecting didn't help.",
+              duration: K.silentVoiceNoticeTime,
+              action: NoticeAction.report,
+            ),
+          ),
         );
       }
-      _silentVoices.rearm(pub.sid);
       return;
     }
     HelperMethods.printDebug(
@@ -169,25 +224,32 @@ mixin _SilentVoicesMixin on Cubit<LiveKitState> {
     );
     await _logAudioReceivers();
     await logVoiceReception();
-    if (state.room == null) return;
-    _lastSilentVoiceRejoin = now;
-    _saidWaiting = false;
-    final name = participant.name.trim().isNotEmpty
-        ? participant.name.trim()
-        : 'someone';
+    // The call may have moved on during that second: another channel's
+    // call is not the one to rejoin.
+    if (isClosed || !identical(state.room, room)) return;
+    _silentRejoins.rejoined(now);
+    _saidHolding = false;
     HelperMethods.printDebug('[Voice check] joining the call again');
     await retryConnection();
-    if (isClosed) return;
+    if (isClosed || state.connectionState != LiveKitConnectionState.connected) {
+      return;
+    }
     emit(
       state.copyWith(
         notice: Notice.info(
           'Reconnected',
-          "You couldn't hear $name, so Rift reconnected the call.",
+          "You couldn't hear ${_nameOf(participant)}, so Rift reconnected "
+              'the call.',
           duration: K.silentVoiceNoticeTime,
           action: NoticeAction.report,
         ),
       ),
     );
+  }
+
+  String _nameOf(Participant participant) {
+    final name = participant.name.trim();
+    return name.isNotEmpty ? name : 'someone';
   }
 
   /// Each audio receiver on the subscriber connection, by id and track: two

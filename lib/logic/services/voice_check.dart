@@ -105,3 +105,24 @@ class VoiceCheck {
         '${b.samples - a.samples} samples$level';
   }
 }
+
+/// What a connection has taken in, from its stats: whether this listener's
+/// own network is still bringing anything, so that one voice's silence is
+/// not blamed on a connection that went (`SilentVoiceWatch`'s caller).
+abstract final class SubscriberIntake {
+  /// The transport's `bytesReceived`, or the candidate pairs' added up where
+  /// a platform reports no transport; null with neither.
+  static int? bytesFrom(Iterable<StatsReport> reports) {
+    int? sum(String type) {
+      int? total;
+      for (final r in reports) {
+        if (r.type != type) continue;
+        final b = (r.values['bytesReceived'] as num?)?.toInt();
+        if (b != null) total = (total ?? 0) + b;
+      }
+      return total;
+    }
+
+    return sum('transport') ?? sum('candidate-pair');
+  }
+}
