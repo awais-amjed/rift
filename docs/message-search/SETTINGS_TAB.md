@@ -84,6 +84,22 @@ the list unchanged; **C**, no status line, each row's chip carrying the
 state and the reason. A was picked: the line answers "is it working?" at a
 glance, and each server's reach sits in the list already read.
 
+## Pausing the download
+
+Asked for by the owner, Dec 12 2026. Under the status line, **Pause the
+download**, one switch each:
+
+- **During calls**, off by default: Rift is mostly open during calls, and a
+  download that waited them out left someone who only opens it then with no
+  history, without saying why.
+- **While a game runs**, on by default. Off, the download no longer turns
+  the game watcher on either.
+- **On mobile data**, on by default, on a phone only.
+
+Hints say what each is good for ("Best for smooth games."). A low battery
+always pauses it and is not offered. Saved per device in `AppState`
+(`searchPausesInCalls`, `searchPausesInGames`, `searchPausesOnMobileData`).
+
 ## The setting
 
 `SearchLevel` stays the name and the `searchLevel` key in `AppState`, but

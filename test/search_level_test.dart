@@ -86,6 +86,35 @@ void main() {
       expect(const AppState().searchLevel, SearchLevel.fifty);
     });
 
+    test('it pauses for games and mobile data, not calls, until told', () {
+      const fresh = AppState();
+      expect(fresh.searchPausesInCalls, isFalse);
+      expect(fresh.searchPausesInGames, isTrue);
+      expect(fresh.searchPausesOnMobileData, isTrue);
+      final saved = jsonDecode(
+        jsonEncode(
+          const AppState(
+            searchPausesInCalls: true,
+            searchPausesInGames: false,
+            searchPausesOnMobileData: false,
+          ).toJson(),
+        ),
+      );
+      final back = AppState.fromJson(saved);
+      expect(back.searchPausesInCalls, isTrue);
+      expect(back.searchPausesInGames, isFalse);
+      expect(back.searchPausesOnMobileData, isFalse);
+      // Saved by a build from before the settings.
+      final older = Map<String, dynamic>.from(saved)
+        ..remove('searchPausesInCalls')
+        ..remove('searchPausesInGames')
+        ..remove('searchPausesOnMobileData');
+      final old = AppState.fromJson(older);
+      expect(old.searchPausesInCalls, isFalse);
+      expect(old.searchPausesInGames, isTrue);
+      expect(old.searchPausesOnMobileData, isTrue);
+    });
+
     test('a level survives a JSON round-trip', () {
       final state = AppState(searchLevel: SearchLevel.newest(3500));
       final json = jsonDecode(jsonEncode(state.toJson()));

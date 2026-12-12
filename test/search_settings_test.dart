@@ -10,10 +10,12 @@ import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/backfill_holds.dart';
 import 'package:rift/logic/services/search/backfill_progress.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
+import 'package:rift/presentation/common/app_switch.dart';
 import 'package:rift/presentation/common/progress_track.dart';
 import 'package:rift/presentation/common/segmented_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_clear_row.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_keep_control.dart';
+import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_pause_section.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_server_list.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_status_line.dart';
 
@@ -426,6 +428,54 @@ void main() {
       expect(find.text('Paused on mobile data'), findsOneWidget);
       expect(find.text('It carries on over Wi-Fi.'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('SearchPauseSection', () {
+    late List<({bool? calls, bool? games, bool? mobileData})> changed;
+
+    Future<void> pump(WidgetTester tester, {required bool isPhone}) {
+      changed = [];
+      return host(
+        tester,
+        SearchPauseSection(
+          calls: false,
+          games: true,
+          mobileData: true,
+          isPhone: isPhone,
+          onChanged: ({calls, games, mobileData}) =>
+              changed.add((calls: calls, games: games, mobileData: mobileData)),
+        ),
+        width: isPhone ? 320 : 600,
+      );
+    }
+
+    testWidgets('a computer offers calls and games', (tester) async {
+      await pump(tester, isPhone: false);
+      expect(find.text('During calls'), findsOneWidget);
+      expect(find.text('While a game runs'), findsOneWidget);
+      expect(find.text('On mobile data'), findsNothing);
+    });
+
+    testWidgets('a phone offers mobile data too, and fits', (tester) async {
+      await pump(tester, isPhone: true);
+      expect(find.text('On mobile data'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('each switch changes its own choice', (tester) async {
+      await pump(tester, isPhone: true);
+      final switches = find.byType(AppSwitch);
+      expect(switches, findsNWidgets(3));
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(switches.at(i));
+        await tester.pump();
+      }
+      expect(changed, [
+        (calls: true, games: null, mobileData: null),
+        (calls: null, games: false, mobileData: null),
+        (calls: null, games: null, mobileData: false),
+      ]);
     });
   });
 

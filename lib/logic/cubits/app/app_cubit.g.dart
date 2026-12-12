@@ -97,6 +97,9 @@ AppState _$AppStateFromJson(Map<String, dynamic> json) => AppState(
   searchLevel: json['searchLevel'] == null
       ? SearchLevel.fifty
       : SearchLevel.fromJson(json['searchLevel']),
+  searchPausesInCalls: json['searchPausesInCalls'] as bool? ?? false,
+  searchPausesInGames: json['searchPausesInGames'] as bool? ?? true,
+  searchPausesOnMobileData: json['searchPausesOnMobileData'] as bool? ?? true,
   showOfflineChip: json['showOfflineChip'] as bool? ?? true,
   gpuScreenCapture: json['gpuScreenCapture'] as bool? ?? true,
   betaUpdates: json['betaUpdates'] as bool?,
@@ -192,6 +195,9 @@ Map<String, dynamic> _$AppStateToJson(AppState instance) => <String, dynamic>{
       _$SensitiveContentModeEnumMap[instance.sensitiveContentMode]!,
   'linkPreviewsEnabled': instance.linkPreviewsEnabled,
   'searchLevel': instance.searchLevel.toJson(),
+  'searchPausesInCalls': instance.searchPausesInCalls,
+  'searchPausesInGames': instance.searchPausesInGames,
+  'searchPausesOnMobileData': instance.searchPausesOnMobileData,
   'showOfflineChip': instance.showOfflineChip,
   'gpuScreenCapture': instance.gpuScreenCapture,
   'betaUpdates': instance.betaUpdates,

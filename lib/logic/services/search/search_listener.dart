@@ -39,8 +39,10 @@ class _SearchListenerState extends State<SearchListener> {
   late final SearchCatchUpSchedule _schedule;
   late final RunningGameCubit _games = context.read<RunningGameCubit>();
 
-  /// Whether the download holds the game watcher, so it can wait out a game.
+  /// Whether the download holds the game watcher, so it can wait out a game:
+  /// while it has work, and only if the person has it wait out games.
   bool _watchingGames = false;
+  bool _working = false;
 
   StreamSubscription<void>? _cleared;
 
@@ -59,9 +61,15 @@ class _SearchListenerState extends State<SearchListener> {
           ? central.state.myHandle
           : null,
     );
+    final app = context.read<AppCubit>();
     final holds = BackfillHolds(
       inCall: () => call.state.inCall,
       gameRunning: () => _games.state.game != null,
+      choices: () => (
+        calls: app.state.searchPausesInCalls,
+        games: app.state.searchPausesInGames,
+        mobileData: app.state.searchPausesOnMobileData,
+      ),
     );
     _schedule = SearchCatchUpSchedule(
       session: session,
@@ -102,11 +110,19 @@ class _SearchListenerState extends State<SearchListener> {
   }
 
   /// RunningGameCubit looks only while something holds it (a call, the
-  /// activity status), and the download needs to know about a game too.
+  /// activity status), and the download needs to know about a game too,
+  /// unless it is told not to wait one out.
   void _watchGames(bool working) {
-    if (working == _watchingGames || !mounted) return;
-    _watchingGames = working;
-    working ? _games.hold() : _games.release();
+    _working = working;
+    _syncGameWatch();
+  }
+
+  void _syncGameWatch() {
+    if (!mounted) return;
+    final want = _working && context.read<AppCubit>().state.searchPausesInGames;
+    if (want == _watchingGames) return;
+    _watchingGames = want;
+    want ? _games.hold() : _games.release();
   }
 
   @override
@@ -131,6 +147,11 @@ class _SearchListenerState extends State<SearchListener> {
               before.searchLevel != after.searchLevel,
           listener: (_, state) =>
               unawaited(_levelChanged(state.searchLevel.keep)),
+        ),
+        BlocListener<AppCubit, AppState>(
+          listenWhen: (before, after) =>
+              before.searchPausesInGames != after.searchPausesInGames,
+          listener: (_, _) => _syncGameWatch(),
         ),
         BlocListener<CentralDmCubit, CentralDmState>(
           listenWhen: (before, after) =>

@@ -198,12 +198,16 @@ checked yet, or searchable with the messages kept from it.
   - one page in flight
   - a pause between pages (1.5 s)
   - a full stop on any refusal or rate limit, retried later with backoff
-- **It holds off while it would get in the way:**
-  - during a call
-  - while a game is running (`RunningGameCubit`; today it watches only during
-    a call or with the activity status on, so the download turns the watcher
-    on while it has work)
-  - on a phone, on a metered connection or with the battery low
+- **It holds off while it would get in the way**, each as the person
+  chooses in Settings → Search (`BackfillChoices`):
+  - while a game is running, on by default (`RunningGameCubit`; it watches
+    only during a call or with the activity status on, so the download turns
+    the watcher on while it has work, and only with this on)
+  - on a phone on mobile data, on by default
+  - during a call, **off by default** (owner's call, Dec 12 2026): Rift is
+    mostly open during calls, and someone who only opens it then would
+    otherwise come to search and find no history
+  - on a phone with the battery low, always
   
   It runs only while the app is running. There's no OS background job, and
   no notification: Settings → Search shows where it is

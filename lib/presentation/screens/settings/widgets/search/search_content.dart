@@ -7,6 +7,7 @@ import '../../../../../data/classes/search_level.dart';
 import '../../../../../data/repositories/session_repository.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
 import '../../../../../logic/cubits/search_progress/search_progress_cubit.dart';
+import '../../../../../logic/services/host_platform.dart';
 import '../../../../../logic/services/search/backfill_progress.dart';
 import '../../../../../logic/services/search/search_index.dart';
 import '../../../../../logic/services/search/search_overview.dart';
@@ -16,6 +17,7 @@ import '../section_divider.dart';
 import '../section_title.dart';
 import 'widgets/search_clear_row.dart';
 import 'widgets/search_keep_control.dart';
+import 'widgets/search_pause_section.dart';
 import 'widgets/search_server_list.dart';
 import 'widgets/search_status_line.dart';
 
@@ -132,6 +134,21 @@ class _SearchContentState extends State<SearchContent> {
             BlocBuilder<SearchProgressCubit, BackfillProgress>(
               builder: (context, progress) =>
                   SearchStatusLine(progress: progress, nameOf: _nameOf),
+            ),
+            const SectionDivider(),
+            BlocBuilder<AppCubit, AppState>(
+              buildWhen: (before, after) =>
+                  before.searchPausesInCalls != after.searchPausesInCalls ||
+                  before.searchPausesInGames != after.searchPausesInGames ||
+                  before.searchPausesOnMobileData !=
+                      after.searchPausesOnMobileData,
+              builder: (context, app) => SearchPauseSection(
+                calls: app.searchPausesInCalls,
+                games: app.searchPausesInGames,
+                mobileData: app.searchPausesOnMobileData,
+                isPhone: HostPlatform.isMobile,
+                onChanged: context.read<AppCubit>().setSearchPauses,
+              ),
             ),
             const SectionDivider(),
             BlocBuilder<SearchProgressCubit, BackfillProgress>(

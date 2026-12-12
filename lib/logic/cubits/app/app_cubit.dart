@@ -242,6 +242,15 @@ class AppCubit extends HydratedCubit<AppState> {
   void setSearchLevel(SearchLevel level) =>
       emit(state.copyWith(searchLevel: level));
 
+  /// What search's background download waits out (`BackfillHolds`).
+  void setSearchPauses({bool? calls, bool? games, bool? mobileData}) => emit(
+    state.copyWith(
+      searchPausesInCalls: calls,
+      searchPausesInGames: games,
+      searchPausesOnMobileData: mobileData,
+    ),
+  );
+
   void setShowOfflineChip(bool value) =>
       emit(state.copyWith(showOfflineChip: value));
 

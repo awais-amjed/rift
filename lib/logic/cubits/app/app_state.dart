@@ -110,6 +110,18 @@ class AppState extends Equatable {
   @JsonKey(fromJson: SearchLevel.fromJson)
   final SearchLevel searchLevel;
 
+  /// Whether search's background download waits out a call. Off: Rift is
+  /// mostly open during calls, and someone who only opens it then would
+  /// otherwise find no history when they come to search.
+  final bool searchPausesInCalls;
+
+  /// Whether it waits while a game runs; with it off, the download never
+  /// turns the game watcher on either.
+  final bool searchPausesInGames;
+
+  /// Whether a phone's download waits for Wi-Fi.
+  final bool searchPausesOnMobileData;
+
   /// Whether the title bar says "No internet". On by default; a machine whose
   /// platform keeps doubting a connection that works can turn it off. A
   /// server that can't be reached is still shown — that one is about Rift.
@@ -405,6 +417,9 @@ class AppState extends Equatable {
     this.sensitiveContentMode = SensitiveContentMode.blur,
     this.linkPreviewsEnabled = true,
     this.searchLevel = SearchLevel.fifty,
+    this.searchPausesInCalls = false,
+    this.searchPausesInGames = true,
+    this.searchPausesOnMobileData = true,
     this.showOfflineChip = true,
     this.gpuScreenCapture = true,
     this.betaUpdates,
@@ -532,6 +547,9 @@ class AppState extends Equatable {
     SensitiveContentMode? sensitiveContentMode,
     bool? linkPreviewsEnabled,
     SearchLevel? searchLevel,
+    bool? searchPausesInCalls,
+    bool? searchPausesInGames,
+    bool? searchPausesOnMobileData,
     bool? showOfflineChip,
     bool? gpuScreenCapture,
     bool? betaUpdates,
@@ -627,6 +645,10 @@ class AppState extends Equatable {
       sensitiveContentMode: sensitiveContentMode ?? this.sensitiveContentMode,
       linkPreviewsEnabled: linkPreviewsEnabled ?? this.linkPreviewsEnabled,
       searchLevel: searchLevel ?? this.searchLevel,
+      searchPausesInCalls: searchPausesInCalls ?? this.searchPausesInCalls,
+      searchPausesInGames: searchPausesInGames ?? this.searchPausesInGames,
+      searchPausesOnMobileData:
+          searchPausesOnMobileData ?? this.searchPausesOnMobileData,
       showOfflineChip: showOfflineChip ?? this.showOfflineChip,
       gpuScreenCapture: gpuScreenCapture ?? this.gpuScreenCapture,
       betaUpdates: betaUpdates ?? this.betaUpdates,
@@ -757,6 +779,9 @@ class AppState extends Equatable {
     sensitiveContentMode,
     linkPreviewsEnabled,
     searchLevel,
+    searchPausesInCalls,
+    searchPausesInGames,
+    searchPausesOnMobileData,
     showOfflineChip,
     gpuScreenCapture,
     betaUpdates,
