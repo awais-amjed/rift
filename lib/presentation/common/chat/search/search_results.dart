@@ -46,7 +46,7 @@ class SearchResults extends StatelessWidget {
           message: needsUpdate && state.scope == firstScope
               ? 'This server needs an update for search.'
               : 'Search looks through the messages this device keeps. '
-                    'Settings › General can keep more.',
+                    'Settings › Search can keep more.',
         ),
       );
     }

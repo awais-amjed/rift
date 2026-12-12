@@ -110,6 +110,8 @@ void main() {
     await tester.pump();
     expect(find.text('This server needs an update for search.'), findsNothing);
     expect(find.text('Nothing found'), findsOne);
+    // How many messages are kept moved to a tab of its own.
+    expect(find.textContaining('Settings › Search can keep more'), findsOne);
   });
 
   testWidgets('a search begun over a whole server names each channel', (
