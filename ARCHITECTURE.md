@@ -1090,9 +1090,9 @@ running). Rift turns that into dead or alive (`Cs2DeathWatch`) and tells the
 call in a sealed data packet; nothing else from the game leaves the computer.
 Each listener's Rift lowers or mutes dead players by its own choice (one for
 everyone, or one for a person from their menu or profile) and the sender's,
-quieter winning (`deadVolume`). A listener's own choice counts only while
-they play CS2 beside the call too, so you can mute others for dying only
-while they can do the same to you. It is applied as a hold of their voice like your
+quieter winning (`deadVolume`). Only a listener playing CS2 beside the call
+too hears anyone lowered, by either choice, so you can mute others for
+dying only while they can do the same to you. It is applied as a hold of their voice like your
 own mute of them. How it travels is in `CALLS.md`, *CS2's dead players*.
 
 **What a share shows** (#24): a whole screen, an app's window or a game

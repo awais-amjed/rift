@@ -3067,12 +3067,13 @@ running and they are in the call (`Cs2DeadListener`).
   Normal, Lower to a percent, or Mute, chosen in Settings → Activity for
   everyone and for one person in their right-click menu or profile
   (`DeadPlayerSettings.people`; Default there follows Settings). Both are
-  offered only while the listener has it on themselves (`report`), and count
-  only while their own CS2 is running beside the call and telling it
-  (`cs2Self.reporting`): you mute others for dying only while they can do it
-  to you, and having set it up once is not playing (Dec 13: a listener not
-  playing heard their friend lowered). The sender's own choice counts for
-  every listener alive, playing or not. The
+  offered only while the listener has it on themselves (`report`). Nothing
+  is lowered for a listener whose own CS2 is not running beside the call and
+  telling it (`cs2Self.reporting`), by their choice or the sender's: you
+  mute others for dying only while they can do it to you, a player's "When
+  I'm dead" is about the players still alive, and having set it up once is
+  not playing (Dec 13: a listener not playing heard their friend lowered).
+  The
   quieter of theirs and the sender's wins, Mute beats both, and it multiplies the listener's own volume for that
   person (`_applyAudioSetting`). A percent plays as a person's volume slider
   at that reading does (cubed, `CallVolume.personGain`): 50% is 18 dB down,

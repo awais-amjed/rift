@@ -4,7 +4,7 @@ import 'package:rift/logic/services/call_volume.dart';
 import 'package:rift/logic/services/cs2/dead_volume.dart';
 
 void main() {
-  // A listener's choices count only while they play CS2 beside the call.
+  // Only a listener playing CS2 beside the call hears anyone lowered.
   const normal = DeadPlayerSettings(report: true);
   const lower30 = DeadPlayerSettings(
     report: true,
@@ -140,11 +140,9 @@ void main() {
       expect(volume(one, listenerPlaying: false), 1.0);
     });
 
-    test('still gets the sender\'s own lowering', () {
-      expect(
-        volume(silentMute, sender: 50, listenerPlaying: false),
-        closeTo(0.125, 1e-9),
-      );
+    test('hears a sender on Lower or Mute as usual', () {
+      expect(volume(silentMute, sender: 50, listenerPlaying: false), 1.0);
+      expect(volume(silentMute, sender: 0, listenerPlaying: false), 1.0);
     });
   });
 
@@ -159,11 +157,9 @@ void main() {
       expect(volume(one, listenerPlaying: false), 1.0);
     });
 
-    test('still gets the sender\'s own lowering', () {
-      expect(
-        volume(mute, sender: 50, listenerPlaying: false),
-        closeTo(0.125, 1e-9),
-      );
+    test('hears a sender on Lower or Mute as usual', () {
+      expect(volume(mute, sender: 50, listenerPlaying: false), 1.0);
+      expect(volume(normal, sender: 0, listenerPlaying: false), 1.0);
     });
   });
 }
