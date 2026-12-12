@@ -3594,12 +3594,17 @@ number format included. WebRTC writes a stats report as JSON with
 `snprintf("%.16g")`, which follows that format, so with Brazilian
 Portuguese numbers (German and French too) a value like `1.25` came out as
 `1,25` and the report was not JSON. LiveKit's Rust SDK unwrapped the parse
-inside WebRTC's callback, which aborts the process, and Rift reads a share's
-stats while it runs (`video_stats`, `watch_share_stats`). So with such
-a number format, every screen share on Linux crashed Rift as it began
+inside WebRTC's callback, which aborts the process. Rift reads a share's
+stats while it runs (`video_stats`), and a watcher reads what it receives
+every few seconds (`report_receiving`, `watch_share_stats`). So with such
+a number format, a screen share on Linux crashed Rift within seconds
 (reported Dec 11 2026 on Zorin OS with pt_BR; reproduced Dec 12 with
-`LC_NUMERIC=pt_BR.UTF-8`: `rtp_sender.rs:53`, "key must be a string").
-Windows, the Mac and Android never change the C library's number format.
+`LC_NUMERIC=pt_BR.UTF-8`, sharing: the sender's `get_stats` in the fork's
+`libwebrtc`, "key must be a string"). Watching goes through the
+receiver's `get_stats`, which unwrapped the same way, so it would have
+crashed too, but only sharing was reproduced. Nothing in Rift changes the
+number format on Windows, the Mac or Android, though no one has run Rift
+there with a decimal-comma number format.
 
 The Linux runner sets `LC_NUMERIC` back to `C` right after GTK's startup
 (`my_application_startup`), before the engine or any WebRTC thread starts;
