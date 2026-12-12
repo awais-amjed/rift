@@ -200,9 +200,10 @@ checked yet, or searchable with the messages kept from it.
   - a full stop on any refusal or rate limit, retried later with backoff
 - **It holds off while it would get in the way**, each as the person
   chooses in Settings → Search (`BackfillChoices`):
-  - while a game is running, on by default (`RunningGameCubit`; it watches
-    only during a call or with the activity status on, so the download turns
-    the watcher on while it has work, and only with this on)
+  - while a game is running, on a computer, on by default
+    (`RunningGameCubit`; it watches only during a call or with the activity
+    status on, so the download turns the watcher on while it has work, and
+    only with this on)
   - on a phone on mobile data, on by default
   - during a call, **off by default** (owner's call, Dec 12 2026): Rift is
     mostly open during calls, and someone who only opens it then would

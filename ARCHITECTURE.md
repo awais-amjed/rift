@@ -766,9 +766,10 @@ whatever falls past it is trimmed. Every conversation this device can read gets
 its newest page, opened or not. More than that is downloaded in the background
 (`SearchBackfill`): one server at a time, one page of up to 500 in flight, a
 pause between pages, a stop and a later retry on any refusal. Only text is kept; no file is
-fetched. It waits while a game runs and, on a phone, on mobile data or a low
-battery; during a call only if the person chooses (`BackfillHolds`, Settings →
-Search). It runs only while Rift runs.
+fetched. It always waits on a phone's low battery; a call, a game on a computer
+and a phone's mobile data it waits out as the person chooses, by default the
+game and the mobile data but not the call (`BackfillHolds`, Settings → Search).
+It runs only while Rift runs.
 
 **Deletes and edits reach it however long a device was away.** A delete used to
 leave no trace, so each server now logs it (`message_tombstones`, written by a

@@ -28,9 +28,10 @@ export 'backfill_source.dart';
 /// [firstBackoff] while the same job is refused, whatever other servers
 /// answer meanwhile. A job refused [triesPerJob] times running is let go,
 /// and a whole pass then waits [passEvery], so a server that keeps refusing
-/// is asked a few times an hour rather than all session. It waits while [_holding] says so (a call, a
-/// game, a phone on mobile data or a low battery), and says while it has
-/// work ([_onWorking]) so the game watcher can look. What it is doing, and
+/// is asked a few times an hour rather than all session. It waits while [_holding] says so (a low
+/// battery always, and a call, a game or a phone on mobile data as the
+/// person chooses), and says while it has work ([_onWorking]) so the game
+/// watcher can look when games are waited out. What it is doing, and
 /// how far each pass has got, it reports as it goes ([BackfillProgress]),
 /// for settings to show.
 ///

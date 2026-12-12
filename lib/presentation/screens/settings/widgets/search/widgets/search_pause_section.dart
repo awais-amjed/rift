@@ -4,14 +4,16 @@ import '../../section_title.dart';
 import '../../setting_toggle_row.dart';
 
 /// What search's background download waits out, as the person chooses
-/// (`BackfillHolds`): a call (off by default), a game, and on a phone mobile
-/// data. A low battery always pauses it and is not offered.
+/// (`BackfillHolds`): a call (off by default), and a game on a computer or
+/// mobile data on a phone. A low battery always pauses it and is not offered.
 class SearchPauseSection extends StatelessWidget {
   final bool calls;
   final bool games;
   final bool mobileData;
 
-  /// Mobile data is offered only where it is read: a phone.
+  /// Each choice is offered only where it is read: mobile data on a phone,
+  /// a game on a computer, the only place one can be told running
+  /// (`RunningGames.supported`).
   final bool isPhone;
   final void Function({bool? calls, bool? games, bool? mobileData}) onChanged;
 
@@ -37,13 +39,15 @@ class SearchPauseSection extends StatelessWidget {
           value: calls,
           onChanged: (v) => onChanged(calls: v),
         ),
-        const SizedBox(height: 16),
-        SettingToggleRow(
-          title: 'While a game runs',
-          description: 'Best for smooth games.',
-          value: games,
-          onChanged: (v) => onChanged(games: v),
-        ),
+        if (!isPhone) ...[
+          const SizedBox(height: 16),
+          SettingToggleRow(
+            title: 'While a game runs',
+            description: 'Best for smooth games.',
+            value: games,
+            onChanged: (v) => onChanged(games: v),
+          ),
+        ],
         if (isPhone) ...[
           const SizedBox(height: 16),
           SettingToggleRow(

@@ -92,8 +92,9 @@ download**, one switch each:
 - **During calls**, off by default: Rift is mostly open during calls, and a
   download that waited them out left someone who only opens it then with no
   history, without saying why.
-- **While a game runs**, on by default. Off, the download no longer turns
-  the game watcher on either.
+- **While a game runs**, on by default, on a computer only: a phone cannot
+  tell a game is running. Off, the download no longer turns the game watcher
+  on either.
 - **On mobile data**, on by default, on a phone only.
 
 Hints say what each is good for ("Best for smooth games."). A low battery

@@ -12,6 +12,7 @@ import '../../cubits/livekit/livekit_cubit.dart';
 import '../../cubits/running_game/running_game_cubit.dart';
 import '../../cubits/search_progress/search_progress_cubit.dart';
 import '../../cubits/vault/vault_cubit.dart';
+import '../running_games.dart';
 import 'backfill_holds.dart';
 import 'search_backfill.dart';
 import 'search_catch_up.dart';
@@ -111,7 +112,8 @@ class _SearchListenerState extends State<SearchListener> {
 
   /// RunningGameCubit looks only while something holds it (a call, the
   /// activity status), and the download needs to know about a game too,
-  /// unless it is told not to wait one out.
+  /// unless it is told not to wait one out, or runs where no game can be
+  /// told running.
   void _watchGames(bool working) {
     _working = working;
     _syncGameWatch();
@@ -119,7 +121,10 @@ class _SearchListenerState extends State<SearchListener> {
 
   void _syncGameWatch() {
     if (!mounted) return;
-    final want = _working && context.read<AppCubit>().state.searchPausesInGames;
+    final want =
+        _working &&
+        RunningGames.supported &&
+        context.read<AppCubit>().state.searchPausesInGames;
     if (want == _watchingGames) return;
     _watchingGames = want;
     want ? _games.hold() : _games.release();

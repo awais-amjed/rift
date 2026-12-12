@@ -457,25 +457,35 @@ void main() {
       expect(find.text('On mobile data'), findsNothing);
     });
 
-    testWidgets('a phone offers mobile data too, and fits', (tester) async {
+    // A phone cannot tell a game is running (`RunningGames.supported`), so
+    // a games switch there would change nothing.
+    testWidgets('a phone offers calls and mobile data, and fits', (
+      tester,
+    ) async {
       await pump(tester, isPhone: true);
+      expect(find.text('During calls'), findsOneWidget);
       expect(find.text('On mobile data'), findsOneWidget);
+      expect(find.text('While a game runs'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('each switch changes its own choice', (tester) async {
-      await pump(tester, isPhone: true);
-      final switches = find.byType(AppSwitch);
-      expect(switches, findsNWidgets(3));
-      for (var i = 0; i < 3; i++) {
+      await pump(tester, isPhone: false);
+      var switches = find.byType(AppSwitch);
+      expect(switches, findsNWidgets(2));
+      for (var i = 0; i < 2; i++) {
         await tester.tap(switches.at(i));
         await tester.pump();
       }
       expect(changed, [
         (calls: true, games: null, mobileData: null),
         (calls: null, games: false, mobileData: null),
-        (calls: null, games: null, mobileData: false),
       ]);
+      await pump(tester, isPhone: true);
+      switches = find.byType(AppSwitch);
+      await tester.tap(switches.at(1));
+      await tester.pump();
+      expect(changed, [(calls: null, games: null, mobileData: false)]);
     });
   });
 
