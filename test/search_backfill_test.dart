@@ -7,6 +7,8 @@ import 'package:rift/data/changes_unavailable.dart';
 import 'package:rift/data/classes/chat_message.dart';
 import 'package:rift/data/classes/message_cache_slot.dart';
 import 'package:rift/data/classes/search_doc.dart';
+import 'package:rift/logic/services/search/backfill_holds.dart';
+import 'package:rift/logic/services/search/backfill_progress.dart';
 import 'package:rift/logic/services/search/search_backfill.dart';
 import 'package:rift/logic/services/search/search_feed.dart';
 import 'package:rift/logic/services/search/search_index.dart';
@@ -153,8 +155,9 @@ void main() {
   late _Source server;
   late _Source central;
   late List<Duration> waits;
-  late List<bool> holds;
+  late List<BackfillHold?> holds;
   late List<bool> working;
+  late List<BackfillProgress> progress;
 
   var clock = DateTime.utc(2026, 12, 11, 9);
   var spreadBy = Duration.zero;
@@ -167,8 +170,9 @@ void main() {
         index: index,
         support: support,
         feed: feed,
-        holding: () async => holds.isNotEmpty && holds.removeAt(0),
+        holding: () async => holds.isEmpty ? null : holds.removeAt(0),
         onWorking: working.add,
+        onProgress: progress.add,
         wait: wait ?? (d) async => waits.add(d),
       )..start();
 
@@ -196,6 +200,7 @@ void main() {
     spreadBy = Duration.zero;
     holds = [];
     working = [];
+    progress = [];
     await supportAll();
   });
   tearDown(() async {
@@ -589,7 +594,7 @@ void main() {
   });
 
   test('it waits while something holds it', () async {
-    holds = [true, true];
+    holds = [BackfillHold.call, BackfillHold.call];
     await backfill().server('S');
     expect(waits.take(2), [
       SearchBackfill.holdRecheck,
@@ -714,6 +719,99 @@ void main() {
     await backfill().server('S');
     expect(await ids(_a), isEmpty);
     expect(await index.meta(SearchBackfill.cursorKey(_a)), isNull);
+  });
+
+  group('progress', () {
+    final key = BackfillProgress.serverKey('S');
+
+    test('a pass counts each channel or DM as it ends', () async {
+      server = _Source(_scopes, {_a: 10, _b: 10});
+      final worker = backfill();
+      await worker.server('S');
+      await worker.idle;
+      final reached = <PassProgress>[];
+      for (final p in progress) {
+        final pass = p.passes[key];
+        if (pass != null && (reached.isEmpty || reached.last != pass)) {
+          reached.add(pass);
+        }
+      }
+      expect(reached, const [
+        PassProgress(done: 0, total: 2),
+        PassProgress(done: 1, total: 2),
+        PassProgress(done: 2, total: 2),
+      ]);
+      expect(
+        progress.any(
+          (p) => p.activity == BackfillActivity.working && p.passKey == key,
+        ),
+        isTrue,
+      );
+      expect(progress.last.activity, BackfillActivity.idle);
+      expect(progress.last.passKey, isNull);
+    });
+
+    test('a hold says why, and the work goes on after it', () async {
+      holds = [BackfillHold.game];
+      final worker = backfill();
+      await worker.server('S');
+      await worker.idle;
+      final held = progress.indexWhere(
+        (p) =>
+            p.activity == BackfillActivity.holding &&
+            p.hold == BackfillHold.game,
+      );
+      expect(held, isNot(-1));
+      expect(
+        progress
+            .skip(held + 1)
+            .any(
+              (p) => p.activity == BackfillActivity.working && p.hold == null,
+            ),
+        isTrue,
+      );
+      expect(progress.last.activity, BackfillActivity.idle);
+    });
+
+    test('a refusal names the pass refused, then it works again', () async {
+      server.failures = 1;
+      final worker = backfill();
+      await worker.server('S');
+      await worker.idle;
+      final refused = progress.indexWhere(
+        (p) => p.activity == BackfillActivity.retrying && p.refusedKey == key,
+      );
+      expect(refused, isNot(-1));
+      expect(
+        progress
+            .skip(refused + 1)
+            .any(
+              (p) =>
+                  p.activity == BackfillActivity.working &&
+                  p.refusedKey == null,
+            ),
+        isTrue,
+      );
+      expect(progress.last.passes[key], const PassProgress(done: 1, total: 1));
+    });
+
+    test('each page put is counted, so settings can read again', () async {
+      index.keep = 700;
+      await backfill().server('S');
+      expect(progress.last.pages, 2);
+    });
+
+    test('a new index forgets what the passes reached', () async {
+      central = _Source([MessageCacheSlot.centralScope], {_p: 10});
+      final worker = backfill();
+      await worker.central();
+      expect(progress.last.passes.keys, [BackfillProgress.centralKey]);
+      await index.clear();
+      await index.adopt(base64Encode(List.filled(32, 7)));
+      await supportAll();
+      await worker.server('S');
+      expect(progress.last.passes.keys, [key]);
+    });
   });
 
   test('stopped, it fetches nothing more', () async {

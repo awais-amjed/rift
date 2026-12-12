@@ -205,7 +205,9 @@ checked yet, or searchable with the messages kept from it.
     on while it has work)
   - on a phone, on a metered connection or with the battery low
   
-  It runs only while the app is running. There's no OS background job.
+  It runs only while the app is running. There's no OS background job, and
+  no notification: Settings → Search shows where it is
+  (`SETTINGS_TAB.md`, *Download progress*).
 - **It resumes where it stopped.** Each conversation keeps a cursor (the
   oldest id fetched) in the database.
 - **When the conversation list changes:**

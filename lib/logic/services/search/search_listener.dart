@@ -10,6 +10,7 @@ import '../../cubits/app/app_cubit.dart';
 import '../../cubits/central_dm/central_dm_cubit.dart';
 import '../../cubits/livekit/livekit_cubit.dart';
 import '../../cubits/running_game/running_game_cubit.dart';
+import '../../cubits/search_progress/search_progress_cubit.dart';
 import '../../cubits/vault/vault_cubit.dart';
 import 'backfill_holds.dart';
 import 'search_backfill.dart';
@@ -69,6 +70,7 @@ class _SearchListenerState extends State<SearchListener> {
         sources: sources,
         holding: holds.now,
         onWorking: _watchGames,
+        onProgress: context.read<SearchProgressCubit>().report,
       ),
     );
     // Before the index opens, which applies it (`SearchStore.applyLevel`).

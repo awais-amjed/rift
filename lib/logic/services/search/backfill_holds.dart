@@ -4,6 +4,9 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
+/// Why the background download is waiting, as settings says it.
+enum BackfillHold { call, game, meteredData, lowBattery }
+
 /// When the background download for search waits: while it would get in the
 /// way of a call or a game, or, on a phone, cost data or battery
 /// (`docs/message-search/DESIGN.md`, *The background download*).
@@ -26,7 +29,9 @@ class BackfillHolds {
   /// Under this, and not charging, a phone's battery is low.
   static const lowBattery = 20;
 
-  static bool shouldHold({
+  /// What holds it, if anything; a call or a game before a phone's data
+  /// or battery, since those pass by themselves.
+  static BackfillHold? holdFor({
     required bool inCall,
     required bool gameRunning,
     required bool isPhone,
@@ -34,17 +39,20 @@ class BackfillHolds {
     required int? batteryPercent,
     required bool charging,
   }) {
-    if (inCall || gameRunning) return true;
-    if (!isPhone) return false;
-    if (!unmetered) return true;
-    return batteryPercent != null && batteryPercent < lowBattery && !charging;
+    if (inCall) return BackfillHold.call;
+    if (gameRunning) return BackfillHold.game;
+    if (!isPhone) return null;
+    if (!unmetered) return BackfillHold.meteredData;
+    final low =
+        batteryPercent != null && batteryPercent < lowBattery && !charging;
+    return low ? BackfillHold.lowBattery : null;
   }
 
   static bool get _isPhone => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
-  /// Whether to wait now. A phone's battery and network are read only on a
+  /// What holds it now, or null to go on. A phone's battery and network are read only on a
   /// phone, and one that cannot be read does not hold it.
-  Future<bool> now() async {
+  Future<BackfillHold?> now() async {
     final phone = _isPhone;
     var unmetered = true;
     int? percent;
@@ -62,7 +70,7 @@ class BackfillHolds {
         charging = state == BatteryState.charging || state == BatteryState.full;
       } catch (_) {}
     }
-    return shouldHold(
+    return holdFor(
       inCall: _inCall(),
       gameRunning: _gameRunning(),
       isPhone: phone,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/constants.dart';
+import '../../../../../../logic/services/search/backfill_progress.dart';
 import '../../../../../../logic/services/search/search_overview.dart';
 import '../../../../../common/status_chip.dart';
 import '../../../../../theme/app_text.dart';
@@ -13,8 +14,13 @@ import 'search_server_tile.dart';
 /// ([SearchOverview.rows]), with how many need one beside the title.
 class SearchServerList extends StatelessWidget {
   final List<SearchServerRow> rows;
+  final BackfillProgress progress;
 
-  const SearchServerList({super.key, required this.rows});
+  const SearchServerList({
+    super.key,
+    required this.rows,
+    required this.progress,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +60,7 @@ class SearchServerList extends StatelessWidget {
               children: [
                 for (final (i, row) in rows.indexed) ...[
                   if (i > 0) Divider(height: 1, color: theme.borderPrimary),
-                  SearchServerTile(row: row),
+                  SearchServerTile(row: row, progress: progress),
                 ],
               ],
             ),

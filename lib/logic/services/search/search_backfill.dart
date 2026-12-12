@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/classes/message_cache_slot.dart';
 import '../../helper_methods.dart';
+import 'backfill_holds.dart';
+import 'backfill_progress.dart';
 import 'backfill_source.dart';
 import 'search_feed.dart';
 import 'search_index.dart';
@@ -28,7 +30,9 @@ export 'backfill_source.dart';
 /// and a whole pass then waits [passEvery], so a server that keeps refusing
 /// is asked a few times an hour rather than all session. It waits while [_holding] says so (a call, a
 /// game, a phone on mobile data or a low battery), and says while it has
-/// work ([_onWorking]) so the game watcher can look.
+/// work ([_onWorking]) so the game watcher can look. What it is doing, and
+/// how far each pass has got, it reports as it goes ([BackfillProgress]),
+/// for settings to show.
 ///
 /// Each conversation keeps a cursor in the index (`cursor:<scope>|<conv>`,
 /// [cursorValue]): the stretch the download has walked, from the newest id
@@ -41,16 +45,18 @@ class SearchBackfill {
   final SearchIndex _index;
   final SearchSupport _support;
   final SearchFeed _feed;
-  final Future<bool> Function() _holding;
+  final Future<BackfillHold?> Function() _holding;
   final void Function(bool working) _onWorking;
+  final void Function(BackfillProgress) _onProgress;
   final Future<void> Function(Duration) _wait;
   final DateTime Function() _now;
   final Duration Function() _spread;
 
   SearchBackfill({
     required BackfillSources sources,
-    required Future<bool> Function() holding,
+    required Future<BackfillHold?> Function() holding,
     void Function(bool working)? onWorking,
+    void Function(BackfillProgress)? onProgress,
     Future<void> Function(Duration)? wait,
     DateTime Function()? now,
     Duration Function()? spread,
@@ -60,6 +66,7 @@ class SearchBackfill {
   }) : _sources = sources,
        _holding = holding,
        _onWorking = onWorking ?? ((_) {}),
+       _onProgress = onProgress ?? ((_) {}),
        _wait = wait ?? ((d) => Future<void>.delayed(d)),
        _now = now ?? DateTime.now,
        _spread = spread ?? randomSpread,
@@ -125,6 +132,7 @@ class SearchBackfill {
       '${bottom ?? _done}|${top ?? ''}';
 
   bool _running = false;
+  BackfillProgress _progress = const BackfillProgress();
   StreamSubscription<BackfillWanted>? _wanted;
   final List<_Job> _queue = [];
   Future<void>? _loop;
@@ -186,16 +194,20 @@ class SearchBackfill {
 
   /// A whole pass over [serverId]'s conversations, unless one ended within
   /// [passEvery].
-  Future<void> server(String serverId) =>
-      _pass('server:$serverId', () => _sources.backfillServer(serverId));
+  Future<void> server(String serverId) => _pass(
+    BackfillProgress.serverKey(serverId),
+    () => _sources.backfillServer(serverId),
+  );
 
-  Future<void> central() => _pass('central', _sources.backfillCentral);
+  Future<void> central() =>
+      _pass(BackfillProgress.centralKey, _sources.backfillCentral);
 
   Future<void> _pass(String key, BackfillSource? Function() find) {
     if (_passedIn != _index.generation) {
       _passedIn = _index.generation;
       _passed.clear();
       _lockedAsked.clear();
+      _report(_progress.copyWith(passes: const {}));
     }
     final last = _passed[key];
     if (last != null && _now().difference(last) < passEvery) {
@@ -208,6 +220,7 @@ class SearchBackfill {
       if (source == null || !await _anySupported(source.scopes)) return;
       list ??= await _fetch(source.conversations);
       final all = list!;
+      _reach(key, next, all.length);
       while (next < all.length) {
         final c = all[next];
         if (await _support.allows(c.slot.scope)) {
@@ -219,6 +232,7 @@ class SearchBackfill {
           await _backward(source, c.slot);
         }
         next++;
+        _reach(key, next, all.length);
       }
       if (_passedIn == _index.generation) _passed[key] = _now();
     });
@@ -388,10 +402,29 @@ class SearchBackfill {
     final opened = await source.decryptPage(slot, rows);
     _checkFresh();
     await _feed.messages(slot, opened, generation: _generation);
+    _report(_progress.copyWith(pages: _progress.pages + 1));
   }
 
   Future<void> _setMeta(String key, String value) =>
       _index.setMeta(key, value, generation: _generation);
+
+  // ── Progress ──────────────────────────────────────────────
+
+  void _report(BackfillProgress next) {
+    if (next == _progress) return;
+    _progress = next;
+    _onProgress(next);
+  }
+
+  /// [done] of [total] conversations of the pass [key] finished.
+  void _reach(String key, int done, int total) => _report(
+    _progress.copyWith(
+      passes: {
+        ..._progress.passes,
+        key: PassProgress(done: done, total: total),
+      },
+    ),
+  );
 
   // ── Pacing ────────────────────────────────────────────────
 
@@ -399,10 +432,16 @@ class SearchBackfill {
   /// owes, and waits while something holds it.
   Future<T> _fetch<T>(Future<T> Function() request) async {
     await _payPause();
-    while (await _holding()) {
+    for (var hold = await _holding(); hold != null; hold = await _holding()) {
       _checkStillWanted();
+      _report(
+        _progress.copyWith(activity: BackfillActivity.holding, hold: hold),
+      );
       await _wait(holdRecheck);
     }
+    _report(
+      _progress.copyWith(activity: BackfillActivity.working, clearHold: true),
+    );
     _checkStillWanted();
     final answer = await request();
     _checkStillWanted();
@@ -458,10 +497,28 @@ class SearchBackfill {
     try {
       while (_running && _queue.isNotEmpty) {
         final job = _current = _queue.removeAt(0);
+        _report(
+          _progress.copyWith(
+            activity: BackfillActivity.working,
+            passKey: job.pass ? job.key : null,
+            clearPassKey: !job.pass,
+            clearHold: true,
+            clearRefusedKey: true,
+          ),
+        );
         final ended = await _attempt(job);
         _current = null;
         await _payPause();
         if (!ended) {
+          _report(
+            _progress.copyWith(
+              activity: BackfillActivity.retrying,
+              refusedKey: job.pass ? job.key : null,
+              clearRefusedKey: !job.pass,
+              clearPassKey: true,
+              clearHold: true,
+            ),
+          );
           // Refused: everything waits, as the design asks of any refusal.
           await _wait(firstBackoff * (1 << job.tries));
           // Then this goes to the back, so one server out of reach does not
@@ -475,6 +532,14 @@ class SearchBackfill {
         job.finish();
       }
     } finally {
+      _report(
+        _progress.copyWith(
+          activity: BackfillActivity.idle,
+          clearHold: true,
+          clearPassKey: true,
+          clearRefusedKey: true,
+        ),
+      );
       _onWorking(false);
     }
   }

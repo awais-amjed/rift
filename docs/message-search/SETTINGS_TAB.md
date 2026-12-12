@@ -47,6 +47,39 @@ servers can be searched and which need an update.
   - A count beside the title: "1 needs an update" / "2 need an update", only
     when one does.
 
+## Download progress
+
+Approved Dec 12 2026, option A of the canvas's "Download progress" row. The
+owner asked whether the phone shows the download anywhere; it has no
+notification and no OS job, so the tab shows it.
+
+- **A status line** under "On this device", with what the download is doing:
+  - **Downloading older messages** (a pass over a server), or **new
+    messages** (what rang in a conversation nobody has open).
+  - **Paused**, and why: in a call, a game running, on mobile data, or the
+    battery low, each with when it carries on.
+  - **"<Server> didn't answer"**, trying again shortly, after a refusal.
+  - **Up to date** once every pass this run finished; **Stopped for now**
+    when one was let go after its refusals (it tries again within the hour);
+    **Not started yet** before the first pass.
+- **Each server's row** adds how far its pass got: "4 of 12 channels and
+  DMs", "all 12 channels and DMs" ("DMs" alone for Rift DMs), or "waiting
+  its turn" while another is read. The one being read has a bar under its
+  count, and its chip says **Downloading**, **Paused** or **Trying again**.
+- **The counts follow the download** while the tab is open: read again at
+  most every 2 s while pages land.
+
+Progress lives in memory (`SearchBackfill` reports a `BackfillProgress` into
+`SearchProgressCubit`), so it counts from when Rift started; a server not
+reached yet this run shows only its count. Inside one channel there is no
+bar: a server does not say how long a history is, so with Everything the
+count rising is the progress.
+
+Considered: **B**, one card with the server, its reach and what comes next,
+the list unchanged; **C**, no status line, each row's chip carrying the
+state and the reason. A was picked: the line answers "is it working?" at a
+glance, and each server's reach sits in the list already read.
+
 ## The setting
 
 `SearchLevel` stays the name and the `searchLevel` key in `AppState`, but

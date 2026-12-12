@@ -34,8 +34,7 @@ class SearchClearRow extends StatelessWidget {
     final conversations = stats.conversations;
     return '${n.format(messages)} ${messages == 1 ? 'message' : 'messages'} '
         'from ${n.format(conversations)} '
-        '${conversations == 1 ? 'channel or DM' : 'channels and DMs'}. '
-        'It fills up in the background.';
+        '${conversations == 1 ? 'channel or DM' : 'channels and DMs'}.';
   }
 
   Future<void> _confirm(BuildContext context) async {

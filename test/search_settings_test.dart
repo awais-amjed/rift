@@ -7,11 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/search_level.dart';
 import 'package:rift/data/classes/server.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
+import 'package:rift/logic/services/search/backfill_holds.dart';
+import 'package:rift/logic/services/search/backfill_progress.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
+import 'package:rift/presentation/common/progress_track.dart';
 import 'package:rift/presentation/common/segmented_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_clear_row.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_keep_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_server_list.dart';
+import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_status_line.dart';
 
 import 'helpers/memory_storage.dart';
 
@@ -279,6 +283,7 @@ void main() {
       await host(
         tester,
         SearchServerList(
+          progress: const BackfillProgress(),
           rows: [
             SearchServerRow(
               server: server('g', 'Gracie'),
@@ -316,7 +321,10 @@ void main() {
     });
 
     testWidgets('no servers says so', (tester) async {
-      await host(tester, const SearchServerList(rows: []));
+      await host(
+        tester,
+        const SearchServerList(rows: [], progress: BackfillProgress()),
+      );
       expect(find.textContaining('No servers'), findsOneWidget);
     });
 
@@ -324,6 +332,7 @@ void main() {
       await host(
         tester,
         SearchServerList(
+          progress: const BackfillProgress(),
           rows: [
             SearchServerRow(
               server: server('g', 'A server with a rather long name'),
@@ -336,6 +345,88 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+    // A server the download is reading says how far it got, under a bar,
+    // and the others say they wait their turn.
+    final downloading = BackfillProgress(
+      activity: BackfillActivity.working,
+      passKey: BackfillProgress.serverKey('l'),
+      passes: {
+        BackfillProgress.serverKey('l'): const PassProgress(done: 4, total: 12),
+      },
+    );
+    List<SearchServerRow> searchable() => [
+      SearchServerRow(
+        server: server('l', 'Lobby'),
+        state: SearchServerState.searchable,
+        messages: 4210,
+      ),
+      SearchServerRow(
+        server: server('b', 'Book Club'),
+        state: SearchServerState.searchable,
+        messages: 3117,
+      ),
+    ];
+
+    testWidgets('the server being read shows how far it got', (tester) async {
+      await host(
+        tester,
+        SearchServerList(rows: searchable(), progress: downloading),
+      );
+      expect(
+        find.text('4,210 messages · 4 of 12 channels and DMs'),
+        findsOneWidget,
+      );
+      expect(find.text('3,117 messages · waiting its turn'), findsOneWidget);
+      expect(find.text('Downloading'), findsOneWidget);
+      expect(find.text('Searchable'), findsOneWidget);
+      expect(
+        tester.widget<ProgressTrack>(find.byType(ProgressTrack)).progress,
+        closeTo(4 / 12, 1e-9),
+      );
+    });
+
+    testWidgets('paused, the row says so and keeps its bar', (tester) async {
+      await host(
+        tester,
+        SearchServerList(
+          rows: searchable(),
+          progress: downloading.copyWith(
+            activity: BackfillActivity.holding,
+            hold: BackfillHold.call,
+          ),
+        ),
+      );
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.byType(ProgressTrack), findsOneWidget);
+    });
+
+    testWidgets('a row being read fits a phone', (tester) async {
+      await host(
+        tester,
+        SearchServerList(rows: searchable(), progress: downloading),
+        width: 320,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('SearchStatusLine', () {
+    testWidgets('says what the download is doing', (tester) async {
+      await host(
+        tester,
+        SearchStatusLine(
+          progress: const BackfillProgress(
+            activity: BackfillActivity.holding,
+            hold: BackfillHold.meteredData,
+          ),
+          nameOf: (_) => null,
+        ),
+        width: 320,
+      );
+      expect(find.text('Paused on mobile data'), findsOneWidget);
+      expect(find.text('It carries on over Wi-Fi.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('SearchClearRow', () {
@@ -343,9 +434,7 @@ void main() {
     testWidgets('names what it holds as channels and DMs', (tester) async {
       await host(tester, SearchClearRow(stats: stats, onClear: () async {}));
       expect(
-        find.text(
-          '100 messages from 4 channels and DMs. It fills up in the background.',
-        ),
+        find.text('100 messages from 4 channels and DMs.'),
         findsOneWidget,
       );
     });
@@ -358,12 +447,7 @@ void main() {
           onClear: () async {},
         ),
       );
-      expect(
-        find.text(
-          '1 message from 1 channel or DM. It fills up in the background.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('1 message from 1 channel or DM.'), findsOneWidget);
     });
   });
 }
