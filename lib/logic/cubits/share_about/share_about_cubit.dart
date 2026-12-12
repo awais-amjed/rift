@@ -94,8 +94,10 @@ class ShareAboutCubit extends Cubit<ShareAboutState> {
   /// (`ShareAboutOffers.ofCall`), which the list cannot overrule.
   Future<void> _reconcile() async {
     final offers = {
-      for (final MapEntry(key: userId, value: offer)
-          in {..._list, ..._call}.entries)
+      for (final MapEntry(key: userId, value: offer) in {
+        ..._list,
+        ..._call,
+      }.entries)
         if (offer.sealed.isNotEmpty) userId: offer,
     };
     for (final userId in [..._offered.keys]) {
