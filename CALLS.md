@@ -3586,3 +3586,22 @@ rest of the process. The fork takes LiveKit's fix from 0.11.0 (its `RIFT.md`),
 and `live_watch_leaves_nothing_running_after_the_call` checks the threads end
 (verified Nov 18 2026 against livekit-server; it failed before the fix). Run
 it on its own: the live tests before it drop rooms without closing them.
+
+## The number format on Linux — [Fixed December 2026]
+
+GTK applies the user's locale to the whole C library when Rift starts,
+number format included. WebRTC writes a stats report as JSON with
+`snprintf("%.16g")`, which follows that format, so with Brazilian
+Portuguese numbers (German and French too) a value like `1.25` came out as
+`1,25` and the report was not JSON. LiveKit's Rust SDK unwrapped the parse
+inside WebRTC's callback, which aborts the process, and Rift reads a share's
+stats while it runs (`video_stats`, `watch_share_stats`). So with such
+a number format, every screen share on Linux crashed Rift as it began
+(reported Dec 11 2026 on Zorin OS with pt_BR; reproduced Dec 12 with
+`LC_NUMERIC=pt_BR.UTF-8`: `rtp_sender.rs:53`, "key must be a string").
+Windows, the Mac and Android never change the C library's number format.
+
+The Linux runner sets `LC_NUMERIC` back to `C` right after GTK's startup
+(`my_application_startup`), before the engine or any WebRTC thread starts;
+the language, dates and text stay the user's, and Dart formats numbers
+itself.
