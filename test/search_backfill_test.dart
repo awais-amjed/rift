@@ -47,6 +47,9 @@ class _Source implements BackfillSource {
   final Map<MessageCacheSlot, int?> newest;
   Set<int> lockedNow = const {};
   int failures = 0;
+
+  /// Refusals of the conversation list itself, before any page.
+  int listFailures = 0;
   Set<int> failOnCall = const {};
   int _calls = 0;
   int inFlight = 0;
@@ -65,9 +68,13 @@ class _Source implements BackfillSource {
   _Source(this.scopes, this.rows, {this.newest = const {}, this.ceiling});
 
   @override
-  Future<List<BackfillConversation>> conversations() async => [
-    for (final slot in rows.keys) (slot: slot, newest: newest[slot]),
-  ];
+  Future<List<BackfillConversation>> conversations() async {
+    if (listFailures > 0) {
+      listFailures--;
+      throw const ChangesUnavailable('rate limited');
+    }
+    return [for (final slot in rows.keys) (slot: slot, newest: newest[slot])];
+  }
 
   @override
   Future<BackfillPage> page(
@@ -136,8 +143,11 @@ class _Sources implements BackfillSources {
   final _Source central;
   _Sources(this.server, this.central);
 
+  /// The server left the list: no source for it any more.
+  bool serverGone = false;
+
   @override
-  BackfillSource? backfillServer(String serverId) => server;
+  BackfillSource? backfillServer(String serverId) => serverGone ? null : server;
 
   @override
   BackfillSource? backfillCentral() => central;
@@ -158,6 +168,7 @@ void main() {
   late List<BackfillHold?> holds;
   late List<bool> working;
   late List<BackfillProgress> progress;
+  late _Sources sources;
 
   var clock = DateTime.utc(2026, 12, 11, 9);
   var spreadBy = Duration.zero;
@@ -166,7 +177,7 @@ void main() {
       SearchBackfill(
         now: () => clock,
         spread: () => spreadBy,
-        sources: _Sources(server, central),
+        sources: sources = _Sources(server, central),
         index: index,
         support: support,
         feed: feed,
@@ -799,6 +810,61 @@ void main() {
       index.keep = 700;
       await backfill().server('S');
       expect(progress.last.pages, 2);
+    });
+
+    test('a server gone from the list takes its reach with it', () async {
+      final worker = backfill();
+      await worker.server('S');
+      expect(progress.last.passes.keys, [key]);
+      clock = clock.add(const Duration(minutes: 61));
+      sources.serverGone = true;
+      await worker.server('S');
+      expect(progress.last.passes, isEmpty);
+      expect(progress.last.stopped, isEmpty);
+    });
+
+    test('a server that can no longer be searched drops its reach', () async {
+      final worker = backfill();
+      await worker.server('S');
+      clock = clock.add(const Duration(minutes: 61));
+      for (final scope in _scopes) {
+        await support.set(scope, false);
+      }
+      await worker.server('S');
+      expect(progress.last.passes, isEmpty);
+    });
+
+    test('a pass let go after its refusals is marked stopped', () async {
+      server.listFailures = 3;
+      final worker = backfill();
+      await worker.server('S');
+      await worker.idle;
+      expect(progress.last.activity, BackfillActivity.idle);
+      expect(progress.last.stopped, {key});
+      expect(progress.last.passes, isEmpty);
+
+      clock = clock.add(const Duration(minutes: 61));
+      await worker.server('S');
+      expect(progress.last.stopped, isEmpty);
+      expect(progress.last.passes[key], const PassProgress(done: 1, total: 1));
+    });
+
+    test('a new index forgets the reach at once, before any pass', () async {
+      final worker = backfill();
+      await worker.server('S');
+      await index.setLevel(150);
+      await pumpEventQueue();
+      expect(progress.last.passes, isEmpty);
+      await index.clear();
+      await pumpEventQueue();
+      expect(progress.last, const BackfillProgress());
+    });
+
+    test('stopped, it reports nothing held over', () async {
+      final worker = backfill();
+      await worker.server('S');
+      worker.stop();
+      expect(progress.last, const BackfillProgress());
     });
 
     test('a new index forgets what the passes reached', () async {

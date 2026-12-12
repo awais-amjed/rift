@@ -18,12 +18,14 @@ BackfillProgress _at(
   String? passKey,
   String? refusedKey,
   Map<String, PassProgress> passes = const {},
+  Set<String> stopped = const {},
 }) => BackfillProgress(
   activity: activity,
   hold: hold,
   passKey: passKey,
   refusedKey: refusedKey,
   passes: passes,
+  stopped: stopped,
 );
 
 void main() {
@@ -77,6 +79,23 @@ void main() {
       expect(
         _status(_at(BackfillActivity.retrying, refusedKey: _squad)).title,
         "A server didn't answer",
+      );
+    });
+
+    test('a pass let go before it listed anything is stopped too', () {
+      expect(
+        _status(_at(BackfillActivity.idle, stopped: {_lobby})).title,
+        'Stopped for now',
+      );
+      expect(
+        _status(
+          _at(
+            BackfillActivity.idle,
+            stopped: {_lobby},
+            passes: {_squad: const PassProgress(done: 9, total: 9)},
+          ),
+        ).title,
+        'Stopped for now',
       );
     });
 
@@ -193,6 +212,13 @@ void main() {
       expect(SearchProgressWords.reach(listing, _lobby, dms: false), isNull);
       expect(
         SearchProgressWords.reach(listing, _squad, dms: false),
+        'waiting its turn',
+      );
+      // Refused before it listed anything: "Trying again", not its turn.
+      final refused = _at(BackfillActivity.retrying, refusedKey: _lobby);
+      expect(SearchProgressWords.reach(refused, _lobby, dms: false), isNull);
+      expect(
+        SearchProgressWords.reach(refused, _squad, dms: false),
         'waiting its turn',
       );
     });

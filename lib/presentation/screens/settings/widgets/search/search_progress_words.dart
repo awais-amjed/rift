@@ -35,16 +35,18 @@ abstract final class SearchProgressWords {
       title: "${_refused(p.refusedKey, nameOf)} didn't answer",
       line: 'Trying again shortly.',
     ),
+    // A pass refused too often is let go for the hour.
+    BackfillActivity.idle
+        when p.stopped.isNotEmpty || p.passes.values.any((r) => !r.finished) =>
+      (
+        tone: SearchStatusTone.refused,
+        title: 'Stopped for now',
+        line: 'It tries again within the hour.',
+      ),
     BackfillActivity.idle when p.passes.isEmpty => (
       tone: SearchStatusTone.notStarted,
       title: 'Not started yet',
       line: 'It starts once Rift reaches your servers.',
-    ),
-    // A pass refused too often is let go for the hour.
-    BackfillActivity.idle when p.passes.values.any((r) => !r.finished) => (
-      tone: SearchStatusTone.refused,
-      title: 'Stopped for now',
-      line: 'It tries again within the hour.',
     ),
     BackfillActivity.idle => (
       tone: SearchStatusTone.done,
@@ -59,8 +61,12 @@ abstract final class SearchProgressWords {
   static String? reach(BackfillProgress p, String key, {required bool dms}) {
     final pass = p.passes[key];
     if (pass == null) {
-      // The server being read has no reach until its pass lists what it has.
-      final waits = p.activity != BackfillActivity.idle && p.passKey != key;
+      // The server being read, or retried, has no reach until its pass
+      // lists what it has.
+      final waits =
+          p.activity != BackfillActivity.idle &&
+          p.passKey != key &&
+          p.refusedKey != key;
       return waits ? 'waiting its turn' : null;
     }
     final total = pass.total;

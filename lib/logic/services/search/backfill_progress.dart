@@ -54,6 +54,10 @@ class BackfillProgress extends Equatable {
   /// Each pass's reach, by [serverKey] or [centralKey].
   final Map<String, PassProgress> passes;
 
+  /// Passes let go after their refusals, until they run again: settings
+  /// says the download stopped short.
+  final Set<String> stopped;
+
   /// Pages put into the index so far: it moves as messages land, so the
   /// counts settings shows can be read again.
   final int pages;
@@ -64,6 +68,7 @@ class BackfillProgress extends Equatable {
     this.passKey,
     this.refusedKey,
     this.passes = const {},
+    this.stopped = const {},
     this.pages = 0,
   });
 
@@ -84,6 +89,7 @@ class BackfillProgress extends Equatable {
     String? refusedKey,
     bool clearRefusedKey = false,
     Map<String, PassProgress>? passes,
+    Set<String>? stopped,
     int? pages,
   }) => BackfillProgress(
     activity: activity ?? this.activity,
@@ -91,6 +97,7 @@ class BackfillProgress extends Equatable {
     passKey: clearPassKey ? null : passKey ?? this.passKey,
     refusedKey: clearRefusedKey ? null : refusedKey ?? this.refusedKey,
     passes: passes ?? this.passes,
+    stopped: stopped ?? this.stopped,
     pages: pages ?? this.pages,
   );
 
@@ -101,6 +108,7 @@ class BackfillProgress extends Equatable {
     passKey,
     refusedKey,
     passes,
+    stopped,
     pages,
   ];
 }

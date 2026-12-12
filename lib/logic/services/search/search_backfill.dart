@@ -134,6 +134,7 @@ class SearchBackfill {
   bool _running = false;
   BackfillProgress _progress = const BackfillProgress();
   StreamSubscription<BackfillWanted>? _wanted;
+  StreamSubscription<int>? _generations;
   final List<_Job> _queue = [];
   Future<void>? _loop;
   _Job? _current;
@@ -179,12 +180,16 @@ class SearchBackfill {
     _wanted = _feed.wanted.listen((w) {
       w.keys ? unawaited(_keysArrived(w.slot)) : _rang(w.slot);
     });
+    _generations = _index.generations.listen((_) => _syncGeneration());
   }
 
   void stop() {
     _running = false;
     unawaited(_wanted?.cancel());
     _wanted = null;
+    unawaited(_generations?.cancel());
+    _generations = null;
+    _report(const BackfillProgress());
     for (final job in _queue) {
       job.finish();
     }
@@ -202,13 +207,26 @@ class SearchBackfill {
   Future<void> central() =>
       _pass(BackfillProgress.centralKey, _sources.backfillCentral);
 
+  /// A new index (a restore, a reset, a clear, a level change) starts the
+  /// passes over, and what they reached is forgotten at once rather than
+  /// at the next pass, which may be a while coming.
+  void _syncGeneration() {
+    if (_passedIn == _index.generation) return;
+    _passedIn = _index.generation;
+    _passed.clear();
+    _lockedAsked.clear();
+    _report(
+      BackfillProgress(
+        activity: _progress.activity,
+        hold: _progress.hold,
+        passKey: _progress.passKey,
+        refusedKey: _progress.refusedKey,
+      ),
+    );
+  }
+
   Future<void> _pass(String key, BackfillSource? Function() find) {
-    if (_passedIn != _index.generation) {
-      _passedIn = _index.generation;
-      _passed.clear();
-      _lockedAsked.clear();
-      _report(_progress.copyWith(passes: const {}));
-    }
+    _syncGeneration();
     final last = _passed[key];
     if (last != null && _now().difference(last) < passEvery) {
       return Future.value();
@@ -216,8 +234,14 @@ class SearchBackfill {
     List<BackfillConversation>? list;
     var next = 0;
     return _enqueue(key, pass: true, () async {
+      _report(_progress.copyWith(stopped: {..._progress.stopped}..remove(key)));
       final source = find();
-      if (source == null || !await _anySupported(source.scopes)) return;
+      if (source == null || !await _anySupported(source.scopes)) {
+        // Gone from the list, or no longer searchable: its row goes or
+        // says why, so its reach would only hold the line short.
+        _report(_progress.copyWith(passes: {..._progress.passes}..remove(key)));
+        return;
+      }
       list ??= await _fetch(source.conversations);
       final all = list!;
       _reach(key, next, all.length);
@@ -527,7 +551,12 @@ class SearchBackfill {
             _queue.add(job);
             continue;
           }
-          if (job.pass) _passed[job.key] = _now();
+          if (job.pass) {
+            _passed[job.key] = _now();
+            _report(
+              _progress.copyWith(stopped: {..._progress.stopped, job.key}),
+            );
+          }
         }
         job.finish();
       }

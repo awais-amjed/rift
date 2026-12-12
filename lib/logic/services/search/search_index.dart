@@ -53,6 +53,13 @@ class SearchIndex {
   int get generation => _generation;
   int _generation = 0;
 
+  /// Rings with each new [generation], so what reports on the old one (the
+  /// download's progress) can forget it at once.
+  Stream<int> get generations => _generations.stream;
+  final _generations = StreamController<int>.broadcast();
+
+  void _bump() => _generations.add(++_generation);
+
   /// How many of each conversation's newest messages to keep: the person's
   /// level (`SearchLevel.keep`); null keeps everything. Set before the
   /// first [adopt], and changed through [setLevel] after.
@@ -73,7 +80,7 @@ class SearchIndex {
   Future<void> adopt(String seedB64) async {
     if (kIsWeb || _seed == seedB64) return;
     _seed = seedB64;
-    _generation++;
+    _bump();
     try {
       final key = await _crypto.deriveSearchIndexKey(
         CryptoRepository.fromBase64(seedB64),
@@ -98,7 +105,7 @@ class SearchIndex {
   /// vault reset.
   Future<void> clear() {
     _seed = null;
-    _generation++;
+    _bump();
     if (kIsWeb) return Future.value();
     // Never throws and never waits for good: a reset goes on to the clips and
     // the fresh state after this, and secure storage is already gone by then.
@@ -137,7 +144,7 @@ class SearchIndex {
   Future<void> setLevel(int? keep) {
     if (keep == this.keep) return Future.value();
     this.keep = keep;
-    _generation++;
+    _bump();
     return _write((s) => s.applyLevel(keep));
   }
 

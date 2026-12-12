@@ -71,7 +71,11 @@ notification and no OS job, so the tab shows it.
 
 Progress lives in memory (`SearchBackfill` reports a `BackfillProgress` into
 `SearchProgressCubit`), so it counts from when Rift started; a server not
-reached yet this run shows only its count. Inside one channel there is no
+reached yet this run shows only its count. A new index (Clear…, a level
+change, another vault) forgets every pass's reach at once
+(`SearchIndex.generations`), and a server that leaves the list, or can no
+longer be searched, takes its reach with it, so neither holds the line at
+"Stopped for now". Inside one channel there is no
 bar: a server does not say how long a history is, so with Everything the
 count rising is the progress.
 
