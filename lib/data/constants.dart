@@ -355,6 +355,11 @@ class K {
   /// a loop would only take the call away.
   static const Duration receiverClashRejoinGap = Duration(minutes: 1);
 
+  /// How long the notice after a rejoin over a voice nobody here could hear
+  /// (`_SilentVoicesMixin`) stays up: long enough to press its "Send a
+  /// report".
+  static const Duration silentVoiceNoticeTime = Duration(seconds: 10);
+
   /// How long a search field waits after the last keystroke before asking the
   /// server.
   ///

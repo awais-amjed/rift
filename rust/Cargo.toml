@@ -168,6 +168,6 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
 # says why, and when each change can go. Every crate of LiveKit's this
 # library builds comes from the one commit, so they always match.
 [patch.crates-io]
-livekit = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
-livekit-api = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
-webrtc-sys = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "3051df9dce1134905a6100745e7b8d89f14e80cc" }
+livekit = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "1e4bb0663f27f90378dc1aa6e1a16dbce2814c6a" }
+livekit-api = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "1e4bb0663f27f90378dc1aa6e1a16dbce2814c6a" }
+webrtc-sys = { git = "https://github.com/awais-amjed/livekit-rust-sdks", rev = "1e4bb0663f27f90378dc1aa6e1a16dbce2814c6a" }

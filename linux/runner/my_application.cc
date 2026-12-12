@@ -1,6 +1,7 @@
 #include "my_application.h"
 
 #include <flutter_linux/flutter_linux.h>
+#include <locale.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
 #endif
@@ -166,11 +167,17 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
-
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
+
+  // GTK's startup has just applied the user's locale to the whole C library,
+  // number format included. C code that writes numbers for a machine to read
+  // then writes them in the user's format: WebRTC's stats report wrote
+  // `1,25` under pt_BR, the JSON did not parse, and a screen share crashed
+  // Rift (reported Dec 11 2026, LiveKit's Rust SDK unwrapped the parse).
+  // Only the number format goes back to C, here before the engine or any
+  // WebRTC thread starts: GTK's language, dates and text stay the user's,
+  // and Dart formats numbers itself.
+  setlocale(LC_NUMERIC, "C");
 }
 
 // Implements GApplication::shutdown.

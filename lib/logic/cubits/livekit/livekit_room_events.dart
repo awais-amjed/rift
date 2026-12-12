@@ -46,6 +46,8 @@ mixin _RoomEventsMixin
   void _noteDecryption(TrackE2EEStateEvent e);
   void _noteVoiceDecryption(TrackE2EEStateEvent e);
   void _noteSubscriptionFailed(TrackSubscriptionExceptionEvent e);
+  void _noteSpeakers();
+  void _resetSilentVoices();
 
   /// Public because the connection mixin wires this up when a room is
   /// created — cubit-internal, not part of the UI-facing API.
@@ -53,6 +55,7 @@ mixin _RoomEventsMixin
     final listener = room.createListener();
     _listeners.add(listener);
     _watchingSeen.clear();
+    _resetSilentVoices();
 
     listener
       // Whoever was here before us is filled in after `room.connect` returns,
@@ -83,6 +86,9 @@ mixin _RoomEventsMixin
       ..on<RoomReconnectedEvent>((e) {
         HelperMethods.printDebug('[LiveKit] reconnected');
         _stopWatchingReconnect();
+        // Who the server said was speaking may be stale: every voice gets
+        // its grace again.
+        _resetSilentVoices();
         _releaseMicAfterRestart();
         _syncClipping();
         // A report sent while the connection was out may never have left.
@@ -294,9 +300,10 @@ mixin _RoomEventsMixin
           }
         }
       })
-      ..on<ActiveSpeakersChangedEvent>(
-        (e) => _syncParticipants(speakingOnly: true),
-      )
+      ..on<ActiveSpeakersChangedEvent>((e) {
+        _syncParticipants(speakingOnly: true);
+        _noteSpeakers();
+      })
       ..on<TrackMutedEvent>((e) => _syncParticipants())
       ..on<TrackUnmutedEvent>((e) => _syncParticipants())
       // Server-side moderation state arrives via participant metadata and

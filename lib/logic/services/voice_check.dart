@@ -8,12 +8,18 @@ class VoiceInbound {
   final int samples;
   final double? level;
 
+  /// The sound it has played so far (`totalAudioEnergy`), measured after this
+  /// listener's volume for it; null where the platform does not report it.
+  /// What `SilentVoiceWatch` reads.
+  final double? energy;
+
   const VoiceInbound({
     required this.packets,
     required this.lost,
     required this.concealed,
     required this.samples,
     this.level,
+    this.energy,
   });
 
   /// The receiver's `inbound-rtp` audio report, or null when it has none:
@@ -30,6 +36,7 @@ class VoiceInbound {
         concealed: count('concealedSamples'),
         samples: count('totalSamplesReceived'),
         level: (v['audioLevel'] as num?)?.toDouble(),
+        energy: (v['totalAudioEnergy'] as num?)?.toDouble(),
       );
     }
     return null;
@@ -96,5 +103,26 @@ class VoiceCheck {
     return 'packets +${b.packets - a.packets}, lost +${b.lost - a.lost}, '
         'concealed ${b.concealed - a.concealed} of '
         '${b.samples - a.samples} samples$level';
+  }
+}
+
+/// What a connection has taken in, from its stats: whether this listener's
+/// own network is still bringing anything, so that one voice's silence is
+/// not blamed on a connection that went (`SilentVoiceWatch`'s caller).
+abstract final class SubscriberIntake {
+  /// The transport's `bytesReceived`, or the candidate pairs' added up where
+  /// a platform reports no transport; null with neither.
+  static int? bytesFrom(Iterable<StatsReport> reports) {
+    int? sum(String type) {
+      int? total;
+      for (final r in reports) {
+        if (r.type != type) continue;
+        final b = (r.values['bytesReceived'] as num?)?.toInt();
+        if (b != null) total = (total ?? 0) + b;
+      }
+      return total;
+    }
+
+    return sum('transport') ?? sum('candidate-pair');
   }
 }

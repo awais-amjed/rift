@@ -67,6 +67,7 @@ import '../../services/rust_watch.dart';
 import '../../services/serial_queue.dart';
 import '../../services/share_about_seal.dart';
 import '../../services/share_presence.dart';
+import '../../services/silent_voice_watch.dart';
 import '../../services/sound_service.dart';
 import '../../services/soundboard_play.dart';
 import '../../services/speech_detector.dart';
@@ -105,6 +106,7 @@ part 'livekit_screenshare.dart';
 part 'livekit_share_started.dart';
 part 'livekit_state.dart';
 part 'livekit_voice_activity.dart';
+part 'livekit_silent_voices.dart';
 part 'livekit_voice_check.dart';
 part 'livekit_watch_request.dart';
 
@@ -134,7 +136,8 @@ class LiveKitCubit extends Cubit<LiveKitState>
         _DefaultDevicesMixin,
         _WatchRequestMixin,
         _ClippingMixin,
-        _VoiceCheckMixin {
+        _VoiceCheckMixin,
+        _SilentVoicesMixin {
   @override
   final AppCubit _appCubit;
 

@@ -3294,6 +3294,47 @@ decryption state, and what its receiver took in over one second. Nothing
 arriving, arriving undecrypted, and arriving but switched off each read
 differently there.
 
+It happened again on Dec 11 2026 (2.4.0): someone who had just joined could not be
+heard by the two people already in the call, one there for nearly four hours,
+until each of those listeners rejoined. The joiner's own two rejoins and a
+restart changed nothing. Their ring stayed lit, and the server's log showed
+their mic arriving at speaking rates the whole time (its sender reports, 25 to
+40 packets a second while they talked). So their side and the server were
+fine, and the fault sits between the server and a listener who had been
+connected a long time, or in that listener's Rift. The reports came after the
+listeners had rejoined, so their voice checks described the call fixed.
+
+**So the call now catches it as it happens** (`_SilentVoicesMixin`,
+`SilentVoiceWatch`). While the server says somebody is speaking, their
+receiver is read once a second for the sound it has played
+(`totalAudioEnergy`, measured after this listener's volume, so it is judged
+as if at full volume). Four such readings with nothing above comfort noise
+played since the last sound trip it. The first five seconds after a voice's
+first reading never count, nor those of a new receiver under it (its total
+starts again). A pause in speech adds nothing, since only readings the
+server calls speaking are taken, and any sound heard starts the count again.
+Only voices this listener means to hear are read: not while deafened, not a
+voice held, muted here, or turned below about 37%, and never a stream's
+sound. Nothing is judged while this listener's own connection is down or
+coming back: only while LiveKit's room says connected, no reconnect is under
+way, and the subscriber connection took something in since the last reading
+(`SubscriberIntake`). With the network gone, whoever was mid-sentence stays
+"speaking" (the server's word cannot arrive) and plays nothing, and a rejoin
+over a dead network would end the call that LiveKit's own reconnect would
+have kept; found in review before it shipped. After a reconnect every voice
+gets its grace again. A trip writes the receivers and the full voice check to
+the log while it is still wrong, checks it is still the same call, and joins
+it again (`SilentVoiceRejoins`): at most once every two minutes and twice in
+fifteen. A trip sooner logs one line and counts again, so a voice still
+silent once a rejoin is allowed sets one off then. Past two, a fault the
+rejoin does not fix (one on the speaker's side, which every listener would
+trip on together) does not take the call away again: it logs once and says
+"Can't hear …, reconnecting didn't help". Each rejoin that comes back says
+"You couldn't hear …, so Rift reconnected the call". Both notices carry a
+*Send a report* button that opens Report a bug with the sentence already in
+it. Nothing reads stats while nobody is speaking. A platform whose stats leave
+out `totalAudioEnergy` is never judged.
+
 ## Receiving a stream's picture — [Implemented November 2026]
 
 **A picture nobody here is looking at is held, never unsubscribed.** An
@@ -3586,3 +3627,32 @@ rest of the process. The fork takes LiveKit's fix from 0.11.0 (its `RIFT.md`),
 and `live_watch_leaves_nothing_running_after_the_call` checks the threads end
 (verified Nov 18 2026 against livekit-server; it failed before the fix). Run
 it on its own: the live tests before it drop rooms without closing them.
+
+## The number format on Linux — [Fixed December 2026]
+
+GTK applies the user's locale to the whole C library when Rift starts,
+number format included. WebRTC writes a stats report as JSON with
+`snprintf("%.16g")`, which follows that format, so with Brazilian
+Portuguese numbers (German and French too) a value like `1.25` came out as
+`1,25` and the report was not JSON. LiveKit's Rust SDK unwrapped the parse
+inside WebRTC's callback, which aborts the process. Rift reads a share's
+stats while it runs (`video_stats`), and a watcher reads what it receives
+every few seconds (`report_receiving`, `watch_share_stats`). So with such
+a number format, a screen share on Linux crashed Rift within seconds
+(reported Dec 11 2026 on Zorin OS with pt_BR; reproduced Dec 12 with
+`LC_NUMERIC=pt_BR.UTF-8`, sharing: the sender's `get_stats` in the fork's
+`libwebrtc`, "key must be a string"). Watching goes through the
+receiver's `get_stats`, which unwrapped the same way, so it would have
+crashed too, but only sharing was reproduced. Nothing in Rift changes the
+number format on Windows, the Mac or Android, though no one has run Rift
+there with a decimal-comma number format.
+
+The Linux runner sets `LC_NUMERIC` back to `C` right after GTK's startup
+(`my_application_startup`), before the engine or any WebRTC thread starts;
+the language, dates and text stay the user's, and Dart formats numbers
+itself.
+
+The fork no longer aborts on a report it cannot parse either: the read
+returns an error (`RIFT.md`), which Rift treats as no reading, and the
+first one is said in the log (`stats_read`), since a share would otherwise
+go on with no send or receive reports and nothing to say why.

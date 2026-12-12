@@ -679,7 +679,7 @@ async fn end_sound(room: &Room, handle: AudioCaptureHandle) {
 /// through, how many frames, and what held it back. For the log
 /// ([`report_sending`]) and the benchmark.
 pub(crate) async fn video_stats() -> Option<Vec<livekit::webrtc::stats::RtcStats>> {
-    share_track().await?.1.get_stats().await.ok()
+    super::stats_read::reports(share_track().await?.1.get_stats().await)
 }
 
 /// The running share's picture, and the track it goes out on.

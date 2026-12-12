@@ -13,6 +13,9 @@ import '../../../logic/cubits/server/server_cubit.dart';
 import '../../../logic/cubits/sound_share/sound_share_cubit.dart';
 import '../../../logic/cubits/supabase_backup/supabase_backup_cubit.dart';
 import '../../../logic/helper_methods.dart';
+import '../../routing/app_routes.dart';
+import '../../screens/settings/widgets/help/show_bug_report.dart';
+import '../app_toast.dart';
 
 /// Shows every [Notice] a cubit sets, once, as a toast.
 ///
@@ -59,5 +62,24 @@ class NoticeListeners extends StatelessWidget {
       NoticeKind.error => ToastificationType.error,
     },
     autoCloseDuration: notice.duration,
+    actions: actionsOf(notice),
   );
+
+  /// The buttons [notice] carries. Opened from the navigator's own context:
+  /// these listeners sit above it, and a dialog needs one below it.
+  @visibleForTesting
+  static List<ToastAction> actionsOf(Notice notice) => switch (notice.action) {
+    null => const [],
+    NoticeAction.report => [
+      ToastAction(
+        label: 'Send a report',
+        primary: true,
+        onPressed: () {
+          final context = AppRoutes.navigatorKey.currentContext;
+          if (context == null) return;
+          showBugReport(context, description: notice.message);
+        },
+      ),
+    ],
+  };
 }

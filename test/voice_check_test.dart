@@ -30,6 +30,7 @@ void main() {
           'concealedSamples': 960,
           'totalSamplesReceived': 48000,
           'audioLevel': 0.25,
+          'totalAudioEnergy': 0.0125,
         }),
       ])!;
       expect(read.packets, 500);
@@ -37,6 +38,14 @@ void main() {
       expect(read.concealed, 960);
       expect(read.samples, 48000);
       expect(read.level, 0.25);
+      expect(read.energy, 0.0125);
+    });
+
+    test('has no energy where the platform reports none', () {
+      final read = VoiceInbound.from([
+        _inbound({'packetsReceived': 5}),
+      ])!;
+      expect(read.energy, isNull);
     });
 
     test('is null for a receiver nothing was sent to', () {
@@ -47,6 +56,32 @@ void main() {
         ]),
         isNull,
       );
+    });
+  });
+
+  group('SubscriberIntake.bytesFrom', () {
+    test('reads what the transport took in', () {
+      expect(
+        SubscriberIntake.bytesFrom([
+          StatsReport('T01', 'transport', 0, {'bytesReceived': 9000}),
+          StatsReport('CP1', 'candidate-pair', 0, {'bytesReceived': 4}),
+        ]),
+        9000,
+      );
+    });
+
+    test('adds up the candidate pairs where there is no transport report', () {
+      expect(
+        SubscriberIntake.bytesFrom([
+          StatsReport('CP1', 'candidate-pair', 0, {'bytesReceived': 4}),
+          StatsReport('CP2', 'candidate-pair', 0, {'bytesReceived': 6}),
+        ]),
+        10,
+      );
+    });
+
+    test('is null with nothing to read it from', () {
+      expect(SubscriberIntake.bytesFrom(const []), isNull);
     });
   });
 
