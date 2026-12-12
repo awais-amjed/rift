@@ -59,7 +59,9 @@ abstract final class SearchProgressWords {
   static String? reach(BackfillProgress p, String key, {required bool dms}) {
     final pass = p.passes[key];
     if (pass == null) {
-      return p.activity == BackfillActivity.idle ? null : 'waiting its turn';
+      // The server being read has no reach until its pass lists what it has.
+      final waits = p.activity != BackfillActivity.idle && p.passKey != key;
+      return waits ? 'waiting its turn' : null;
     }
     final total = pass.total;
     if (total == 0) return null;

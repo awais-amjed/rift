@@ -182,6 +182,21 @@ void main() {
       );
     });
 
+    test('the server being read never waits its turn', () {
+      // Held before its pass has listed anything: the chip says Paused, and
+      // the row says only its count.
+      final listing = _at(
+        BackfillActivity.holding,
+        hold: BackfillHold.call,
+        passKey: _lobby,
+      );
+      expect(SearchProgressWords.reach(listing, _lobby, dms: false), isNull);
+      expect(
+        SearchProgressWords.reach(listing, _squad, dms: false),
+        'waiting its turn',
+      );
+    });
+
     test('only the server being read downloads, pauses or retries', () {
       expect(
         SearchProgressWords.activityOf(running, _lobby),
