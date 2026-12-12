@@ -3610,3 +3610,8 @@ The Linux runner sets `LC_NUMERIC` back to `C` right after GTK's startup
 (`my_application_startup`), before the engine or any WebRTC thread starts;
 the language, dates and text stay the user's, and Dart formats numbers
 itself.
+
+The fork no longer aborts on a report it cannot parse either: the read
+returns an error (`RIFT.md`), which Rift treats as no reading, and the
+first one is said in the log (`stats_read`), since a share would otherwise
+go on with no send or receive reports and nothing to say why.

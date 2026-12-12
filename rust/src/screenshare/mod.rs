@@ -53,6 +53,8 @@ pub(crate) mod send_report;
 pub(crate) mod session;
 #[cfg(desktop)]
 pub(crate) mod sources;
+#[cfg(desktop)]
+pub(crate) mod stats_read;
 #[cfg(gpu_encoder)]
 mod step_down;
 #[cfg(any(target_os = "windows", target_os = "linux"))]

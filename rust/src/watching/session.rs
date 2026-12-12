@@ -16,6 +16,7 @@ use super::receive_report::{self, Report, Totals};
 use super::sound::{self, Gain, Playing};
 use crate::api::watching::{emit_watch_event, WatchEvent, WatchEventKind, WatchRoom, WatchStats};
 use crate::screenshare::send_report::REPORT_EVERY;
+use crate::screenshare::stats_read;
 use crate::sharing::room;
 use futures_util::StreamExt;
 use livekit::prelude::*;
@@ -262,7 +263,7 @@ pub(crate) async fn stats(identity: &str) -> Option<WatchStats> {
         let texture = lock(&session.shares).get(identity)?.texture;
         (picture_of(session, identity)?, texture)
     };
-    let reports = track.get_stats().await.ok()?;
+    let reports = stats_read::reports(track.get_stats().await)?;
     let stats = super::stats::received(&reports)?;
     match (decode::gpu(), frames::pictures(texture)) {
         (Some(_), Some(pictures)) => Some(super::stats::decoded_on_gpu(stats, pictures)),
@@ -326,10 +327,7 @@ async fn report_receiving() {
         let mut reports = BTreeMap::new();
         let mut totals = HashMap::new();
         for (identity, track) in pictures {
-            let Some(these) = track
-                .get_stats()
-                .await
-                .ok()
+            let Some(these) = stats_read::reports(track.get_stats().await)
                 .and_then(|stats| Totals::from_stats(&stats, now))
             else {
                 continue;
