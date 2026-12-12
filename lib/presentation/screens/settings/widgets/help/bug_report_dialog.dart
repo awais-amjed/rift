@@ -25,10 +25,15 @@ class BugReportDialog extends StatefulWidget {
   /// says where to sign in instead of offering a send that would fail.
   final bool signedIn;
 
+  /// What the description starts as: what a notice offering the report
+  /// already knows went wrong.
+  final String initialDescription;
+
   const BugReportDialog({
     super.key,
     required this.onSend,
     required this.signedIn,
+    this.initialDescription = '',
   });
 
   @override
@@ -36,7 +41,9 @@ class BugReportDialog extends StatefulWidget {
 }
 
 class _BugReportDialogState extends State<BugReportDialog> {
-  final _description = TextEditingController();
+  late final _description = TextEditingController(
+    text: widget.initialDescription,
+  );
   bool _sending = false;
   String? _error;
 

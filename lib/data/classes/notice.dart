@@ -3,6 +3,14 @@ import 'package:equatable/equatable.dart';
 /// How a [Notice] is drawn.
 enum NoticeKind { info, success, error }
 
+/// Something a [Notice] offers to do, drawn as a button on it. A cubit names
+/// it; `NoticeListeners` knows what it opens.
+enum NoticeAction {
+  /// Report a bug, with the notice's message as the description to start
+  /// from: something went wrong that the logs from right now can explain.
+  report,
+}
+
 /// Something a cubit has to tell the person — a failure, or a change they
 /// did not ask for — carried in its state and shown once by
 /// `NoticeListeners`.
@@ -26,6 +34,9 @@ class Notice extends Equatable {
   /// How long it stays up.
   final Duration duration;
 
+  /// What it offers to do, if anything.
+  final NoticeAction? action;
+
   static const Duration short = Duration(seconds: 3);
 
   /// For a sentence somebody has to read to act on — why a share stopped.
@@ -33,21 +44,21 @@ class Notice extends Equatable {
 
   // Not const: each one takes the next id.
   // ignore: prefer_const_constructors_in_immutables
-  Notice.error(this.message, {this.duration = short})
+  Notice.error(this.message, {this.duration = short, this.action})
     : id = ++_issued,
       kind = NoticeKind.error,
       title = 'Error';
 
   // ignore: prefer_const_constructors_in_immutables
-  Notice.info(this.title, this.message, {this.duration = short})
+  Notice.info(this.title, this.message, {this.duration = short, this.action})
     : id = ++_issued,
       kind = NoticeKind.info;
 
   // ignore: prefer_const_constructors_in_immutables
-  Notice.success(this.title, this.message, {this.duration = short})
+  Notice.success(this.title, this.message, {this.duration = short, this.action})
     : id = ++_issued,
       kind = NoticeKind.success;
 
   @override
-  List<Object?> get props => [id, kind, title, message, duration];
+  List<Object?> get props => [id, kind, title, message, duration, action];
 }

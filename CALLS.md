@@ -3294,6 +3294,35 @@ decryption state, and what its receiver took in over one second. Nothing
 arriving, arriving undecrypted, and arriving but switched off each read
 differently there.
 
+It happened again on Dec 11 2026 (2.4.0): someone who had just joined could not be
+heard by the two people already in the call, one there for nearly four hours,
+until each of those listeners rejoined. The joiner's own two rejoins and a
+restart changed nothing. Their ring stayed lit, and the server's log showed
+their mic arriving at speaking rates the whole time (its sender reports, 25 to
+40 packets a second while they talked). So their side and the server were
+fine, and the fault sits between the server and a listener who had been
+connected a long time, or in that listener's Rift. The reports came after the
+listeners had rejoined, so their voice checks described the call fixed.
+
+**So the call now catches it as it happens** (`_SilentVoicesMixin`,
+`SilentVoiceWatch`). While the server says somebody is speaking, their
+receiver is read once a second for the sound it has played
+(`totalAudioEnergy`, measured after this listener's volume, so it is judged
+as if at full volume). Four such readings with nothing above comfort noise
+played since the last sound trip it, once per track, and never in a track's
+first five seconds. A pause in speech adds nothing, since only readings the
+server calls speaking are taken, and any sound heard starts the count again.
+Only voices this listener means to hear are read: not while deafened, not a
+voice held, muted here, or turned below about 37%, and never a stream's
+sound. A trip writes the receivers and the full voice check to the log while
+it is still wrong, joins the call again, at most once every two minutes (a
+trip sooner logs one line and counts again, so a voice still silent once the
+two minutes are up rejoins then), and
+says "You couldn't hear …, so Rift reconnected the call" with a *Send a
+report* button that opens Report a bug with that sentence already in it.
+Nothing reads stats while nobody is speaking. A platform whose stats leave out
+`totalAudioEnergy` is never judged.
+
 ## Receiving a stream's picture — [Implemented November 2026]
 
 **A picture nobody here is looking at is held, never unsubscribed.** An

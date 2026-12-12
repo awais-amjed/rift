@@ -25,6 +25,7 @@ mixin _LiveKitLeaveMixin on Cubit<LiveKitState>, _E2EEMixin {
   void _resetMicSilence();
   void _forgetMicHold();
   void _stopWatchingReconnect();
+  void _resetSilentVoices();
   Future<void> _endRustWatch();
   CallSteps get _callSteps;
   void _forgetDmMediaKey();
@@ -123,6 +124,7 @@ mixin _LiveKitLeaveMixin on Cubit<LiveKitState>, _E2EEMixin {
     _stopFollowingDeviceChanges();
     _forgetMicHold();
     _stopWatchingReconnect();
+    _resetSilentVoices();
     // The mic closed before the silence lifts. Under push-to-talk with the
     // key up the track is live, kept quiet only by the silence, and the room
     // heard the open mic until the disconnect landed.

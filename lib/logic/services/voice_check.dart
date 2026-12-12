@@ -8,12 +8,18 @@ class VoiceInbound {
   final int samples;
   final double? level;
 
+  /// The sound it has played so far (`totalAudioEnergy`), measured after this
+  /// listener's volume for it; null where the platform does not report it.
+  /// What `SilentVoiceWatch` reads.
+  final double? energy;
+
   const VoiceInbound({
     required this.packets,
     required this.lost,
     required this.concealed,
     required this.samples,
     this.level,
+    this.energy,
   });
 
   /// The receiver's `inbound-rtp` audio report, or null when it has none:
@@ -30,6 +36,7 @@ class VoiceInbound {
         concealed: count('concealedSamples'),
         samples: count('totalSamplesReceived'),
         level: (v['audioLevel'] as num?)?.toDouble(),
+        energy: (v['totalAudioEnergy'] as num?)?.toDouble(),
       );
     }
     return null;
