@@ -764,8 +764,8 @@ newest 50 of each (the default), any number up to 100,000, or everything
 (Settings → Search). It is a limit, and
 whatever falls past it is trimmed. Every conversation this device can read gets
 its newest page, opened or not. More than that is downloaded in the background
-(`SearchBackfill`): one server at a time, one page in flight, a pause between
-pages, a stop and a later retry on any refusal. Only text is kept; no file is
+(`SearchBackfill`): one server at a time, one page of up to 500 in flight, a
+pause between pages, a stop and a later retry on any refusal. Only text is kept; no file is
 fetched. It waits during a call or a game, and on a phone on a metered
 connection or a low battery (`BackfillHolds`). It runs only while Rift runs.
 

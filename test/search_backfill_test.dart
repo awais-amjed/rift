@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rift/data/changes_unavailable.dart';
@@ -55,7 +56,11 @@ class _Source implements BackfillSource {
   pages = [];
   final List<List<int>> byIds = [];
 
-  _Source(this.scopes, this.rows, {this.newest = const {}});
+  /// The most rows a page request comes back with, as on a server from
+  /// before self-host 091 (101); unbounded when null.
+  final int? ceiling;
+
+  _Source(this.scopes, this.rows, {this.newest = const {}, this.ceiling});
 
   @override
   Future<List<BackfillConversation>> conversations() async => [
@@ -85,11 +90,14 @@ class _Source implements BackfillSource {
           : all.reversed
                 .where((id) => beforeId == null || id < beforeId)
                 .toList();
+      // What the app's reads do: ask for one row past the page, then split
+      // it off. A server's ceiling cuts the answer before the split.
+      final answered = wanted.take(min(limit + 1, ceiling ?? limit + 1));
       return (
         rows: [
-          for (final id in wanted.take(limit)) <String, dynamic>{'id': id},
+          for (final id in answered.take(limit)) <String, dynamic>{'id': id},
         ],
-        hasMore: wanted.length > limit,
+        hasMore: answered.length > limit,
       );
     } finally {
       inFlight--;
@@ -233,32 +241,69 @@ void main() {
   });
 
   test('it stops at the level\'s depth', () async {
-    index.keep = 150;
+    index.keep = 700;
     await backfill().server('S');
     expect(
       [for (final p in server.pages) (p.before, p.limit)],
-      [(null, 100), (901, 50)],
+      [(null, 500), (501, 200)],
     );
     final held = await ids(_a);
-    expect(held.length, 150);
-    expect(held.first, 851);
+    expect(held.length, 700);
+    expect(held.first, 301);
   });
 
   test('everything reads to the start and marks it done', () async {
     index.keep = null;
-    server = _Source(_scopes, {_a: 250});
+    server = _Source(_scopes, {_a: 1100});
     await backfill().server('S');
-    expect([for (final p in server.pages) p.before], [null, 151, 51]);
-    expect((await ids(_a)).length, 250);
+    expect([for (final p in server.pages) p.before], [null, 601, 101]);
+    expect((await ids(_a)).length, 1100);
     expect(
       await index.meta(SearchBackfill.cursorKey(_a)),
-      SearchBackfill.cursorValue(250, null),
+      SearchBackfill.cursorValue(1100, null),
     );
 
     final again = backfill();
     server.pages.clear();
     await again.server('S');
     expect(server.pages.where((p) => p.after == null), isEmpty);
+  });
+
+  test('it asks for pages of 500', () async {
+    index.keep = null;
+    server = _Source(_scopes, {_a: 1200});
+    await backfill().server('S');
+    expect(
+      [for (final p in server.pages) (p.before, p.limit)],
+      [(null, 500), (701, 500), (201, 500)],
+    );
+    expect((await ids(_a)).length, 1200);
+  });
+
+  test(
+    'a server that answers 101 to a page of 500 is read to the start',
+    () async {
+      // A server from before self-host 091 clamps a page at 101, and the
+      // split then finds nothing past the page: read as the start, the walk
+      // stopped at the newest 101.
+      index.keep = null;
+      server = _Source(_scopes, {_a: 350}, ceiling: 101);
+      await backfill().server('S');
+      expect((await ids(_a)).length, 350);
+      expect(
+        await index.meta(SearchBackfill.cursorKey(_a)),
+        SearchBackfill.cursorValue(350, null),
+      );
+    },
+  );
+
+  test('a server that answers 101 is read to the level\'s depth', () async {
+    index.keep = 300;
+    server = _Source(_scopes, {_a: 1000}, ceiling: 101);
+    await backfill().server('S');
+    final held = await ids(_a);
+    expect(held.length, 300);
+    expect(held.first, 701);
   });
 
   test('it resumes from the cursor', () async {
@@ -355,7 +400,7 @@ void main() {
       slot: _a,
       before: null,
       after: 990,
-      limit: 100,
+      limit: SearchBackfill.pageSize,
     ));
     expect((await ids(_a)).last, 1000);
   });
@@ -492,7 +537,7 @@ void main() {
   });
 
   test('a page that answers starts the backoff over', () async {
-    index.keep = 300;
+    index.keep = 1000;
     server.failOnCall = {0, 2};
     await backfill().server('S');
     expect(
@@ -505,11 +550,11 @@ void main() {
   });
 
   test('it pauses between pages', () async {
-    index.keep = 300;
+    index.keep = 1000;
     await backfill().server('S');
-    expect(server.pages.length, 3);
+    expect(server.pages.length, 2);
     // And one after the conversation list, which is a request too.
-    expect(waits.where((w) => w == SearchBackfill.pause).length, 4);
+    expect(waits.where((w) => w == SearchBackfill.pause).length, 3);
   });
 
   test('it never has two pages in flight', () async {

@@ -187,10 +187,16 @@ checked yet, or searchable with the messages kept from it.
 
 - Pages come through the same reads the chat uses (`channel_messages`,
   `dm_messages_page`, central's DM page), going backwards, newest first.
+- **Pages of 500.** A server since self-host 091 answers up to 500 (it was
+  100). One from before answers 101 whatever is asked, so a page of exactly
+  101 is read as one that may have more after it. Measured Dec 12 2026
+  through PostgREST, on a 20,000-message channel: 2.7–3.4 ms a page of 100,
+  7.5–12.4 ms a page of 500. The server's work for the whole walk barely
+  changes; the walk itself is a fifth of the pauses.
 - **Paced so a small server barely notices it:**
   - one server at a time
   - one page in flight
-  - a pause between pages
+  - a pause between pages (1.5 s)
   - a full stop on any refusal or rate limit, retried later with backoff
 - **It holds off while it would get in the way:**
   - during a call

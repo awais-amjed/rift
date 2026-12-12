@@ -67,7 +67,18 @@ class SearchBackfill {
        _support = support ?? SearchSupport.instance,
        _feed = feed ?? SearchFeed.instance;
 
-  static const pageSize = 100;
+  /// What a server since self-host 091 answers at most, and the chat asks
+  /// for 50.
+  static const pageSize = 500;
+
+  /// The most a server from before 091 answers, whatever was asked: 100 and
+  /// the row past them. Asked for 500 it sends these 101, and the page then
+  /// looks like the last one. A page of exactly this many may have more
+  /// after it; a newer server's last page of that length costs one more ask.
+  static const olderServerPage = 101;
+
+  static bool _more(BackfillPage page) =>
+      page.hasMore || page.rows.length == olderServerPage;
   static const pause = Duration(milliseconds: 1500);
   static const firstBackoff = Duration(seconds: 30);
   static const holdRecheck = Duration(seconds: 30);
@@ -282,7 +293,7 @@ class SearchBackfill {
     final probe = await _fetch(
       () => source.page(slot, afterId: top, limit: pageSize),
     );
-    if (!probe.hasMore) {
+    if (!_more(probe)) {
       await _put(source, slot, probe.rows);
       final high = _highest(probe.rows);
       if (high != null) await _walk(slot, high, walked.bottom);
@@ -304,7 +315,7 @@ class SearchBackfill {
       newTop ??= _highest(page.rows);
       fetched += page.rows.length;
       final low = _lowest(page.rows);
-      if (low == null || !page.hasMore || low <= top + 1) {
+      if (low == null || !_more(page) || low <= top + 1) {
         // Met the walk: one stretch again, from the new top.
         await _walk(slot, newTop ?? top, walked.bottom);
         return;
@@ -340,7 +351,7 @@ class SearchBackfill {
       );
       await _put(source, slot, page.rows);
       final low = _lowest(page.rows);
-      final atStart = low == null || !page.hasMore;
+      final atStart = low == null || !_more(page);
       await _walk(
         slot,
         walked.top ?? _highest(page.rows),
