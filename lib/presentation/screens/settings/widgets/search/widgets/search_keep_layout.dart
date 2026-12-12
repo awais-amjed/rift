@@ -51,7 +51,7 @@ class SearchKeepLayout extends StatelessWidget {
             spacing: 12,
             children: [
               Text(
-                'For each conversation, newest first. Older ones are dropped.',
+                'For each channel or DM, newest first. Older ones are dropped.',
                 style: quiet,
               ),
               ConstrainedBox(
@@ -77,7 +77,7 @@ class SearchKeepLayout extends StatelessWidget {
                     spacing: 3,
                     children: [
                       Text(
-                        'Per conversation',
+                        'Per channel or DM',
                         style: AppText.row.copyWith(color: theme.textPrimary),
                       ),
                       Text(

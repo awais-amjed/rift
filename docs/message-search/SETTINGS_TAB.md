@@ -20,17 +20,18 @@ servers can be searched and which need an update.
   100,000**; outside that it is clamped. A line under it estimates the
   space, worked out as today (`SearchEstimate`), and follows the box as it is
   typed. On a wide tab (design D on the canvas) it is a settings row,
-  "Per conversation" and its line on the left and the segments at the right
+  "Per channel or DM" and its line on the left and the segments at the right
   edge, then a bordered panel across the width: the box on the left, the
   picks on the right of the same line (under it where they do not fit), and
   the estimate below a hairline. With Everything the panel holds only the
   estimate. Stacked at the right edge, the controls were cramped. On a phone
-  it is one column.
+  it is one column. The tab says "channels or DMs", never "conversations",
+  which read as a count of messages.
 - **The box applies on Enter or when it loses focus, never per keystroke.**
   A level change trims at once, so typing "5000" must not pass through 5
   (trimmed to 50) on the way.
 - **On this device:** the space used, and how many messages from how many
-  conversations, with **Clear…** (unchanged).
+  channels and DMs, with **Clear…**.
 - **Servers:** one row per server in the list, with its icon, then a status:
   - **Needs an update** (amber, first): it answered that it can't tell this
     device about deletes. A line says search can't find anything there until

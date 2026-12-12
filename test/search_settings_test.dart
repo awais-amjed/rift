@@ -9,6 +9,7 @@ import 'package:rift/data/classes/server.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
 import 'package:rift/presentation/common/segmented_control.dart';
+import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_clear_row.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_keep_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_server_list.dart';
 
@@ -117,7 +118,12 @@ void main() {
     testWidgets('the estimate follows the box as it is typed', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
       // 1,000 bytes a message × 4 conversations × 1,000.
-      expect(find.textContaining('About 3.8 MB'), findsOneWidget);
+      expect(
+        find.text(
+          'About 3.8 MB for 4 channels or DMs, less when one is shorter.',
+        ),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(EditableText), '2000');
       await tester.pump();
       expect(find.textContaining('About 7.6 MB'), findsOneWidget);
@@ -232,7 +238,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, SearchLevel.newest(1000), w: 1000);
-      final label = tester.getTopLeft(find.text('Per conversation'));
+      final label = tester.getTopLeft(find.text('Per channel or DM'));
       final segments = tester.getRect(find.byType(SegmentedControl<bool>));
       final box = tester.getRect(find.byType(EditableText));
       final lastPick = tester.getRect(find.text('5,000'));
@@ -255,7 +261,13 @@ void main() {
       await pump(tester, SearchLevel.newest(1000), w: 320);
       final segments = tester.getRect(find.byType(SegmentedControl<bool>));
       expect(segments.left, 0);
-      expect(find.text('Per conversation'), findsNothing);
+      expect(find.text('Per channel or DM'), findsNothing);
+      expect(
+        find.text(
+          'For each channel or DM, newest first. Older ones are dropped.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 
@@ -323,6 +335,35 @@ void main() {
         width: 320,
       );
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('SearchClearRow', () {
+    // "Conversations" read as messages; channels and DMs are the app's words.
+    testWidgets('names what it holds as channels and DMs', (tester) async {
+      await host(tester, SearchClearRow(stats: stats, onClear: () async {}));
+      expect(
+        find.text(
+          '100 messages from 4 channels and DMs. It fills up in the background.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('one is a channel or DM', (tester) async {
+      await host(
+        tester,
+        SearchClearRow(
+          stats: (bytes: 1000, messages: 1, conversations: 1),
+          onClear: () async {},
+        ),
+      );
+      expect(
+        find.text(
+          '1 message from 1 channel or DM. It fills up in the background.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

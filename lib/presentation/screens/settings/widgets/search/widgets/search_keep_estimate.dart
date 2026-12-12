@@ -53,7 +53,7 @@ class SearchKeepEstimate extends StatelessWidget {
     final conversations = stats.conversations;
     if (about == null) return 'An estimate shows once search holds anything.';
     return '$about for $conversations '
-        '${conversations == 1 ? 'conversation' : 'conversations'}, less '
-        'where one is shorter.';
+        '${conversations == 1 ? 'channel or DM' : 'channels or DMs'}, less '
+        'when one is shorter.';
   }
 }
