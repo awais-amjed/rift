@@ -123,7 +123,8 @@ class PersonDeadHearingMenu extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
           child: Text(
-            'Only works if they have "Know when players die" on too. '
+            'Only while you play CS2, and only if they have "Know when '
+            'players die" on too. '
             'Default follows Settings.',
             style: AppText.meta.copyWith(color: theme.textTertiary),
           ),

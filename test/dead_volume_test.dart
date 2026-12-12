@@ -4,7 +4,7 @@ import 'package:rift/logic/services/call_volume.dart';
 import 'package:rift/logic/services/cs2/dead_volume.dart';
 
 void main() {
-  // A listener's choices count only while their own Rift tells the call.
+  // A listener's choices count only while they play CS2 beside the call.
   const normal = DeadPlayerSettings(report: true);
   const lower30 = DeadPlayerSettings(
     report: true,
@@ -19,6 +19,7 @@ void main() {
     int? sender,
     bool senderDead = true,
     bool listenerDead = false,
+    bool listenerPlaying = true,
     String senderId = 'ana',
   }) => deadVolume(
     listener: listener,
@@ -26,6 +27,7 @@ void main() {
     senderLowerTo: sender,
     senderDead: senderDead,
     listenerDead: listenerDead,
+    listenerPlaying: listenerPlaying,
   );
 
   test('an alive player is unchanged', () {
@@ -130,16 +132,38 @@ void main() {
     const silentMute = DeadPlayerSettings(hearing: DeadHearing.mute);
 
     test('cannot mute or lower the dead', () {
-      expect(volume(silentMute), 1.0);
+      expect(volume(silentMute, listenerPlaying: false), 1.0);
       final one = silentMute.forPerson(
         'ana',
         const PersonDeadHearing(hearing: DeadHearing.lower, percent: 10),
       );
-      expect(volume(one), 1.0);
+      expect(volume(one, listenerPlaying: false), 1.0);
     });
 
     test('still gets the sender\'s own lowering', () {
-      expect(volume(silentMute, sender: 50), closeTo(0.125, 1e-9));
+      expect(
+        volume(silentMute, sender: 50, listenerPlaying: false),
+        closeTo(0.125, 1e-9),
+      );
+    });
+  });
+
+  group('a listener set up for CS2 but not playing it', () {
+    test('cannot mute or lower the dead', () {
+      expect(volume(mute, listenerPlaying: false), 1.0);
+      expect(volume(lower50, listenerPlaying: false), 1.0);
+      final one = normal.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.lower, percent: 10),
+      );
+      expect(volume(one, listenerPlaying: false), 1.0);
+    });
+
+    test('still gets the sender\'s own lowering', () {
+      expect(
+        volume(mute, sender: 50, listenerPlaying: false),
+        closeTo(0.125, 1e-9),
+      );
     });
   });
 }

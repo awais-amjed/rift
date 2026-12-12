@@ -180,6 +180,7 @@ mixin _DeadPlayersMixin on Cubit<LiveKitState> {
       senderLowerTo: report.lowerTo,
       senderDead: report.dead,
       listenerDead: state.cs2Self.dead,
+      listenerPlaying: state.cs2Self.reporting,
     );
   }
 }
