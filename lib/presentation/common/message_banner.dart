@@ -26,11 +26,17 @@ class MessageBanner extends StatelessWidget {
   /// what the banner says rather than as the form's own button.
   final Widget? action;
 
+  /// Off where the banner sits beside a field that Enter submits: selecting
+  /// the sentence takes the focus from the field, and Enter then submitted
+  /// nothing (Settings › Search's warning).
+  final bool selectable;
+
   const MessageBanner({
     super.key,
     required this.message,
     required this.kind,
     this.action,
+    this.selectable = true,
   });
 
   @override
@@ -45,6 +51,13 @@ class MessageBanner extends StatelessWidget {
     };
 
     final themeState = context.theme;
+    final text = Text(
+      message,
+      style: AppText.secondary.copyWith(
+        height: 1.5,
+        color: themeState.textSecondary,
+      ),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
@@ -66,15 +79,7 @@ class MessageBanner extends StatelessWidget {
               children: [
                 // Selectable because an error is often something to paste
                 // into a search or a bug report.
-                SelectionArea(
-                  child: Text(
-                    message,
-                    style: AppText.secondary.copyWith(
-                      height: 1.5,
-                      color: themeState.textSecondary,
-                    ),
-                  ),
-                ),
+                if (selectable) SelectionArea(child: text) else text,
                 ?action,
               ],
             ),

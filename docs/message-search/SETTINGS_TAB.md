@@ -29,8 +29,10 @@ servers can be searched and which need an update.
   width over the same panel: "Keep the newest" on a line of its own over a
   box that fills the row beside "messages", the four picks splitting the
   row evenly, the estimate under a hairline; the warning is a banner and
-  Cancel and Save share the width. One loose column read cramped there. The tab says "channels or DMs", never "conversations",
-  which read as a count of messages.
+  Cancel and Save share the width. One loose column read cramped there.
+  The phone's helper line is "For each channel or DM, newest first."; the
+  warning says what is dropped. The tab says "channels or DMs", never
+  "conversations", which read as a count of messages.
 - **Nothing applies until Save** (Dec 13 2026, the owner's call). A level
   change trims every channel and DM at once, and raising it downloads them
   all again, so when each press applied at once, flipping between Newest

@@ -45,7 +45,11 @@ class SearchKeepSaveBar extends StatelessWidget {
                 const MessageBanner(
                   message: warning,
                   kind: MessageBannerKind.caution,
+                  selectable: false,
                 ),
+              // Halves, unlike ButtonFooter's buttons sized to their
+              // words: the canvas's phone option A, picked Dec 13 2026, as
+              // a phone's full-width targets.
               Row(
                 spacing: 8,
                 children: [

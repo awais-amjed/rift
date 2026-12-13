@@ -464,12 +464,85 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('at phone width, Enter still saves after the warning is '
+        'clicked', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await pump(tester, SearchLevel.newest(1000), w: 320);
+        await tester.tap(find.byType(EditableText));
+        await tester.enterText(find.byType(EditableText), '300');
+        await tester.pump();
+        await tester.tap(
+          find.textContaining('Saving deletes'),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(picked, [SearchLevel.newest(300)]);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('on a phone with large text, a pick never splits its number', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(tester, SearchLevel.newest(1000), w: 320);
+      final heights = [
+        for (final p in ['50', '500', '1,000', '5,000'])
+          tester
+              .getRect(
+                find.ancestor(
+                  of: find.text(p),
+                  matching: find.byType(SelectableSurface),
+                ),
+              )
+              .height,
+      ];
+      for (final h in heights) {
+        expect((h - heights.first).abs(), lessThan(1));
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a phone, raising shows Cancel and Save with no warning', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000), w: 320);
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      expect(button('Save'), findsOneWidget);
+      expect(find.textContaining('Saving deletes'), findsNothing);
+    });
+
+    testWidgets('the last phone width fits, the box beside "messages" at '
+        'the panel\'s edge', (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, SearchLevel.newest(1000), w: 559);
+      final box = tester.getRect(find.byType(AppTextField));
+      final words = tester.getRect(find.text('messages'));
+      expect(words.left - box.right, closeTo(10, 0.5));
+      // The panel's border and padding: 1 + 18.
+      expect(words.right, closeTo(559 - 19, 0.5));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('on a phone, Everything keeps the estimate in the panel', (
       tester,
     ) async {
       await pump(tester, const SearchLevel.everything(), w: 320);
       expect(find.byType(EditableText), findsNothing);
       expect(find.textContaining('Depends on how long'), findsOneWidget);
+      // Only the estimate in the panel, with no hairline over it.
+      expect(find.byType(Divider), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

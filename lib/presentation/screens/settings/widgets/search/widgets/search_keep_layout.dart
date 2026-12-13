@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../../data/constants.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
+import 'search_keep_panel.dart';
 
 /// Where [SearchKeepControl]'s parts go. On a wide tab, a settings row with
 /// Newest or Everything at its trailing edge, and under it a panel across
@@ -40,6 +40,9 @@ class SearchKeepLayout extends StatelessWidget {
   /// The segments' width beside the words.
   static const double modeWidth = 280;
 
+  /// The number box's width on a wide tab; on a phone it fills its row.
+  static const double boxWidth = 112;
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -59,7 +62,7 @@ class SearchKeepLayout extends StatelessWidget {
             children: [
               Text('For each channel or DM, newest first.', style: quiet),
               mode,
-              _Panel(
+              SearchKeepPanel(
                 estimate: estimate,
                 children: [
                   if (box != null)
@@ -109,7 +112,7 @@ class SearchKeepLayout extends StatelessWidget {
                 SizedBox(width: modeWidth, child: mode),
               ],
             ),
-            _Panel(
+            SearchKeepPanel(
               estimate: estimate,
               children: [
                 if (box != null || picks != null)
@@ -128,7 +131,7 @@ class SearchKeepLayout extends StatelessWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text('Keep the newest', style: words),
-                            SizedBox(width: 112, child: box),
+                            SizedBox(width: boxWidth, child: box),
                             Text('messages', style: words),
                           ],
                         ),
@@ -140,40 +143,6 @@ class SearchKeepLayout extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// The bordered panel under the segments: what [children] there are, a
-/// hairline, then the estimate.
-class _Panel extends StatelessWidget {
-  final List<Widget> children;
-  final Widget estimate;
-
-  const _Panel({required this.children, required this.estimate});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = context.theme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.borderPrimary),
-        borderRadius: BorderRadius.circular(K.radiusCard),
-      ),
-      // Stretched, so the line holding the number and the picks is the
-      // panel's width and has room to put them apart.
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
-        children: [
-          ...children,
-          if (children.isNotEmpty)
-            Divider(height: 1, color: theme.borderPrimary),
-          estimate,
-        ],
-      ),
     );
   }
 }

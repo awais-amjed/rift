@@ -28,10 +28,15 @@ class ChipSelector extends StatelessWidget {
     this.even = false,
   });
 
+  static const double _gap = 6;
+
   @override
   Widget build(BuildContext context) {
     final chips = List.generate(options.length, (i) {
       final selected = i == selectedIndex;
+      final style = selected
+          ? AppText.secondaryStrong
+          : AppText.secondary.copyWith(fontWeight: FontWeight.w500);
       return SelectableSurface(
         selected: selected,
         onTap: () => onSelected(i),
@@ -39,21 +44,27 @@ class ChipSelector extends StatelessWidget {
         padding: even
             ? const EdgeInsets.symmetric(vertical: 8)
             : const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        child: Text(
-          options[i],
-          textAlign: TextAlign.center,
-          style: selected
-              ? AppText.secondaryStrong
-              : AppText.secondary.copyWith(fontWeight: FontWeight.w500),
-        ),
+        child: even
+            // A number never splits across lines; with large text it
+            // shrinks to fit its quarter instead.
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(options[i], maxLines: 1, style: style),
+              )
+            : Text(options[i], style: style),
       );
     });
     if (even) {
-      return Row(
-        spacing: 6,
-        children: [for (final chip in chips) Expanded(child: chip)],
+      // One height for all: a label shrunk to fit would leave its pill
+      // shorter than its neighbours.
+      return IntrinsicHeight(
+        child: Row(
+          spacing: _gap,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final chip in chips) Expanded(child: chip)],
+        ),
       );
     }
-    return Wrap(spacing: 6, runSpacing: 6, children: chips);
+    return Wrap(spacing: _gap, runSpacing: _gap, children: chips);
   }
 }
