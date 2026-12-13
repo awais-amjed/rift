@@ -27,9 +27,16 @@ servers can be searched and which need an update.
   estimate. Stacked at the right edge, the controls were cramped. On a phone
   it is one column. The tab says "channels or DMs", never "conversations",
   which read as a count of messages.
-- **The box applies on Enter or when it loses focus, never per keystroke.**
-  A level change trims at once, so typing "5000" must not pass through 5
-  (trimmed to 50) on the way.
+- **Nothing applies until Save** (Dec 13 2026, the owner's call). A level
+  change trims every channel and DM at once, and raising it downloads them
+  all again, so when each press applied at once, flipping between Newest
+  and Everything deleted and fetched the history again every time. The
+  segments, the box and the picks change a draft that the estimate follows.
+  **Cancel** and **Save** show under the panel only while the draft differs
+  from what is kept, and Enter in the box saves too. A draft that keeps
+  fewer says that saving deletes the older ones from this device. Cancel
+  puts back what is kept; leaving the tab drops the draft. An empty box
+  can't be saved.
 - **On this device:** the space used, and how many messages from how many
   channels and DMs, with **Clear…**.
 - **Servers:** one row per server in the list, with its icon, then a status:

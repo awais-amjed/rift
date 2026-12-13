@@ -152,8 +152,8 @@ about 145 characters each:
 The person picks the level in settings (a tab of its own,
 `SETTINGS_TAB.md`), once for all conversations: **Newest n**, any number from
 50 to 100,000 with 50, 500, 1,000 and 5,000 a tap away, or **Everything**.
-A typed number applies on Enter or when the box loses focus, since a change
-trims at once. The level is a **limit**: each
+Nothing applies until Save (or Enter in the box), since a change trims at
+once and raising it downloads again. The level is a **limit**: each
 conversation keeps at most that many of its newest messages, and whatever
 falls past it is trimmed. That covers scrolling back further and newer
 messages arriving. Under the choice is an

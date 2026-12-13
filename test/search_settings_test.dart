@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -10,6 +8,7 @@ import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/logic/services/search/backfill_holds.dart';
 import 'package:rift/logic/services/search/backfill_progress.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
+import 'package:rift/presentation/common/app_button.dart';
 import 'package:rift/presentation/common/app_switch.dart';
 import 'package:rift/presentation/common/progress_track.dart';
 import 'package:rift/presentation/common/segmented_control.dart';
@@ -55,10 +54,87 @@ void main() {
       );
     }
 
-    testWidgets('a typed number applies on Enter, not per key', (tester) async {
+    Finder button(String label) => find.widgetWithText(AppButton, label);
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(button('Save'));
+      await tester.pump();
+    }
+
+    testWidgets('nothing applies until Save', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '5000');
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      await tester.tap(find.text('500'));
+      await tester.pump();
+      expect(picked, isEmpty);
+      await save(tester);
+      expect(picked, [SearchLevel.newest(500)]);
+    });
+
+    testWidgets('Save and Cancel show only while the choice differs', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000));
+      expect(button('Save'), findsNothing);
+      expect(button('Cancel'), findsNothing);
+      await tester.tap(find.text('5,000'));
+      await tester.pump();
+      expect(button('Save'), findsOneWidget);
+      expect(button('Cancel'), findsOneWidget);
+      await tester.tap(find.text('1,000'));
+      await tester.pump();
+      expect(button('Save'), findsNothing);
+    });
+
+    testWidgets('switching to Everything and back leaves nothing to save', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(5000));
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      expect(button('Save'), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '5000',
+      );
+    });
+
+    testWidgets('Cancel puts back what is kept', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '20');
+      await tester.pump();
+      await tester.tap(button('Cancel'));
+      await tester.pump();
+      expect(picked, isEmpty);
+      expect(button('Save'), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '1000',
+      );
+    });
+
+    testWidgets('Cancel from Everything brings the number back', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      expect(find.byType(EditableText), findsNothing);
+      await tester.tap(button('Cancel'));
+      await tester.pump();
+      expect(find.byType(EditableText), findsOneWidget);
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('Enter saves a typed number', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
       await tester.enterText(find.byType(EditableText), '5');
-      await tester.enterText(find.byType(EditableText), '500');
       await tester.enterText(find.byType(EditableText), '5000');
       expect(picked, isEmpty);
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -66,45 +142,42 @@ void main() {
       expect(picked, [SearchLevel.newest(5000)]);
     });
 
-    testWidgets('a typed number applies when the box loses focus', (
-      tester,
-    ) async {
+    testWidgets('the box losing focus saves nothing', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
       await tester.enterText(find.byType(EditableText), '3000');
-      expect(picked, isEmpty);
       FocusManager.instance.primaryFocus!.unfocus();
       await tester.pump();
-      expect(picked, [SearchLevel.newest(3000)]);
+      expect(picked, isEmpty);
+      expect(button('Save'), findsOneWidget);
     });
 
     testWidgets('too few is held to 50, and the box says so', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
       await tester.enterText(find.byType(EditableText), '10');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
+      await save(tester);
       expect(picked, [SearchLevel.newest(50)]);
-      expect(find.text('50'), findsWidgets);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '50',
+      );
     });
 
-    testWidgets('the same number again changes nothing', (tester) async {
+    testWidgets('an empty box cannot be saved', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
-      await tester.enterText(find.byType(EditableText), '1000');
+      await tester.enterText(find.byType(EditableText), '');
+      await tester.pump();
+      expect(tester.widget<AppButton>(button('Save')).onPressed, isNull);
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
       expect(picked, isEmpty);
-    });
-
-    testWidgets('a quick pick applies at once', (tester) async {
-      await pump(tester, SearchLevel.newest(1000));
-      await tester.tap(find.text('5,000'));
-      await tester.pump();
-      expect(picked, [SearchLevel.newest(5000)]);
     });
 
     testWidgets('Everything keeps everything', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
       await tester.tap(find.text('Everything'));
       await tester.pump();
+      await save(tester);
       expect(picked, [const SearchLevel.everything()]);
     });
 
@@ -118,7 +191,29 @@ void main() {
       await pump(tester, const SearchLevel.everything());
       await tester.tap(find.text('Newest'));
       await tester.pump();
+      await save(tester);
       expect(picked, [SearchLevel.newest(1000)]);
+    });
+
+    testWidgets('keeping fewer says older messages are deleted', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.tap(find.text('5,000'));
+      await tester.pump();
+      expect(find.textContaining('deletes'), findsNothing);
+      await tester.tap(find.text('500'));
+      await tester.pump();
+      expect(find.textContaining('deletes'), findsOneWidget);
+    });
+
+    testWidgets('leaving Everything says older messages are deleted', (
+      tester,
+    ) async {
+      await pump(tester, const SearchLevel.everything());
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      expect(find.textContaining('deletes'), findsOneWidget);
     });
 
     testWidgets('the estimate follows the box as it is typed', (tester) async {
@@ -154,39 +249,13 @@ void main() {
       );
     }
 
-    testWidgets('clicking a quick pick mid-edit applies only the pick', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      try {
-        await pump(tester, SearchLevel.newest(1000));
-        await tester.tap(find.byType(EditableText));
-        await tester.enterText(find.byType(EditableText), '7');
-        await tester.tap(find.text('5,000'), kind: PointerDeviceKind.mouse);
-        await tester.pump();
-        expect(picked, [SearchLevel.newest(5000)]);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
-
-    testWidgets('clicking Everything mid-edit applies only Everything', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      try {
-        await pumpLive(tester, SearchLevel.newest(5000));
-        await tester.tap(find.byType(EditableText));
-        await tester.enterText(find.byType(EditableText), '1');
-        await tester.tap(
-          find.text('Everything'),
-          kind: PointerDeviceKind.mouse,
-        );
-        await tester.pump();
-        expect(picked, [const SearchLevel.everything()]);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
+    testWidgets('once saved, the buttons go', (tester) async {
+      await pumpLive(tester, SearchLevel.newest(1000));
+      await tester.tap(find.text('5,000'));
+      await tester.pump();
+      await save(tester);
+      expect(picked, [SearchLevel.newest(5000)]);
+      expect(button('Save'), findsNothing);
     });
 
     testWidgets('the window losing focus applies nothing', (tester) async {
@@ -199,36 +268,12 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     });
 
-    testWidgets('leaving the tab mid-edit applies what was typed', (
-      tester,
-    ) async {
+    testWidgets('leaving the tab drops an unsaved change', (tester) async {
       await pump(tester, SearchLevel.newest(1000));
       await tester.enterText(find.byType(EditableText), '3000');
       await host(tester, const SizedBox());
       await tester.pump();
-      expect(picked, [SearchLevel.newest(3000)]);
-    });
-
-    testWidgets('pressing Newest again changes nothing', (tester) async {
-      await pump(tester, SearchLevel.newest(5000));
-      await tester.enterText(find.byType(EditableText), '');
-      await tester.tap(find.text('Newest'));
-      await tester.pump();
       expect(picked, isEmpty);
-    });
-
-    testWidgets('Newest after Everything always starts at 1,000', (
-      tester,
-    ) async {
-      await pumpLive(tester, SearchLevel.fifty);
-      await tester.tap(find.text('Everything'));
-      await tester.pump();
-      await tester.tap(find.text('Newest'));
-      await tester.pump();
-      expect(picked, [
-        const SearchLevel.everything(),
-        SearchLevel.newest(1000),
-      ]);
     });
 
     testWidgets('fits a phone', (tester) async {
@@ -257,6 +302,21 @@ void main() {
       expect((lastPick.center.dy - box.center.dy).abs(), lessThan(4));
       expect(tester.takeException(), isNull);
     });
+
+    for (final w in [320.0, 560.0, 1000.0]) {
+      testWidgets('with Save and the warning showing, fits at $w', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(tester, SearchLevel.newest(1000), w: w);
+        await tester.tap(find.text('500'));
+        await tester.pump();
+        expect(button('Save'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('the panel fits at the narrowest wide tab', (tester) async {
       await pump(tester, SearchLevel.newest(1000), w: 560);
