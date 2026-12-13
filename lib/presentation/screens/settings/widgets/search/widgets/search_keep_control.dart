@@ -7,8 +7,6 @@ import '../../../../../../logic/services/search/search_index.dart';
 import '../../../../../common/app_text_field.dart';
 import '../../../../../common/chip_selector.dart';
 import '../../../../../common/segmented_control.dart';
-import '../../../../../theme/app_text.dart';
-import '../../../../../theme/theme_context.dart';
 import 'search_keep_estimate.dart';
 import 'search_keep_layout.dart';
 import 'search_keep_save_bar.dart';
@@ -118,8 +116,6 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.theme;
-    final quiet = AppText.body.copyWith(color: theme.textSecondary);
     final draft = _draft;
     // One tap region: on a computer a click on a pick, a segment or Save
     // would otherwise take the focus from the box, and Enter after it
@@ -138,32 +134,21 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
               value: _everything,
               onChanged: _pickAll,
             ),
-            number: _everything
+            box: _everything
                 ? null
-                : Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('Keep the newest', style: quiet),
-                      SizedBox(
-                        width: 112,
-                        child: AppTextField(
-                          controller: _box,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(6),
-                          ],
-                          onSubmitted: (_) => _save(),
-                        ),
-                      ),
-                      Text('messages', style: quiet),
+                : AppTextField(
+                    controller: _box,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(6),
                     ],
+                    onSubmitted: (_) => _save(),
                   ),
             picks: _everything
                 ? null
-                : ChipSelector(
+                : ({required even}) => ChipSelector(
+                    even: even,
                     options: [
                       for (final n in SearchKeepControl.presets)
                         NumberFormat.decimalPattern().format(n),

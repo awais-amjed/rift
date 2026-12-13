@@ -15,33 +15,45 @@ class ChipSelector extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
+  /// One row split evenly, for a few short numbers across a phone's width
+  /// (Settings › Search's quick picks), where pills by their labels left
+  /// a ragged gap at the end and were small to tap.
+  final bool even;
+
   const ChipSelector({
     super.key,
     required this.options,
     required this.selectedIndex,
     required this.onSelected,
+    this.even = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: List.generate(options.length, (i) {
-        final selected = i == selectedIndex;
-        return SelectableSurface(
-          selected: selected,
-          onTap: () => onSelected(i),
-          borderRadius: BorderRadius.circular(K.radiusPill),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          child: Text(
-            options[i],
-            style: selected
-                ? AppText.secondaryStrong
-                : AppText.secondary.copyWith(fontWeight: FontWeight.w500),
-          ),
-        );
-      }),
-    );
+    final chips = List.generate(options.length, (i) {
+      final selected = i == selectedIndex;
+      return SelectableSurface(
+        selected: selected,
+        onTap: () => onSelected(i),
+        borderRadius: BorderRadius.circular(K.radiusPill),
+        padding: even
+            ? const EdgeInsets.symmetric(vertical: 8)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: Text(
+          options[i],
+          textAlign: TextAlign.center,
+          style: selected
+              ? AppText.secondaryStrong
+              : AppText.secondary.copyWith(fontWeight: FontWeight.w500),
+        ),
+      );
+    });
+    if (even) {
+      return Row(
+        spacing: 6,
+        children: [for (final chip in chips) Expanded(child: chip)],
+      );
+    }
+    return Wrap(spacing: 6, runSpacing: 6, children: chips);
   }
 }

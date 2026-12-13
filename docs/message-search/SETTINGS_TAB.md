@@ -25,7 +25,11 @@ servers can be searched and which need an update.
   picks on the right of the same line (under it where they do not fit), and
   the estimate below a hairline. With Everything the panel holds only the
   estimate. Stacked at the right edge, the controls were cramped. On a phone
-  it is one column. The tab says "channels or DMs", never "conversations",
+  (Dec 13 2026, the canvas's phone row, option A) the segments span the
+  width over the same panel: "Keep the newest" on a line of its own over a
+  box that fills the row beside "messages", the four picks splitting the
+  row evenly, the estimate under a hairline; the warning is a banner and
+  Cancel and Save share the width. One loose column read cramped there. The tab says "channels or DMs", never "conversations",
   which read as a count of messages.
 - **Nothing applies until Save** (Dec 13 2026, the owner's call). A level
   change trims every channel and DM at once, and raising it downloads them

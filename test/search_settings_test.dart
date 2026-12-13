@@ -12,8 +12,11 @@ import 'package:rift/logic/services/search/backfill_progress.dart';
 import 'package:rift/logic/services/search/search_overview.dart';
 import 'package:rift/presentation/common/app_button.dart';
 import 'package:rift/presentation/common/app_switch.dart';
+import 'package:rift/presentation/common/app_text_field.dart';
+import 'package:rift/presentation/common/message_banner.dart';
 import 'package:rift/presentation/common/progress_track.dart';
 import 'package:rift/presentation/common/segmented_control.dart';
+import 'package:rift/presentation/common/selectable_surface.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_clear_row.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_keep_control.dart';
 import 'package:rift/presentation/screens/settings/widgets/search/widgets/search_pause_section.dart';
@@ -411,17 +414,63 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('on a phone they stack from the leading edge', (tester) async {
+    testWidgets('on a phone the segments span the width, and the number '
+        'fills a panel under them', (tester) async {
       await pump(tester, SearchLevel.newest(1000), w: 320);
       final segments = tester.getRect(find.byType(SegmentedControl<bool>));
       expect(segments.left, 0);
+      expect(segments.width, 320);
       expect(find.text('Per channel or DM'), findsNothing);
       expect(
-        find.text(
-          'For each channel or DM, newest first. Older ones are dropped.',
-        ),
+        find.text('For each channel or DM, newest first.'),
         findsOneWidget,
       );
+      final label = tester.getRect(find.text('Keep the newest'));
+      final box = tester.getRect(find.byType(AppTextField));
+      expect(box.top, greaterThan(label.bottom));
+      // The box takes what the row leaves beside "messages", where a wide
+      // tab gives it a fixed 112.
+      expect(box.width, greaterThan(112));
+      final picks = [
+        for (final p in ['50', '500', '1,000', '5,000'])
+          tester.getRect(
+            find.ancestor(
+              of: find.text(p),
+              matching: find.byType(SelectableSurface),
+            ),
+          ),
+      ];
+      for (final pick in picks) {
+        expect((pick.width - picks.first.width).abs(), lessThan(1));
+        expect((pick.top - picks.first.top).abs(), lessThan(1));
+      }
+      expect(picks.last.right, greaterThan(290));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a phone Cancel and Save share the width, the warning '
+        'above them', (tester) async {
+      await pump(tester, SearchLevel.newest(1000), w: 320);
+      await tester.tap(find.text('500'));
+      await tester.pump();
+      final cancel = tester.getRect(button('Cancel'));
+      final save = tester.getRect(button('Save'));
+      expect(cancel.left, 0);
+      expect(save.right, 320);
+      expect((cancel.width - save.width).abs(), lessThan(1));
+      final warning = tester.getRect(find.byType(MessageBanner));
+      expect(warning.bottom, lessThanOrEqualTo(cancel.top));
+      expect(warning.width, 320);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a phone, Everything keeps the estimate in the panel', (
+      tester,
+    ) async {
+      await pump(tester, const SearchLevel.everything(), w: 320);
+      expect(find.byType(EditableText), findsNothing);
+      expect(find.textContaining('Depends on how long'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 
