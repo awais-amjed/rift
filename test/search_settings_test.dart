@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -161,6 +163,92 @@ void main() {
         tester.widget<EditableText>(find.byType(EditableText)).controller.text,
         '50',
       );
+    });
+
+    testWidgets('a number that clamps to what is kept still offers Save, '
+        'which puts the box right', (tester) async {
+      await pump(tester, SearchLevel.fifty);
+      await tester.enterText(find.byType(EditableText), '10');
+      await tester.pump();
+      expect(button('Save'), findsOneWidget);
+      await save(tester);
+      expect(picked, isEmpty);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '50',
+      );
+      expect(button('Save'), findsNothing);
+    });
+
+    testWidgets('on a computer, Enter still saves after a pick is clicked', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        await pump(tester, SearchLevel.newest(1000));
+        await tester.tap(find.byType(EditableText));
+        await tester.enterText(find.byType(EditableText), '3000');
+        await tester.tap(find.text('5,000'), kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(picked, [SearchLevel.newest(5000)]);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('the kept level changing under a draft puts the draft back', (
+      tester,
+    ) async {
+      picked = [];
+      var level = SearchLevel.newest(1000);
+      late StateSetter set;
+      await host(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            set = setState;
+            return SearchKeepControl(
+              level: level,
+              stats: stats,
+              onChanged: picked.add,
+            );
+          },
+        ),
+      );
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      set(() => level = SearchLevel.newest(500));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(button('Save'), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        '500',
+      );
+    });
+
+    testWidgets('raising shows no warning, nor does an empty box', (
+      tester,
+    ) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.tap(find.text('Everything'));
+      await tester.pump();
+      expect(find.textContaining('deletes'), findsNothing);
+      await tester.tap(find.text('Newest'));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), '');
+      await tester.pump();
+      expect(find.textContaining('deletes'), findsNothing);
+    });
+
+    testWidgets('too many is held to 100,000', (tester) async {
+      await pump(tester, SearchLevel.newest(1000));
+      await tester.enterText(find.byType(EditableText), '999999');
+      await tester.pump();
+      await save(tester);
+      expect(picked, [SearchLevel.newest(100000)]);
     });
 
     testWidgets('an empty box cannot be saved', (tester) async {

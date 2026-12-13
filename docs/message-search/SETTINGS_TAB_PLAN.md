@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans (native). Steps use checkbox (`- [ ]`) syntax.
 
+> **Since Dec 13 2026** nothing applies until Save (or Enter): a pick, a segment or a typed number only changes a draft. Where this plan says the box applies on blur or a pick fires at once, `SETTINGS_TAB.md` is current.
+
 **Goal:** Search gets its own Settings tab, keeps any number of messages (50–100,000) or everything, and lists each server's search status.
 
 **Architecture:** `SearchLevel` turns from an enum into a small value class with the same name, field and JSON key. The index gains a per-scope message count; a pure function turns servers, counts and support answers into rows. The tab is a new `SearchContent` built from the old section's parts.

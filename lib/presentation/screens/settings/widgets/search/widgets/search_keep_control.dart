@@ -83,7 +83,11 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
     return count == null ? null : SearchLevel.newest(count);
   }
 
-  bool get _changed => _draft != widget.level;
+  /// The draft differs, or the box shows a number other than the kept one
+  /// that clamps to it (10 over 50 kept), which Save puts right.
+  bool get _changed =>
+      _draft != widget.level ||
+      (!_everything && _box.text != _textOf(widget.level));
 
   /// Whether the draft keeps fewer than now, which deletes older messages.
   bool get _lowering {
@@ -100,10 +104,10 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
 
   void _save() {
     final level = _draft;
-    if (level == null || !_changed) return;
+    if (level == null) return;
     // Held to 50..100,000: the box shows what was kept.
     if (!level.isEverything) _box.text = '${level.keep}';
-    widget.onChanged(level);
+    if (level != widget.level) widget.onChanged(level);
   }
 
   void _cancel() => setState(_reset);
@@ -117,66 +121,71 @@ class _SearchKeepControlState extends State<SearchKeepControl> {
     final theme = context.theme;
     final quiet = AppText.body.copyWith(color: theme.textSecondary);
     final draft = _draft;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 16,
-      children: [
-        SearchKeepLayout(
-          mode: SegmentedControl<bool>(
-            options: const [
-              SegmentOption(value: false, label: 'Newest'),
-              SegmentOption(value: true, label: 'Everything'),
-            ],
-            value: _everything,
-            onChanged: _pickAll,
-          ),
-          number: _everything
-              ? null
-              : Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text('Keep the newest', style: quiet),
-                    SizedBox(
-                      width: 112,
-                      child: AppTextField(
-                        controller: _box,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(6),
-                        ],
-                        onSubmitted: (_) => _save(),
+    // One tap region: on a computer a click on a pick, a segment or Save
+    // would otherwise take the focus from the box, and Enter after it
+    // saved nothing.
+    return TextFieldTapRegion(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          SearchKeepLayout(
+            mode: SegmentedControl<bool>(
+              options: const [
+                SegmentOption(value: false, label: 'Newest'),
+                SegmentOption(value: true, label: 'Everything'),
+              ],
+              value: _everything,
+              onChanged: _pickAll,
+            ),
+            number: _everything
+                ? null
+                : Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text('Keep the newest', style: quiet),
+                      SizedBox(
+                        width: 112,
+                        child: AppTextField(
+                          controller: _box,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(6),
+                          ],
+                          onSubmitted: (_) => _save(),
+                        ),
                       ),
-                    ),
-                    Text('messages', style: quiet),
-                  ],
-                ),
-          picks: _everything
-              ? null
-              : ChipSelector(
-                  options: [
-                    for (final n in SearchKeepControl.presets)
-                      NumberFormat.decimalPattern().format(n),
-                  ],
-                  selectedIndex: SearchKeepControl.presets.indexOf(
-                    draft?.keep ?? -1,
+                      Text('messages', style: quiet),
+                    ],
                   ),
-                  onSelected: _pickPreset,
-                ),
-          estimate: SearchKeepEstimate(
-            level: draft ?? SearchLevel.fifty,
-            stats: widget.stats,
+            picks: _everything
+                ? null
+                : ChipSelector(
+                    options: [
+                      for (final n in SearchKeepControl.presets)
+                        NumberFormat.decimalPattern().format(n),
+                    ],
+                    selectedIndex: SearchKeepControl.presets.indexOf(
+                      draft?.keep ?? -1,
+                    ),
+                    onSelected: _pickPreset,
+                  ),
+            estimate: SearchKeepEstimate(
+              level: draft ?? SearchLevel.fifty,
+              stats: widget.stats,
+            ),
           ),
-        ),
-        if (_changed)
-          SearchKeepSaveBar(
-            lowering: _lowering,
-            onSave: draft == null ? null : _save,
-            onCancel: _cancel,
-          ),
-      ],
+          if (_changed)
+            SearchKeepSaveBar(
+              lowering: _lowering,
+              onSave: draft == null ? null : _save,
+              onCancel: _cancel,
+            ),
+        ],
+      ),
     );
   }
 }
