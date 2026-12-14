@@ -119,6 +119,49 @@ mixin _CentralDmFriendsMixin {
     }
   }
 
+  /// Your own friends whose handle contains [query], one page at a time —
+  /// the way to start a conversation with somebody among hundreds without
+  /// scrolling the whole tab for them.
+  ///
+  /// Only ever friends: central's `search_friends` reads accepted friendships
+  /// of the caller and nothing else, so it cannot be used to learn whether
+  /// anybody else has an account. The match is literal (`_` and `%` are
+  /// letters), case-free, and ignores a leading `@`. Paged on the handle like
+  /// [friendBucket], [after] being the last one shown.
+  Future<APIResponse> searchFriends(
+    String query, {
+    String? after,
+    int limit = 30,
+  }) async {
+    try {
+      final result =
+          (await _client.rpc(
+                    'search_friends',
+                    params: {
+                      'p_query': query,
+                      'p_after': after,
+                      'p_limit': limit,
+                    },
+                  )
+                  as Map)
+              .cast<String, dynamic>();
+      return APIResponse.success(
+        Paged<Friend>(
+          items: [
+            for (final row in (result['rows'] as List? ?? const []))
+              Friend.fromJson(
+                (row as Map).cast<String, dynamic>(),
+                state: FriendshipState.friends,
+              ),
+          ],
+          hasMore: result['has_more'] == true,
+        ),
+      );
+    } catch (e) {
+      return CentralFailure.response(e);
+    }
+  }
+
   /// Ask somebody to be friends. Idempotent, and it collapses the crossing
   /// case: asking somebody who has already asked you accepts instead. Answers
   /// the resulting state.
