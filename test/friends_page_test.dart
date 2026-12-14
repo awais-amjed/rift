@@ -266,9 +266,8 @@ void main() {
     expect(account.dy, lessThan(title.dy));
   });
 
-  testWidgets('a phone leaves your account to the button on its Home', (
-    tester,
-  ) async {
+  testWidgets('a page with a back arrow, a phone\'s, leaves your account to '
+      'Home', (tester) async {
     // Here it split the tabs from their list and repeated the sheet that
     // Home's account button opens.
     await pump(tester, width: 380, leading: const Icon(Icons.arrow_back));
