@@ -13,6 +13,8 @@
 //! are loaded, and the large one runs until frames show the computer cannot
 //! keep up with it ([`SLOW_FRAME`]), when the small one takes over until the
 //! call ends ([`retry_large`]): the large one gets another go with each call,
+//! and in a call once a game it gave way to has been closed for 30 seconds
+//! (Dart's `DpdfnetStepUp`, since Dec 14 2026),
 //! since a computer is often slow only for a while (a game loading, a build),
 //! and a slow one costs a second of crackle at the start of a call, not of
 //! every unmute.
@@ -105,6 +107,11 @@ static UNFILTERED: AtomicU32 = AtomicU32::new(0);
 /// after the call ([`take_fell_back`]): the capture thread never writes to
 /// the log itself.
 static FELL_BACK: AtomicBool = AtomicBool::new(false);
+
+/// Whether the call's model is on DPDFNet-2 because the computer was too
+/// slow for DPDFNet-8, as of its last frame, for Dart to ask without taking
+/// [MODEL] from the capture thread ([`stepped_down`]).
+static STEPPED_DOWN: AtomicBool = AtomicBool::new(false);
 
 /// Which of the two models: DPDFNet-8 or DPDFNet-2.
 #[derive(Clone, Copy)]
@@ -349,6 +356,14 @@ pub(crate) fn choose_small(small: bool) {
 /// the person starts to speak.
 pub(crate) fn retry_large() {
     RETRIES.fetch_add(1, Ordering::Relaxed);
+    STEPPED_DOWN.store(false, Ordering::Relaxed);
+}
+
+/// Whether the call's model went over to DPDFNet-2 because this computer was
+/// too slow for DPDFNet-8, and is still on it. Dart gives DPDFNet-8 another
+/// go mid-call when a game it gave way to closes (`DpdfnetStepUp`).
+pub(crate) fn stepped_down() -> bool {
+    STEPPED_DOWN.load(Ordering::Relaxed)
 }
 
 /// Whether a model went over to DPDFNet-2 since the last call, which starts
@@ -388,6 +403,7 @@ impl CallModel {
     fn process(&mut self, frame: &mut [f32; FRAME]) -> bool {
         let raw = *frame;
         let ok = self.model.process(frame);
+        STEPPED_DOWN.store(self.model.slow, Ordering::Relaxed);
         if !ok {
             *frame = self.previous;
             UNFILTERED.fetch_add(1, Ordering::Relaxed);
@@ -531,6 +547,14 @@ mod tests {
                 .fold(0.0f32, f32::max);
             assert!(worst < 0.5, "frame {i} is {worst} off the one before it");
         }
+    }
+
+    #[test]
+    fn another_go_is_no_longer_stepped_down() {
+        STEPPED_DOWN.store(true, Ordering::Relaxed);
+        assert!(stepped_down());
+        retry_large();
+        assert!(!stepped_down());
     }
 
     #[test]

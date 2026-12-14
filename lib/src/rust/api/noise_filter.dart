@@ -46,6 +46,12 @@ Future<NoiseModelEntry> loadDpdfnet() =>
 bool takeDpdfnetFellBack() =>
     RustLib.instance.api.crateApiNoiseFilterTakeDpdfnetFellBack();
 
+/// Whether the call's DPDFNet is on its small model because this computer was
+/// too slow for the large one. Read when a game closes, to give the large one
+/// another go if the game was why.
+bool dpdfnetSteppedDown() =>
+    RustLib.instance.api.crateApiNoiseFilterDpdfnetSteppedDown();
+
 /// How many frames DPDFNet sent unfiltered since the last call, because it
 /// failed on them; Dart writes it to the log after a call. Starts the count
 /// again.

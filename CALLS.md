@@ -3493,7 +3493,12 @@ holds every core loses it whichever thread runs it.
 DPDFNet-8 is where a new install starts, as it was until Oct 24 and again since
 Nov 6 2026, the owner's call: it keeps the voice most natural, and a computer too
 slow for it goes over to DPDFNet-2 by itself for the rest of the call. Settings
-saved in between stay on DPDFNet-2. That change-over
+saved in between stay on DPDFNet-2. Since Dec 14 2026 a drop that came while a
+game was running lasts only as long as the game: 30 seconds after the last game
+closes, DPDFNet-8 gets another go in the same call (`DpdfnetStepUp`), and drops
+again by itself if the computer is still too slow. A drop from before the game
+started stays for the call, as stepping up would only bring a moment of crackle
+and the same drop. That change-over
 looks only at how long the model takes (`SLOW_FRAME`), so it does not act on a
 computer fast enough for the model beside a game. There DPDFNet-8 keeps taking
 about 3 times DPDFNet-2's work (3.4 ms against 1.2 of each 10 ms on an i7-12700H's

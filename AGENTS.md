@@ -41,7 +41,9 @@ lib/
     games/        # Holds RunningGameCubit (the game you are playing, rust/src/games) while
                   # you are in a call, or always while the activity status is on
                   # (GameWatchListener), and hears CS2's Game State
-                  # Integration while it runs beside a call (Cs2DeadListener, services/cs2/)
+                  # Integration while it runs beside a call (Cs2DeadListener, services/cs2/);
+                  # puts DPDFNet-8 back 30 s after a game it gave way to closes
+                  # (DpdfnetStepUp)
     helper_methods.dart  # HelperMethods: toasts, navigation, printDebug
   presentation/
     common/       # Shared widgets (AppModal, AppTitleBar, ...)

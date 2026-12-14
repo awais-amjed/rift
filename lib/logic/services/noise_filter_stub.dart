@@ -32,6 +32,10 @@ abstract final class NoiseFilter {
 
   static void callEnded() {}
 
+  static bool isDpdfnetSteppedDown() => false;
+
+  static void stepUpDpdfnet() {}
+
   static bool get canSilence => false;
 
   static void setSilenced(bool silenced) {}

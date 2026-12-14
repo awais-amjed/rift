@@ -93,6 +93,21 @@ pub fn take_dpdfnet_fell_back() -> bool {
     }
 }
 
+/// Whether the call's DPDFNet is on its small model because this computer was
+/// too slow for the large one. Read when a game closes, to give the large one
+/// another go if the game was why.
+#[flutter_rust_bridge::frb(sync)]
+pub fn dpdfnet_stepped_down() -> bool {
+    #[cfg(desktop)]
+    {
+        crate::dpdfnet::stepped_down()
+    }
+    #[cfg(not(desktop))]
+    {
+        false
+    }
+}
+
 /// How many frames DPDFNet sent unfiltered since the last call, because it
 /// failed on them; Dart writes it to the log after a call. Starts the count
 /// again.

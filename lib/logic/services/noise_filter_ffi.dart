@@ -307,9 +307,8 @@ abstract final class NoiseFilter {
     _applySilence();
   }
 
-  static void _applySilence() => _native?.setSilenced?.call(
-    _silenced || _silentHolds > 0 ? 1 : 0,
-  );
+  static void _applySilence() =>
+      _native?.setSilenced?.call(_silenced || _silentHolds > 0 ? 1 : 0);
 
   /// Puts [mode]'s model on the microphone, or takes it off. A model's files
   /// download the first time it is put on ([_loadRnnoise],
@@ -495,6 +494,21 @@ abstract final class NoiseFilter {
   static void useSmallDpdfnet(bool small) {
     if (_exports == null) return;
     setDpdfnetSmall(small: small);
+  }
+
+  /// Whether the call's DPDFNet is on DPDFNet-2 because this computer was too
+  /// slow for DPDFNet-8. False with DPDFNet not in use.
+  static bool isDpdfnetSteppedDown() => _dpdfnetHanded && dpdfnetSteppedDown();
+
+  /// Gives DPDFNet-8 another go in the call, after a game it gave way to
+  /// has closed (`DpdfnetStepUp`). It drops again by itself if still too
+  /// slow.
+  static void stepUpDpdfnet() {
+    if (!_dpdfnetHanded) return;
+    retryLargeDpdfnet();
+    HelperMethods.printDebug(
+      'DPDFNet: back on DPDFNet-8, the game it gave way to closed',
+    );
   }
 
   /// For the end of a call. Writes how long the model took over each 10 ms
