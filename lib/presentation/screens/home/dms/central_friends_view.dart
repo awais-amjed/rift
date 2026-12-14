@@ -4,17 +4,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/classes/friend_buckets.dart';
-import '../../../../data/constants.dart';
 import '../../../../logic/cubits/central_dm/central_dm_cubit.dart';
-import '../../../common/app_button.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../pane_toggles/show_sidebar_button.dart';
-import 'widgets/account/central_account_banner.dart';
-import 'widgets/change_handle_dialog.dart';
+import 'widgets/account/my_account_banner.dart';
 import 'widgets/friend_search/friend_search_scope.dart';
 import 'widgets/friends/add_friend_box.dart';
+import 'widgets/friends/add_friend_button.dart';
 import 'widgets/friends/friends_all_tab.dart';
+import 'widgets/friends/friends_blocked_tab.dart';
 import 'widgets/friends/friends_list.dart';
 import 'widgets/friends/friends_tab_bar.dart';
 
@@ -29,7 +28,7 @@ import 'widgets/friends/friends_tab_bar.dart';
 /// the search over the All tab (and the sidebar's), which reads your own
 /// friends and nobody else.
 ///
-/// Your account sits over it all ([CentralAccountBanner]): your handle is
+/// Your account sits over it all (`MyAccountBanner`): your handle is
 /// how anybody adds you, so it is kept beside where adding happens. A
 /// phone's page leaves it out: there it split the tabs from their list and
 /// repeated the sheet that Home's account button opens.
@@ -100,7 +99,7 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.leading == null) ..._account(context),
+            if (widget.leading == null) const MyAccountBanner(),
             LayoutBuilder(
               builder: (context, constraints) {
                 final oneLine =
@@ -116,10 +115,18 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
                       const ShowSidebarButton(),
                       const SizedBox(width: 10),
                     ],
-                    _title(context),
+                    Text(
+                      'Friends',
+                      style: AppText.sectionTitle.copyWith(
+                        color: context.theme.textPrimary,
+                      ),
+                    ),
                     if (oneLine) ...[const SizedBox(width: 18), tabs],
                     const Spacer(),
-                    _addButton(context),
+                    AddFriendButton(
+                      open: _adding,
+                      onPressed: () => setState(() => _adding = !_adding),
+                    ),
                   ],
                 );
                 if (oneLine) return head;
@@ -138,81 +145,20 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
             ),
             if (_adding) ...[const SizedBox(height: 14), const AddFriendBox()],
             const SizedBox(height: 14),
-            Expanded(child: _body(counts)),
+            Expanded(
+              child: switch (_tab) {
+                FriendsTab.friends => FriendsAllTab(
+                  count: counts.countOf(FriendBucket.friends),
+                ),
+                FriendsTab.pending => const FriendsList(
+                  tab: FriendsTab.pending,
+                ),
+                FriendsTab.blocked => const FriendsBlockedTab(),
+              },
+            ),
           ],
         ),
       ),
     );
   }
-
-  /// Your account, over the title line.
-  List<Widget> _account(BuildContext context) {
-    final me = context
-        .select<
-          CentralDmCubit,
-          ({
-            String? handle,
-            String? id,
-            DateTime? since,
-            int? remaining,
-            int? quota,
-          })
-        >(
-          (c) => (
-            handle: c.state.myHandle,
-            id: c.state.myId,
-            since: c.state.mySince,
-            remaining: c.state.remaining,
-            quota: c.state.quota,
-          ),
-        );
-    final handle = me.handle;
-    if (handle == null) return const [];
-    return [
-      CentralAccountBanner(
-        handle: handle,
-        accountId: me.id,
-        since: me.since,
-        remaining: me.remaining,
-        quota: me.quota,
-        onChangeHandle: () => showChangeHandle(context, handle),
-      ),
-      const SizedBox(height: 18),
-    ];
-  }
-
-  Widget _title(BuildContext context) => Text(
-    'Friends',
-    style: AppText.sectionTitle.copyWith(color: context.theme.textPrimary),
-  );
-
-  Widget _addButton(BuildContext context) => AppButton(
-    label: 'Add friend',
-    height: K.compactControlHeight,
-    variant: _adding ? AppButtonVariant.secondary : AppButtonVariant.primary,
-    icon: Icon(
-      Icons.person_add_alt_1_outlined,
-      size: K.iconInline,
-      color: _adding ? context.theme.textSecondary : context.theme.onPrimary,
-    ),
-    onPressed: () => setState(() => _adding = !_adding),
-  );
-
-  Widget _body(FriendBuckets counts) => switch (_tab) {
-    FriendsTab.friends => FriendsAllTab(
-      count: counts.countOf(FriendBucket.friends),
-    ),
-    FriendsTab.blocked => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'People you block can\'t send you requests or messages. They '
-          'aren\'t told.',
-          style: AppText.secondary.copyWith(color: context.theme.textTertiary),
-        ),
-        const Expanded(child: FriendsList(tab: FriendsTab.blocked)),
-      ],
-    ),
-    FriendsTab.pending => const FriendsList(tab: FriendsTab.pending),
-  };
 }
