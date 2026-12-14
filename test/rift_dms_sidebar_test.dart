@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/classes/api_response.dart';
+import 'package:rift/data/classes/dm_conversation.dart';
 import 'package:rift/data/classes/friend.dart';
 import 'package:rift/data/classes/paged.dart';
 import 'package:rift/data/enums/friendship_state.dart';
@@ -38,6 +39,21 @@ class _Central extends Cubit<CentralDmState> implements CentralDmCubit {
     : super(
         CentralDmState(
           status: CentralDmStatus.ready,
+          conversations: const [
+            // A friend's chat, which the friends search already finds.
+            DmConversation(
+              peerId: 'id-river',
+              peerName: 'river',
+              state: FriendshipState.friends,
+            ),
+            // A chat with somebody who is no longer a friend: only the
+            // chats can find it.
+            DmConversation(
+              peerId: 'id-rook',
+              peerName: 'rook',
+              state: FriendshipState.none,
+            ),
+          ],
           myHandle: 'nova_7',
           myId: 'me',
           mySince: DateTime.utc(2026, 10, 3),
@@ -232,5 +248,27 @@ void main() {
     await tester.pump();
     expect(find.text('@pal_49'), findsOneWidget);
     expect(find.text('Couldn\'t load more. Try again'), findsNothing);
+  });
+  testWidgets('a chat with somebody no longer a friend is found too', (
+    tester,
+  ) async {
+    final central = await pump(tester);
+    await type(tester, 'r');
+
+    expect(find.text('CHATS'), findsOneWidget);
+    expect(find.text('@rook'), findsOneWidget);
+    // A friend's chat is found once, as the friend.
+    expect(find.text('@river'), findsOneWidget);
+
+    await tester.tap(find.text('@rook'));
+    await tester.pump();
+    expect(central.opened, ['rook']);
+  });
+
+  testWidgets('no chat heading when no chat matches', (tester) async {
+    await pump(tester);
+    await type(tester, 'noor');
+    expect(find.text('CHATS'), findsNothing);
+    expect(find.text('@noor_k'), findsOneWidget);
   });
 }

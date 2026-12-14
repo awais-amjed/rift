@@ -31,6 +31,9 @@ class FriendSearchResults extends StatelessWidget {
   /// A heading over the rows, for a list that sits among others.
   final String? heading;
 
+  /// Drawn above the friends, for what the same words find elsewhere.
+  final List<Widget> leading;
+
   final EdgeInsets padding;
 
   const FriendSearchResults({
@@ -38,6 +41,7 @@ class FriendSearchResults extends StatelessWidget {
     required this.rows,
     this.heading,
     this.padding = EdgeInsets.zero,
+    this.leading = const [],
   });
 
   /// About three rows from the end.
@@ -56,6 +60,7 @@ class FriendSearchResults extends StatelessWidget {
     }
 
     final lines = <Widget>[
+      ...leading,
       if (heading != null) SectionHeader(label: heading!),
       if (results.isEmpty) _line(context, noMatch),
       ...rows(context, results.items),

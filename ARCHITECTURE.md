@@ -360,9 +360,9 @@ share.
 
 On screen the central tier is "Rift DMs", under the rail's Home, and a
 server's tier is that server's **Inbox**, a button above its channels: one name
-each, so the two are never confused. Its column searches your own friends only
-(central's `search_friends`, never anybody else's account), and your account
-sits at the top of its Friends page.
+each, so the two are never confused. Its column searches your own friends
+(central's `search_friends`, never anybody else's account) and the chats
+already loaded, and your account sits at the top of its Friends page.
 
 |               | Central DMs                            | Server DMs                                     |
 |---------------|----------------------------------------|------------------------------------------------|

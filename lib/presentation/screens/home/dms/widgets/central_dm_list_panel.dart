@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,12 +10,10 @@ import '../../../../common/search_field/search_pill.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../routing/app_routes.dart';
 import '../../../settings/widgets/settings_tab.dart';
-import '../open_central_conversation.dart';
 import 'central_conversation_list.dart';
 import 'central_handle_panel.dart';
-import 'friend_search/friend_hit_row.dart';
-import 'friend_search/friend_search_results.dart';
 import 'friend_search/friend_search_scope.dart';
+import 'friend_search/rift_dms_search_results.dart';
 import 'friends_nav_row.dart';
 import 'rift_dms_header.dart';
 
@@ -29,11 +25,10 @@ import 'rift_dms_header.dart';
 /// inside the content panel made central DMs look like a tool the app had
 /// opened rather than one of the two places you can be.
 ///
-/// From the top: the tier and you on it ([RiftDmsHeader], which opens your
-/// account), a search over your own friends, the Friends row and your
-/// conversations. The foot is left to the dock. While the search holds a
-/// question, its answer takes the place of the Friends row and the
-/// conversations. A phone draws the same column without the header: its
+/// From the top: what the tier is ([RiftDmsHeader]), a search over your
+/// friends and chats, the Friends row and your conversations. The foot is
+/// left to the dock. While the search holds a question, its answer takes the
+/// place of the Friends row and the conversations. A phone draws the same column without the header: its
 /// switcher header names the tier and carries an account button.
 class CentralDmListPanel extends StatefulWidget {
   const CentralDmListPanel({super.key});
@@ -86,7 +81,7 @@ class _CentralDmListPanelState extends State<CentralDmListPanel> {
             child: BlocSelector<FriendSearchCubit, FriendSearchState, bool>(
               selector: (s) => s.searching,
               builder: (context, searching) => ready && searching
-                  ? _results(context)
+                  ? RiftDmsSearchResults(onOpened: () => _clearSearch(context))
                   : _browse(state, ready),
             ),
           ),
@@ -99,25 +94,6 @@ class _CentralDmListPanelState extends State<CentralDmListPanel> {
     _search.clear();
     context.read<FriendSearchCubit>().search('');
   }
-
-  /// Friends matching the search. Opening one puts the column back as it
-  /// was, with that conversation in it.
-  Widget _results(BuildContext context) => FriendSearchResults(
-    heading: 'Friends',
-    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-    rows: (context, friends) => [
-      for (final friend in friends)
-        FriendHitRow(
-          friend: friend,
-          onTap: () {
-            unawaited(
-              openCentralConversation(context, friend.toConversation()),
-            );
-            _clearSearch(context);
-          },
-        ),
-    ],
-  );
 
   Widget _browse(CentralDmState state, bool ready) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
