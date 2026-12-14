@@ -106,9 +106,35 @@ void main() {
       expect(volume(listener, senderId: 'ben'), 0.0);
     });
 
-    test('their own lowering still applies on top', () {
+    test('beats their own lowering or mute', () {
       final listener = mute.forPerson('ana', const PersonDeadHearing());
-      expect(volume(listener, sender: 50), closeTo(0.125, 1e-9));
+      expect(volume(listener, sender: 50), 1.0);
+      expect(volume(listener, sender: 0), 1.0);
+    });
+
+    test('Lower for them is heard at that percent, whatever they ask', () {
+      final listener = normal.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.lower, percent: 50),
+      );
+      expect(volume(listener, sender: 20), closeTo(0.125, 1e-9));
+      expect(volume(listener, sender: 0), closeTo(0.125, 1e-9));
+    });
+
+    test('Mute for them mutes, whatever they ask', () {
+      final listener = normal.forPerson(
+        'ana',
+        const PersonDeadHearing(hearing: DeadHearing.mute),
+      );
+      expect(volume(listener, sender: 50), 0.0);
+    });
+
+    test('everyone else still gets the quieter of the two', () {
+      final listener = lower50.forPerson('ana', const PersonDeadHearing());
+      expect(
+        volume(listener, senderId: 'ben', sender: 20),
+        closeTo(0.008, 1e-9),
+      );
     });
 
     test('Lower to their own percent', () {

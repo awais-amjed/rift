@@ -3073,8 +3073,12 @@ running and they are in the call (`Cs2DeadListener`).
   mute others for dying only while they can do it to you, a player's "When
   I'm dead" is about the players still alive, and having set it up once is
   not playing (Dec 13: a listener not playing heard their friend lowered).
-  The
-  quieter of theirs and the sender's wins, Mute beats both, and it multiplies the listener's own volume for that
+  A
+  listener's choice for one person (their menu or profile) is what that
+  person is heard at, overruling the sender's (since Dec 14; picking Normal
+  for one person left them lowered by their own Lower); otherwise the
+  quieter of the listener's choice for everyone and the sender's wins, Mute
+  beating both. It multiplies the listener's own volume for that
   person (`_applyAudioSetting`). A percent plays as a person's volume slider
   at that reading does (cubed, `CallVolume.personGain`): 50% is 18 dB down,
   not 6. A mute holds the track here (`enabled = false`), never an
