@@ -30,6 +30,8 @@ abstract final class NoiseFilter {
 
   static void useSmallDpdfnet(bool small) {}
 
+  static void callStarting() {}
+
   static void callEnded() {}
 
   static ({int count, Duration? downFor}) largeDpdfnetDrops() =>

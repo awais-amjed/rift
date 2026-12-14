@@ -377,8 +377,10 @@ pub(crate) fn choose_small(small: bool) {
 }
 
 /// Gives DPDFNet-8 another go, on a computer it was too slow on: at the end
-/// of a call, so the next one starts on it, and mid-call once a game it gave
-/// way to has closed (Dart's `DpdfnetStepUp`). Not on a mute, which a slow
+/// of a call, and again as the next one's room connects, since the mic runs
+/// through the filter until the old room's connection closes and those last
+/// frames can drop it again; and mid-call once a game it gave way to has
+/// closed (Dart's `DpdfnetStepUp`). Not on a mute, which a slow
 /// computer would answer with a second of crackle on every unmute, just as
 /// the person starts to speak.
 pub(crate) fn retry_large() {

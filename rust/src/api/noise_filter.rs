@@ -141,8 +141,9 @@ pub fn take_dpdfnet_unfiltered() -> u32 {
 }
 
 /// Gives DPDFNet-8 another go, on a computer that was too slow for it: at the
-/// end of a call, so the next one starts on it, and mid-call once a game it
-/// gave way to has closed.
+/// end of a call, again as the next one's room connects (the last call's
+/// closing frames can drop it), and mid-call once a game it gave way to has
+/// closed.
 #[flutter_rust_bridge::frb(sync)]
 pub fn retry_large_dpdfnet() {
     #[cfg(desktop)]

@@ -3500,9 +3500,12 @@ again by itself if the computer is still too slow. A drop from before the game
 started stays for the call, as stepping up would only bring a moment of crackle
 and the same drop. A drop up to 15 seconds before the scan saw the game is the
 game's: the scan sees a game up to five seconds late, and launch is when its
-load is heaviest. A drop still standing from the room before (its last frames
-run after the model's new go) is not from before the game, and a channel
-switched to or a rejoin starts over, as a new call does. That change-over
+load is heaviest. A channel switched to or a rejoin starts over, as a new call
+does. DPDFNet-8 gets its new go at the end of a call and again as the next room
+connects (`NoiseFilter.callStarting`): libwebrtc runs the mic through the filter
+until the old room's connection closes, muted or not, and a busy computer could
+drop it in those last frames, so the next call started on DPDFNet-2 (found in
+review, Dec 14; not seen live). That change-over
 looks only at how long the model takes (`SLOW_FRAME`), so it does not act on a
 computer fast enough for the model beside a game. There DPDFNet-8 keeps taking
 about 3 times DPDFNet-2's work (3.4 ms against 1.2 of each 10 ms on an i7-12700H's

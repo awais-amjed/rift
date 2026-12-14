@@ -523,6 +523,17 @@ abstract final class NoiseFilter {
     );
   }
 
+  /// For the start of a call, before its room connects. The last call's end
+  /// gave DPDFNet-8 another go ([callEnded]), but the mic ran through the
+  /// filter until that room's connection closed, and a busy computer could
+  /// drop it again in that time. So this call starts on DPDFNet-8 too, and a
+  /// drop from that tail is not logged as this call's.
+  static void callStarting() {
+    if (!_dpdfnetHanded) return;
+    takeDpdfnetFellBack();
+    retryLargeDpdfnet();
+  }
+
   /// For the end of a call. Writes how long the model took over each 10 ms
   /// of the call just ended to the app's log, as one line of numbers, and
   /// starts counting again. The

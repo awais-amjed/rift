@@ -367,6 +367,9 @@ mixin _LiveKitConnectionMixin on Cubit<LiveKitState>, _E2EEMixin {
       // Everyone tells this connection again once it is up; what was heard
       // before may have changed unheard.
       _clearCs2Reports();
+      // The last room is gone and this one's mic not yet open, so a drop to
+      // DPDFNet-2 in the last call's closing frames stays out of this one.
+      NoiseFilter.callStarting();
       await room.connect(
         livekitUrl,
         livekitToken,
