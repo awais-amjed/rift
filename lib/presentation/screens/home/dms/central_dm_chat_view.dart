@@ -172,7 +172,7 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
                   fetching:
                       state.showingSaved &&
                       state.chatStatus == DmChatStatus.loading,
-                  child: _buildBody(state, themeState),
+                  child: _buildBody(context, state, themeState),
                 ),
               ),
             ),
@@ -318,14 +318,21 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
     return null;
   }
 
-  Widget _buildBody(CentralDmState state, ThemeState themeState) {
+  /// [scope] is the builder's context, which is being built when this runs;
+  /// the State's own is not, whenever the builder redraws by itself, and a
+  /// `select` on it then fails in a debug build.
+  Widget _buildBody(
+    BuildContext scope,
+    CentralDmState state,
+    ThemeState themeState,
+  ) {
     switch (state.chatStatus) {
       case DmChatStatus.ready:
-        return _buildList(state, live: true);
+        return _buildList(scope, state, live: true);
       // The saved copy, while the conversation opens or when it could not:
       // drawn as it is, with nothing offered that would act on it.
       case DmChatStatus.loading || DmChatStatus.error when state.showingSaved:
-        return _buildList(state, live: false);
+        return _buildList(scope, state, live: false);
       case DmChatStatus.loading:
         return const LoadingBlock();
       // Never loaded, and nothing saved to show instead.
@@ -357,7 +364,11 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
 
   /// The history. [live] is false for the saved copy: nothing on it is
   /// confirmed, so no row offers an action.
-  Widget _buildList(CentralDmState state, {required bool live}) {
+  Widget _buildList(
+    BuildContext scope,
+    CentralDmState state, {
+    required bool live,
+  }) {
     final cubit = context.read<CentralDmCubit>();
     if (live) syncReplyDraft(state.openPeerId, state.messages);
     return ChatMessageList(
@@ -418,7 +429,7 @@ class _CentralDmChatViewState extends State<CentralDmChatView>
       },
       keyChanges: KeyChangeLines(
         name: '@${state.openPeerHandle ?? ''}',
-        at: context.select<AppCubit, List<DateTime>>(
+        at: scope.select<AppCubit, List<DateTime>>(
           (c) => c.state.seenKeys[_person(state)]?.changes ?? const [],
         ),
         onCheck: () => unawaited(_verify(context)),
