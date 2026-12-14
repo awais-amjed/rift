@@ -16,6 +16,15 @@ import 'friend_row_action.dart';
 /// and a block is [note] and [actions], and passing those in is what keeps
 /// this from becoming a switch over the state with four layouts inside it.
 class FriendRow extends StatelessWidget {
+  /// Narrower than this, buttons with words go under the handle. Beside it,
+  /// Accept and Decline left a phone's row a few letters of the handle, and
+  /// the handle is all there is to decide a request by.
+  static const double buttonsBesideFrom = 420;
+
+  /// Where the text starts: the avatar and the gaps after it, so the
+  /// buttons under the handle line up with it.
+  static const double _textInset = 34 + 3 + 8 * 2;
+
   final Friend friend;
 
   /// The quiet second line — "Sent you a message request", "Waiting for them".
@@ -60,22 +69,21 @@ class FriendRow extends StatelessWidget {
     );
   }
 
-  /// Each action in words where it has some, an icon where it has not. A
-  /// friend's Remove friend and Block are icons on the row itself: the row
-  /// opens the chat, and both ask before they do anything.
-  List<Widget> _trailing() => [
-    for (final action in actions)
-      action.label == null
-          ? FriendActionButton(action: action)
-          : AppButton(
-              label: action.label!,
-              height: K.compactControlHeight,
-              variant: action.isPrimary
-                  ? AppButtonVariant.primary
-                  : AppButtonVariant.secondary,
-              onPressed: action.onTap,
-            ),
-  ];
+  /// An action without words, as an icon. A friend's Remove friend and Block
+  /// are icons on the row itself: the row opens the chat, and both ask
+  /// before they do anything.
+  static bool _isIcon(FriendRowAction action) => action.label == null;
+
+  Widget _button(FriendRowAction action) => _isIcon(action)
+      ? FriendActionButton(action: action)
+      : AppButton(
+          label: action.label!,
+          height: K.compactControlHeight,
+          variant: action.isPrimary
+              ? AppButtonVariant.primary
+              : AppButtonVariant.secondary,
+          onPressed: action.onTap,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -92,41 +100,77 @@ class FriendRow extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Row(
-            spacing: 8,
-            children: [
-              _avatar(),
-              const SizedBox(width: 3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '@${friend.handle}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.row.copyWith(
-                        color: themeState.textPrimary,
-                      ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final under =
+                  constraints.maxWidth < buttonsBesideFrom &&
+                  actions.any((a) => !_isIcon(a));
+              final line = Row(
+                spacing: 8,
+                children: [
+                  _avatar(),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: _Who(handle: friend.handle, note: note),
+                  ),
+                  for (final action in actions)
+                    if (!under || _isIcon(action)) _button(action),
+                ],
+              );
+              if (!under) return line;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  line,
+                  Padding(
+                    padding: const EdgeInsets.only(left: _textInset),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        for (final action in actions)
+                          if (!_isIcon(action)) _button(action),
+                      ],
                     ),
-                    if (note != null)
-                      Text(
-                        note!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.secondary.copyWith(
-                          color: themeState.textTertiary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              ..._trailing(),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The handle, and the note under it.
+class _Who extends StatelessWidget {
+  final String handle;
+  final String? note;
+
+  const _Who({required this.handle, required this.note});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '@$handle',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppText.row.copyWith(color: theme.textPrimary),
+        ),
+        if (note case final note?)
+          Text(
+            note,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.secondary.copyWith(color: theme.textTertiary),
+          ),
+      ],
     );
   }
 }

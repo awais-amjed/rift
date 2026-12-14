@@ -25,7 +25,9 @@ class FriendRowAction {
   final VoidCallback onTap;
 
   /// Draws in the error colour. For the ones that end something: decline,
-  /// unfriend, block.
+  /// unfriend, block. As an icon or a menu item only: a button with words
+  /// on the friends page is primary or secondary, and its words say what it
+  /// ends.
   final bool isDangerous;
 
   const FriendRowAction({

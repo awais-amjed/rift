@@ -332,4 +332,31 @@ void main() {
     final field = tester.widget<TextField>(find.byType(TextField).first);
     expect(field.controller!.text, 'ri');
   });
+  testWidgets('on a phone a request\'s buttons go under the handle', (
+    tester,
+  ) async {
+    // Beside the handle, Accept and Decline left it a few letters at 360
+    // wide, and the handle is all there is to decide by.
+    await pump(tester, width: 360, leading: const Icon(Icons.arrow_back));
+    await tester.tap(find.text('Requests  1'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final handle = tester.getRect(find.text('@kai'));
+    final accept = tester.getRect(find.text('Accept'));
+    expect(accept.top, greaterThan(handle.bottom));
+    expect(tester.getTopLeft(find.text('Decline')).dy, accept.top);
+  });
+
+  testWidgets('a wide page keeps a request\'s buttons beside the handle', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('Requests  1'));
+    await tester.pump();
+    final handle = tester.getCenter(find.text('@kai'));
+    final accept = tester.getCenter(find.text('Accept'));
+    expect(accept.dx, greaterThan(handle.dx));
+    expect(accept.dy, lessThan(handle.dy + 20));
+  });
 }
