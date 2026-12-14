@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
+import 'package:rift/presentation/common/app_button.dart';
 import 'package:rift/presentation/screens/home/dms/widgets/account/central_account_banner.dart';
 
 class _MemoryStorage implements Storage {
@@ -90,13 +91,13 @@ void main() {
 
   testWidgets('Copy puts the bare handle on the clipboard', (tester) async {
     await pump(tester);
-    await tester.tap(find.text('Copy'));
+    await tester.tap(find.text('Copy handle'));
     await tester.pump();
     expect(copied, ['nova_7']);
     expect(find.text('Copied'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Copy handle'), findsOneWidget);
   });
 
   testWidgets('has no Share my handle: Copy is the way to pass it on', (
@@ -129,6 +130,25 @@ void main() {
 
     await pump(tester, remaining: 186, quota: 200);
     expect(find.text('186 of 200 messages left today'), findsOneWidget);
+  });
+
+  testWidgets('wide, Copy handle is the blue button on the right, beside '
+      'Change handle', (tester) async {
+    await pump(tester, width: 760);
+    final handle = tester.getCenter(find.text('@nova_7'));
+    final copy = tester.getCenter(find.text('Copy handle'));
+    final change = tester.getCenter(find.text('Change handle'));
+    // On the handle's line, at the right, just before Change handle.
+    expect(copy.dy, closeTo(handle.dy, 4));
+    expect(copy.dx, greaterThan(handle.dx));
+    expect(copy.dx, lessThan(change.dx));
+    final button = tester.widget<AppButton>(
+      find.ancestor(
+        of: find.text('Copy handle'),
+        matching: find.byType(AppButton),
+      ),
+    );
+    expect(button.variant, AppButtonVariant.primary);
   });
 
   testWidgets('narrow, Change handle goes under the handle', (tester) async {

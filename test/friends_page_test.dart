@@ -258,7 +258,7 @@ void main() {
   ) async {
     await pump(tester);
     expect(find.text('@nova_7'), findsOneWidget);
-    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Copy handle'), findsOneWidget);
     expect(find.text('Share my handle'), findsNothing);
     expect(find.text('Change handle'), findsOneWidget);
     final account = tester.getTopLeft(find.text('@nova_7'));

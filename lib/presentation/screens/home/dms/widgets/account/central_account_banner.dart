@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/constants.dart';
 import '../../../../../common/app_button.dart';
-import '../../../../../common/app_button_height.dart';
 import '../../../../../common/squircle_avatar.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
@@ -23,7 +22,7 @@ import 'widgets/account_facts.dart';
 /// The handle is the whole identity here: central keeps no display name, so
 /// nothing a stranger reads beside a request can pretend to be somebody else.
 class CentralAccountBanner extends StatefulWidget {
-  /// Below this width Change handle goes under the handle.
+  /// Below this width the buttons go under the handle.
   static const double wideFrom = 480;
 
   final String handle;
@@ -75,35 +74,16 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final copyHandle = AppButtonHeight(
-      height: K.compactControlHeight,
-      child: AppButton(
-        label: _copied ? 'Copied' : 'Copy',
-        variant: AppButtonVariant.secondary,
-        icon: Icon(
-          _copied ? Icons.check_rounded : Icons.copy_rounded,
-          size: K.iconInline,
-          color: theme.textSecondary,
-        ),
-        onPressed: _copy,
-      ),
-    );
     final identity = Row(
       spacing: 14,
       children: [
         SquircleAvatar(name: widget.handle, seed: widget.accountId, size: 48),
         Expanded(
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                '@${widget.handle}',
-                style: AppText.mnemonic.copyWith(color: theme.textPrimary),
-              ),
-              copyHandle,
-            ],
+          child: Text(
+            '@${widget.handle}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.mnemonic.copyWith(color: theme.textPrimary),
           ),
         ),
       ],
@@ -119,6 +99,18 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= CentralAccountBanner.wideFrom;
+          // The account's one job is being passed on, so its copy is the
+          // accent button.
+          final copy = AppButton(
+            label: _copied ? 'Copied' : 'Copy handle',
+            icon: Icon(
+              _copied ? Icons.check_rounded : Icons.copy_rounded,
+              size: K.iconInline,
+              color: theme.onPrimary,
+            ),
+            expanded: !wide,
+            onPressed: _copy,
+          );
           final change = AppButton(
             label: 'Change handle',
             variant: AppButtonVariant.secondary,
@@ -134,12 +126,19 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
                   spacing: 8,
                   children: [
                     Expanded(child: identity),
+                    copy,
                     change,
                   ],
                 )
               else ...[
                 identity,
-                change,
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(child: copy),
+                    Expanded(child: change),
+                  ],
+                ),
               ],
               Divider(height: 1, color: theme.borderPrimary),
               AccountFacts(
