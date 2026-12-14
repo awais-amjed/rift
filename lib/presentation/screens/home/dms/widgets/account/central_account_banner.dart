@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/constants.dart';
@@ -9,6 +6,7 @@ import '../../../../../common/squircle_avatar.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import 'widgets/account_facts.dart';
+import 'widgets/copy_handle_button.dart';
 
 /// Your own Rift account, at the top of the Friends page: the handle people
 /// type to add you, a Copy for it and a way to change it, and the facts
@@ -21,7 +19,7 @@ import 'widgets/account_facts.dart';
 ///
 /// The handle is the whole identity here: central keeps no display name, so
 /// nothing a stranger reads beside a request can pretend to be somebody else.
-class CentralAccountBanner extends StatefulWidget {
+class CentralAccountBanner extends StatelessWidget {
   /// Below this width the buttons go under the handle.
   static const double wideFrom = 480;
 
@@ -47,40 +45,15 @@ class CentralAccountBanner extends StatefulWidget {
   });
 
   @override
-  State<CentralAccountBanner> createState() => _CentralAccountBannerState();
-}
-
-class _CentralAccountBannerState extends State<CentralAccountBanner> {
-  bool _copied = false;
-  Timer? _clear;
-
-  @override
-  void dispose() {
-    _clear?.cancel();
-    super.dispose();
-  }
-
-  /// The bare handle, which is what anybody types to add you.
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.handle));
-    if (!mounted) return;
-    setState(() => _copied = true);
-    _clear?.cancel();
-    _clear = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = context.theme;
     final identity = Row(
       spacing: 14,
       children: [
-        SquircleAvatar(name: widget.handle, seed: widget.accountId, size: 48),
+        SquircleAvatar(name: handle, seed: accountId, size: 48),
         Expanded(
           child: Text(
-            '@${widget.handle}',
+            '@$handle',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppText.mnemonic.copyWith(color: theme.textPrimary),
@@ -101,21 +74,12 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
           final wide = constraints.maxWidth >= CentralAccountBanner.wideFrom;
           // The account's one job is being passed on, so its copy is the
           // accent button.
-          final copy = AppButton(
-            label: _copied ? 'Copied' : 'Copy handle',
-            icon: Icon(
-              _copied ? Icons.check_rounded : Icons.copy_rounded,
-              size: K.iconInline,
-              color: theme.onPrimary,
-            ),
-            expanded: !wide,
-            onPressed: _copy,
-          );
+          final copy = CopyHandleButton(handle: handle, expanded: !wide);
           final change = AppButton(
             label: 'Change handle',
             variant: AppButtonVariant.secondary,
             expanded: !wide,
-            onPressed: widget.onChangeHandle,
+            onPressed: onChangeHandle,
           );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,11 +105,7 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
                 ),
               ],
               Divider(height: 1, color: theme.borderPrimary),
-              AccountFacts(
-                since: widget.since,
-                remaining: widget.remaining,
-                quota: widget.quota,
-              ),
+              AccountFacts(since: since, remaining: remaining, quota: quota),
             ],
           );
         },

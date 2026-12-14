@@ -1,7 +1,3 @@
-import 'dart:async';
-
-import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/constants.dart';
@@ -9,6 +5,8 @@ import '../../../../../common/app_button.dart';
 import '../../../../../common/squircle_avatar.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
+import 'widgets/account_facts.dart';
+import 'widgets/copy_handle_button.dart';
 import 'widgets/messages_left.dart';
 
 /// Your own Rift account: the handle people type to add you, a way to copy
@@ -19,7 +17,7 @@ import 'widgets/messages_left.dart';
 /// handle is the whole identity: central
 /// keeps no display name, so nothing a stranger reads beside a request can
 /// pretend to be somebody else.
-class CentralAccountCard extends StatefulWidget {
+class CentralAccountCard extends StatelessWidget {
   final String handle;
 
   /// The account's id, which picks the avatar's colours, as it does for
@@ -47,36 +45,11 @@ class CentralAccountCard extends StatefulWidget {
   });
 
   @override
-  State<CentralAccountCard> createState() => _CentralAccountCardState();
-}
-
-class _CentralAccountCardState extends State<CentralAccountCard> {
-  bool _copied = false;
-  Timer? _clear;
-
-  @override
-  void dispose() {
-    _clear?.cancel();
-    super.dispose();
-  }
-
-  /// The bare handle, which is what anybody types to add you.
-  Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.handle));
-    if (!mounted) return;
-    setState(() => _copied = true);
-    _clear?.cancel();
-    _clear = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final since = widget.since;
-    final remaining = widget.remaining;
-    final quota = widget.quota;
+    final since = this.since;
+    final remaining = this.remaining;
+    final quota = this.quota;
     final quiet = AppText.secondary.copyWith(color: theme.textTertiary);
 
     return Column(
@@ -87,25 +60,18 @@ class _CentralAccountCardState extends State<CentralAccountCard> {
         Row(
           spacing: 12,
           children: [
-            SquircleAvatar(
-              name: widget.handle,
-              seed: widget.accountId,
-              size: 40,
-            ),
+            SquircleAvatar(name: handle, seed: accountId, size: 40),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
                   Text(
-                    '@${widget.handle}',
+                    '@$handle',
                     style: AppText.mnemonic.copyWith(color: theme.textPrimary),
                   ),
                   if (since != null)
-                    Text(
-                      'Rift account since ${DateFormat('MMM y').format(since)}',
-                      style: quiet,
-                    ),
+                    Text(AccountFacts.sinceLine(since), style: quiet),
                 ],
               ),
             ),
@@ -114,24 +80,13 @@ class _CentralAccountCardState extends State<CentralAccountCard> {
         Row(
           spacing: 8,
           children: [
-            Expanded(
-              child: AppButton(
-                label: _copied ? 'Copied' : 'Copy handle',
-                icon: Icon(
-                  _copied ? Icons.check_rounded : Icons.copy_rounded,
-                  size: K.iconInline,
-                  color: theme.onPrimary,
-                ),
-                expanded: true,
-                onPressed: _copy,
-              ),
-            ),
+            Expanded(child: CopyHandleButton(handle: handle, expanded: true)),
             Expanded(
               child: AppButton(
                 label: 'Change handle',
                 variant: AppButtonVariant.secondary,
                 expanded: true,
-                onPressed: widget.onChangeHandle,
+                onPressed: onChangeHandle,
               ),
             ),
           ],
@@ -142,14 +97,14 @@ class _CentralAccountCardState extends State<CentralAccountCard> {
           'Only people who type your handle exactly can add you.',
           style: quiet,
         ),
-        if (widget.onOpenSettings != null) ...[
+        if (onOpenSettings != null) ...[
           Divider(height: 1, color: theme.borderPrimary),
           Align(
             alignment: Alignment.centerLeft,
             child: InkWell(
               mouseCursor: WidgetStateMouseCursor.clickable,
               borderRadius: BorderRadius.circular(K.radiusRow),
-              onTap: widget.onOpenSettings,
+              onTap: onOpenSettings,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
                 child: Text(

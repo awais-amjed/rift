@@ -15,6 +15,11 @@ class AccountFacts extends StatelessWidget {
 
   const AccountFacts({super.key, this.since, this.remaining, this.quota});
 
+  /// How long the account has been there, in the words both the desktop's
+  /// box and the phone's sheet use.
+  static String sinceLine(DateTime since) =>
+      'Rift account since ${DateFormat('MMM y').format(since)}';
+
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
@@ -35,11 +40,7 @@ class AccountFacts extends StatelessWidget {
       runSpacing: 6,
       children: [
         if (since != null)
-          fact(
-            Icons.public,
-            'Rift account since ${DateFormat('MMM y').format(since)}',
-            tint: theme.accentBright,
-          ),
+          fact(Icons.public, sinceLine(since), tint: theme.accentBright),
         fact(
           Icons.lock_outline_rounded,
           'Only people who type your handle exactly can add you',
