@@ -27,6 +27,11 @@ enum DmChatStatus { closed, loading, ready, error }
 class CentralDmState extends Equatable {
   final CentralDmStatus status;
   final String? myHandle;
+
+  /// The account's id and when it was made, from its directory row: the
+  /// id picks your avatar's colours as everyone else sees them.
+  final String? myId;
+  final DateTime? mySince;
   final bool claiming;
 
   /// Conversations, newest activity first. Peer names are handles.
@@ -118,6 +123,8 @@ class CentralDmState extends Equatable {
   const CentralDmState({
     this.status = CentralDmStatus.signedOut,
     this.myHandle,
+    this.myId,
+    this.mySince,
     this.claiming = false,
     this.conversations = const [],
     this.conversationsLoading = false,
@@ -146,6 +153,8 @@ class CentralDmState extends Equatable {
   CentralDmState copyWith({
     CentralDmStatus? status,
     String? myHandle,
+    String? myId,
+    DateTime? mySince,
     bool? claiming,
     List<DmConversation>? conversations,
     bool? conversationsLoading,
@@ -176,6 +185,8 @@ class CentralDmState extends Equatable {
     return CentralDmState(
       status: status ?? this.status,
       myHandle: myHandle ?? this.myHandle,
+      myId: myId ?? this.myId,
+      mySince: mySince ?? this.mySince,
       claiming: claiming ?? this.claiming,
       conversations: conversations ?? this.conversations,
       conversationsLoading: conversationsLoading ?? this.conversationsLoading,
@@ -281,6 +292,8 @@ class CentralDmState extends Equatable {
   List<Object?> get props => [
     status,
     myHandle,
+    myId,
+    mySince,
     claiming,
     conversations,
     conversationsLoading,

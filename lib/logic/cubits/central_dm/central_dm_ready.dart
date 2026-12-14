@@ -219,7 +219,14 @@ mixin _CentralDmReadyMixin
     emit(state.copyWith(claiming: false));
     final seed = _vaultCubit.state.masterSeed;
     if (seed == null) return false;
-    await _activateProfile(normalized, seed: seed);
+    // Read back for its id and age; the keys in it are the ones just written.
+    final row = await _repo.getMyProfile();
+    if (isClosed) return false;
+    await _activateProfile(
+      normalized,
+      seed: seed,
+      published: row.data as Map<String, dynamic>?,
+    );
     return true;
   }
 
@@ -323,7 +330,14 @@ mixin _CentralDmReadyMixin
       onPinChanged: _onPinChanged,
       onStatus: _onIncomingStatus,
     );
-    emit(state.copyWith(status: CentralDmStatus.ready, myHandle: handle));
+    emit(
+      state.copyWith(
+        status: CentralDmStatus.ready,
+        myHandle: handle,
+        myId: published?['id'] as String?,
+        mySince: DateTime.tryParse(published?['created_at'] as String? ?? ''),
+      ),
+    );
     // All three at once. The graph used to go first, because it decided
     // whether a row was a conversation or a request; each row carries its
     // own state now, so nothing waits on it.

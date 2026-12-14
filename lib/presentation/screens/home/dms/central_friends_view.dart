@@ -8,6 +8,8 @@ import '../../../../logic/cubits/central_dm/central_dm_cubit.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../pane_toggles/show_sidebar_button.dart';
+import 'widgets/account/central_account_card.dart';
+import 'widgets/change_handle_dialog.dart';
 import 'widgets/friends/add_friend_field.dart';
 import 'widgets/friends/friends_list.dart';
 import 'widgets/friends/friends_tab_bar.dart';
@@ -50,13 +52,26 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
   @override
   Widget build(BuildContext context) {
     final themeState = context.theme;
-    final counts = context.watch<CentralDmCubit>().state.friends;
+    final state = context.watch<CentralDmCubit>().state;
+    final counts = state.friends;
+    final handle = state.myHandle;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (handle != null) ...[
+            CentralAccountCard(
+              handle: handle,
+              accountId: state.myId,
+              since: state.mySince,
+              remaining: state.remaining,
+              quota: state.quota,
+              onChangeHandle: () => showChangeHandle(context, handle),
+            ),
+            const SizedBox(height: 18),
+          ],
           Row(
             children: [
               // Home's conversation list is the sidebar, so with it hidden
