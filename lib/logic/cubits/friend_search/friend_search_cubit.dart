@@ -45,7 +45,15 @@ class FriendSearchCubit extends Cubit<FriendSearchState> {
       emit(const FriendSearchState());
       return;
     }
-    emit(FriendSearchState(query: query, status: FriendSearchStatus.loading));
+    // The last answer stays up until this one lands: a list that blanked to
+    // a spinner on every pause in typing would flicker under the reader.
+    emit(
+      FriendSearchState(
+        query: query,
+        status: FriendSearchStatus.loading,
+        results: state.results,
+      ),
+    );
     _debounce = Timer(pause, () => unawaited(_ask(query)));
   }
 

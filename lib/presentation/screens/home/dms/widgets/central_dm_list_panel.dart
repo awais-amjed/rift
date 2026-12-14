@@ -1,21 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../logic/cubits/central_dm/central_dm_cubit.dart';
-import '../../../../../logic/cubits/theme/theme_cubit.dart';
+import '../../../../../logic/cubits/friend_search/friend_search_cubit.dart';
 import '../../../../common/app_button.dart';
 import '../../../../common/hint_card.dart';
+import '../../../../common/search_field/search_pill.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../routing/app_routes.dart';
-import '../../../../theme/app_text.dart';
-import '../../../../theme/theme_context.dart';
 import '../../../settings/widgets/settings_tab.dart';
+import '../open_central_conversation.dart';
+import 'account/central_account_bar.dart';
 import 'central_conversation_list.dart';
 import 'central_handle_panel.dart';
-import 'central_identity_line.dart';
-import 'change_handle_dialog.dart';
+import 'friend_search/friend_hit_row.dart';
+import 'friend_search/friend_search_results.dart';
+import 'friend_search/friend_search_scope.dart';
 import 'friends_nav_row.dart';
+import 'rift_dms_header.dart';
 
 /// The central-DM column, in the sidebar where a server's channels would be.
 ///
@@ -24,78 +29,104 @@ import 'friends_nav_row.dart';
 /// exactly as a channel's chat does. Nesting a second list-and-detail pair
 /// inside the content panel made central DMs look like a tool the app had
 /// opened rather than one of the two places you can be.
-class CentralDmListPanel extends StatelessWidget {
+///
+/// From the top: what the tier is ([RiftDmsHeader]), a search over your own
+/// friends, the Friends row, your conversations, and your account at the
+/// foot ([CentralAccountBar]). While the search holds a question, its answer
+/// takes the place of the Friends row and the conversations. A phone draws
+/// the same column without the header and the bar: its switcher header
+/// names the tier and carries an account button.
+class CentralDmListPanel extends StatefulWidget {
   const CentralDmListPanel({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final themeState = context.theme;
-    final state = context.watch<CentralDmCubit>().state;
-    final ready = state.status == CentralDmStatus.ready;
+  State<CentralDmListPanel> createState() => _CentralDmListPanelState();
+}
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // On a phone the switcher header above already carries who you are on
-        // central, so the list starts straight at its rows.
-        if (!context.layoutMode.isCompact)
-          _buildHeader(context, themeState, state),
-        if (state.status == CentralDmStatus.needsHandle || state.claiming)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 2, 12, 10),
-            child: CentralHandlePanel(),
-          ),
-        if (ready)
-          Padding(
-            // On a phone the row comes straight after the header's rule, and
-            // without a gap it sat against it.
-            padding: EdgeInsets.fromLTRB(
-              8,
-              context.layoutMode.isCompact ? 10 : 0,
-              8,
-              0,
-            ),
-            child: const FriendsNavRow(),
-          ),
-        Expanded(child: _buildList(state, ready)),
-      ],
-    );
+class _CentralDmListPanelState extends State<CentralDmListPanel> {
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
   }
 
-  /// Who you are on central. No bottom border — it opens the column the way a
-  /// server header does, rather than being a bar bolted across the top of it.
-  ///
-  /// Nothing to press here, and nothing to type into either. There used to be
-  /// a handle search under it, which turned out to be a browsable index of
-  /// everyone who had ever signed up; adding somebody now means knowing their
-  /// handle and going to Friends, which is the row directly below.
-  Widget _buildHeader(
-    BuildContext context,
-    ThemeState themeState,
-    CentralDmState state,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 12, 12),
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<CentralDmCubit>().state;
+    final ready = state.status == CentralDmStatus.ready;
+    final compact = context.layoutMode.isCompact;
+
+    return FriendSearchScope(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Direct messages',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppText.panelTitle.copyWith(color: themeState.textPrimary),
+          if (!compact) const RiftDmsHeader(),
+          if (state.status == CentralDmStatus.needsHandle || state.claiming)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 2, 12, 10),
+              child: CentralHandlePanel(),
+            ),
+          if (ready)
+            Padding(
+              padding: EdgeInsets.fromLTRB(8, compact ? 10 : 0, 8, 6),
+              child: Builder(
+                builder: (context) => SearchPill(
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  hint: 'Find a friend or chat',
+                  onChanged: context.read<FriendSearchCubit>().search,
+                  onClear: () => _clearSearch(context),
+                ),
+              ),
+            ),
+          Expanded(
+            child: BlocSelector<FriendSearchCubit, FriendSearchState, bool>(
+              selector: (s) => s.searching,
+              builder: (context, searching) => ready && searching
+                  ? _results(context)
+                  : _browse(state, ready),
+            ),
           ),
-          const SizedBox(height: 1),
-          CentralIdentityLine(
-            handle: state.myHandle,
-            signedIn: state.status != CentralDmStatus.signedOut,
-            onChangeHandle: () => showChangeHandle(context, state.myHandle!),
-          ),
+          if (ready && !compact) const CentralAccountBar(),
         ],
       ),
     );
   }
+
+  void _clearSearch(BuildContext context) {
+    _search.clear();
+    context.read<FriendSearchCubit>().search('');
+  }
+
+  /// Friends matching the search. Opening one puts the column back as it
+  /// was, with that conversation in it.
+  Widget _results(BuildContext context) => FriendSearchResults(
+    heading: 'Friends',
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+    row: (context, friend) => FriendHitRow(
+      friend: friend,
+      onTap: () {
+        unawaited(openCentralConversation(context, friend.toConversation()));
+        _clearSearch(context);
+      },
+    ),
+  );
+
+  Widget _browse(CentralDmState state, bool ready) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (ready)
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8),
+          child: FriendsNavRow(),
+        ),
+      Expanded(child: _buildList(state, ready)),
+    ],
+  );
 
   Widget _buildList(CentralDmState state, bool ready) {
     if (state.status == CentralDmStatus.signedOut) {
@@ -127,6 +158,8 @@ class CentralDmListPanel extends StatelessWidget {
       );
     }
     if (!ready) return const SizedBox.shrink();
-    return const CentralConversationList();
+    // The + beside Conversations: a new message is to a friend, and the
+    // search is where you find one.
+    return CentralConversationList(onNewMessage: _searchFocus.requestFocus);
   }
 }

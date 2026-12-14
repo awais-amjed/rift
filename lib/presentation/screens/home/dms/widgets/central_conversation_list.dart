@@ -44,7 +44,10 @@ import 'friends/friend_menu_item.dart';
 /// eagerly did that work for conversations nobody had scrolled to — on a list
 /// whose whole point is that it has no upper bound.
 class CentralConversationList extends StatelessWidget {
-  const CentralConversationList({super.key});
+  /// The + beside the heading. Null leaves it out.
+  final VoidCallback? onNewMessage;
+
+  const CentralConversationList({super.key, this.onNewMessage});
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +73,13 @@ class CentralConversationList extends StatelessWidget {
           itemCount:
               conversations.length + (state.hasMoreConversations ? 3 : 2),
           itemBuilder: (context, index) {
-            if (index == 0) return const SectionHeader(label: 'Conversations');
+            if (index == 0) {
+              return SectionHeader(
+                label: 'Conversations',
+                onAdd: onNewMessage,
+                addTooltip: 'New message',
+              );
+            }
 
             final at = index - 1;
             if (at < conversations.length) {

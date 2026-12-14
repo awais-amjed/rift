@@ -25,8 +25,9 @@ class _MemoryStorage implements Storage {
   Future<void> close() async {}
 }
 
-/// Your own Rift account, at the top of the Friends page: the handle people
-/// type to add you, easy to copy or pass on, and the few facts central keeps.
+/// Your own Rift account, opened from the foot of the Rift DMs column or a
+/// phone's account button: the handle people type to add you, easy to pass
+/// on or change, and the few facts central keeps.
 void main() {
   setUpAll(() => HydratedBloc.storage = _MemoryStorage());
 
@@ -34,12 +35,13 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    double width = 800,
+    double width = CentralAccountCard.width,
     double textScale = 1,
     DateTime? since,
     int? remaining,
     int? quota,
     VoidCallback? onChangeHandle,
+    VoidCallback? onOpenSettings,
   }) async {
     copied = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -69,6 +71,7 @@ void main() {
                     remaining: remaining,
                     quota: quota,
                     onChangeHandle: onChangeHandle ?? () {},
+                    onOpenSettings: onOpenSettings,
                   ),
                 ),
               ),
@@ -83,20 +86,9 @@ void main() {
     await pump(tester);
     expect(find.text('@nova_7'), findsOneWidget);
     expect(
-      find.text('Only people who type your handle exactly can add you'),
+      find.text('Only people who type your handle exactly can add you.'),
       findsOneWidget,
     );
-  });
-
-  testWidgets('Copy puts the bare handle on the clipboard', (tester) async {
-    await pump(tester);
-    await tester.tap(find.text('Copy'));
-    await tester.pump();
-    expect(copied, ['nova_7']);
-    expect(find.text('Copied'), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 3));
-    expect(find.text('Copy'), findsOneWidget);
   });
 
   testWidgets('Share my handle copies a line to send someone', (tester) async {
@@ -106,6 +98,7 @@ void main() {
     expect(copied, ['Add me on Rift: @nova_7']);
     expect(find.text('Copied'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Share my handle'), findsOneWidget);
   });
 
   testWidgets('Change handle asks for it', (tester) async {
@@ -127,18 +120,23 @@ void main() {
 
   testWidgets('shows the day\'s messages left, once known', (tester) async {
     await pump(tester);
-    expect(find.textContaining('messages left today'), findsNothing);
+    expect(find.text('Messages left today'), findsNothing);
 
     await pump(tester, remaining: 186, quota: 200);
-    expect(find.text('186 of 200 messages left today'), findsOneWidget);
+    expect(find.text('Messages left today'), findsOneWidget);
+    expect(find.text('186 of 200'), findsOneWidget);
   });
 
-  testWidgets('on a phone the buttons go under the handle', (tester) async {
-    await pump(tester, width: 320, since: DateTime(2026, 10, 3));
-    expect(tester.takeException(), isNull);
-    final handle = tester.getBottomLeft(find.text('@nova_7'));
-    final share = tester.getTopLeft(find.text('Share my handle'));
-    expect(share.dy, greaterThan(handle.dy));
+  testWidgets('the settings link is there only when it leads somewhere', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Account & backup settings'), findsNothing);
+
+    var opened = 0;
+    await pump(tester, onOpenSettings: () => opened++);
+    await tester.tap(find.text('Account & backup settings'));
+    expect(opened, 1);
   });
 
   testWidgets('fits a phone at twice the text size', (tester) async {

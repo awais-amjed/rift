@@ -358,9 +358,11 @@ Same Design-1 crypto in both; different hosts, different policies. Central is a
 has to stay flat. People meet there and move real conversations to a server they
 share.
 
-On screen the central tier is "Direct messages", under the rail's Home, and a
+On screen the central tier is "Rift DMs", under the rail's Home, and a
 server's tier is that server's **Inbox**, a button above its channels: one name
-each, so the two are never confused.
+each, so the two are never confused. Its column searches your own friends only
+(central's `search_friends`, never anybody else's account), and your account
+sits at its foot.
 
 |               | Central DMs                            | Server DMs                                     |
 |---------------|----------------------------------------|------------------------------------------------|
