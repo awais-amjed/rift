@@ -325,7 +325,9 @@ native/call_clip/     # C++ linked in with it: a tap on what the call plays (lib
   Paste can attach more than text, as in the composer. `test/text_field_menu_test.dart` fails on
   one that forgets.
 - **Shared UI to reuse before hand-rolling:** `AppPanel` (a floating panel), `CanvasBackdrop`
-  (the lit ground), `NavRow` (any navigable sidebar row), `SquircleAvatar` (the
+  (the lit ground), `NavRow` (any navigable sidebar row),
+  `NavButton` (a sidebar button to a place, with a line under its name: a server's Inbox,
+  Rift DMs' Friends), `SquircleAvatar` (the
   initial alone: it takes no picture) / `UserAvatar` (a person's picture, by its storage path)
   / `ServerIcon` (a server's picture),
   `RoundedPicture` (an avatar or icon picture, its corners cut into its pixels and drawn as a

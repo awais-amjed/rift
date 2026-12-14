@@ -153,8 +153,8 @@ void main() {
   testWidgets('a page that fits the screen still asks for the next one', (
     tester,
   ) async {
-    // Two to a line, thirty friends fit a tall window with nothing to
-    // scroll, and the next page waited on a scroll that never came: the
+    // A first page can fit a tall window with nothing to scroll, and the
+    // next page waited on a scroll that never came: the
     // dots spun under the list for good.
     await pump(
       tester,

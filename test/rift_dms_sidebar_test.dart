@@ -135,8 +135,8 @@ class _Paging extends CentralDmRepository {
   }
 }
 
-/// The Rift DMs column: what it is called, finding a friend to message, and
-/// your own account at its foot. It replaced a header that said "Direct
+/// The Rift DMs column: what it is called, and finding a friend or a chat.
+/// It replaced a header that said "Direct
 /// messages" over a handle with a pencil, and a column that could add a
 /// friend but not find one you already had.
 void main() {

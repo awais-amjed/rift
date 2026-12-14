@@ -90,17 +90,6 @@ class ParticipantContextMenu extends StatelessWidget {
     );
   }
 
-  /// Open the friends page with the add-friend field prefilled with this
-  /// member's name.
-  ///
-  /// It can only ever be a *guess*: a central account is a separate identity
-  /// from a server membership and nothing links the two, so their server name
-  /// is a suggestion at their handle rather than a lookup. It arrives selected
-  /// so that typing over it is one keystroke.
-  ///
-  /// It used to seed a search, and picking a name from the results messaged
-  /// them. There is no messaging a stranger on central now — the most this can
-  /// do is offer to ask.
   @override
   Widget build(BuildContext context) {
     final themeState = context.theme;

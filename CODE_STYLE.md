@@ -197,6 +197,8 @@ Before hand-rolling chrome, check `presentation/common/`:
 | A settings heading / toggle | `SectionTitle`, `SettingToggleRow` |
 | An onboarding-style hero | `FeatureHeader` |
 | A prose field with a length limit | `AppTextField(maxLines:, maxLength:)` — the counter is already themed |
+| A paged list's end | `ListLoadingFooter(onShown:)` while there is more (it asks on every layout, so the load must be a no-op while one is out), `LoadMoreRetry` once a page failed |
+| A sidebar button to a place, with a line on what is there | `NavButton` (a server's Inbox, Rift DMs' Friends) |
 | A pick-one row of chips | `SelectableSurface` (see `ChipSelector`, `TagFilterBar`) — it sets its own colours, so pass size and weight only |
 
 Nothing hand-rolls dialog chrome: a body that scrolls internally goes in

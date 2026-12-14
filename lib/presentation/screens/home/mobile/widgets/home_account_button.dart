@@ -9,8 +9,8 @@ import '../../../../common/squircle_avatar.dart';
 import '../../dms/widgets/account/show_central_account.dart';
 
 /// Your Rift account on a phone's Rift DMs: your avatar at the end of the
-/// top bar, opening the account as a sheet. A desktop opens it from the
-/// column's title instead (`RiftDmsHeader`).
+/// top bar, opening the account as a sheet. A desktop has it at the top of
+/// the Friends page instead (`MyAccountBanner`).
 class HomeAccountButton extends StatelessWidget {
   const HomeAccountButton({super.key});
 
