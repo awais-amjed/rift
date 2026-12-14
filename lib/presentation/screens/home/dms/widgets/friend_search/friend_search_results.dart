@@ -13,7 +13,7 @@ import '../../../../../theme/theme_context.dart';
 import '../../../channels/channel_list/widgets/section_header.dart';
 
 /// The friends that match what is typed into the nearest [FriendSearchCubit]'s
-/// field, drawn by [row], paging as they are scrolled.
+/// field, drawn by [rows], paging as they are scrolled.
 ///
 /// Each place that searches draws its own row — a compact one in the
 /// sidebar, a full one on the friends page — and both say the same thing
@@ -24,7 +24,8 @@ class FriendSearchResults extends StatelessWidget {
       'None of your friends is called that. To add someone new, use '
       'Add friend.';
 
-  final Widget Function(BuildContext context, Friend friend) row;
+  /// The lines for the friends found so far — one each, or two to a line.
+  final List<Widget> Function(BuildContext context, List<Friend> friends) rows;
 
   /// A heading over the rows, for a list that sits among others.
   final String? heading;
@@ -33,7 +34,7 @@ class FriendSearchResults extends StatelessWidget {
 
   const FriendSearchResults({
     super.key,
-    required this.row,
+    required this.rows,
     this.heading,
     this.padding = EdgeInsets.zero,
   });
@@ -53,10 +54,10 @@ class FriendSearchResults extends StatelessWidget {
       return const LoadingBlock(padding: EdgeInsets.only(top: 16));
     }
 
-    final rows = <Widget>[
+    final lines = <Widget>[
       if (heading != null) SectionHeader(label: heading!),
       if (results.isEmpty) _line(context, noMatch),
-      for (final friend in results.items) row(context, friend),
+      ...rows(context, results.items),
       if (results.hasMore) const ListLoadingFooter(),
     ];
     return NotificationListener<ScrollNotification>(
@@ -70,8 +71,8 @@ class FriendSearchResults extends StatelessWidget {
         builder: (_, scroll, lane) => ListView.builder(
           controller: scroll,
           padding: ScrollLane.pad(padding, lane),
-          itemCount: rows.length,
-          itemBuilder: (_, index) => rows[index],
+          itemCount: lines.length,
+          itemBuilder: (_, index) => lines[index],
         ),
       ),
     );

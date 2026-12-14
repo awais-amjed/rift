@@ -107,13 +107,18 @@ class _CentralDmListPanelState extends State<CentralDmListPanel> {
   Widget _results(BuildContext context) => FriendSearchResults(
     heading: 'Friends',
     padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-    row: (context, friend) => FriendHitRow(
-      friend: friend,
-      onTap: () {
-        unawaited(openCentralConversation(context, friend.toConversation()));
-        _clearSearch(context);
-      },
-    ),
+    rows: (context, friends) => [
+      for (final friend in friends)
+        FriendHitRow(
+          friend: friend,
+          onTap: () {
+            unawaited(
+              openCentralConversation(context, friend.toConversation()),
+            );
+            _clearSearch(context);
+          },
+        ),
+    ],
   );
 
   Widget _browse(CentralDmState state, bool ready) => Column(

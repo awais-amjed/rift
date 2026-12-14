@@ -12,8 +12,8 @@ enum FriendsTab {
   blocked;
 
   String get label => switch (this) {
-    FriendsTab.friends => 'Friends',
-    FriendsTab.pending => 'Pending',
+    FriendsTab.friends => 'All',
+    FriendsTab.pending => 'Requests',
     FriendsTab.blocked => 'Blocked',
   };
 
@@ -32,6 +32,9 @@ enum FriendsTab {
 /// these and no underline to animate, and the app's other segmented controls
 /// are pills. The count rides *inside* the pill, so "Pending 2" is one thing
 /// to read rather than a label with a badge parked beside it.
+///
+/// It sits beside the page's title on a wide page and under it on a narrow
+/// one, so it takes only the width its pills need.
 class FriendsTabBar extends StatelessWidget {
   final FriendsTab current;
   final ValueChanged<FriendsTab> onChanged;
@@ -50,6 +53,7 @@ class FriendsTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
         for (final tab in FriendsTab.values)

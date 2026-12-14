@@ -38,7 +38,8 @@ class _Central extends CentralDmRepository {
     final q = query.trim().replaceFirst(RegExp(r'^@'), '').toLowerCase();
     final hits = [
       for (final handle in friends..sort())
-        if (handle.contains(q) && (after == null || handle.compareTo(after) > 0))
+        if (handle.contains(q) &&
+            (after == null || handle.compareTo(after) > 0))
           handle,
     ];
     return APIResponse.success(

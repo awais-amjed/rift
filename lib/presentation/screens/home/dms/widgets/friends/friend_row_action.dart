@@ -10,9 +10,21 @@ import 'package:material_ui/material_ui.dart';
 class FriendRowAction {
   final IconData icon;
 
-  /// What the button says on hover. There is no room for labels on the row,
-  /// so this is the only place the action is named — it is not optional.
+  /// What the action is called: the hover text of an icon button, and the
+  /// item's name in a menu or on a profile.
   final String tooltip;
+
+  /// Words to draw on the friends page's row instead of an icon. The few
+  /// actions a row is for (Accept, Decline, Cancel request, Unblock) say what
+  /// they do; a row of round icons asked people to hover each one to find out.
+  final String? label;
+
+  /// The one action a row is for, drawn in the accent: Accept.
+  final bool isPrimary;
+
+  /// Kept behind the row's ⋯ rather than on it: what ends a friendship is
+  /// not something to leave a click away beside Message.
+  final bool inMore;
 
   final VoidCallback onTap;
 
@@ -25,5 +37,8 @@ class FriendRowAction {
     required this.tooltip,
     required this.onTap,
     this.isDangerous = false,
+    this.label,
+    this.isPrimary = false,
+    this.inMore = false,
   });
 }

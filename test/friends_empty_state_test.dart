@@ -98,7 +98,7 @@ void main() {
   ) async {
     for (final (tab, title) in const [
       (FriendsTab.friends, 'No friends yet'),
-      (FriendsTab.pending, 'Nothing pending'),
+      (FriendsTab.pending, 'No requests'),
       (FriendsTab.blocked, 'Nobody blocked'),
     ]) {
       await pump(tester, tab, empty);
@@ -125,7 +125,7 @@ void main() {
     // The other two tabs are still empty, and read the graph independently —
     // a friend is not a pending request.
     await pump(tester, FriendsTab.pending, graph);
-    expect(find.text('Nothing pending'), findsOneWidget);
+    expect(find.text('No requests'), findsOneWidget);
   });
 
   testWidgets('half a pending tab is not an empty one', (tester) async {
@@ -140,6 +140,6 @@ void main() {
 
     await pump(tester, FriendsTab.pending, graph);
     expect(find.byType(EmptyState), findsNothing);
-    expect(find.text('WAITING FOR THEM'), findsOneWidget);
+    expect(find.text('SENT BY YOU'), findsOneWidget);
   });
 }

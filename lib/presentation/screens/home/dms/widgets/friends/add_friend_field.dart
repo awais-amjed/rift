@@ -27,7 +27,10 @@ import '../../../../../theme/theme_context.dart';
 /// makes the request a thing you decided to do. Enter does it too, because a
 /// field you have finished typing into is a decision as well.
 class AddFriendField extends StatefulWidget {
-  const AddFriendField({super.key});
+  /// Takes the caret when it appears: it is opened by Add friend, to type in.
+  final bool autofocus;
+
+  const AddFriendField({super.key, this.autofocus = false});
 
   @override
   State<AddFriendField> createState() => _AddFriendFieldState();
@@ -66,6 +69,7 @@ class _AddFriendFieldState extends State<AddFriendField> {
     final field = AppTextField(
       controller: _controller,
       focusNode: _focusNode,
+      autofocus: widget.autofocus,
       hint: 'Enter a handle, e.g. river_stone',
       enabled: !_sending,
       // The shape the column already enforces, applied while typing: a
@@ -108,8 +112,8 @@ class _AddFriendFieldState extends State<AddFriendField> {
           ),
         const SizedBox(height: 7),
         Text(
-          'Handles are exact. Nobody can be found by searching, and nobody '
-          'can message you before you accept.',
+          'Type their handle exactly. Rift never lists or suggests people, '
+          'and nobody can message you until you accept.',
           style: AppText.secondary.copyWith(color: themeState.textTertiary),
         ),
       ],

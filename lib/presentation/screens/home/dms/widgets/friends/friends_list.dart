@@ -75,51 +75,100 @@ class FriendsList extends StatelessWidget {
 
   /// One heading per non-empty bucket, then its rows. A single-bucket tab
   /// carries no heading: a label over the only list on screen names nothing.
+  /// A wide page lays friends out two to a line, as there is little on each.
   Widget _list(BuildContext context, List<Paged<Friend>> pages) {
-    final rows = <Widget>[];
-    for (var i = 0; i < pages.length; i++) {
-      if (pages[i].isEmpty) continue;
-      if (pages.length > 1) {
-        rows.add(SectionHeader(label: _headingFor(_buckets[i])));
-      }
-      rows.addAll([for (final friend in pages[i].items) _row(context, friend)]);
-    }
-    if (pages.any((page) => page.hasMore)) rows.add(const ListLoadingFooter());
+    final counts = context.read<CentralDmCubit>().state.friends;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final rows = <Widget>[];
+        for (var i = 0; i < pages.length; i++) {
+          if (pages[i].isEmpty) continue;
+          if (pages.length > 1) {
+            // The count from `friend_counts`, as the tab's is, since the
+            // page holds only what has been scrolled to. Left off until it
+            // has been read rather than saying nobody is there.
+            final bucket = _buckets[i];
+            final count = counts.countOf(bucket);
+            rows.add(
+              SectionHeader(
+                label: count > 0
+                    ? '${_headingFor(bucket)} · $count'
+                    : _headingFor(bucket),
+              ),
+            );
+          }
+          final friends = [
+            for (final friend in pages[i].items) rowFor(context, friend),
+          ];
+          rows.addAll(
+            tab == FriendsTab.friends
+                ? pairUp(friends, constraints.maxWidth)
+                : friends,
+          );
+        }
+        if (pages.any((page) => page.hasMore)) {
+          rows.add(const ListLoadingFooter());
+        }
 
-    return ScrollLane(
-      builder: (_, scroll, lane) => ListView.builder(
-        controller: scroll,
-        padding: ScrollLane.pad(
-          const EdgeInsets.only(top: 6, bottom: 24),
-          lane,
-        ),
-        itemCount: rows.length,
-        itemBuilder: (context, index) => rows[index],
-      ),
+        return ScrollLane(
+          builder: (_, scroll, lane) => ListView.builder(
+            controller: scroll,
+            padding: ScrollLane.pad(
+              const EdgeInsets.only(top: 6, bottom: 24),
+              lane,
+            ),
+            itemCount: rows.length,
+            itemBuilder: (context, index) => rows[index],
+          ),
+        );
+      },
     );
   }
 
+  /// Wider than this, friends go two to a line.
+  static const double pairsFrom = 640;
+
+  /// [rows] two to a line once [width] allows it.
+  static List<Widget> pairUp(List<Widget> rows, double width) {
+    if (width < pairsFrom) return rows;
+    return [
+      for (var i = 0; i < rows.length; i += 2)
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(child: rows[i]),
+            Expanded(
+              child: i + 1 < rows.length ? rows[i + 1] : const SizedBox(),
+            ),
+          ],
+        ),
+    ];
+  }
+
   String _headingFor(FriendBucket bucket) => switch (bucket) {
-    FriendBucket.incoming => 'Wants to be friends',
-    FriendBucket.outgoing => 'Waiting for them',
+    FriendBucket.incoming => 'Waiting for you',
+    FriendBucket.outgoing => 'Sent by you',
     FriendBucket.friends => 'Friends',
     FriendBucket.blocked => 'Blocked',
   };
 
-  Widget _row(BuildContext context, Friend friend) {
+  /// One person's row, the same on the tab and in the search over it.
+  static Widget rowFor(BuildContext context, Friend friend) {
+    // Somebody you have blocked leads nowhere. Everyone else does, an
+    // unanswered request included: there is nothing new to read there, but
+    // an older conversation with the same person might be worth re-reading
+    // before deciding.
+    final open = friend.state == FriendshipState.blocked
+        ? null
+        : () => openCentralConversation(context, friend.toConversation());
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: FriendRow(
         friend: friend,
         note: FriendActions.noteFor(friend.state),
         actions: FriendActions.forFriend(context, friend),
-        // Somebody you have blocked leads nowhere. Everyone else does, an
-        // unanswered request included: there is nothing new to read there, but
-        // an older conversation with the same person might be worth re-reading
-        // before deciding.
-        onTap: friend.state == FriendshipState.blocked
-            ? null
-            : () => openCentralConversation(context, friend.toConversation()),
+        onTap: open,
+        onMessage: friend.state == FriendshipState.friends ? open : null,
         onOpenProfile: () =>
             unawaited(showCentralProfile(context, friend: friend)),
       ),
@@ -135,12 +184,12 @@ class FriendsList extends StatelessWidget {
       icon: Icons.person_add_alt_1_rounded,
       title: 'No friends yet',
       message:
-          'Add someone by typing their full handle above. They have to accept '
+          'Press Add friend and type their full handle. They have to accept '
           'before either of you can send anything.',
     ),
     FriendsTab.pending => const EmptyState(
       icon: Icons.hourglass_empty_rounded,
-      title: 'Nothing pending',
+      title: 'No requests',
       message:
           'Requests waiting on you, and the ones you are waiting on, both '
           'show up here.',

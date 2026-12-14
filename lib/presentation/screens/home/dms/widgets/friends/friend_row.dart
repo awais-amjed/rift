@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../data/classes/friend.dart';
 import '../../../../../../data/constants.dart';
+import '../../../../../common/app_button.dart';
 import '../../../../../common/squircle_avatar.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import 'friend_action_button.dart';
+import 'friend_more_button.dart';
 import 'friend_row_action.dart';
 
 /// One person in the friends page: who they are, where things stand, and what
@@ -27,6 +29,10 @@ class FriendRow extends StatelessWidget {
   /// cannot type at somebody you have blocked.
   final VoidCallback? onTap;
 
+  /// A Message button on the row, for a friend: the row opens the chat too,
+  /// but a row of words with no button read as a list to look at.
+  final VoidCallback? onMessage;
+
   /// Opens their profile — from the picture, not the row.
   ///
   /// The row already means "talk to them", which is the thing people came to
@@ -42,6 +48,7 @@ class FriendRow extends StatelessWidget {
     this.note,
     this.actions = const [],
     this.onTap,
+    this.onMessage,
     this.onOpenProfile,
   });
 
@@ -57,6 +64,34 @@ class FriendRow extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(onTap: open, child: avatar),
     );
+  }
+
+  /// Message first, then each action in words where it has some, an icon
+  /// where it has not, and the ⋯ for the rest.
+  List<Widget> _trailing(BuildContext context) {
+    final onMessage = this.onMessage;
+    final more = [
+      for (final a in actions)
+        if (a.inMore) a,
+    ];
+    Widget button(String label, VoidCallback onTap, {bool primary = false}) =>
+        AppButton(
+          label: label,
+          height: K.compactControlHeight,
+          variant: primary
+              ? AppButtonVariant.primary
+              : AppButtonVariant.secondary,
+          onPressed: onTap,
+        );
+    return [
+      if (onMessage != null) button('Message', onMessage),
+      for (final action in actions)
+        if (!action.inMore)
+          action.label == null
+              ? FriendActionButton(action: action)
+              : button(action.label!, action.onTap, primary: action.isPrimary),
+      if (more.isNotEmpty) FriendMoreButton(actions: more),
+    ];
   }
 
   @override
@@ -75,9 +110,10 @@ class FriendRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Row(
-            spacing: 11,
+            spacing: 8,
             children: [
               _avatar(),
+              const SizedBox(width: 3),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -103,7 +139,7 @@ class FriendRow extends StatelessWidget {
                   ],
                 ),
               ),
-              for (final action in actions) FriendActionButton(action: action),
+              ..._trailing(context),
             ],
           ),
         ),

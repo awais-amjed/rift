@@ -42,11 +42,14 @@ class FriendActions {
           FriendRowAction(
             icon: Icons.check_rounded,
             tooltip: 'Accept',
+            label: 'Accept',
+            isPrimary: true,
             onTap: () => cubit.acceptRequest(friend.id),
           ),
           FriendRowAction(
             icon: Icons.close_rounded,
             tooltip: 'Decline',
+            label: 'Decline',
             isDangerous: true,
             onTap: () => cubit.declineRequest(friend.id),
           ),
@@ -54,6 +57,7 @@ class FriendActions {
             icon: Icons.block_rounded,
             tooltip: 'Block',
             isDangerous: true,
+            inMore: true,
             onTap: () => confirmBlock(context, friend),
           ),
         ];
@@ -62,7 +66,8 @@ class FriendActions {
         return [
           FriendRowAction(
             icon: Icons.undo_rounded,
-            tooltip: 'Withdraw request',
+            tooltip: 'Cancel request',
+            label: 'Cancel request',
             onTap: () => cubit.removeFriend(friend.id),
           ),
         ];
@@ -73,6 +78,7 @@ class FriendActions {
             icon: Icons.person_remove_outlined,
             tooltip: 'Remove friend',
             isDangerous: true,
+            inMore: true,
             onTap: () => _confirmThen(
               context: context,
               title: 'Remove $handle?',
@@ -88,6 +94,7 @@ class FriendActions {
             icon: Icons.block_rounded,
             tooltip: 'Block',
             isDangerous: true,
+            inMore: true,
             onTap: () => confirmBlock(context, friend),
           ),
         ];
@@ -97,6 +104,7 @@ class FriendActions {
           FriendRowAction(
             icon: Icons.lock_open_rounded,
             tooltip: 'Unblock',
+            label: 'Unblock',
             onTap: () => cubit.unblockPeer(friend.id),
           ),
         ];

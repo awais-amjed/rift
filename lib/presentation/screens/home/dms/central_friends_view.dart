@@ -4,29 +4,42 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/classes/friend_buckets.dart';
+import '../../../../data/constants.dart';
 import '../../../../logic/cubits/central_dm/central_dm_cubit.dart';
+import '../../../../logic/cubits/friend_search/friend_search_cubit.dart';
+import '../../../common/app_button.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../pane_toggles/show_sidebar_button.dart';
-import 'widgets/friends/add_friend_field.dart';
+import 'widgets/friend_search/friend_search_scope.dart';
+import 'widgets/friends/add_friend_box.dart';
 import 'widgets/friends/friends_list.dart';
+import 'widgets/friends/friends_search_field.dart';
+import 'widgets/friends/friends_search_results.dart';
 import 'widgets/friends/friends_tab_bar.dart';
 
 /// The friends page — what Home shows when no conversation is open.
 ///
-/// It replaces the old resting state, which said "find someone by handle" over
-/// an empty panel. That was a sentence where a screen should have been: the
-/// people you know are the reason to be on this tier at all.
-///
-/// It is also the only way onto the tier now. Adding somebody is here, in the
-/// field at the top, and nowhere else — the sidebar's handle search is gone,
-/// because a field that answered three letters with a list of strangers was a
-/// browsable index of everybody who had ever signed up.
+/// The title, the tabs and Add friend share one line, so the people are what
+/// fills the page: the tabs beside the title rather than a row of their own,
+/// and the box to add somebody shut until Add friend opens it. Adding is
+/// here and nowhere else, and only by a handle typed in full: a field that
+/// answered three letters with a list of strangers was a browsable index of
+/// everybody who had ever signed up. Finding a friend you already have is
+/// the search over the All tab (and the sidebar's), which reads your own
+/// friends and nobody else.
 ///
 /// Reached by the Friends row at the top of the column, which is selected
 /// exactly when nothing else is.
 class CentralFriendsView extends StatefulWidget {
-  const CentralFriendsView({super.key});
+  /// Narrower than this, the tabs go under the title.
+  static const double oneLineFrom = 560;
+
+  /// What leads the title line: a phone's back arrow, where the page is one
+  /// of its own.
+  final Widget? leading;
+
+  const CentralFriendsView({super.key, this.leading});
 
   @override
   State<CentralFriendsView> createState() => _CentralFriendsViewState();
@@ -34,6 +47,7 @@ class CentralFriendsView extends StatefulWidget {
 
 class _CentralFriendsViewState extends State<CentralFriendsView> {
   FriendsTab _tab = FriendsTab.friends;
+  bool _adding = false;
 
   @override
   void initState() {
@@ -49,55 +63,127 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
 
   @override
   Widget build(BuildContext context) {
-    final themeState = context.theme;
-    final state = context.watch<CentralDmCubit>().state;
-    final counts = state.friends;
+    final counts = context.select<CentralDmCubit, FriendBuckets>(
+      (c) => c.state.friends,
+    );
+    final tabs = FriendsTabBar(
+      current: _tab,
+      onChanged: (tab) {
+        setState(() => _tab = tab);
+        _open(tab);
+      },
+      // From `friend_counts`, not from the length of a list — the lists
+      // are not loaded until their tab is opened, and a label that
+      // counted what it had would read zero until you clicked it.
+      counts: {
+        FriendsTab.friends: counts.countOf(FriendBucket.friends),
+        // Incoming only. An outgoing request is not something waiting
+        // for you, and counting it here would make the number disagree
+        // with the badge on the row that opened this page.
+        FriendsTab.pending: counts.countOf(FriendBucket.incoming),
+        FriendsTab.blocked: counts.countOf(FriendBucket.blocked),
+      },
+    );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              // Home's conversation list is the sidebar, so with it hidden
-              // this is the way back to your conversations.
-              if (ShowSidebarButton.shows(context)) ...[
-                const ShowSidebarButton(),
-                const SizedBox(width: 10),
-              ],
-              Text(
-                'Friends',
-                style: AppText.sectionTitle.copyWith(
-                  color: themeState.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const AddFriendField(),
-          const SizedBox(height: 14),
-          FriendsTabBar(
-            current: _tab,
-            onChanged: (tab) {
-              setState(() => _tab = tab);
-              _open(tab);
-            },
-            // From `friend_counts`, not from the length of a list — the lists
-            // are not loaded until their tab is opened, and a label that
-            // counted what it had would read zero until you clicked it.
-            counts: {
-              FriendsTab.friends: counts.countOf(FriendBucket.friends),
-              // Incoming only. An outgoing request is not something waiting
-              // for you, and counting it here would make the number disagree
-              // with the badge on the row that opened this page.
-              FriendsTab.pending: counts.countOf(FriendBucket.incoming),
-              FriendsTab.blocked: counts.countOf(FriendBucket.blocked),
-            },
-          ),
-          Expanded(child: FriendsList(tab: _tab)),
-        ],
+    return FriendSearchScope(
+      child: Padding(
+        // A phone's back arrow carries its own padding, so the line starts
+        // nearer the edge there.
+        padding: widget.leading == null
+            ? const EdgeInsets.fromLTRB(20, 18, 20, 0)
+            : const EdgeInsets.fromLTRB(8, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final oneLine =
+                    constraints.maxWidth >= CentralFriendsView.oneLineFrom;
+                final head = Row(
+                  children: [
+                    // Home's conversation list is the sidebar, so with it
+                    // hidden this is the way back to your conversations.
+                    if (widget.leading case final leading?) ...[
+                      leading,
+                      const SizedBox(width: 6),
+                    ] else if (ShowSidebarButton.shows(context)) ...[
+                      const ShowSidebarButton(),
+                      const SizedBox(width: 10),
+                    ],
+                    _title(context),
+                    if (oneLine) ...[const SizedBox(width: 18), tabs],
+                    const Spacer(),
+                    _addButton(context),
+                  ],
+                );
+                if (oneLine) return head;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    head,
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: tabs,
+                    ),
+                  ],
+                );
+              },
+            ),
+            if (_adding) ...[const SizedBox(height: 14), const AddFriendBox()],
+            const SizedBox(height: 14),
+            Expanded(child: _body(counts)),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _title(BuildContext context) => Text(
+    'Friends',
+    style: AppText.sectionTitle.copyWith(color: context.theme.textPrimary),
+  );
+
+  Widget _addButton(BuildContext context) => AppButton(
+    label: 'Add friend',
+    height: K.compactControlHeight,
+    variant: _adding ? AppButtonVariant.secondary : AppButtonVariant.primary,
+    icon: Icon(
+      Icons.person_add_alt_1_outlined,
+      size: K.iconInline,
+      color: _adding ? context.theme.textSecondary : context.theme.onPrimary,
+    ),
+    onPressed: () => setState(() => _adding = !_adding),
+  );
+
+  Widget _body(FriendBuckets counts) => switch (_tab) {
+    FriendsTab.friends => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Nobody to search among until there is somebody.
+        if (counts.countOf(FriendBucket.friends) > 0)
+          FriendsSearchField(count: counts.countOf(FriendBucket.friends)),
+        Expanded(
+          child: BlocSelector<FriendSearchCubit, FriendSearchState, bool>(
+            selector: (s) => s.searching,
+            builder: (_, searching) => searching
+                ? const FriendsSearchResults()
+                : const FriendsList(tab: FriendsTab.friends),
+          ),
+        ),
+      ],
+    ),
+    FriendsTab.blocked => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'People you block can\'t send you requests or messages. They '
+          'aren\'t told.',
+          style: AppText.secondary.copyWith(color: context.theme.textTertiary),
+        ),
+        const Expanded(child: FriendsList(tab: FriendsTab.blocked)),
+      ],
+    ),
+    FriendsTab.pending => const FriendsList(tab: FriendsTab.pending),
+  };
 }
