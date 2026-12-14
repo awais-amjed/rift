@@ -4,7 +4,6 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/common/app_button.dart';
-import 'package:rift/presentation/screens/home/dms/widgets/central_identity_line.dart';
 import 'package:rift/presentation/screens/home/dms/widgets/change_handle_dialog.dart';
 
 /// In-memory stand-in so [ThemeCubit] (a HydratedCubit) can be built in tests.
@@ -159,47 +158,6 @@ void main() {
       await _pumpDialog(tester, onSubmit: (_) async => null);
       expect(find.textContaining('@noor'), findsWidgets);
       expect(find.textContaining('stop finding you'), findsOneWidget);
-    });
-  });
-
-  group('CentralIdentityLine', () {
-    Future<void> pumpLine(
-      WidgetTester tester, {
-      required String? handle,
-      required VoidCallback onTap,
-    }) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: BlocProvider(
-            create: (_) => ThemeCubit(),
-            child: Scaffold(
-              body: CentralIdentityLine(handle: handle, onChangeHandle: onTap),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-    }
-
-    testWidgets('shows the handle and asks to change it when tapped', (
-      tester,
-    ) async {
-      var asked = 0;
-      await pumpLine(tester, handle: 'noor', onTap: () => asked++);
-
-      expect(find.text('@noor'), findsOneWidget);
-      await tester.tap(find.byType(InkWell));
-      expect(asked, 1);
-    });
-
-    testWidgets('offers nothing to tap before a handle is claimed', (
-      tester,
-    ) async {
-      // The claim panel owns that case; a tap target here would be a second
-      // way in that does nothing.
-      await pumpLine(tester, handle: null, onTap: () {});
-      expect(find.byType(InkWell), findsNothing);
-      expect(find.text('Rift account'), findsOneWidget);
     });
   });
 }

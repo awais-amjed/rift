@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rift/data/enums/layout_mode.dart';
+import 'package:rift/logic/cubits/central_dm/central_dm_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/screens/home/mobile/widgets/switcher_actions.dart';
 
@@ -27,6 +28,22 @@ class _MemoryStorage implements Storage {
   Future<void> close() async {}
 }
 
+class _Central extends Cubit<CentralDmState> implements CentralDmCubit {
+  _Central(String? handle)
+    : super(
+        CentralDmState(
+          status: handle == null
+              ? CentralDmStatus.signedOut
+              : CentralDmStatus.ready,
+          myHandle: handle,
+          myId: 'me',
+        ),
+      );
+
+  @override
+  noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// The members of a server were a chat away on a phone: the list's own bar had
 /// only the magnifier, and the button lived in each channel's header.
 void main() {
@@ -37,10 +54,14 @@ void main() {
     required bool onHome,
     required bool onServer,
     VoidCallback? onMembers,
+    String? handle = 'nova_7',
   }) async {
     await tester.pumpWidget(
-      BlocProvider<ThemeCubit>(
-        create: (_) => ThemeCubit(),
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
+          BlocProvider<CentralDmCubit>.value(value: _Central(handle)),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: withShellScope(
@@ -86,5 +107,23 @@ void main() {
 
     expect(find.byIcon(Icons.search_rounded), findsNothing);
     expect(find.byIcon(Icons.people_alt_rounded), findsNothing);
+  });
+
+  testWidgets('Home has your Rift account a tap away', (tester) async {
+    await pump(tester, onHome: true, onServer: false);
+    await tester.tap(find.byTooltip('Your Rift account'));
+    await tester.pumpAndSettle();
+    expect(find.text('@nova_7'), findsOneWidget);
+    expect(find.text('Share my handle'), findsOneWidget);
+  });
+
+  testWidgets('signed out, Home has no account button', (tester) async {
+    await pump(tester, onHome: true, onServer: false, handle: null);
+    expect(find.byTooltip('Your Rift account'), findsNothing);
+  });
+
+  testWidgets('a server has no account button', (tester) async {
+    await pump(tester, onHome: false, onServer: true);
+    expect(find.byTooltip('Your Rift account'), findsNothing);
   });
 }

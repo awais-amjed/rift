@@ -4,6 +4,7 @@ import '../../../../../data/constants.dart';
 import '../../../../responsive/shell_scope.dart';
 import '../../../../theme/theme_context.dart';
 import '../../sidebar/widgets/sidebar_header.dart';
+import 'home_account_button.dart';
 
 /// The buttons at the end of a phone list's top bar: the jump box, and on a
 /// server its members.
@@ -54,6 +55,7 @@ class SwitcherActions extends StatelessWidget {
             Icons.people_alt_rounded,
             ShellScope.of(context).toggleMembers,
           ),
+        if (onHome) const HomeAccountButton(),
       ],
     );
   }
