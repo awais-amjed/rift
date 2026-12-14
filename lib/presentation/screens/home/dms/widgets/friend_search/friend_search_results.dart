@@ -58,7 +58,11 @@ class FriendSearchResults extends StatelessWidget {
       if (heading != null) SectionHeader(label: heading!),
       if (results.isEmpty) _line(context, noMatch),
       ...rows(context, results.items),
-      if (results.hasMore) const ListLoadingFooter(),
+      if (results.hasMore)
+        ListLoadingFooter(
+          onShown: () =>
+              unawaited(context.read<FriendSearchCubit>().loadMore()),
+        ),
     ];
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {

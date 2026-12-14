@@ -62,11 +62,7 @@ class FriendsList extends StatelessWidget {
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.extentAfter >= _loadMoreSlack) return false;
-        for (final bucket in _buckets) {
-          if (buckets.pageOf(bucket)?.hasMore ?? false) {
-            unawaited(cubit.loadMoreFriends(bucket));
-          }
-        }
+        _loadMore(context);
         return false;
       },
       child: _list(context, pages.cast<Paged<Friend>>()),
@@ -107,7 +103,7 @@ class FriendsList extends StatelessWidget {
           );
         }
         if (pages.any((page) => page.hasMore)) {
-          rows.add(const ListLoadingFooter());
+          rows.add(ListLoadingFooter(onShown: () => _loadMore(context)));
         }
 
         return ScrollLane(
@@ -143,6 +139,16 @@ class FriendsList extends StatelessWidget {
           ],
         ),
     ];
+  }
+
+  /// The next page of every list on this tab that has one.
+  void _loadMore(BuildContext context) {
+    final cubit = context.read<CentralDmCubit>();
+    for (final bucket in _buckets) {
+      if (cubit.state.friends.pageOf(bucket)?.hasMore ?? false) {
+        unawaited(cubit.loadMoreFriends(bucket));
+      }
+    }
   }
 
   String _headingFor(FriendBucket bucket) => switch (bucket) {

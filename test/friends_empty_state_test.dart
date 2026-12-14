@@ -38,6 +38,12 @@ class _StubCentralDmCubit extends Cubit<CentralDmState>
   _StubCentralDmCubit(FriendBuckets friends)
     : super(CentralDmState(status: CentralDmStatus.ready, friends: friends));
 
+  final List<FriendBucket> askedForMore = [];
+
+  @override
+  Future<void> loadMoreFriends(FriendBucket bucket) async =>
+      askedForMore.add(bucket);
+
   @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -75,14 +81,15 @@ FriendBuckets loaded({
 void main() {
   setUpAll(() => HydratedBloc.storage = _MemoryStorage());
 
+  late _StubCentralDmCubit central;
+
   Future<void> pump(WidgetTester tester, FriendsTab tab, FriendBuckets graph) {
+    central = _StubCentralDmCubit(graph);
     return tester.pumpWidget(
       MultiBlocProvider(
         providers: [
           BlocProvider<ThemeCubit>(create: (_) => ThemeCubit()),
-          BlocProvider<CentralDmCubit>(
-            create: (_) => _StubCentralDmCubit(graph),
-          ),
+          BlocProvider<CentralDmCubit>.value(value: central),
         ],
         child: MaterialApp(
           home: Scaffold(body: FriendsList(tab: tab)),
@@ -141,5 +148,27 @@ void main() {
     await pump(tester, FriendsTab.pending, graph);
     expect(find.byType(EmptyState), findsNothing);
     expect(find.text('SENT BY YOU'), findsOneWidget);
+  });
+
+  testWidgets('a page that fits the screen still asks for the next one', (
+    tester,
+  ) async {
+    // Two to a line, thirty friends fit a tall window with nothing to
+    // scroll, and the next page waited on a scroll that never came: the
+    // dots spun under the list for good.
+    await pump(
+      tester,
+      FriendsTab.friends,
+      FriendBuckets(
+        friends: const Paged<Friend>(
+          items: [
+            Friend(id: 'u1', handle: 'ana', state: FriendshipState.friends),
+          ],
+          hasMore: true,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(central.askedForMore, contains(FriendBucket.friends));
   });
 }
