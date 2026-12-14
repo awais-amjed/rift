@@ -19,7 +19,7 @@ import 'widgets/account_facts.dart';
 /// Tried as a bar at the foot of the Rift DMs column and as the column's
 /// title (Dec 14): at the foot it sat on the dock, two of you one above the
 /// other, and the owner preferred it here, where adding people happens. A
-/// phone also opens the narrower [CentralAccountCard] from its Home.
+/// phone has the narrower [CentralAccountCard] instead, from its Home.
 ///
 /// The handle is the whole identity here: central keeps no display name, so
 /// nothing a stranger reads beside a request can pretend to be somebody else.

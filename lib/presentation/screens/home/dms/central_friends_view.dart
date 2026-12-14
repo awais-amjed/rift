@@ -32,8 +32,9 @@ import 'widgets/friends/friends_tab_bar.dart';
 /// friends and nobody else.
 ///
 /// Your account sits over it all ([CentralAccountBanner]): your handle is
-/// how anybody adds you, so it is kept beside where adding happens. On a
-/// phone it goes under the title line, which holds the way back.
+/// how anybody adds you, so it is kept beside where adding happens. A
+/// phone's page leaves it out: there it split the tabs from their list and
+/// repeated the sheet that Home's account button opens.
 ///
 /// Reached by the Friends button at the top of the column, which is selected
 /// exactly when nothing else is.
@@ -101,7 +102,7 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.leading == null) ..._account(context, below: false),
+            if (widget.leading == null) ..._account(context),
             LayoutBuilder(
               builder: (context, constraints) {
                 final oneLine =
@@ -137,7 +138,6 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
                 );
               },
             ),
-            if (widget.leading != null) ..._account(context, below: true),
             if (_adding) ...[const SizedBox(height: 14), const AddFriendBox()],
             const SizedBox(height: 14),
             Expanded(child: _body(counts)),
@@ -147,8 +147,8 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
     );
   }
 
-  /// Your account, with the gap on the side that faces the title line.
-  List<Widget> _account(BuildContext context, {required bool below}) {
+  /// Your account, over the title line.
+  List<Widget> _account(BuildContext context) {
     final me = context
         .select<
           CentralDmCubit,
@@ -171,7 +171,6 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
     final handle = me.handle;
     if (handle == null) return const [];
     return [
-      if (below) const SizedBox(height: 14),
       CentralAccountBanner(
         handle: handle,
         accountId: me.id,
@@ -180,7 +179,7 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
         quota: me.quota,
         onChangeHandle: () => showChangeHandle(context, handle),
       ),
-      if (!below) const SizedBox(height: 18),
+      const SizedBox(height: 18),
     ];
   }
 

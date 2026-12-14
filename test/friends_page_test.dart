@@ -266,11 +266,14 @@ void main() {
     expect(account.dy, lessThan(title.dy));
   });
 
-  testWidgets('a phone puts your account under the title line', (tester) async {
+  testWidgets('a phone leaves your account to the button on its Home', (
+    tester,
+  ) async {
+    // Here it split the tabs from their list and repeated the sheet that
+    // Home's account button opens.
     await pump(tester, width: 380, leading: const Icon(Icons.arrow_back));
-    final account = tester.getTopLeft(find.text('@nova_7'));
-    final title = tester.getTopLeft(find.text('Friends'));
-    expect(account.dy, greaterThan(title.dy));
+    expect(find.text('@nova_7'), findsNothing);
+    expect(find.text('Share my handle'), findsNothing);
   });
 
   testWidgets('a narrow page puts the tabs under the title', (tester) async {
