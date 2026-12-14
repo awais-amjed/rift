@@ -185,7 +185,7 @@ void main() {
     expect(find.byType(AddFriendField), findsNothing);
   });
 
-  testWidgets('searching your friends narrows the list, and Message opens', (
+  testWidgets('searching your friends narrows the list, and a row opens', (
     tester,
   ) async {
     final central = await pump(tester);
@@ -199,19 +199,28 @@ void main() {
     expect(find.text('@rio'), findsOneWidget);
     expect(find.text('@river'), findsOneWidget);
 
-    await tester.tap(find.text('Message').last);
+    await tester.tap(find.text('@river'));
     await tester.pump();
     expect(central.opened, ['river']);
   });
 
-  testWidgets('a friend\'s more menu holds Remove friend and Block', (
+  testWidgets('a friend\'s row has Remove friend and Block as buttons, and '
+      'no Message button or more menu', (tester) async {
+    await pump(tester);
+    expect(find.byTooltip('Remove friend'), findsNWidgets(3));
+    expect(find.byTooltip('Block'), findsNWidgets(3));
+    expect(find.text('Message'), findsNothing);
+    expect(find.byTooltip('More'), findsNothing);
+  });
+
+  testWidgets('friends are one to a line however wide the page', (
     tester,
   ) async {
-    await pump(tester);
-    await tester.tap(find.byTooltip('More').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Remove friend'), findsOneWidget);
-    expect(find.text('Block'), findsOneWidget);
+    await pump(tester, width: 1400);
+    final first = tester.getTopLeft(find.text('@noor_k'));
+    final second = tester.getTopLeft(find.text('@rio'));
+    expect(second.dx, first.dx);
+    expect(second.dy, greaterThan(first.dy));
   });
 
   testWidgets('requests are split into waiting for you and sent by you', (

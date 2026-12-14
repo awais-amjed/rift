@@ -22,10 +22,6 @@ class FriendRowAction {
   /// The one action a row is for, drawn in the accent: Accept.
   final bool isPrimary;
 
-  /// Kept behind the row's ⋯ rather than on it: what ends a friendship is
-  /// not something to leave a click away beside Message.
-  final bool inMore;
-
   final VoidCallback onTap;
 
   /// Draws in the error colour. For the ones that end something: decline,
@@ -39,6 +35,5 @@ class FriendRowAction {
     this.isDangerous = false,
     this.label,
     this.isPrimary = false,
-    this.inMore = false,
   });
 }

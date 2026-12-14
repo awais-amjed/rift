@@ -57,7 +57,6 @@ class FriendActions {
             icon: Icons.block_rounded,
             tooltip: 'Block',
             isDangerous: true,
-            inMore: true,
             onTap: () => confirmBlock(context, friend),
           ),
         ];
@@ -78,7 +77,6 @@ class FriendActions {
             icon: Icons.person_remove_outlined,
             tooltip: 'Remove friend',
             isDangerous: true,
-            inMore: true,
             onTap: () => _confirmThen(
               context: context,
               title: 'Remove $handle?',
@@ -94,7 +92,6 @@ class FriendActions {
             icon: Icons.block_rounded,
             tooltip: 'Block',
             isDangerous: true,
-            inMore: true,
             onTap: () => confirmBlock(context, friend),
           ),
         ];

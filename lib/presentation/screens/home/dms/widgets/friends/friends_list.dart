@@ -71,74 +71,44 @@ class FriendsList extends StatelessWidget {
 
   /// One heading per non-empty bucket, then its rows. A single-bucket tab
   /// carries no heading: a label over the only list on screen names nothing.
-  /// A wide page lays friends out two to a line, as there is little on each.
   Widget _list(BuildContext context, List<Paged<Friend>> pages) {
     final counts = context.read<CentralDmCubit>().state.friends;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final rows = <Widget>[];
-        for (var i = 0; i < pages.length; i++) {
-          if (pages[i].isEmpty) continue;
-          if (pages.length > 1) {
-            // The count from `friend_counts`, as the tab's is, since the
-            // page holds only what has been scrolled to. Left off until it
-            // has been read rather than saying nobody is there.
-            final bucket = _buckets[i];
-            final count = counts.countOf(bucket);
-            rows.add(
-              SectionHeader(
-                label: count > 0
-                    ? '${_headingFor(bucket)} · $count'
-                    : _headingFor(bucket),
-              ),
-            );
-          }
-          final friends = [
-            for (final friend in pages[i].items) rowFor(context, friend),
-          ];
-          rows.addAll(
-            tab == FriendsTab.friends
-                ? pairUp(friends, constraints.maxWidth)
-                : friends,
-          );
-        }
-        if (pages.any((page) => page.hasMore)) {
-          rows.add(ListLoadingFooter(onShown: () => _loadMore(context)));
-        }
-
-        return ScrollLane(
-          builder: (_, scroll, lane) => ListView.builder(
-            controller: scroll,
-            padding: ScrollLane.pad(
-              const EdgeInsets.only(top: 6, bottom: 24),
-              lane,
-            ),
-            itemCount: rows.length,
-            itemBuilder: (context, index) => rows[index],
+    final rows = <Widget>[];
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i].isEmpty) continue;
+      if (pages.length > 1) {
+        // The count from `friend_counts`, as the tab's is, since the
+        // page holds only what has been scrolled to. Left off until it
+        // has been read rather than saying nobody is there.
+        final bucket = _buckets[i];
+        final count = counts.countOf(bucket);
+        rows.add(
+          SectionHeader(
+            label: count > 0
+                ? '${_headingFor(bucket)} · $count'
+                : _headingFor(bucket),
           ),
         );
-      },
-    );
-  }
+      }
+      rows.addAll([
+        for (final friend in pages[i].items) rowFor(context, friend),
+      ]);
+    }
+    if (pages.any((page) => page.hasMore)) {
+      rows.add(ListLoadingFooter(onShown: () => _loadMore(context)));
+    }
 
-  /// Wider than this, friends go two to a line.
-  static const double pairsFrom = 640;
-
-  /// [rows] two to a line once [width] allows it.
-  static List<Widget> pairUp(List<Widget> rows, double width) {
-    if (width < pairsFrom) return rows;
-    return [
-      for (var i = 0; i < rows.length; i += 2)
-        Row(
-          spacing: 10,
-          children: [
-            Expanded(child: rows[i]),
-            Expanded(
-              child: i + 1 < rows.length ? rows[i + 1] : const SizedBox(),
-            ),
-          ],
+    return ScrollLane(
+      builder: (_, scroll, lane) => ListView.builder(
+        controller: scroll,
+        padding: ScrollLane.pad(
+          const EdgeInsets.only(top: 6, bottom: 24),
+          lane,
         ),
-    ];
+        itemCount: rows.length,
+        itemBuilder: (context, index) => rows[index],
+      ),
+    );
   }
 
   /// The next page of every list on this tab that has one.
@@ -174,7 +144,6 @@ class FriendsList extends StatelessWidget {
         note: FriendActions.noteFor(friend.state),
         actions: FriendActions.forFriend(context, friend),
         onTap: open,
-        onMessage: friend.state == FriendshipState.friends ? open : null,
         onOpenProfile: () =>
             unawaited(showCentralProfile(context, friend: friend)),
       ),
