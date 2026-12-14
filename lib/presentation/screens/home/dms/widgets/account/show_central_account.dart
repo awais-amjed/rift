@@ -12,12 +12,12 @@ import '../../../../settings/widgets/settings_tab.dart';
 import '../change_handle_dialog.dart';
 import 'central_account_card.dart';
 
-/// Your Rift account, opened from [anchor]: a panel rising from the account
-/// bar at the foot of the column on a desktop, a sheet on a phone.
+/// Your Rift account, opened from [anchor]: a panel hanging from the
+/// column's title on a desktop, a sheet on a phone.
 ///
 /// What the card offers that leads elsewhere — changing the handle, the
 /// settings — closes it first and goes on from [anchor], which outlives it.
-Future<void> showCentralAccount(BuildContext anchor, {bool above = true}) {
+Future<void> showCentralAccount(BuildContext anchor) {
   void leaveThen(BuildContext card, void Function() next) {
     Navigator.of(card).pop();
     if (anchor.mounted) next();
@@ -42,7 +42,7 @@ Future<void> showCentralAccount(BuildContext anchor, {bool above = true}) {
   return showAnchoredPanel<void>(
     anchor: anchor,
     width: CentralAccountCard.width,
-    above: above,
+    above: false,
     alignLeft: true,
     child: card(sheet: false),
   );

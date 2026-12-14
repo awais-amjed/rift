@@ -13,7 +13,6 @@ import '../../../../responsive/shell_scope.dart';
 import '../../../../routing/app_routes.dart';
 import '../../../settings/widgets/settings_tab.dart';
 import '../open_central_conversation.dart';
-import 'account/central_account_bar.dart';
 import 'central_conversation_list.dart';
 import 'central_handle_panel.dart';
 import 'friend_search/friend_hit_row.dart';
@@ -30,12 +29,12 @@ import 'rift_dms_header.dart';
 /// inside the content panel made central DMs look like a tool the app had
 /// opened rather than one of the two places you can be.
 ///
-/// From the top: what the tier is ([RiftDmsHeader]), a search over your own
-/// friends, the Friends row, your conversations, and your account at the
-/// foot ([CentralAccountBar]). While the search holds a question, its answer
-/// takes the place of the Friends row and the conversations. A phone draws
-/// the same column without the header and the bar: its switcher header
-/// names the tier and carries an account button.
+/// From the top: the tier and you on it ([RiftDmsHeader], which opens your
+/// account), a search over your own friends, the Friends row and your
+/// conversations. The foot is left to the dock. While the search holds a
+/// question, its answer takes the place of the Friends row and the
+/// conversations. A phone draws the same column without the header: its
+/// switcher header names the tier and carries an account button.
 class CentralDmListPanel extends StatefulWidget {
   const CentralDmListPanel({super.key});
 
@@ -91,7 +90,6 @@ class _CentralDmListPanelState extends State<CentralDmListPanel> {
                   : _browse(state, ready),
             ),
           ),
-          if (ready && !compact) const CentralAccountBar(),
         ],
       ),
     );

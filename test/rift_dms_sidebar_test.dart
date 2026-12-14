@@ -139,14 +139,15 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('says what the column is for', (tester) async {
+  testWidgets('the column\'s title is you on Rift DMs', (tester) async {
     await pump(tester);
     expect(find.text('Rift DMs'), findsOneWidget);
-    expect(
-      find.text('Private chats with friends, across every server'),
-      findsOneWidget,
-    );
+    expect(find.text('You are @nova_7'), findsOneWidget);
     expect(find.text('Direct messages'), findsNothing);
+    // The account no longer has a bar of its own at the foot: the dock is
+    // there.
+    expect(find.text('Your Rift account'), findsNothing);
+    expect(find.byTooltip('Copy your handle'), findsNothing);
   });
 
   testWidgets('finding a friend lists them, and a tap opens the chat', (
@@ -189,24 +190,11 @@ void main() {
     expect(field.focusNode!.hasFocus, isTrue);
   });
 
-  testWidgets('your account sits at the foot, and copies your handle', (
+  testWidgets('pressing the title opens what you can do with your account', (
     tester,
   ) async {
     await pump(tester);
-    expect(find.text('@nova_7'), findsOneWidget);
-    expect(find.text('Your Rift account'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Copy your handle'));
-    await tester.pump();
-    expect(copied, ['nova_7']);
-    await tester.pump(const Duration(seconds: 3));
-  });
-
-  testWidgets('pressing your account opens what you can do with it', (
-    tester,
-  ) async {
-    await pump(tester);
-    await tester.tap(find.text('Your Rift account'));
+    await tester.tap(find.text('You are @nova_7'));
     await tester.pumpAndSettle();
 
     expect(find.text('Share my handle'), findsOneWidget);
