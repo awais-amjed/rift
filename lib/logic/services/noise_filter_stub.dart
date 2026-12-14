@@ -32,7 +32,8 @@ abstract final class NoiseFilter {
 
   static void callEnded() {}
 
-  static bool isDpdfnetSteppedDown() => false;
+  static ({int count, Duration? downFor}) largeDpdfnetDrops() =>
+      (count: 0, downFor: null);
 
   static void stepUpDpdfnet() {}
 

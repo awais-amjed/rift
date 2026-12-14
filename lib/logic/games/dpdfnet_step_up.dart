@@ -1,5 +1,11 @@
 import 'dart:async';
 
+/// How many times the call's DPDFNet went over to DPDFNet-2 because the
+/// computer was too slow for DPDFNet-8, a count that only goes up, and how
+/// long the latest drop has stood: null while it is on DPDFNet-8, or not in
+/// use (`NoiseFilter.largeDpdfnetDrops`).
+typedef DpdfnetDrops = ({int count, Duration? downFor});
+
 /// Puts DPDFNet-8 back once a game it gave way to has closed. A computer
 /// too slow for DPDFNet-8 beside a game drops to DPDFNet-2 for the rest of
 /// the call (`rust/src/dpdfnet`), and on a decent one that is mostly the
@@ -16,19 +22,29 @@ class DpdfnetStepUp {
   /// comes within it.
   static const grace = Duration(seconds: 30);
 
-  /// Whether the call's model is on DPDFNet-2 because it was too slow.
-  final bool Function() _steppedDown;
+  /// How long before the scan saw a game a drop is still the game's. The
+  /// scan sees one up to five seconds late, and launch is when a game's load
+  /// is heaviest, some of it before its own process is there (a launcher,
+  /// anti-cheat).
+  static const launch = Duration(seconds: 15);
+
+  final DpdfnetDrops Function() _drops;
 
   /// Has the large model go again.
   final void Function() _stepUp;
 
   DpdfnetStepUp({
-    required bool Function() steppedDown,
+    required DpdfnetDrops Function() drops,
     required void Function() stepUp,
-  }) : _steppedDown = steppedDown,
+  }) : _drops = drops,
        _stepUp = stepUp;
 
   bool _inCall = false;
+
+  /// The drops counted as the call's room started. A drop still standing
+  /// from before (the last room's last frames, run after its model had
+  /// another go) is not one this room's game came after.
+  int _dropsAtStart = 0;
 
   /// Whether the model was already down when the game started, so the game
   /// was not why.
@@ -36,11 +52,15 @@ class DpdfnetStepUp {
 
   Timer? _timer;
 
-  /// A call starts on the large model, so a drop in it while a game that
-  /// was already open runs is that game's.
+  /// For each room, a channel switched to and a rejoin too: a room starts on
+  /// the large model (`NoiseFilter.callEnded`), so a drop in it while a game
+  /// that was already open runs is that game's.
   void callStarted() {
     _inCall = true;
     _downBeforeGame = false;
+    _dropsAtStart = _drops().count;
+    _timer?.cancel();
+    _timer = null;
   }
 
   void gameStarted() {
@@ -49,15 +69,19 @@ class DpdfnetStepUp {
     final afterAGame = _timer != null;
     _timer?.cancel();
     _timer = null;
-    if (!afterAGame) _downBeforeGame = _inCall && _steppedDown();
+    if (afterAGame || !_inCall) return;
+    final drops = _drops();
+    final downFor = drops.downFor;
+    _downBeforeGame =
+        downFor != null && downFor > launch && drops.count != _dropsAtStart;
   }
 
   void gameStopped() {
-    if (!_inCall || _downBeforeGame || !_steppedDown()) return;
+    if (!_inCall || _downBeforeGame || _drops().downFor == null) return;
     _timer?.cancel();
     _timer = Timer(grace, () {
       _timer = null;
-      if (_inCall && _steppedDown()) _stepUp();
+      if (_inCall && _drops().downFor != null) _stepUp();
     });
   }
 

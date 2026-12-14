@@ -496,15 +496,27 @@ abstract final class NoiseFilter {
     setDpdfnetSmall(small: small);
   }
 
-  /// Whether the call's DPDFNet is on DPDFNet-2 because this computer was too
-  /// slow for DPDFNet-8. False with DPDFNet not in use.
-  static bool isDpdfnetSteppedDown() => _dpdfnetHanded && dpdfnetSteppedDown();
+  /// How many times the call's DPDFNet went over to DPDFNet-2 because this
+  /// computer was too slow for DPDFNet-8, and how long the latest drop has
+  /// stood: none while it is on DPDFNet-8, on DPDFNet-2 because it was
+  /// chosen, or not the model in use.
+  static ({int count, Duration? downFor}) largeDpdfnetDrops() {
+    if (!_dpdfnetInUse) return (count: 0, downFor: null);
+    final ms = dpdfnetDownForMs();
+    return (
+      count: dpdfnetDrops(),
+      downFor: ms == null ? null : Duration(milliseconds: ms),
+    );
+  }
+
+  static bool get _dpdfnetInUse =>
+      _dpdfnetHanded && _wanted == NoiseSuppression.dpdfnet;
 
   /// Gives DPDFNet-8 another go in the call, after a game it gave way to
   /// has closed (`DpdfnetStepUp`). It drops again by itself if still too
   /// slow.
   static void stepUpDpdfnet() {
-    if (!_dpdfnetHanded) return;
+    if (!_dpdfnetInUse) return;
     retryLargeDpdfnet();
     HelperMethods.printDebug(
       'DPDFNet: back on DPDFNet-8, the game it gave way to closed',

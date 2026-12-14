@@ -6,8 +6,8 @@ import '../cubits/running_game/running_game_cubit.dart';
 import '../services/noise_filter.dart';
 import 'dpdfnet_step_up.dart';
 
-/// Tells [DpdfnetStepUp] when a call begins and ends and when games open and
-/// close. [RunningGameCubit] is scanned throughout a call
+/// Tells [DpdfnetStepUp] when a call, or a room of it, begins and ends and
+/// when games open and close. [RunningGameCubit] is scanned throughout a call
 /// (`GameWatchListener`), which is the only time this acts.
 class DpdfnetStepUpListener extends StatefulWidget {
   final Widget child;
@@ -20,7 +20,7 @@ class DpdfnetStepUpListener extends StatefulWidget {
 
 class _DpdfnetStepUpListenerState extends State<DpdfnetStepUpListener> {
   final _stepUp = DpdfnetStepUp(
-    steppedDown: NoiseFilter.isDpdfnetSteppedDown,
+    drops: NoiseFilter.largeDpdfnetDrops,
     stepUp: NoiseFilter.stepUpDpdfnet,
   );
 
@@ -39,8 +39,11 @@ class _DpdfnetStepUpListenerState extends State<DpdfnetStepUpListener> {
   @override
   Widget build(BuildContext context) => MultiBlocListener(
     listeners: [
+      // Each room as well: a channel switched to, or a rejoin, keeps the
+      // call but has the model start over on DPDFNet-8.
       BlocListener<LiveKitCubit, LiveKitState>(
-        listenWhen: (before, now) => before.inCall != now.inCall,
+        listenWhen: (before, now) =>
+            before.inCall != now.inCall || !identical(before.room, now.room),
         listener: (_, now) =>
             now.inCall ? _stepUp.callStarted() : _stepUp.callEnded(),
       ),

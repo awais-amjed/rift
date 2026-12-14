@@ -46,11 +46,18 @@ Future<NoiseModelEntry> loadDpdfnet() =>
 bool takeDpdfnetFellBack() =>
     RustLib.instance.api.crateApiNoiseFilterTakeDpdfnetFellBack();
 
-/// Whether the call's DPDFNet is on its small model because this computer was
-/// too slow for the large one. Read when a game closes, to give the large one
-/// another go if the game was why.
-bool dpdfnetSteppedDown() =>
-    RustLib.instance.api.crateApiNoiseFilterDpdfnetSteppedDown();
+/// How many times the call's DPDFNet went over to its small model because
+/// this computer was too slow for the large one: a count that only goes up,
+/// read as a call's room starts and as a game starts, to tell a drop that came
+/// with the game from one before it.
+int dpdfnetDrops() => RustLib.instance.api.crateApiNoiseFilterDpdfnetDrops();
+
+/// For how many milliseconds the call's DPDFNet has been on its small model
+/// because this computer was too slow for the large one; none while it is on
+/// the large one, or on the small one because it was chosen. Read when a game
+/// starts and closes, to give the large one another go if the game was why.
+int? dpdfnetDownForMs() =>
+    RustLib.instance.api.crateApiNoiseFilterDpdfnetDownForMs();
 
 /// How many frames DPDFNet sent unfiltered since the last call, because it
 /// failed on them; Dart writes it to the log after a call. Starts the count
@@ -58,8 +65,9 @@ bool dpdfnetSteppedDown() =>
 int takeDpdfnetUnfiltered() =>
     RustLib.instance.api.crateApiNoiseFilterTakeDpdfnetUnfiltered();
 
-/// Gives DPDFNet-8 another go in the next call, on a computer that was too
-/// slow for it in this one.
+/// Gives DPDFNet-8 another go, on a computer that was too slow for it: at the
+/// end of a call, so the next one starts on it, and mid-call once a game it
+/// gave way to has closed.
 void retryLargeDpdfnet() =>
     RustLib.instance.api.crateApiNoiseFilterRetryLargeDpdfnet();
 

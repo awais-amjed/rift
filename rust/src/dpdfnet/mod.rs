@@ -44,8 +44,8 @@
 //! once Dart has loaded the model ([`load`]) and handed their addresses on.
 //! The settings mic test runs a [`Model`] of its own (`mic_test::clean`).
 
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use df::{Complex32, DFState};
@@ -93,7 +93,8 @@ const WATCHED: usize = 100;
 /// the call's model and the mic test's alike.
 static SMALL_CHOSEN: AtomicBool = AtomicBool::new(false);
 
-/// Moved on at the end of each call ([`retry_large`]). A model that sees it
+/// Moved on at the end of each call, and mid-call once a game the call's
+/// model gave way to has closed ([`retry_large`]). A model that sees it
 /// move forgets that the computer was too slow for the large model: one
 /// count for the call's model and the mic test's, which each read it
 /// themselves.
@@ -108,10 +109,34 @@ static UNFILTERED: AtomicU32 = AtomicU32::new(0);
 /// the log itself.
 static FELL_BACK: AtomicBool = AtomicBool::new(false);
 
-/// Whether the call's model is on DPDFNet-2 because the computer was too
-/// slow for DPDFNet-8, as of its last frame, for Dart to ask without taking
-/// [MODEL] from the capture thread ([`stepped_down`]).
-static STEPPED_DOWN: AtomicBool = AtomicBool::new(false);
+/// How many times the call's model went over to DPDFNet-2 because the
+/// computer was too slow for DPDFNet-8, and since when the latest drop has
+/// stood ([`clock_ms`], plus one, so that 0 is none), for Dart to ask without
+/// taking [MODEL] from the capture thread ([`drops`]). Not while DPDFNet-2 is
+/// chosen in settings.
+static DROPS: AtomicU32 = AtomicU32::new(0);
+static DOWN_SINCE: AtomicU64 = AtomicU64::new(0);
+
+/// Milliseconds on a clock of this module's own, for [`DOWN_SINCE`].
+fn clock_ms() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// Notes on the capture thread whether the call's model is down, as of the
+/// frame just run: once each time it goes down or back up, never each frame.
+fn note_down(was: &mut bool, down: bool) {
+    if down == *was {
+        return;
+    }
+    *was = down;
+    if down {
+        DROPS.fetch_add(1, Ordering::Relaxed);
+        DOWN_SINCE.store(clock_ms() + 1, Ordering::Relaxed);
+    } else {
+        DOWN_SINCE.store(0, Ordering::Relaxed);
+    }
+}
 
 /// Which of the two models: DPDFNet-8 or DPDFNet-2.
 #[derive(Clone, Copy)]
@@ -199,7 +224,8 @@ pub(crate) struct Model {
     large: Net,
     small: Net,
     /// Whether this computer was too slow for the large model. Kept through
-    /// a reset, which push to talk does on every press, until the call ends.
+    /// a reset, which push to talk does on every press, until the next
+    /// [`retry_large`].
     slow: bool,
     /// The [`RETRIES`] count `slow` belongs to.
     retries_seen: u32,
@@ -351,19 +377,28 @@ pub(crate) fn choose_small(small: bool) {
 }
 
 /// Gives DPDFNet-8 another go, on a computer it was too slow on: at the end
-/// of a call, so the next one starts on it. Not on a mute, which a slow
+/// of a call, so the next one starts on it, and mid-call once a game it gave
+/// way to has closed (Dart's `DpdfnetStepUp`). Not on a mute, which a slow
 /// computer would answer with a second of crackle on every unmute, just as
 /// the person starts to speak.
 pub(crate) fn retry_large() {
     RETRIES.fetch_add(1, Ordering::Relaxed);
-    STEPPED_DOWN.store(false, Ordering::Relaxed);
+    DOWN_SINCE.store(0, Ordering::Relaxed);
 }
 
-/// Whether the call's model went over to DPDFNet-2 because this computer was
-/// too slow for DPDFNet-8, and is still on it. Dart gives DPDFNet-8 another
-/// go mid-call when a game it gave way to closes (`DpdfnetStepUp`).
-pub(crate) fn stepped_down() -> bool {
-    STEPPED_DOWN.load(Ordering::Relaxed)
+/// How many times the call's model went over to DPDFNet-2 because this
+/// computer was too slow for DPDFNet-8, and for how many milliseconds the
+/// latest drop has stood: none while it is on DPDFNet-8, or on DPDFNet-2
+/// because it was chosen. Dart gives DPDFNet-8 another go mid-call when a game
+/// it gave way to closes, and asks when the drop came to tell (`DpdfnetStepUp`).
+pub(crate) fn drops() -> (u32, Option<u32>) {
+    let count = DROPS.load(Ordering::Relaxed);
+    (count, stood(DOWN_SINCE.load(Ordering::Relaxed), clock_ms()))
+}
+
+/// How long a drop noted in [`DOWN_SINCE`] as `since` has stood at `now`.
+fn stood(since: u64, now: u64) -> Option<u32> {
+    (since != 0).then(|| u32::try_from(now.saturating_sub(since - 1)).unwrap_or(u32::MAX))
 }
 
 /// Whether a model went over to DPDFNet-2 since the last call, which starts
@@ -389,6 +424,8 @@ struct CallModel {
     /// failed on: the model's window holds the voice back a frame, so this is
     /// the one its output would have matched.
     previous: [f32; FRAME],
+    /// Whether it was down as of the last frame, for [`note_down`].
+    down: bool,
 }
 
 impl CallModel {
@@ -396,6 +433,7 @@ impl CallModel {
         CallModel {
             model,
             previous: [0.0; FRAME],
+            down: false,
         }
     }
 
@@ -403,7 +441,8 @@ impl CallModel {
     fn process(&mut self, frame: &mut [f32; FRAME]) -> bool {
         let raw = *frame;
         let ok = self.model.process(frame);
-        STEPPED_DOWN.store(self.model.slow, Ordering::Relaxed);
+        let down = self.model.slow && !SMALL_CHOSEN.load(Ordering::Relaxed);
+        note_down(&mut self.down, down);
         if !ok {
             *frame = self.previous;
             UNFILTERED.fetch_add(1, Ordering::Relaxed);
@@ -549,12 +588,37 @@ mod tests {
         }
     }
 
+    /// For the tests that move the module's counts, which are the whole
+    /// process's, so that they run one at a time.
+    fn counts() -> std::sync::MutexGuard<'static, ()> {
+        static COUNTS: Mutex<()> = Mutex::new(());
+        COUNTS.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
-    fn another_go_is_no_longer_stepped_down() {
-        STEPPED_DOWN.store(true, Ordering::Relaxed);
-        assert!(stepped_down());
+    fn a_drop_counts_once_and_stands_until_another_go() {
+        let _counts = counts();
+        let mut down = false;
+        note_down(&mut down, false);
+        let (before, _) = drops();
+        note_down(&mut down, true);
+        note_down(&mut down, true);
+        let (count, down_for) = drops();
+        assert_eq!(count, before.wrapping_add(1));
+        assert!(down_for.is_some());
         retry_large();
-        assert!(!stepped_down());
+        assert_eq!(drops(), (count, None));
+        // The model's next frame, back on DPDFNet-8.
+        note_down(&mut down, false);
+        assert_eq!(drops(), (count, None));
+    }
+
+    #[test]
+    fn a_drop_says_how_long_it_has_stood() {
+        assert_eq!(stood(0, 9000), None);
+        assert_eq!(stood(5001, 9000), Some(4000));
+        // Noted the same millisecond it is asked.
+        assert_eq!(stood(1, 0), Some(0));
     }
 
     #[test]
@@ -712,6 +776,7 @@ mod tests {
     #[test]
     #[ignore = "needs a runtime: RIFT_DPDFNET_LIB and RIFT_DPDFNET_WEIGHTS, or RIFT_ONNXRUNTIME"]
     fn the_large_model_comes_back_with_the_next_call_only() {
+        let _counts = counts();
         let mut model = Model::new().unwrap();
         let mut seed = 1u32;
         let mut run = |model: &mut Model| {
@@ -734,6 +799,7 @@ mod tests {
     #[test]
     #[ignore = "needs a runtime: RIFT_DPDFNET_LIB and RIFT_DPDFNET_WEIGHTS, or RIFT_ONNXRUNTIME"]
     fn the_calls_model_filters_every_frame_where_it_is_called() {
+        let _counts = counts();
         let mut call = CallModel::new(Model::new().unwrap());
         let mut alone = Model::new().unwrap();
         let mut seed = 7u32;
