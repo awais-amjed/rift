@@ -45,20 +45,6 @@ class _AddFriendFieldState extends State<AddFriendField> {
     super.dispose();
   }
 
-  /// Seeded by the cubit when you arrive from a member's "Add on Central".
-  /// Their server display name is a *guess* at their handle — the two
-  /// identities are unrelated — so it is selected rather than merely inserted,
-  /// and the button is left unpressed. The user confirms or types over it.
-  void _consumeSeededQuery(String query) {
-    _controller.text = query;
-    _controller.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: query.length,
-    );
-    _focusNode.requestFocus();
-    context.read<CentralDmCubit>().setHandleQuery(null);
-  }
-
   Future<void> _submit() async {
     if (_sending || _controller.text.trim().isEmpty) return;
     setState(() => _sending = true);
@@ -101,39 +87,32 @@ class _AddFriendFieldState extends State<AddFriendField> {
       onPressed: _controller.text.trim().isEmpty ? null : _submit,
     );
 
-    return BlocListener<CentralDmCubit, CentralDmState>(
-      listenWhen: (a, b) => a.handleQuery != b.handleQuery,
-      listener: (context, state) {
-        final query = state.handleQuery;
-        if (query != null) _consumeSeededQuery(query);
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // A phone gives the field the whole width and puts the button
-          // under it: beside it, the button took a third of the row and the
-          // hint was cut off after "e.g. riv".
-          if (context.layoutMode.isCompact) ...[
-            field,
-            const SizedBox(height: 10),
-            button,
-          ] else
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(child: field),
-                button,
-              ],
-            ),
-          const SizedBox(height: 7),
-          Text(
-            'Handles are exact. Nobody can be found by searching, and nobody '
-            'can message you before you accept.',
-            style: AppText.secondary.copyWith(color: themeState.textTertiary),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // A phone gives the field the whole width and puts the button
+        // under it: beside it, the button took a third of the row and the
+        // hint was cut off after "e.g. riv".
+        if (context.layoutMode.isCompact) ...[
+          field,
+          const SizedBox(height: 10),
+          button,
+        ] else
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(child: field),
+              button,
+            ],
           ),
-        ],
-      ),
+        const SizedBox(height: 7),
+        Text(
+          'Handles are exact. Nobody can be found by searching, and nobody '
+          'can message you before you accept.',
+          style: AppText.secondary.copyWith(color: themeState.textTertiary),
+        ),
+      ],
     );
   }
 }

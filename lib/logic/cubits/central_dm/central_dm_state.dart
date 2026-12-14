@@ -107,12 +107,6 @@ class CentralDmState extends Equatable {
   /// start of the conversation as if it were new.
   final bool loadFailed;
 
-  /// Text to seed the add-friend field with. Set when arriving from a member's
-  /// context menu, where their server display name is the best guess at a
-  /// handle — central accounts are separate identities, so nothing links the
-  /// two and the name is a suggestion the user has to confirm or correct.
-  final String? handleQuery;
-
   /// [messages] are the copy this device saved, not yet replaced by what
   /// central says: drawn while the conversation opens, and kept when it
   /// cannot.
@@ -145,7 +139,6 @@ class CentralDmState extends Equatable {
     this.hasNewerHistory = false,
     this.error,
     this.loadFailed = false,
-    this.handleQuery,
     this.showingSaved = false,
     this.notice,
   }) : friends = friends ?? FriendBuckets.empty;
@@ -175,9 +168,7 @@ class CentralDmState extends Equatable {
     bool? hasNewerHistory,
     String? error,
     bool? loadFailed,
-    String? handleQuery,
     bool clearError = false,
-    bool clearHandleQuery = false,
     bool closeConversation = false,
     bool? showingSaved,
     Notice? notice,
@@ -221,7 +212,6 @@ class CentralDmState extends Equatable {
           : (hasNewerHistory ?? this.hasNewerHistory),
       error: clearError ? null : (error ?? this.error),
       loadFailed: closeConversation ? false : (loadFailed ?? this.loadFailed),
-      handleQuery: clearHandleQuery ? null : (handleQuery ?? this.handleQuery),
       showingSaved: closeConversation
           ? false
           : (showingSaved ?? this.showingSaved),
@@ -312,7 +302,6 @@ class CentralDmState extends Equatable {
     hasNewerHistory,
     error,
     loadFailed,
-    handleQuery,
     showingSaved,
     notice,
   ];

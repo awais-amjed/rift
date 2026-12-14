@@ -400,29 +400,6 @@ class CentralDmCubit extends Cubit<CentralDmState>
     });
   }
 
-  /// Seeds the add-friend field and shows the page it lives on — see
-  /// [CentralDmState.handleQuery]. The field clears it once consumed, so
-  /// arriving twice from the same member re-seeds rather than being swallowed
-  /// as a no-op.
-  void setHandleQuery(String? query) {
-    final trimmed = query?.trim();
-    final empty = trimmed?.isEmpty ?? true;
-    emit(
-      state.copyWith(
-        // Opening friends is what makes the seed reachable at all: the field
-        // is on that page, and on a phone the pane it would land in is
-        // showing the conversation list until something says otherwise.
-        closeConversation: !empty,
-        // Only ever opens it. Consuming the seed clears the query, and that
-        // must not take the page away from under the person reading it — on
-        // a phone the page is a screen of its own, and it would simply shut.
-        friendsOpen: empty ? null : true,
-        handleQuery: empty ? null : trimmed,
-        clearHandleQuery: empty,
-      ),
-    );
-  }
-
   // ── Crypto helpers ────────────────────────────────────────
 
   @override

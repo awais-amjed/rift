@@ -2,11 +2,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../data/apis/members_api.dart';
-import '../../../../../data/enums/home_surface.dart';
 import '../../../../../data/enums/server_permission.dart';
 import '../../../../../data/participant_identity.dart';
 import '../../../../../logic/cubits/app/app_cubit.dart';
-import '../../../../../logic/cubits/central_dm/central_dm_cubit.dart';
 import '../../../../../logic/cubits/channel_presence/channel_presence_cubit.dart';
 import '../../../../../logic/cubits/livekit/livekit_cubit.dart';
 import '../../../../../logic/cubits/server/server_cubit.dart';
@@ -103,15 +101,6 @@ class ParticipantContextMenu extends StatelessWidget {
   /// It used to seed a search, and picking a name from the results messaged
   /// them. There is no messaging a stranger on central now — the most this can
   /// do is offer to ask.
-  void _openCentralDm(BuildContext context) {
-    ContextMenuScope.of(context)?.call();
-    // Central DMs are their own surface now, so switch to it — otherwise the
-    // friends page opens behind whatever server pane you were looking at.
-    context.read<AppCubit>().setSurface(HomeSurface.centralDms);
-    // Seeds the add-friend field, which focuses itself in response.
-    context.read<CentralDmCubit>().setHandleQuery(name);
-  }
-
   @override
   Widget build(BuildContext context) {
     final themeState = context.theme;
@@ -222,12 +211,6 @@ class ParticipantContextMenu extends StatelessWidget {
                 label: 'Message',
                 onTap: () => _openServerDm(context),
               ),
-              if (!targetIsBot)
-                ContextMenuItem(
-                  icon: Icons.public_rounded,
-                  label: 'Add on Rift',
-                  onTap: () => _openCentralDm(context),
-                ),
               Divider(height: 9, color: borderColor),
             ],
             // Volume above the mutes: how loud they are, then whether

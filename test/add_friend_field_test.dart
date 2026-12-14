@@ -42,9 +42,6 @@ class _StubCentralDmCubit extends Cubit<CentralDmState>
   }
 
   @override
-  void setHandleQuery(String? query) {}
-
-  @override
   noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
