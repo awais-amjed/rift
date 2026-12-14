@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../data/classes/friend_buckets.dart';
 import '../../../../data/constants.dart';
 import '../../../../logic/cubits/central_dm/central_dm_cubit.dart';
-import '../../../../logic/cubits/friend_search/friend_search_cubit.dart';
 import '../../../common/app_button.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
@@ -15,9 +14,8 @@ import 'widgets/account/central_account_banner.dart';
 import 'widgets/change_handle_dialog.dart';
 import 'widgets/friend_search/friend_search_scope.dart';
 import 'widgets/friends/add_friend_box.dart';
+import 'widgets/friends/friends_all_tab.dart';
 import 'widgets/friends/friends_list.dart';
-import 'widgets/friends/friends_search_field.dart';
-import 'widgets/friends/friends_search_results.dart';
 import 'widgets/friends/friends_tab_bar.dart';
 
 /// The friends page — what Home shows when no conversation is open.
@@ -201,21 +199,8 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
   );
 
   Widget _body(FriendBuckets counts) => switch (_tab) {
-    FriendsTab.friends => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Nobody to search among until there is somebody.
-        if (counts.countOf(FriendBucket.friends) > 0)
-          FriendsSearchField(count: counts.countOf(FriendBucket.friends)),
-        Expanded(
-          child: BlocSelector<FriendSearchCubit, FriendSearchState, bool>(
-            selector: (s) => s.searching,
-            builder: (_, searching) => searching
-                ? const FriendsSearchResults()
-                : const FriendsList(tab: FriendsTab.friends),
-          ),
-        ),
-      ],
+    FriendsTab.friends => FriendsAllTab(
+      count: counts.countOf(FriendBucket.friends),
     ),
     FriendsTab.blocked => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

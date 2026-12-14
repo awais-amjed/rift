@@ -17,8 +17,18 @@ class FriendsSearchField extends StatefulWidget {
 }
 
 class _FriendsSearchFieldState extends State<FriendsSearchField> {
-  final _controller = TextEditingController();
+  // What the page's search holds: the field goes with its tab, the search
+  // does not, and back on All the box has to say what the list is narrowed by.
+  late final TextEditingController _controller;
   final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: context.read<FriendSearchCubit>().state.query,
+    );
+  }
 
   @override
   void dispose() {

@@ -292,4 +292,44 @@ void main() {
     expect((back.dy - title.dy).abs(), lessThan(4));
     expect((add.dy - title.dy).abs(), lessThan(4));
   });
+  testWidgets('a search is still in its box after a visit to another tab', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.enterText(find.byType(TextField).first, 'ri');
+    await tester.pump(FriendSearchCubit.pause);
+    await tester.pump();
+
+    await tester.tap(find.text('Requests  1'));
+    await tester.pump();
+    await tester.tap(find.text('All  3'));
+    await tester.pump();
+
+    // The list is still narrowed, so the box has to say by what, and offer
+    // the cross that undoes it.
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.controller!.text, 'ri');
+    expect(find.text('@noor_k'), findsNothing);
+    expect(find.text('@river'), findsOneWidget);
+  });
+
+  testWidgets('the search box stays while it holds a search that left '
+      'nobody', (tester) async {
+    final central = await pump(tester);
+    await tester.enterText(find.byType(TextField).first, 'ri');
+    await tester.pump(FriendSearchCubit.pause);
+    await tester.pump();
+
+    // Your last friends removed while the search is up.
+    central.emit(
+      central.state.copyWith(
+        friends: const FriendBuckets(
+          counts: (friends: 0, incoming: 1, outgoing: 1, blocked: 1),
+        ),
+      ),
+    );
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField).first);
+    expect(field.controller!.text, 'ri');
+  });
 }
