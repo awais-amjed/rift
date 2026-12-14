@@ -176,4 +176,94 @@ void main() {
       unawaited(cubit.close());
     });
   });
+  test('no page is asked for a list that a newer search is replacing', () {
+    fakeAsync((async) {
+      final central = _Central([for (var i = 0; i < 35; i++) 'a_$i', 'zb']);
+      final cubit = FriendSearchCubit(repo: central);
+
+      cubit.search('a_');
+      async.elapse(FriendSearchCubit.pause);
+      async.flushMicrotasks();
+      expect(cubit.state.results!.hasMore, isTrue);
+
+      // Typed over results that had more: the footer still shows until the
+      // new answer lands, and asking it now would page the old list with
+      // the new words.
+      cubit.search('zb');
+      unawaited(cubit.loadMore());
+      async.flushMicrotasks();
+      expect(central.asked, hasLength(1));
+
+      async.elapse(FriendSearchCubit.pause);
+      async.flushMicrotasks();
+      expect(cubit.state.results!.items.map((f) => f.handle), ['zb']);
+      unawaited(cubit.close());
+    });
+  });
+
+  test('a page that fails says so, and is asked again only on retry', () {
+    fakeAsync((async) {
+      final central = _Central([for (var i = 0; i < 35; i++) 'fs_$i']);
+      final cubit = FriendSearchCubit(repo: central);
+
+      cubit.search('fs_');
+      async.elapse(FriendSearchCubit.pause);
+      async.flushMicrotasks();
+
+      central.fails = true;
+      unawaited(cubit.loadMore());
+      async.flushMicrotasks();
+      expect(cubit.state.moreFailed, isTrue);
+      expect(cubit.state.results!.items, hasLength(30));
+
+      // The footer asks on every rebuild; a failed page is not asked again
+      // by itself, or it would spin and fail for good.
+      unawaited(cubit.loadMore());
+      async.flushMicrotasks();
+      expect(central.asked, hasLength(2));
+
+      central.fails = false;
+      unawaited(cubit.loadMore(retry: true));
+      async.flushMicrotasks();
+      expect(cubit.state.moreFailed, isFalse);
+      expect(cubit.state.results!.items, hasLength(35));
+      unawaited(cubit.close());
+    });
+  });
+
+  test('a page still out for an older search does not hold up the new one', () {
+    fakeAsync((async) {
+      final central = _Central([
+        for (var i = 0; i < 35; i++) 'fs_$i',
+        for (var i = 0; i < 35; i++) 'gs_$i',
+      ]);
+      final cubit = FriendSearchCubit(repo: central);
+
+      cubit.search('fs_');
+      async.elapse(FriendSearchCubit.pause);
+      async.flushMicrotasks();
+      central.held['fs_'] = Completer<void>();
+      unawaited(cubit.loadMore()); // stuck on a slow connection
+
+      cubit.search('gs_');
+      async.elapse(FriendSearchCubit.pause);
+      async.flushMicrotasks();
+      final shown = cubit.state.results!;
+      expect(shown.hasMore, isTrue);
+
+      unawaited(cubit.loadMore());
+      async.flushMicrotasks();
+      expect(central.asked.last, (
+        query: 'gs_',
+        after: shown.items.last.handle,
+      ));
+      expect(cubit.state.results!.items, hasLength(35));
+
+      central.held['fs_']!.complete();
+      async.flushMicrotasks();
+      expect(cubit.state.query, 'gs_');
+      expect(cubit.state.results!.items, hasLength(35));
+      unawaited(cubit.close());
+    });
+  });
 }

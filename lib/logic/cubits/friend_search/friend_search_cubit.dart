@@ -32,7 +32,10 @@ class FriendSearchCubit extends Cubit<FriendSearchState> {
   /// fires one per pause, and they can land out of order — is dropped.
   int _asking = 0;
 
-  bool _loadingMore = false;
+  /// Which question a next page is out for. Keyed to the question rather
+  /// than a plain flag, so a page still out for an older one neither holds
+  /// up the new one's nor lands on it.
+  int? _paging;
 
   /// What is typed. A blank field is back at rest at once, with nothing
   /// asked; anything else is asked after [pause].
@@ -81,19 +84,33 @@ class FriendSearchCubit extends Cubit<FriendSearchState> {
     );
   }
 
-  /// The next page, as the results are scrolled. Safe on every scroll frame:
-  /// a call while one is in flight, or after the end, does nothing.
-  Future<void> loadMore() async {
+  /// The next page, as the results are scrolled or their footer is shown.
+  /// Safe on every scroll frame: a call while one is in flight, after the
+  /// end, or while a newer question is on its way does nothing. A failed
+  /// page is asked again only on [retry], since the footer asks on every
+  /// rebuild and would fail for good on its own.
+  Future<void> loadMore({bool retry = false}) async {
     final loaded = state.results;
-    if (loaded == null || !loaded.hasMore || _loadingMore) return;
-    _loadingMore = true;
+    if (state.status != FriendSearchStatus.success ||
+        loaded == null ||
+        !loaded.hasMore ||
+        _paging == _asking ||
+        (state.moreFailed && !retry)) {
+      return;
+    }
     final asking = _asking;
+    _paging = asking;
+    if (state.moreFailed) emit(state.copyWith(moreFailed: false));
     final response = await _repo.searchFriends(
       state.query,
       after: loaded.items.last.handle,
     );
-    _loadingMore = false;
-    if (isClosed || asking != _asking || !response.success) return;
+    if (_paging == asking) _paging = null;
+    if (isClosed || asking != _asking) return;
+    if (!response.success) {
+      emit(state.copyWith(moreFailed: true));
+      return;
+    }
     final next = response.data as Paged<Friend>;
     emit(
       state.copyWith(

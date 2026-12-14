@@ -6,6 +6,7 @@ import '../../../../../common/app_button.dart';
 import '../../../../../common/empty_state.dart';
 import '../../../../../common/hint_card.dart';
 import '../../../../../common/list_loading_footer.dart';
+import '../../../../../common/load_more_retry.dart';
 import '../../../../../common/loading_block.dart';
 import '../../../../../common/scroll_lane.dart';
 import 'public_server_tile.dart';
@@ -108,16 +109,7 @@ class BrowseResults extends StatelessWidget {
           itemBuilder: (context, index) {
             if (index == state.results.length) {
               if (!state.moreFailed) return const ListLoadingFooter();
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: AppButton(
-                    label: 'Couldn\'t load more. Try again',
-                    variant: AppButtonVariant.secondary,
-                    onPressed: onRetryMore,
-                  ),
-                ),
-              );
+              return LoadMoreRetry(onRetry: onRetryMore);
             }
             final server = state.results[index];
             return PublicServerTile(

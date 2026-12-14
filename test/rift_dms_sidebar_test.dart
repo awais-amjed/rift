@@ -92,6 +92,33 @@ class _Friends extends CentralDmRepository {
   );
 }
 
+/// Forty friends, thirty to a page; the second page fails until [fails] is
+/// put back.
+class _Paging extends CentralDmRepository {
+  bool fails = true;
+
+  @override
+  Future<APIResponse> searchFriends(
+    String query, {
+    String? after,
+    int limit = 30,
+  }) async {
+    if (after != null && fails) return APIResponse.error('central is down');
+    final all = [for (var i = 10; i < 50; i++) 'pal_$i'];
+    final from = after == null ? 0 : all.indexOf(after) + 1;
+    final page = all.skip(from).take(limit).toList();
+    return APIResponse.success(
+      Paged<Friend>(
+        items: [
+          for (final h in page)
+            Friend(id: 'id-$h', handle: h, state: FriendshipState.friends),
+        ],
+        hasMore: from + page.length < all.length,
+      ),
+    );
+  }
+}
+
 /// The Rift DMs column: what it is called, finding a friend to message, and
 /// your own account at its foot. It replaced a header that said "Direct
 /// messages" over a handle with a pencil, and a column that could add a
@@ -183,5 +210,27 @@ void main() {
     await tester.pump();
     final field = tester.widget<TextField>(find.byType(TextField).first);
     expect(field.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('a page of results that fails offers a retry, not dots', (
+    tester,
+  ) async {
+    final paging = _Paging();
+    FriendSearchScope.repositoryOverride = paging;
+    await pump(tester);
+    await type(tester, 'pal');
+    await tester.drag(find.text('@pal_12'), const Offset(0, -3000));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Couldn\'t load more. Try again'), findsOneWidget);
+    paging.fails = false;
+    await tester.tap(find.text('Couldn\'t load more. Try again'));
+    await tester.pump();
+    await tester.pump();
+    await tester.drag(find.text('@pal_30'), const Offset(0, -3000));
+    await tester.pump();
+    expect(find.text('@pal_49'), findsOneWidget);
+    expect(find.text('Couldn\'t load more. Try again'), findsNothing);
   });
 }

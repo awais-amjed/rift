@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../../data/classes/friend.dart';
 import '../../../../../../logic/cubits/friend_search/friend_search_cubit.dart';
 import '../../../../../common/list_loading_footer.dart';
+import '../../../../../common/load_more_retry.dart';
 import '../../../../../common/loading_block.dart';
 import '../../../../../common/scroll_lane.dart';
 import '../../../../../theme/app_text.dart';
@@ -24,7 +25,7 @@ class FriendSearchResults extends StatelessWidget {
       'None of your friends is called that. To add someone new, use '
       'Add friend.';
 
-  /// The lines for the friends found so far — one each, or two to a line.
+  /// The lines for the friends found so far, one to a friend.
   final List<Widget> Function(BuildContext context, List<Friend> friends) rows;
 
   /// A heading over the rows, for a list that sits among others.
@@ -58,7 +59,13 @@ class FriendSearchResults extends StatelessWidget {
       if (heading != null) SectionHeader(label: heading!),
       if (results.isEmpty) _line(context, noMatch),
       ...rows(context, results.items),
-      if (results.hasMore)
+      if (results.hasMore && state.moreFailed)
+        LoadMoreRetry(
+          onRetry: () => unawaited(
+            context.read<FriendSearchCubit>().loadMore(retry: true),
+          ),
+        )
+      else if (results.hasMore)
         ListLoadingFooter(
           onShown: () =>
               unawaited(context.read<FriendSearchCubit>().loadMore()),
