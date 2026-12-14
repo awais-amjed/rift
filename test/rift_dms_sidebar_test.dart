@@ -13,7 +13,6 @@ import 'package:rift/logic/cubits/dm/dm_cubit.dart';
 import 'package:rift/logic/cubits/friend_search/friend_search_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/screens/home/dms/widgets/central_dm_list_panel.dart';
-import 'package:rift/presentation/screens/home/dms/widgets/friend_search/friend_search_scope.dart';
 
 class _MemoryStorage implements Storage {
   final Map<String, dynamic> _data = {};
@@ -35,7 +34,7 @@ class _MemoryStorage implements Storage {
 }
 
 class _Central extends Cubit<CentralDmState> implements CentralDmCubit {
-  _Central()
+  _Central(this.repository)
     : super(
         CentralDmState(
           status: CentralDmStatus.ready,
@@ -61,6 +60,9 @@ class _Central extends Cubit<CentralDmState> implements CentralDmCubit {
           quota: 200,
         ),
       );
+
+  @override
+  final CentralDmRepository repository;
 
   final List<String> opened = [];
 
@@ -141,11 +143,12 @@ class _Paging extends CentralDmRepository {
 /// friend but not find one you already had.
 void main() {
   setUpAll(() => HydratedBloc.storage = _MemoryStorage());
-  setUp(() => FriendSearchScope.repositoryOverride = _Friends());
-  tearDown(() => FriendSearchScope.repositoryOverride = null);
 
-  Future<_Central> pump(WidgetTester tester) async {
-    final central = _Central();
+  Future<_Central> pump(
+    WidgetTester tester, {
+    CentralDmRepository? repo,
+  }) async {
+    final central = _Central(repo ?? _Friends());
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -232,8 +235,7 @@ void main() {
     tester,
   ) async {
     final paging = _Paging();
-    FriendSearchScope.repositoryOverride = paging;
-    await pump(tester);
+    await pump(tester, repo: paging);
     await type(tester, 'pal');
     await tester.drag(find.text('@pal_12'), const Offset(0, -3000));
     await tester.pump();

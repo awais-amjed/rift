@@ -1,7 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../../data/repositories/central_dm_repository.dart';
 import '../../../../../../logic/cubits/central_dm/central_dm_cubit.dart';
 import '../../../../../../logic/cubits/friend_search/friend_search_cubit.dart';
 
@@ -14,10 +13,6 @@ import '../../../../../../logic/cubits/friend_search/friend_search_cubit.dart';
 /// is asked again so the results never show somebody who left, or miss
 /// somebody who just accepted.
 class FriendSearchScope extends StatelessWidget {
-  /// What the cubit asks instead of central, in a widget test.
-  @visibleForTesting
-  static CentralDmRepository? repositoryOverride;
-
   final Widget child;
 
   const FriendSearchScope({super.key, required this.child});
@@ -25,7 +20,8 @@ class FriendSearchScope extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => FriendSearchCubit(repo: repositoryOverride),
+      create: (context) =>
+          FriendSearchCubit(repo: context.read<CentralDmCubit>().repository),
       child: BlocListener<CentralDmCubit, CentralDmState>(
         listenWhen: (prev, curr) => prev.friends.counts != curr.friends.counts,
         listener: (context, _) => context.read<FriendSearchCubit>().refresh(),

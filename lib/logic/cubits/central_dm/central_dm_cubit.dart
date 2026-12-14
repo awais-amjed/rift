@@ -96,6 +96,11 @@ class CentralDmCubit extends Cubit<CentralDmState>
         _CentralDmReadyMixin {
   @override
   final CentralDmRepository _repo;
+
+  /// Central, as this cubit reaches it, for a cubit of the same tier made
+  /// beside it — each search field's `FriendSearchCubit` — so it asks the
+  /// same central, and a test hands both one fake.
+  CentralDmRepository get repository => _repo;
   @override
   final SupabaseBackupRepository _backups;
   @override

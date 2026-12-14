@@ -13,7 +13,6 @@ import 'package:rift/logic/cubits/dm/dm_cubit.dart';
 import 'package:rift/logic/cubits/friend_search/friend_search_cubit.dart';
 import 'package:rift/logic/cubits/theme/theme_cubit.dart';
 import 'package:rift/presentation/screens/home/dms/central_friends_view.dart';
-import 'package:rift/presentation/screens/home/dms/widgets/friend_search/friend_search_scope.dart';
 import 'package:rift/presentation/screens/home/dms/widgets/friends/add_friend_field.dart';
 
 class _MemoryStorage implements Storage {
@@ -73,6 +72,9 @@ class _Central extends Cubit<CentralDmState> implements CentralDmCubit {
   final List<String> accepted = [];
 
   @override
+  final CentralDmRepository repository = _Search();
+
+  @override
   Future<void> openBuckets(List<FriendBucket> buckets) async {}
 
   @override
@@ -126,8 +128,6 @@ class _Search extends CentralDmRepository {
 /// each tab's rows saying what can be done with them in words.
 void main() {
   setUpAll(() => HydratedBloc.storage = _MemoryStorage());
-  setUp(() => FriendSearchScope.repositoryOverride = _Search());
-  tearDown(() => FriendSearchScope.repositoryOverride = null);
 
   Future<_Central> pump(
     WidgetTester tester, {
