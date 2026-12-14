@@ -99,13 +99,11 @@ void main() {
     expect(find.text('Copy'), findsOneWidget);
   });
 
-  testWidgets('Share my handle copies a line to send someone', (tester) async {
+  testWidgets('has no Share my handle: Copy is the way to pass it on', (
+    tester,
+  ) async {
     await pump(tester);
-    await tester.tap(find.text('Share my handle'));
-    await tester.pump();
-    expect(copied, ['Add me on Rift: @nova_7']);
-    expect(find.text('Copied'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Share my handle'), findsNothing);
   });
 
   testWidgets('Change handle asks for it', (tester) async {
@@ -133,12 +131,12 @@ void main() {
     expect(find.text('186 of 200 messages left today'), findsOneWidget);
   });
 
-  testWidgets('on a phone the buttons go under the handle', (tester) async {
+  testWidgets('narrow, Change handle goes under the handle', (tester) async {
     await pump(tester, width: 320, since: DateTime(2026, 10, 3));
     expect(tester.takeException(), isNull);
     final handle = tester.getBottomLeft(find.text('@nova_7'));
-    final share = tester.getTopLeft(find.text('Share my handle'));
-    expect(share.dy, greaterThan(handle.dy));
+    final change = tester.getTopLeft(find.text('Change handle'));
+    expect(change.dy, greaterThan(handle.dy));
   });
 
   testWidgets('fits a phone at twice the text size', (tester) async {

@@ -11,8 +11,8 @@ import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
 import 'widgets/messages_left.dart';
 
-/// Your own Rift account: the handle people type to add you, a way to pass
-/// it on or change it, and the few facts central keeps about the account.
+/// Your own Rift account: the handle people type to add you, a way to copy
+/// it or change it, and the few facts central keeps about the account.
 ///
 /// A phone's, opened as a sheet from the account button on its Home; a
 /// desktop's Friends page carries the wider [CentralAccountBanner]. The
@@ -20,9 +20,6 @@ import 'widgets/messages_left.dart';
 /// keeps no display name, so nothing a stranger reads beside a request can
 /// pretend to be somebody else.
 class CentralAccountCard extends StatefulWidget {
-  /// The line Share my handle copies, to paste into another app.
-  static String invite(String handle) => 'Add me on Rift: @$handle';
-
   final String handle;
 
   /// The account's id, which picks the avatar's colours, as it does for
@@ -63,10 +60,9 @@ class _CentralAccountCardState extends State<CentralAccountCard> {
     super.dispose();
   }
 
-  Future<void> _share() async {
-    await Clipboard.setData(
-      ClipboardData(text: CentralAccountCard.invite(widget.handle)),
-    );
+  /// The bare handle, which is what anybody types to add you.
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.handle));
     if (!mounted) return;
     setState(() => _copied = true);
     _clear?.cancel();
@@ -120,16 +116,14 @@ class _CentralAccountCardState extends State<CentralAccountCard> {
           children: [
             Expanded(
               child: AppButton(
-                label: _copied ? 'Copied' : 'Share my handle',
+                label: _copied ? 'Copied' : 'Copy handle',
                 icon: Icon(
-                  _copied
-                      ? Icons.check_rounded
-                      : Icons.person_add_alt_1_outlined,
+                  _copied ? Icons.check_rounded : Icons.copy_rounded,
                   size: K.iconInline,
                   color: theme.onPrimary,
                 ),
                 expanded: true,
-                onPressed: _share,
+                onPressed: _copy,
               ),
             ),
             Expanded(

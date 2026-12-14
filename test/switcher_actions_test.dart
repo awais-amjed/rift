@@ -118,7 +118,7 @@ void main() {
     await tester.tap(find.byTooltip('Your Rift account'));
     await tester.pumpAndSettle();
     expect(find.text('@nova_7'), findsOneWidget);
-    expect(find.text('Share my handle'), findsOneWidget);
+    expect(find.text('Copy handle'), findsOneWidget);
   });
 
   testWidgets('signed out, Home has no account button', (tester) async {

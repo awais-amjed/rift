@@ -9,11 +9,10 @@ import '../../../../../common/app_button_height.dart';
 import '../../../../../common/squircle_avatar.dart';
 import '../../../../../theme/app_text.dart';
 import '../../../../../theme/theme_context.dart';
-import 'central_account_card.dart';
 import 'widgets/account_facts.dart';
 
 /// Your own Rift account, at the top of the Friends page: the handle people
-/// type to add you, with a way to copy it or pass it on, and the few facts
+/// type to add you, a Copy for it and a way to change it, and the facts
 /// central keeps about the account.
 ///
 /// Tried as a bar at the foot of the Rift DMs column and as the column's
@@ -24,7 +23,7 @@ import 'widgets/account_facts.dart';
 /// The handle is the whole identity here: central keeps no display name, so
 /// nothing a stranger reads beside a request can pretend to be somebody else.
 class CentralAccountBanner extends StatefulWidget {
-  /// Below this width the buttons go under the handle.
+  /// Below this width Change handle goes under the handle.
   static const double wideFrom = 480;
 
   final String handle;
@@ -52,10 +51,8 @@ class CentralAccountBanner extends StatefulWidget {
   State<CentralAccountBanner> createState() => _CentralAccountBannerState();
 }
 
-enum _Copied { handle, invite }
-
 class _CentralAccountBannerState extends State<CentralAccountBanner> {
-  _Copied? _copied;
+  bool _copied = false;
   Timer? _clear;
 
   @override
@@ -64,16 +61,14 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
     super.dispose();
   }
 
-  Future<void> _copy(_Copied what) async {
-    final text = what == _Copied.handle
-        ? widget.handle
-        : CentralAccountCard.invite(widget.handle);
-    await Clipboard.setData(ClipboardData(text: text));
+  /// The bare handle, which is what anybody types to add you.
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.handle));
     if (!mounted) return;
-    setState(() => _copied = what);
+    setState(() => _copied = true);
     _clear?.cancel();
     _clear = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = null);
+      if (mounted) setState(() => _copied = false);
     });
   }
 
@@ -83,14 +78,14 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
     final copyHandle = AppButtonHeight(
       height: K.compactControlHeight,
       child: AppButton(
-        label: _copied == _Copied.handle ? 'Copied' : 'Copy',
+        label: _copied ? 'Copied' : 'Copy',
         variant: AppButtonVariant.secondary,
         icon: Icon(
-          _copied == _Copied.handle ? Icons.check_rounded : Icons.copy_rounded,
+          _copied ? Icons.check_rounded : Icons.copy_rounded,
           size: K.iconInline,
           color: theme.textSecondary,
         ),
-        onPressed: () => _copy(_Copied.handle),
+        onPressed: _copy,
       ),
     );
     final identity = Row(
@@ -124,18 +119,6 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= CentralAccountBanner.wideFrom;
-          final share = AppButton(
-            label: _copied == _Copied.invite ? 'Copied' : 'Share my handle',
-            icon: Icon(
-              _copied == _Copied.invite
-                  ? Icons.check_rounded
-                  : Icons.person_add_alt_1_outlined,
-              size: K.iconInline,
-              color: theme.onPrimary,
-            ),
-            expanded: !wide,
-            onPressed: () => _copy(_Copied.invite),
-          );
           final change = AppButton(
             label: 'Change handle',
             variant: AppButtonVariant.secondary,
@@ -151,19 +134,12 @@ class _CentralAccountBannerState extends State<CentralAccountBanner> {
                   spacing: 8,
                   children: [
                     Expanded(child: identity),
-                    share,
                     change,
                   ],
                 )
               else ...[
                 identity,
-                Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(child: share),
-                    Expanded(child: change),
-                  ],
-                ),
+                change,
               ],
               Divider(height: 1, color: theme.borderPrimary),
               AccountFacts(

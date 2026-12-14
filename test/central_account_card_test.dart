@@ -91,14 +91,17 @@ void main() {
     );
   });
 
-  testWidgets('Share my handle copies a line to send someone', (tester) async {
+  testWidgets('Copy handle puts the bare handle on the clipboard', (
+    tester,
+  ) async {
     await pump(tester);
-    await tester.tap(find.text('Share my handle'));
+    expect(find.text('Share my handle'), findsNothing);
+    await tester.tap(find.text('Copy handle'));
     await tester.pump();
-    expect(copied, ['Add me on Rift: @nova_7']);
+    expect(copied, ['nova_7']);
     expect(find.text('Copied'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text('Share my handle'), findsOneWidget);
+    expect(find.text('Copy handle'), findsOneWidget);
   });
 
   testWidgets('Change handle asks for it', (tester) async {
