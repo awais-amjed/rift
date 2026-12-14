@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -102,19 +101,7 @@ void main() {
   setUp(() => FriendSearchScope.repositoryOverride = _Friends());
   tearDown(() => FriendSearchScope.repositoryOverride = null);
 
-  late List<String> copied;
-
   Future<_Central> pump(WidgetTester tester) async {
-    copied = [];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      },
-    );
     final central = _Central();
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -139,15 +126,23 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the column\'s title is you on Rift DMs', (tester) async {
+  testWidgets('says what the column is for', (tester) async {
     await pump(tester);
     expect(find.text('Rift DMs'), findsOneWidget);
-    expect(find.text('You are @nova_7'), findsOneWidget);
+    expect(
+      find.text('Private chats with friends, across every server'),
+      findsOneWidget,
+    );
     expect(find.text('Direct messages'), findsNothing);
-    // The account no longer has a bar of its own at the foot: the dock is
-    // there.
-    expect(find.text('Your Rift account'), findsNothing);
-    expect(find.byTooltip('Copy your handle'), findsNothing);
+    // Your account is on the Friends page, not in the column: its foot is
+    // the dock's.
+    expect(find.text('@nova_7'), findsNothing);
+  });
+
+  testWidgets('Friends is a button like a server\'s Inbox', (tester) async {
+    await pump(tester);
+    expect(find.text('Friends'), findsOneWidget);
+    expect(find.text('Add people and answer requests'), findsOneWidget);
   });
 
   testWidgets('finding a friend lists them, and a tap opens the chat', (
@@ -188,24 +183,5 @@ void main() {
     await tester.pump();
     final field = tester.widget<TextField>(find.byType(TextField).first);
     expect(field.focusNode!.hasFocus, isTrue);
-  });
-
-  testWidgets('pressing the title opens what you can do with your account', (
-    tester,
-  ) async {
-    await pump(tester);
-    await tester.tap(find.text('You are @nova_7'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Share my handle'), findsOneWidget);
-    expect(find.text('Change handle'), findsOneWidget);
-    expect(find.text('Rift account since Oct 2026'), findsOneWidget);
-    expect(find.text('186 of 200'), findsOneWidget);
-    expect(find.text('Account & backup settings'), findsOneWidget);
-
-    await tester.tap(find.text('Share my handle'));
-    await tester.pump();
-    expect(copied, ['Add me on Rift: @nova_7']);
-    await tester.pump(const Duration(seconds: 3));
   });
 }

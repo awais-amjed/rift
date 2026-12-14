@@ -14,15 +14,12 @@ import 'widgets/messages_left.dart';
 /// Your own Rift account: the handle people type to add you, a way to pass
 /// it on or change it, and the few facts central keeps about the account.
 ///
-/// Opened from the account bar at the foot of the Rift DMs column, or a
-/// phone's account button, rather than sitting on the friends page, where it
-/// read as the page's subject. The handle is the whole identity: central
+/// A phone's, opened as a sheet from the account button on its Home; a
+/// desktop's Friends page carries the wider [CentralAccountBanner]. The
+/// handle is the whole identity: central
 /// keeps no display name, so nothing a stranger reads beside a request can
 /// pretend to be somebody else.
 class CentralAccountCard extends StatefulWidget {
-  /// The width the popover asks for.
-  static const double width = 300;
-
   /// The line Share my handle copies, to paste into another app.
   static String invite(String handle) => 'Add me on Rift: @$handle';
 

@@ -35,7 +35,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    double width = CentralAccountCard.width,
+    double width = 360,
     double textScale = 1,
     DateTime? since,
     int? remaining,

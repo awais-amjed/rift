@@ -253,6 +253,26 @@ void main() {
     expect(find.text('Unblock'), findsOneWidget);
   });
 
+  testWidgets('your account sits at the top of the page, over Friends', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('@nova_7'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Share my handle'), findsOneWidget);
+    expect(find.text('Change handle'), findsOneWidget);
+    final account = tester.getTopLeft(find.text('@nova_7'));
+    final title = tester.getTopLeft(find.text('Friends'));
+    expect(account.dy, lessThan(title.dy));
+  });
+
+  testWidgets('a phone puts your account under the title line', (tester) async {
+    await pump(tester, width: 380, leading: const Icon(Icons.arrow_back));
+    final account = tester.getTopLeft(find.text('@nova_7'));
+    final title = tester.getTopLeft(find.text('Friends'));
+    expect(account.dy, greaterThan(title.dy));
+  });
+
   testWidgets('a narrow page puts the tabs under the title', (tester) async {
     await pump(tester, width: 380);
     expect(tester.takeException(), isNull);

@@ -110,6 +110,10 @@ void main() {
   });
 
   testWidgets('Home has your Rift account a tap away', (tester) async {
+    // A phone's window: the sheet closes itself anywhere wider.
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await pump(tester, onHome: true, onServer: false);
     await tester.tap(find.byTooltip('Your Rift account'));
     await tester.pumpAndSettle();

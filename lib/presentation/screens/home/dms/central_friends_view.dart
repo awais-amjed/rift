@@ -11,6 +11,8 @@ import '../../../common/app_button.dart';
 import '../../../theme/app_text.dart';
 import '../../../theme/theme_context.dart';
 import '../pane_toggles/show_sidebar_button.dart';
+import 'widgets/account/central_account_banner.dart';
+import 'widgets/change_handle_dialog.dart';
 import 'widgets/friend_search/friend_search_scope.dart';
 import 'widgets/friends/add_friend_box.dart';
 import 'widgets/friends/friends_list.dart';
@@ -29,7 +31,11 @@ import 'widgets/friends/friends_tab_bar.dart';
 /// the search over the All tab (and the sidebar's), which reads your own
 /// friends and nobody else.
 ///
-/// Reached by the Friends row at the top of the column, which is selected
+/// Your account sits over it all ([CentralAccountBanner]): your handle is
+/// how anybody adds you, so it is kept beside where adding happens. On a
+/// phone it goes under the title line, which holds the way back.
+///
+/// Reached by the Friends button at the top of the column, which is selected
 /// exactly when nothing else is.
 class CentralFriendsView extends StatefulWidget {
   /// Narrower than this, the tabs go under the title.
@@ -95,6 +101,7 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.leading == null) ..._account(context, below: false),
             LayoutBuilder(
               builder: (context, constraints) {
                 final oneLine =
@@ -130,6 +137,7 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
                 );
               },
             ),
+            if (widget.leading != null) ..._account(context, below: true),
             if (_adding) ...[const SizedBox(height: 14), const AddFriendBox()],
             const SizedBox(height: 14),
             Expanded(child: _body(counts)),
@@ -137,6 +145,43 @@ class _CentralFriendsViewState extends State<CentralFriendsView> {
         ),
       ),
     );
+  }
+
+  /// Your account, with the gap on the side that faces the title line.
+  List<Widget> _account(BuildContext context, {required bool below}) {
+    final me = context
+        .select<
+          CentralDmCubit,
+          ({
+            String? handle,
+            String? id,
+            DateTime? since,
+            int? remaining,
+            int? quota,
+          })
+        >(
+          (c) => (
+            handle: c.state.myHandle,
+            id: c.state.myId,
+            since: c.state.mySince,
+            remaining: c.state.remaining,
+            quota: c.state.quota,
+          ),
+        );
+    final handle = me.handle;
+    if (handle == null) return const [];
+    return [
+      if (below) const SizedBox(height: 14),
+      CentralAccountBanner(
+        handle: handle,
+        accountId: me.id,
+        since: me.since,
+        remaining: me.remaining,
+        quota: me.quota,
+        onChangeHandle: () => showChangeHandle(context, handle),
+      ),
+      if (!below) const SizedBox(height: 18),
+    ];
   }
 
   Widget _title(BuildContext context) => Text(
